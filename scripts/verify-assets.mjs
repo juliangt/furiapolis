@@ -1,30 +1,333 @@
-// Verifica los fixtures .glb con el mismo loader que usa el juego (GLTFLoader).
-// Uso: node scripts/verify-assets.mjs
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+/**
+ * Automated asset budget/structure gate (SPEC 02 §3, E01 part 3).
+ * Usage: node scripts/verify-assets.mjs  (npm run assets:verify)
+ *
+ * For EVERY .glb under public/models/:
+ *  - loads it with GLTFLoader (same loader as the game),
+ *  - counts triangles (indexed: index.count/3, unindexed: position.count/3),
+ *  - checks .glb file size,
+ *  - compares against the normative budget class for its registry id
+ *    (mapping from docs/blender/ASSET-IDS.md, embedded below),
+ *  - cross-checks MODEL_ASSETS in src/assets-pipeline/registry.ts vs disk.
+ *
+ * Fails (exit code != 0) on: load error, budget breach, registry entry
+ * pointing to a missing file. Orphan .glb files (no registry entry) warn.
+ */
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { dirname, join, relative, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
 
-const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'models', 'test');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const MODELS_DIR = join(ROOT, 'public', 'models');
+const REGISTRY_PATH = join(ROOT, 'src', 'assets-pipeline', 'registry.ts');
 
-for (const file of ['monolith.glb', 'crate.glb']) {
-  const buffer = readFileSync(join(dir, file));
-  const loader = new GLTFLoader();
-  const gltf = await loader.parseAsync(
-    buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength),
-    '',
-  );
-  console.log(`\n=== ${file} ===`);
-  gltf.scene.traverse((child) => {
-    if (child.isMesh) {
-      const m = child.material;
-      console.log(
-        `mesh "${child.name}" pos=${JSON.stringify(child.position.toArray())} tris=${child.geometry.index.count / 3} mat="${m.name}" color=${JSON.stringify(m.color)} emissive=${JSON.stringify(m.emissive)} metal=${m.metalness} rough=${m.roughness}`,
-      );
-    } else if (child.name) {
-      console.log(`node "${child.name}" pos=${JSON.stringify(child.position.toArray())}`);
+// ---------------------------------------------------------------------------
+// Normative budget classes (SPEC 02 §3 / docs/blender/ASSET-IDS.md)
+// ---------------------------------------------------------------------------
+const CLASSES = {
+  kit: { label: 'kit piece', tris: 5000, kb: 300 },
+  prop: { label: 'level prop', tris: 12000, kb: 800 },
+  vehicle: { label: 'large vehicle/structure', tris: 25000, kb: 1536 }, // 1.5 MB
+  char: { label: 'rigged character', tris: 40000, kb: 3072, lod1Tris: 20000 }, // 3 MB
+  enemy: { label: 'rigged enemy', tris: 25000, kb: 2048 }, // 2 MB
+  landmark: { label: 'landmark', tris: 50000, kb: 2560 }, // 2.5 MB
+  boss: { label: 'boss', tris: 60000, kb: 3072 }, // 3 MB
+};
+
+// Per-asset overrides (stricter per-asset budgets from the prompts, always
+// <= class budget; per ASSET-IDS.md "the prompt value wins when present").
+const ASSET_OVERRIDES = {
+  'char.varga': { tris: 25000 }, // Rigged character (NPC, 25k)
+  'boss.moloch.core': { tris: 40000 }, // Boss MOLOCH prompt: core 40k
+  'boss.moloch.ring': { tris: 6000 }, // ...+ rings 6k each (see matchAssetId)
+};
+
+// Registry id -> budget class key (from docs/blender/ASSET-IDS.md).
+// Lookup is done on the id with '.'/'-' stripped, so file stems like
+// `n1-wagon` (folder prefix `prop`) resolve to the same key as the dotted
+// registry id `prop.n1.wagon`.
+const ID_CLASS = {
+  // Modular kit (20)
+  ...Object.fromEntries(
+    [
+      'wall-brick-straight', 'wall-brick-arch', 'vault-tunnel', 'beam-riveted',
+      'column-artdeco', 'column-foundry', 'dome-copper', 'railing-straight',
+      'railing-curve', 'gear-small', 'gear-medium', 'gear-large',
+      'pipe-straight', 'pipe-elbow', 'lamp-monumental', 'valve-giant',
+      'plate-floor', 'walkway-stairs', 'facade-artdeco', 'mansard-roof',
+    ].map((n) => [`kit${n}`, 'kit']),
+  ),
+  // Characters (5)
+  charkael: 'char',
+  tooldiapason: 'prop',
+  charvarga: 'char',
+  propvoicetube: 'prop',
+  propvancescreen: 'prop',
+  // Enemies (4)
+  enemywatcher: 'enemy',
+  enemyrailhound: 'enemy',
+  enemysearchlightturret: 'prop',
+  enemysparkswarm: 'prop',
+  // Boss (1) — handled specially below (core + 4 rings)
+  bossmoloch: 'boss',
+  // Landmarks (8)
+  ...Object.fromEntries(
+    [
+      'kavanagh-moloch', 'barolo-rotwang', 'usina', 'palacio-aguas',
+      'obelisco', 'molino-aereo', 'teatro-colon', 'babel-dome',
+    ].map((n) => [`landmark${n}`, 'landmark']),
+  ),
+  // Level props (31)
+  propn1wagon: 'vehicle',
+  propn1locomotive: 'vehicle',
+  propn1substation: 'prop',
+  propn1funicular: 'vehicle',
+  propn1turntable: 'prop',
+  propn2boiler: 'prop',
+  propn2turbine: 'prop',
+  propn2piston: 'prop',
+  propn2mastervalve: 'prop',
+  propn3silo: 'prop',
+  propn3gantrycrane: 'vehicle',
+  propn3ferrycar: 'vehicle',
+  propn3container: 'prop',
+  propn4irontank: 'prop',
+  propn4pressurechamber: 'prop',
+  propn4hydraulicpanel: 'prop',
+  propn5searchlight: 'prop',
+  propn5stainedglass: 'prop',
+  propn5tram: 'vehicle',
+  propn5tramstation: 'prop',
+  propn6boxseat: 'prop',
+  propn6resonator: 'prop',
+  propn6stagerig: 'prop',
+  propn7spiralstairs: 'prop',
+  propn7glasswalkway: 'prop',
+  propn7teslacoil: 'prop',
+  propn7pulseemitter: 'prop',
+  propn8ringwalkway: 'prop',
+  propn8pendulum: 'prop',
+  propn8ringregulator: 'prop',
+  propn8lightningrod: 'prop',
+  // Game systems (6)
+  ...Object.fromEntries(
+    [
+      'calibration-station', 'balance-valve', 'node-turbine', 'node-coil',
+      'floodgate', 'lift-platform',
+    ].map((n) => [`game${n}`, 'prop']),
+  ),
+  // Dev fixtures
+  testmonolith: 'kit',
+  testcrate: 'kit',
+};
+
+// Folder -> registry-id prefix (README convention).
+const FOLDER_PREFIX = {
+  kit: 'kit',
+  chars: 'char', // folder allows char./tool./npc./prop.
+  enemies: 'enemy',
+  landmarks: 'landmark',
+  props: 'prop',
+  game: 'game',
+  boss: 'boss',
+  test: 'test',
+};
+
+/** Normalize an id for lookup (dots and hyphens stripped). */
+function norm(id) {
+  return id.replace(/[.-]/g, '').toLowerCase();
+}
+
+/**
+ * Resolve (registryId, classKey, effectiveBudget) for a file.
+ * Returns { registryId, classKey, budget, warning } where warning is set for
+ * unknown ids (default: strictest sensible default = kit budgets).
+ */
+function classify(relPath) {
+  const [folder, file] = relPath.split('/');
+  const stem = file.replace(/\.glb$/i, '');
+  const prefix = FOLDER_PREFIX[folder];
+  const registryId = prefix ? `${prefix}.${stem}` : stem;
+  const key = norm(registryId);
+
+  // Boss MOLOCH special case: 5 files (core + 4 rings) under boss/.
+  if (folder === 'boss' && stem.startsWith('moloch')) {
+    if (/ring/.test(stem)) {
+      return {
+        registryId,
+        classKey: 'boss',
+        budget: { ...CLASSES.boss, tris: ASSET_OVERRIDES['boss.moloch.ring'].tris, label: 'boss ring' },
+      };
     }
+    return {
+      registryId,
+      classKey: 'boss',
+      budget: { ...CLASSES.boss, tris: ASSET_OVERRIDES['boss.moloch.core'].tris, label: 'boss core' },
+    };
+  }
+
+  const classKey = ID_CLASS[key];
+  if (!classKey) {
+    return {
+      registryId,
+      classKey: 'unknown',
+      budget: CLASSES.kit,
+      warning: `unknown registry id "${registryId}" (not in ASSET-IDS.md): using default kit budgets`,
+    };
+  }
+  const budget = { ...CLASSES[classKey] };
+  const override = ASSET_OVERRIDES[registryId];
+  if (override?.tris) budget.tris = Math.min(budget.tris, override.tris);
+  return { registryId, classKey, budget };
+}
+
+// ---------------------------------------------------------------------------
+// File discovery + registry parsing
+// ---------------------------------------------------------------------------
+function listGlbFiles(dir, base = dir) {
+  const out = [];
+  if (!existsSync(dir)) return out;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...listGlbFiles(full, base));
+    else if (entry.isFile() && extname(entry.name).toLowerCase() === '.glb') {
+      out.push(relative(base, full));
+    }
+  }
+  return out;
+}
+
+/** Lightweight parse of MODEL_ASSETS (no TS import): id -> url. */
+function parseRegistry() {
+  const source = readFileSync(REGISTRY_PATH, 'utf8');
+  const map = new Map();
+  const re = /'([^']+)':\s*\{\s*url:\s*'([^']+)'/g;
+  let m;
+  while ((m = re.exec(source)) !== null) map.set(m[1], m[2]);
+  return map;
+}
+
+// ---------------------------------------------------------------------------
+// Verification
+// ---------------------------------------------------------------------------
+const loader = new GLTFLoader();
+const rows = [];
+const errors = [];
+const warnings = [];
+
+function countTriangles(gltf) {
+  let tris = 0;
+  gltf.scene.traverse((child) => {
+    if (!child.isMesh || !child.geometry) return;
+    const g = child.geometry;
+    tris += g.index ? g.index.count / 3 : (g.attributes.position?.count ?? 0) / 3;
+  });
+  return tris;
+}
+
+const glbFiles = listGlbFiles(MODELS_DIR);
+
+for (const rel of glbFiles) {
+  const abs = join(MODELS_DIR, rel);
+  const label = `models/${rel}`;
+  let loaded;
+  try {
+    const buffer = readFileSync(abs);
+    loaded = await loader.parseAsync(
+      buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength),
+      '',
+    );
+  } catch (err) {
+    errors.push(`${label}: GLTFLoader FAILED to load: ${err?.message ?? err}`);
+    continue;
+  }
+
+  const tris = countTriangles(loaded);
+  const sizeKb = Math.ceil(readFileSync(abs).byteLength / 1024);
+  const { registryId, classKey, budget, warning } = classify(rel);
+  if (warning) warnings.push(`${label}: ${warning}`);
+
+  // LOD1 handling: geometry name containing "lod1" -> warning-only LOD1 limit.
+  let isLod1 = false;
+  loaded.scene.traverse((child) => {
+    if (child.isMesh && /lod1/i.test(child.name ?? '')) isLod1 = true;
+  });
+  const trisBudget = isLod1 && budget.lod1Tris ? budget.lod1Tris : budget.tris;
+  const trisOk = tris <= trisBudget;
+  const sizeOk = sizeKb <= budget.kb;
+
+  let status = 'OK';
+  if (!trisOk && !sizeOk) status = 'OVER(tris+size)';
+  else if (!trisOk) status = isLod1 ? 'OVER-LOD1(warn)' : 'OVER(tris)';
+  else if (!sizeOk) status = 'OVER(size)';
+
+  if (!trisOk) {
+    const msg = `${label}: ${tris} tris > ${trisBudget} budget (class ${classKey}${isLod1 ? ', LOD1' : ''})`;
+    if (isLod1) warnings.push(msg);
+    else errors.push(msg);
+  }
+  if (!sizeOk) {
+    errors.push(`${label}: ${sizeKb} KB > ${budget.kb} KB budget (class ${classKey})`);
+  }
+
+  rows.push({
+    id: registryId,
+    file: rel,
+    classKey,
+    tris,
+    sizeKb,
+    budget: `${trisBudget} tris / ${budget.kb} KB`,
+    status,
   });
 }
-console.log('\nVERIFY_OK');
+
+// Registry cross-check: every MODEL_ASSETS entry must point to an existing file.
+const registry = parseRegistry();
+const onDisk = new Set(glbFiles.map((rel) => `/models/${rel.replaceAll('\\', '/')}`));
+const registryPaths = new Set();
+for (const [id, url] of registry) {
+  const rel = url.replace(/^\//, '');
+  registryPaths.add(url);
+  if (!existsSync(join(MODELS_DIR, '..', rel))) {
+    errors.push(`registry "${id}" points to missing file: ${url}`);
+  }
+}
+// Orphan .glb files on disk with no registry entry -> warning.
+for (const url of onDisk) {
+  if (!registryPaths.has(url)) {
+    warnings.push(`orphan file with no registry entry: ${url}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Report
+// ---------------------------------------------------------------------------
+const pad = (s, n) => String(s).padEnd(n);
+console.log('\n=== Asset budget/structure gate ===\n');
+console.log(
+  pad('id/file', 34) + pad('class', 12) + pad('tris', 9) + pad('size(KB)', 10) + pad('budget', 20) + 'status',
+);
+for (const r of rows) {
+  console.log(
+    pad(r.id, 34) +
+      pad(r.classKey, 12) +
+      pad(r.tris, 9) +
+      pad(r.sizeKb, 10) +
+      pad(r.budget, 20) +
+      r.status,
+  );
+}
+console.log(
+  `\nSummary: ${rows.length} asset(s) checked, ${errors.length} error(s), ${warnings.length} warning(s)`,
+);
+for (const w of warnings) console.log(`  WARN  ${w}`);
+for (const e of errors) console.log(`  ERROR ${e}`);
+
+if (errors.length > 0) {
+  console.log('\nVERIFY_FAILED');
+  process.exitCode = 1;
+} else {
+  console.log('\nVERIFY_OK');
+}
