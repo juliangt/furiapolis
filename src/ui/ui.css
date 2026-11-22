@@ -1,0 +1,284 @@
+/* ============================================================
+   Furiapolis — estilos de la capa UI (Art Déco expresionista)
+   Paleta: azul-acero nocturno + dorados; tipografías display.
+   ============================================================ */
+
+/* ---------- HUD ---------- */
+
+.hud {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 20px 24px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.hud__brand {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.hud__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 20px;
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+}
+
+.hud__version {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-dim);
+}
+
+.hud__debug-toggle {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+}
+
+.hud__button {
+  pointer-events: auto;
+  appearance: none;
+  background: rgba(10, 13, 22, 0.55);
+  border: 1px solid var(--color-gold-dim);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  padding: 8px 14px;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.hud__button:hover {
+  background: rgba(216, 169, 78, 0.12);
+  border-color: var(--color-gold);
+}
+
+.hud__button--active {
+  background: rgba(216, 169, 78, 0.18);
+  border-color: var(--color-gold);
+  color: var(--color-gold);
+}
+
+.hud__controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.hud__cluster {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.hud__chip {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  color: var(--color-gold);
+  border: 1px solid var(--color-gold-dim);
+  padding: 7px 12px;
+  background: var(--color-panel);
+}
+
+/* ---------- Panel de debug ---------- */
+
+.debug-panel {
+  position: fixed;
+  top: 64px;
+  right: 24px;
+  z-index: 11;
+  width: 264px;
+  padding: 16px 18px;
+  background: var(--color-panel);
+  border: 1px solid var(--color-gold-dim);
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  user-select: none;
+}
+
+.debug-panel__title {
+  margin: 0 0 10px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+}
+
+.debug-panel__grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  margin: 0 0 12px;
+}
+
+.debug-panel__grid dt {
+  color: var(--color-text-dim);
+}
+
+.debug-panel__grid dd {
+  margin: 0;
+  text-align: right;
+  color: var(--color-text);
+}
+
+.debug-panel__toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.debug-panel__toggles label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--color-text-dim);
+  cursor: pointer;
+}
+
+.debug-panel__toggles input {
+  accent-color: var(--color-gold);
+}
+
+/* ---------- Pantalla de carga ---------- */
+
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 110%, #131829 0%, var(--color-ink) 55%, #05070c 100%);
+  transition: opacity 700ms ease;
+  user-select: none;
+}
+
+.loading-screen--hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Rayos sunburst Art Déco, emergiendo del borde inferior. */
+.loading-screen__burst {
+  position: absolute;
+  inset: auto -20% -55% -20%;
+  height: 90%;
+  background: repeating-conic-gradient(
+    from -90deg at 50% 100%,
+    rgba(216, 169, 78, 0.07) 0deg 5deg,
+    transparent 5deg 11deg
+  );
+  pointer-events: none;
+}
+
+.loading-screen__frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 46px 64px;
+  border: 1px solid var(--color-gold-dim);
+  outline: 1px solid rgba(216, 169, 78, 0.16);
+  outline-offset: 8px;
+  background: rgba(8, 10, 18, 0.55);
+  text-align: center;
+}
+
+.loading-screen__kicker {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.5em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+.loading-screen__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(44px, 8vw, 84px);
+  letter-spacing: 0.22em;
+  text-indent: 0.22em; /* compensa el tracking final */
+  color: var(--color-gold);
+}
+
+.loading-screen__tagline {
+  margin: -6px 0 6px;
+  font-size: 13px;
+  font-weight: 300;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+.loading-screen__bar {
+  width: min(320px, 60vw);
+  height: 2px;
+  background: rgba(216, 169, 78, 0.15);
+  position: relative;
+  overflow: hidden;
+}
+
+.loading-screen__bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--color-gold);
+  transition: width 200ms ease;
+}
+
+.loading-screen__status {
+  margin: 4px 0 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: var(--color-text-dim);
+}
+
+.loading-screen__enter {
+  pointer-events: auto;
+  margin-top: 10px;
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--color-gold);
+  color: var(--color-gold);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+  text-transform: uppercase;
+  padding: 14px 30px;
+  cursor: pointer;
+  transition:
+    background 180ms ease,
+    color 180ms ease;
+}
+
+.loading-screen__enter:hover {
+  background: var(--color-gold);
+  color: var(--color-ink);
+}

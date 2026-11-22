@@ -1,0 +1,28 @@
+import type { CameraModeId } from '../config/camera.config';
+import type { EntityKind, GamePhase } from '../config/game.config';
+import type { QualityLevel } from '../config/quality.config';
+import { TypedEventBus } from './event-bus';
+
+/**
+ * Mapa canónico de eventos del juego. Para añadir un canal nuevo:
+ * 1. Añade la entrada aquí (tipa el payload).
+ * 2. Emite con `gameEvents.emit('canal', payload)` — el tipado es total.
+ * 3. Suscríbete con `gameEvents.on('canal', handler)` desde cualquier capa.
+ */
+export interface GameEventMap {
+  /** Fase de la app cambió (loading → playing, pausa, etc.). */
+  'game:phase-changed': { previous: GamePhase; next: GamePhase };
+  'settings:quality-changed': { previous: QualityLevel; next: QualityLevel };
+  'camera:mode-changed': { previous: CameraModeId; next: CameraModeId };
+  'entity:spawned': { id: string; kind: EntityKind };
+  'entity:removed': { id: string };
+  /** Nodos interactivos: hover y activación sin semántica de juego. */
+  'interaction:hover-start': { nodeId: string };
+  'interaction:hover-end': { nodeId: string };
+  'interaction:activated': { nodeId: string };
+  'asset:loaded': { assetId: string };
+  'debug:panel-toggled': { enabled: boolean };
+}
+
+/** Bus singleton compartido por todos los sistemas (dentro y fuera de React). */
+export const gameEvents = new TypedEventBus<GameEventMap>();

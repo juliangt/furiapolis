@@ -1,0 +1,46 @@
+import { Suspense } from 'react';
+import { Canvas } from '@react-three/fiber';
+import { CAMERA_CONFIG, QUALITY_CONFIG } from '@/core/config';
+import { useSettingsStore } from '@/core/store';
+import { Experience } from '@/scene/Experience';
+import { StatsSampler } from '@/scene/StatsSampler';
+import { DebugPanel } from '@/ui/DebugPanel';
+import { HUD } from '@/ui/HUD';
+import { LoadingScreen } from '@/ui/LoadingScreen';
+
+/**
+ * Punto de entrada: une el lienzo 3D (Canvas + Suspense) con la capa UI
+ * superpuesta. La configuración del canvas se deriva del preset de calidad
+ * activo; la cámara inicial sale de CAMERA_CONFIG y CameraRig toma el control
+ * en cuanto monta.
+ */
+export default function App() {
+  const quality = useSettingsStore((state) => state.quality);
+  const preset = QUALITY_CONFIG[quality];
+  const initialMode = CAMERA_CONFIG.modes[CAMERA_CONFIG.defaultModeId];
+
+  return (
+    <main className="app-root">
+      <Canvas
+        shadows={preset.shadows ? 'soft' : false}
+        dpr={preset.dpr}
+        gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
+        camera={{
+          fov: initialMode.fov,
+          near: CAMERA_CONFIG.near,
+          far: CAMERA_CONFIG.far,
+          position: initialMode.position,
+        }}
+      >
+        <Suspense fallback={null}>
+          <Experience />
+        </Suspense>
+        <StatsSampler />
+      </Canvas>
+
+      <LoadingScreen />
+      <HUD />
+      <DebugPanel />
+    </main>
+  );
+}

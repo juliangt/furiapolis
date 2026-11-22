@@ -1,0 +1,60 @@
+/**
+ * Manifiesto centralizado de assets.
+ *
+ * Todos los .glb exportados desde Blender y texturas se declaran AQUÍ.
+ * El resto del código referencia assets por id (nunca por ruta suelta),
+ * lo que permite mover/re-nombrar/comprimir archivos en un solo sitio.
+ */
+
+/** Definición de un modelo exportado desde Blender (.glb). */
+export interface ModelAssetDefinition {
+  url: string;
+  /** true → el archivo fue comprimido con Draco (gltf-pipeline / Blender). */
+  draco: boolean;
+  /** Procedencia del asset; útil para tooling y debug. */
+  source: 'blender-export' | 'generated-fixture';
+}
+
+/** Definición de una textura suelta (no embebida en el .glb). */
+export interface TextureAssetDefinition {
+  url: string;
+  /** 'srgb' para color, 'linear' para datos (normal maps, roughness...). */
+  colorSpace?: 'srgb' | 'linear';
+}
+
+/**
+ * Modelos .glb. Los ids siguen la convención `dominio.nombre`.
+ * Los fixtures de prueba se regeneran con `npm run assets`.
+ */
+export const MODEL_ASSETS = {
+  'test.monolith': {
+    url: '/models/test/monolith.glb',
+    draco: false,
+    source: 'generated-fixture',
+  },
+  'test.crate': {
+    url: '/models/test/crate.glb',
+    draco: false,
+    source: 'generated-fixture',
+  },
+} satisfies Record<string, ModelAssetDefinition>;
+
+export type ModelAssetId = keyof typeof MODEL_ASSETS;
+
+/**
+ * Texturas sueltas. Vacío en el scaffolding: las texturas viajan embebidas
+ * en los .glb de Blender. Decláralas aquí cuando uses texturas externas.
+ */
+export const TEXTURE_ASSETS = {} satisfies Record<string, TextureAssetDefinition>;
+
+export type TextureAssetId = keyof typeof TEXTURE_ASSETS;
+
+export function getModelAsset(id: ModelAssetId): ModelAssetDefinition {
+  const asset = MODEL_ASSETS[id];
+  if (!asset) throw new Error(`[assets-pipeline] asset de modelo desconocido: "${String(id)}"`);
+  return asset;
+}
+
+export function listModelAssets(): ModelAssetDefinition[] {
+  return Object.values(MODEL_ASSETS);
+}

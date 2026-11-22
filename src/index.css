@@ -1,0 +1,40 @@
+:root {
+  --color-ink: #0a0d16;
+  --color-panel: rgba(10, 13, 22, 0.78);
+  --color-gold: #d8a94e;
+  --color-gold-dim: rgba(216, 169, 78, 0.45);
+  --color-text: #e9e6dc;
+  --color-text-dim: #9aa0b2;
+  --font-display: 'Poiret One', 'Didot', serif;
+  --font-body: 'Jost', 'Futura', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--color-ink);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+canvas {
+  display: block;
+}
+
+.app-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}

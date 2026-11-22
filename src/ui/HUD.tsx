@@ -1,0 +1,66 @@
+import { CAMERA_CONFIG, GAME_CONFIG, QUALITY_CONFIG, type CameraModeId } from '@/core/config';
+import { useDebugStore, useGameStore, useSettingsStore } from '@/core/store';
+import './ui.css';
+
+const CAMERA_MODE_ORDER = Object.keys(CAMERA_CONFIG.modes) as CameraModeId[];
+
+/**
+ * Capa HTML superpuesta al canvas. El contenedor es transparente a los
+ * eventos (pointer-events: none); solo los controles capturan entrada.
+ * Toda la interacción pasa por stores de zustand — la escena no importa UI.
+ */
+export function HUD() {
+  const phase = useGameStore((state) => state.phase);
+  const setPhase = useGameStore((state) => state.setPhase);
+  const quality = useSettingsStore((state) => state.quality);
+  const cycleQuality = useSettingsStore((state) => state.cycleQuality);
+  const cameraModeId = useSettingsStore((state) => state.cameraModeId);
+  const setCameraModeId = useSettingsStore((state) => state.setCameraModeId);
+  const togglePanel = useDebugStore((state) => state.togglePanel);
+
+  return (
+    <div className="hud">
+      <header className="hud__brand">
+        <h1 className="hud__title">{GAME_CONFIG.title}</h1>
+        <span className="hud__version">v{GAME_CONFIG.version}</span>
+      </header>
+
+      <button type="button" className="hud__button hud__debug-toggle" onClick={togglePanel}>
+        Debug
+      </button>
+
+      <footer className="hud__controls">
+        <div className="hud__cluster">
+          <span className="hud__chip">{phase.toUpperCase()}</span>
+          {(phase === 'playing' || phase === 'paused') && (
+            <button
+              type="button"
+              className="hud__button"
+              onClick={() => setPhase(phase === 'paused' ? 'playing' : 'paused')}
+            >
+              {phase === 'paused' ? 'Reanudar' : 'Pausa'}
+            </button>
+          )}
+          <button type="button" className="hud__button" onClick={cycleQuality}>
+            Calidad: {QUALITY_CONFIG[quality].label}
+          </button>
+        </div>
+
+        <div className="hud__cluster">
+          {CAMERA_MODE_ORDER.map((modeId) => (
+            <button
+              key={modeId}
+              type="button"
+              className={
+                modeId === cameraModeId ? 'hud__button hud__button--active' : 'hud__button'
+              }
+              onClick={() => setCameraModeId(modeId)}
+            >
+              {CAMERA_CONFIG.modes[modeId].label}
+            </button>
+          ))}
+        </div>
+      </footer>
+    </div>
+  );
+}
