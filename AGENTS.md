@@ -1,45 +1,29 @@
-# AGENTS.md — Strict rules for AI agents
+# AGENTS.md — Mandatory rules for AI agents
 
-FURIAPOLIS: 3D browser game (React 19 + TypeScript strict + R3F v9 + Rapier + Zustand).
-This file defines **mandatory** rules. When in doubt, check `README.md` (architecture) and `docs/spec/` (requirements).
+3D browser game: React 19 + TS strict + R3F v9 + Rapier + Zustand. Architecture & conventions: `README.md`. Requirements: `docs/spec/`.
 
-## Strict system rules
+## Strict rules
 
-1. **No `useState` inside `useFrame`.** `useFrame` runs at 60+ fps: a setState there causes a re-render per frame and kills performance. Mutate refs / three.js objects imperatively inside the frame; persistent state lives in Zustand stores (`core/store/`), never in per-frame React state.
+1. **No `useState` inside `useFrame`** (it re-renders every frame). Mutate refs/three.js objects in the frame; persistent state in Zustand stores (`core/store/`).
+2. **New interactive entities extend `InteractiveNode` or `BaseActor`** (`src/entities/`). No genre logic in the base entities.
+   ⚠️ `SyncableEntity` (frequency interface, spec 03) does NOT exist yet — if a task needs it, create it in `src/entities/` first, then update this rule.
+3. **Register assets BEFORE instantiating**: entry in `src/assets-pipeline/registry.ts`, consume only via `<BlenderAsset asset="id" />` / `useBlenderModel`. Never loose paths or direct `useGLTF`.
+4. **Code, comments, docs and commits in English.** Player-facing content is Spanish via the i18n layer.
+   ⚠️ i18n layer does not exist yet; current UI strings are hardcoded Spanish (pending migration). Never add NEW hardcoded player-facing strings — interim: centralize them in `core/config/`.
 
-2. **Every new interactive entity extends the base entities** (`src/entities/`): `InteractiveNode` for hover/activation via the event bus (`interaction:*`), `BaseActor` for physics body + per-frame behavior (`onTick`). No genre/game logic inside the base entities.
-   > ⚠️ PENDING: the spec (`docs/spec/03-sistema-frecuencias-diapason.md`) will define a frequency interface (`SyncableEntity`) that does **not** exist in the code yet. If a task requires it, create it first in `src/entities/` following the existing patterns, then update this rule.
+## Dependency invariant
 
-3. **Every asset is registered BEFORE being instantiated.** New `.glb`/texture → entry in `src/assets-pipeline/registry.ts` (stable id + path) → consumed only via `<BlenderAsset asset="id" />` or `useBlenderModel`. **Never** loose paths or direct `useGLTF`. After adding assets: `npm run assets:verify`.
+`core/config ← core/events ← core/store ← { assets-pipeline, entities, scene, ui }`
+`core/` never imports upward; cross-cutting comms only via event bus (`GameEventMap`) or stores; `scene/` composes (params in `core/config/`); `ui/` ↔ `scene/` never import each other.
 
-4. **All code and documentation in English.** Identifiers, comments, commit messages, and every documentation file (README, `docs/`) are written in English. Player-facing game content (UI strings, narrative) is in **Spanish** but is **never hardcoded in components** — it must go through the translation layer (i18n).
-   > ⚠️ PENDING: the i18n layer does not exist yet; current UI strings are hardcoded Spanish (`HUD.tsx`, `DebugPanel.tsx`, config labels) and must migrate to it. Until the layer exists in `src/` (e.g. `src/i18n/`), do not add NEW hardcoded player-facing strings — centralize them in `core/config/` as an interim measure.
+## Feature workflow (PRs)
 
-## Dependency rules (prevent coupling)
+1. **Plan first**: every feature starts with a plan broken into small, deliverable phases. No code before the plan is defined.
+2. **Execute phases sequentially, one subagent per phase** — a phase starts only when the previous one is done. Each completed phase is committed with **Conventional Commits** (`feat:`, `fix:`, `chore:`, …).
+3. **Review subagent**: after all phases, a subagent verifies the delivered work matches the plan and applies the necessary corrections.
+4. **Integration-test subagent**: next, a subagent runs the integration tests and fixes any failures.
+5. **Only then open the PR**, describing everything that was done. Merge via **squash**.
 
-```text
-core/config ← core/events ← core/store ← { assets-pipeline, entities, scene, ui }
-```
+## Before finishing
 
-- `core/` **never** imports from upper layers. It is pure logic, no Three.js/React.
-- `scene/` composes; it does not decide. Tunable parameters live in `core/config/`.
-- Cross-cutting communication travels through the **event bus** (`core/events`, `GameEventMap`) or **stores** — never direct references between subsystems.
-- `ui/` only talks to stores and its own CSS. The scene does not import UI and vice versa.
-
-## Conventions
-
-- English for code, comments, and documentation; Spanish game content exclusively through the i18n layer (see rule 4).
-- Imports with the `@/` alias → `src/`; barrel files (`index.ts`) per module.
-- Config-driven: do not hardcode tunable values (camera, lights, physics, quality) outside `core/config/`.
-- New event → entry in `GameEventMap` (`core/events/game-events.ts`); typed emit/subscribe.
-- New camera mode → entry in `CAMERA_CONFIG.modes`; `CameraRig` stays untouched.
-
-## Mandatory verification before finishing a task
-
-```bash
-npm run typecheck    # tsc -b
-npm run lint         # eslint .
-npm run build        # typecheck + production build
-```
-
-If the task touched assets: add `npm run assets:verify`. If the change is visual/scene-related: run `npm run dev` and check at http://localhost:5173 that the scene loads without console errors.
+`npm run typecheck && npm run lint && npm run build` · if assets touched: `npm run assets:verify` · if visual: `npm run dev`, check console at http://localhost:5173.
