@@ -41,6 +41,86 @@ Each category folder under `public/models/` maps to a registry id prefix in `src
 | `public/models/boss/` | `boss.*` | Boss models |
 | `public/models/test/` | `test.*` | Test fixtures (do not delete) |
 
+## End-to-end asset flow (export → draco → register → verify)
+
+Every model follows the same 5 steps, from Blender to the game:
+
+### 1. Export from Blender (glTF 2.0)
+
+Operational checklist for the exporter dialog (`File → Export → glTF 2.0`):
+
+- Format: **glTF Binary (.glb)**, Y-up (default).
+- **Apply Transforms**: select all objects and `Ctrl+A → All Transforms` before exporting (scale/rotation baked into the object; the exporter's "+Y Up" handles the rest).
+- Objects **named**: root `FUR_<ID>`, children descriptive in English (names become engine nodes for `useNamedNode`).
+- Enable **Apply Modifiers**; exclude cameras and lights.
+- Materials: Principled BSDF metallic-roughness, embedded (no loose texture files unless the prompt says otherwise).
+- Metrics: 1 unit = 1 m; object origin at the center of the base (z = 0).
+
+### 2. Place the file and pick the registry id
+
+- Save the `.glb` in its category folder under `public/models/{kit,chars,enemies,landmarks,props,game,boss}/` (see the folder table above; dev fixtures live in `public/models/test/`).
+- Take the registry id from the normative table in [ASSET-IDS.md](ASSET-IDS.md) — ids are frozen 1:1 with each prompt's `Asset id` line. Do not invent ids.
+- Note prefix deviations: `tool.diapason` lives in `chars/`, `prop.voice-tube` / `prop.vance-screen` live in `props/`, `boss.moloch` lives in `boss/` (5 files: core + 4 rings).
+
+### 3. Draco compression
+
+Compress when the file exceeds the prompt's size budget (default rule of thumb: Draco level 7 if > 200 KB):
+
+```bash
+gltf-pipeline -i in.glb -o out.glb --draco.compressionLevel 7
+```
+
+### 4. Register in the manifest
+
+Add the entry to `MODEL_ASSETS` in `src/assets-pipeline/registry.ts`, with `draco: true` if step 3 was applied. Entry shape (`ModelAssetDefinition`):
+
+```ts
+{
+  url: string;               // public path, matches the folder from step 2
+  draco: boolean;            // true → compressed with gltf-pipeline / Blender Draco
+  source: 'blender-export' | 'generated-fixture';
+}
+```
+
+Examples, one per category (ids from ASSET-IDS.md):
+
+```ts
+export const MODEL_ASSETS = {
+  // Modular kit piece — public/models/kit/
+  'kit.wall-brick-straight': {
+    url: '/models/kit/wall-brick-straight.glb',
+    draco: true,
+    source: 'blender-export',
+  },
+  // Rigged NPC — public/models/chars/
+  'char.varga': {
+    url: '/models/chars/varga.glb',
+    draco: true,
+    source: 'blender-export',
+  },
+  // Gameplay tool (Diapasón) — lives in chars/ per ASSET-IDS.md
+  'tool.diapason': {
+    url: '/models/chars/diapason.glb',
+    draco: true,
+    source: 'blender-export',
+  },
+} satisfies Record<string, ModelAssetDefinition>;
+```
+
+**Consumption rule (invariant):** models are consumed ONLY through `<BlenderAsset asset="id" />` or `useBlenderModel(assetId)` — never a direct `useGLTF(url)` call and never loose paths in components. The registry resolves the URL and enables Draco decoding (`draco: true` → `ASSETS_CONFIG.dracoDecoderPath`).
+
+### 5. Verify
+
+Run `npm run assets:verify`. For every `.glb` under `public/models/` it:
+
+- loads the file with the same GLTFLoader the game uses,
+- counts triangles and checks the `.glb` size against the normative budget class (SPEC 02 §3 / ASSET-IDS.md, including per-asset overrides),
+- cross-checks `MODEL_ASSETS` in the registry against disk (fails on a registry entry with a missing file; warns on orphan `.glb` files).
+
+### Draco decoder in production
+
+The Draco decoder path is configured in `src/core/config/assets.config.ts` (`ASSETS_CONFIG.dracoDecoderPath`). Production must **self-host** the decoder binaries (e.g. copied from `node_modules/three/examples/jsm/libs/draco/`) and point that config value at them — this is deferred to issue #21 (E20).
+
 ## Paleta de materiales (hex normalizados)
 
 | Nombre | Hex | Uso |

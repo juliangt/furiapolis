@@ -85,6 +85,8 @@ HUD "Pause" ──► gameStore.setPhase('paused') ──► <Physics paused>  (
 
 ## Blender asset pipeline
 
+The full end-to-end flow (export checklist → folder/id assignment → Draco → registry entry template → `assets:verify`) is documented in [docs/blender/README.md](docs/blender/README.md).
+
 1. Export from Blender as **glTF 2.0 (.glb)**, with **Apply Transforms** and objects/nodes **named** (names arrive in `nodes`).
 2. Place the file in `public/models/…`.
 3. Register it in `src/assets-pipeline/registry.ts`:
