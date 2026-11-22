@@ -57,7 +57,7 @@ const ID_CLASS = {
       'railing-curve', 'gear-small', 'gear-medium', 'gear-large',
       'pipe-straight', 'pipe-elbow', 'lamp-monumental', 'valve-giant',
       'plate-floor', 'walkway-stairs', 'facade-artdeco', 'mansard-roof',
-    ].map((n) => [`kit${n}`, 'kit']),
+    ].map((n) => [norm(`kit.${n}`), 'kit']),
   ),
   // Characters (5)
   charkael: 'char',
@@ -77,7 +77,7 @@ const ID_CLASS = {
     [
       'kavanagh-moloch', 'barolo-rotwang', 'usina', 'palacio-aguas',
       'obelisco', 'molino-aereo', 'teatro-colon', 'babel-dome',
-    ].map((n) => [`landmark${n}`, 'landmark']),
+    ].map((n) => [norm(`landmark.${n}`), 'landmark']),
   ),
   // Level props (31)
   propn1wagon: 'vehicle',
@@ -116,7 +116,7 @@ const ID_CLASS = {
     [
       'calibration-station', 'balance-valve', 'node-turbine', 'node-coil',
       'floodgate', 'lift-platform',
-    ].map((n) => [`game${n}`, 'prop']),
+    ].map((n) => [norm(`game.${n}`), 'prop']),
   ),
   // Dev fixtures
   testmonolith: 'kit',
