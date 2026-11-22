@@ -307,11 +307,35 @@ function buildCrate() {
   return builder.build('Crate');
 }
 
+/**
+ * Kit fixture: placeholder for `kit.wall-brick-straight` (KIT-01).
+ * Validates the end-to-end kit pipeline (E01 part 5): generation -> registry
+ * -> budget gate. A single brick-wall box, far below kit budgets
+ * (5,000 tris / 300 KB). Replaced by the real Blender export later.
+ */
+function buildWallBrickStraight() {
+  const builder = new GlbBuilder();
+  const material = builder.addMaterial('Material_Brick', {
+    baseColor: '#8a4b3c',
+    metallic: 0.0,
+    roughness: 0.9,
+  });
+  const mesh = builder.addMesh('Mesh_WallBrickStraight', boxGeometry(4, 2.5, 0.3), material);
+  builder.addNode('WallBrickStraight', mesh, [0, 1.25, 0]);
+  return builder.build('WallBrickStraight');
+}
+
+const KIT_OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'models', 'kit');
+
 mkdirSync(OUT_DIR, { recursive: true });
+mkdirSync(KIT_OUT_DIR, { recursive: true });
 const monolith = buildMonolith();
 const crate = buildCrate();
 writeFileSync(join(OUT_DIR, 'monolith.glb'), monolith);
 writeFileSync(join(OUT_DIR, 'crate.glb'), crate);
+const wall = buildWallBrickStraight();
+writeFileSync(join(KIT_OUT_DIR, 'wall-brick-straight.glb'), wall);
 console.log(
-  `[assets] fixtures generados en ${OUT_DIR}\n  - monolith.glb (${monolith.length} bytes)\n  - crate.glb (${crate.length} bytes)`,
+  `[assets] fixtures generados en ${OUT_DIR}\n  - monolith.glb (${monolith.length} bytes)\n  - crate.glb (${crate.length} bytes)\n` +
+    `[assets] kit fixture generado en ${KIT_OUT_DIR}\n  - wall-brick-straight.glb (${wall.length} bytes)`,
 );
