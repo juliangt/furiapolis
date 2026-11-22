@@ -1,0 +1,86 @@
+/**
+ * Input configuration (SPEC 06 §3): keyboard/mouse binding map and
+ * gamepad (standard Xbox layout) mapping, plus analog tuning.
+ * Pure constants; no three.js / React / DOM dependencies.
+ */
+
+/** Semantic actions the rest of the game consumes (see `core/input`). */
+export type InputAction =
+  | 'run'
+  | 'jump'
+  | 'interact'
+  | 'absorb'
+  | 'inject'
+  | 'invertPhase'
+  | 'pulse'
+  | 'vision'
+  | 'pause';
+
+/** Keyboard `event.code` values per action (SPEC 06 §3). */
+export const KEYBOARD_MAP: Record<InputAction, readonly string[]> = {
+  run: ['ShiftLeft', 'ShiftRight'],
+  jump: ['Space'],
+  interact: ['KeyE'],
+  absorb: [], // mouse-only: LMB (see MOUSE_MAP)
+  inject: [], // mouse-only: RMB
+  invertPhase: ['KeyQ'],
+  pulse: ['KeyR'],
+  vision: ['Tab', 'KeyV'],
+  pause: ['Escape'],
+};
+
+/**
+ * Movement keys, handled separately because they produce a vector, not a
+ * boolean. Convention: +y = forward (screen up).
+ */
+export const KEYBOARD_MOVE_MAP = {
+  forward: ['KeyW', 'ArrowUp'],
+  back: ['KeyS', 'ArrowDown'],
+  left: ['KeyA', 'ArrowLeft'],
+  right: ['KeyD', 'ArrowRight'],
+} as const;
+
+/** Mouse `MouseEvent.button` indices per action. */
+export const MOUSE_MAP: Partial<Record<InputAction, number>> = {
+  absorb: 0, // LMB (hold)
+  inject: 2, // RMB
+};
+
+/**
+ * Gamepad button indices using the W3C "standard gamepad" mapping
+ * (Xbox layout). Actions absent from this record have no gamepad binding.
+ */
+export const GAMEPAD_BUTTON_MAP: Partial<Record<InputAction, readonly number[]>> = {
+  // SPEC lists "L3 or RT" for run, but RT is also Inject and L3 is the
+  // vision toggle; we keep RT (hold) to avoid conflicts.
+  run: [7], // RT (hold)
+  jump: [0], // A
+  interact: [2], // X
+  absorb: [6], // LT (hold, analog)
+  inject: [7], // RT — spec pairs Inject with RT; "pressed" edge still fires
+  invertPhase: [4], // LB
+  pulse: [5], // RB (hold)
+  vision: [10], // L3 click
+  pause: [9], // Start
+};
+
+/** Gamepad movement source: left stick axes [xIndex, yIndex]. */
+export const GAMEPAD_STICK = { xAxis: 0, yAxis: 1 } as const;
+
+/** D-pad slots cycling (SPEC 06: active tool slot). */
+export const GAMEPAD_SLOT_BUTTONS = { prev: 14, next: 15, cycle: 3 } as const; // dpad left/right, Y
+
+/** Keyboard slot selection keys (SPEC 06: keys 1/2/3). */
+export const KEYBOARD_SLOT_KEYS = ['Digit1', 'Digit2', 'Digit3'] as const;
+
+/** Gamepad trigger buttons whose analog `value` (0–1) counts as held above this threshold. */
+export const GAMEPAD_TRIGGER_THRESHOLD = 0.5;
+
+/** Analog radial deadzone: |vector| below this reads as zero. */
+export const INPUT_DEADZONE = 0.15;
+
+/**
+ * Smooth re-entry factor: after the deadzone, magnitude is remapped from
+ * [deadzone, 1] → [0, 1] to avoid a step when the stick crosses the threshold.
+ */
+export const clampAnalogAxis = (value: number): number => Math.max(-1, Math.min(1, value));

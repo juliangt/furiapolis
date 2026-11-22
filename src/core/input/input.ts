@@ -1,0 +1,389 @@
+/**
+ * core/input — poll-based semantic input module (SPEC 06 §3).
+ *
+ * Normalizes keyboard, mouse and gamepad (standard Xbox layout) into a
+ * single `InputState` snapshot read once per frame via `readInput()`.
+ * Nothing outside this module touches raw DOM/gamepad events.
+ *
+ * Pure TypeScript: no three.js, React or store dependencies.
+ */
+import {
+  GAMEPAD_BUTTON_MAP,
+  GAMEPAD_SLOT_BUTTONS,
+  GAMEPAD_STICK,
+  GAMEPAD_TRIGGER_THRESHOLD,
+  INPUT_DEADZONE,
+  KEYBOARD_MAP,
+  KEYBOARD_MOVE_MAP,
+  KEYBOARD_SLOT_KEYS,
+  MOUSE_MAP,
+  clampAnalogAxis,
+  type InputAction,
+} from '../config';
+
+/** Per-action button state in a frame snapshot. */
+export interface ButtonState {
+  /** True only on the frame the action transitioned from released to held. */
+  pressed: boolean;
+  /** True while the action is held this frame. */
+  held: boolean;
+}
+
+/** Slot (tool) selection state for this frame. */
+export interface SlotState {
+  /** True if a slot selection happened this frame (keyboard or gamepad). */
+  pressed: boolean;
+  /** 0-based slot index selected this frame, or null when none. */
+  index: 0 | 1 | 2 | null;
+}
+
+/** Full input snapshot returned by `readInput()`. */
+export interface InputState {
+  /** Movement vector, components in [-1, 1]; +y = forward, +x = right. */
+  move: { x: number; y: number };
+  run: ButtonState;
+  jump: ButtonState;
+  interact: ButtonState;
+  /** Hold-to-absorb (LMB / LT). */
+  absorb: ButtonState;
+  inject: ButtonState;
+  invertPhase: ButtonState;
+  /** Resonance pulse (hold-to-channel). */
+  pulse: ButtonState;
+  /** Schematic vision toggle. */
+  vision: ButtonState;
+  pause: ButtonState;
+  slot: SlotState;
+}
+
+/** Minimal event target contract so tests can attach to a bare `EventTarget`. */
+export interface InputEventTarget {
+  addEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  removeEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: boolean | EventListenerOptions,
+  ): void;
+  dispatchEvent(event: Event): boolean;
+}
+
+const ACTIONS: readonly InputAction[] = [
+  'run',
+  'jump',
+  'interact',
+  'absorb',
+  'inject',
+  'invertPhase',
+  'pulse',
+  'vision',
+  'pause',
+];
+
+// ---------------------------------------------------------------------------
+// Module state
+// ---------------------------------------------------------------------------
+
+const keysDown = new Set<string>();
+const mouseDown = new Set<number>();
+/** Previous merged held state per action, for edge detection. */
+const prevHeld = new Map<InputAction, boolean>();
+/** Previous keyboard slot key / gamepad slot button held state. */
+const prevKbSlot = new Set<string>();
+const prevGpSlot = { prev: false, next: false, cycle: false };
+/** Last selected slot (0-based); gamepad cycling is relative to it. */
+let lastSlot: 0 | 1 | 2 = 0;
+
+/**
+ * Structural subset of the DOM `Gamepad` interface. A real `Gamepad`
+ * satisfies it; tests pass lightweight fakes.
+ */
+export interface GamepadLike {
+  index: number;
+  readonly axes: readonly number[];
+  readonly buttons: readonly { pressed: boolean; value: number }[];
+}
+
+type GamepadSource = () => readonly (GamepadLike | null)[];
+let gamepadSource: GamepadSource | null = null;
+
+let attachedTarget: InputEventTarget | null = null;
+
+// ---------------------------------------------------------------------------
+// Analog helpers (exported for reuse and testing)
+// ---------------------------------------------------------------------------
+
+/** Clamps a raw axis value to the signed [-1, 1] range. */
+export function normalizeAxis(raw: number): number {
+  return clampAnalogAxis(raw);
+}
+
+/**
+ * Radial deadzone: any vector with magnitude <= `INPUT_DEADZONE` reads as
+ * zero; above it the magnitude is remapped [deadzone, 1] -> [0, 1] so the
+ * stick re-enters smoothly instead of jumping.
+ */
+export function applyRadialDeadzone(x: number, y: number, deadzone: number = INPUT_DEADZONE): { x: number; y: number } {
+  const vx = clampAnalogAxis(x);
+  const vy = clampAnalogAxis(y);
+  const magnitude = Math.hypot(vx, vy);
+  if (magnitude <= deadzone) return { x: 0, y: 0 };
+  const scale = (magnitude - deadzone) / (1 - deadzone) / magnitude;
+  const outX = vx * scale;
+  const outY = vy * scale;
+  // Clamped inputs can still exceed magnitude 1 (e.g. raw 1, 1); normalize.
+  const outMagnitude = Math.hypot(outX, outY);
+  if (outMagnitude > 1) {
+    const normalize = 1 / outMagnitude;
+    return { x: outX * normalize, y: outY * normalize };
+  }
+  return { x: outX, y: outY };
+}
+
+/** Override the gamepad provider (tests inject fake `Gamepad` objects). */
+export function setGamepadSource(source: GamepadSource | null): void {
+  gamepadSource = source;
+}
+
+/** Default provider: the standard Web Gamepad API. */
+function defaultGamepadSource(): readonly (GamepadLike | null)[] {
+  if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
+    return navigator.getGamepads();
+  }
+  return [];
+}
+
+// ---------------------------------------------------------------------------
+// Device readers
+// ---------------------------------------------------------------------------
+
+function readKeyboardActionHeld(action: InputAction): boolean {
+  const codes = KEYBOARD_MAP[action];
+  for (const code of codes) {
+    if (keysDown.has(code)) return true;
+  }
+  return false;
+}
+
+function readMouseActionHeld(action: InputAction): boolean {
+  const button = MOUSE_MAP[action];
+  return button !== undefined && mouseDown.has(button);
+}
+
+function isGamepadButtonHeld(pad: GamepadLike, action: InputAction): boolean {
+  const indices = GAMEPAD_BUTTON_MAP[action];
+  if (!indices) return false;
+  for (const index of indices) {
+    const btn = pad.buttons[index];
+    if (!btn) continue;
+    // Analog triggers (LT/RT) report value in 0..1; use the threshold there.
+    if (btn.pressed || btn.value > GAMEPAD_TRIGGER_THRESHOLD) return true;
+  }
+  return false;
+}
+
+function readGamepadActionHeld(action: InputAction): boolean {
+  const source = gamepadSource ?? defaultGamepadSource;
+  for (const pad of source()) {
+    if (pad && isGamepadButtonHeld(pad, action)) return true;
+  }
+  return false;
+}
+
+function readKeyboardMove(): { x: number; y: number } {
+  let x = 0;
+  let y = 0;
+  for (const code of KEYBOARD_MOVE_MAP.forward) if (keysDown.has(code)) y += 1;
+  for (const code of KEYBOARD_MOVE_MAP.back) if (keysDown.has(code)) y -= 1;
+  for (const code of KEYBOARD_MOVE_MAP.right) if (keysDown.has(code)) x += 1;
+  for (const code of KEYBOARD_MOVE_MAP.left) if (keysDown.has(code)) x -= 1;
+  return { x, y };
+}
+
+function readGamepadMove(): { x: number; y: number } {
+  const source = gamepadSource ?? defaultGamepadSource;
+  for (const pad of source()) {
+    if (!pad) continue;
+    const rawX = pad.axes[GAMEPAD_STICK.xAxis] ?? 0;
+    const rawY = pad.axes[GAMEPAD_STICK.yAxis] ?? 0;
+    // Stick up is negative raw y; our convention is +y = forward.
+    return applyRadialDeadzone(rawX, -rawY);
+  }
+  return { x: 0, y: 0 };
+}
+
+function readKeyboardSlotHeld(): { key: string | null; index: 0 | 1 | 2 | null } {
+  for (let i = 0; i < KEYBOARD_SLOT_KEYS.length; i++) {
+    const key = KEYBOARD_SLOT_KEYS[i];
+    if (keysDown.has(key)) return { key, index: i as 0 | 1 | 2 };
+  }
+  return { key: null, index: null };
+}
+
+interface GamepadSlotRaw {
+  prev: boolean;
+  next: boolean;
+  cycle: boolean;
+}
+
+function readGamepadSlotRaw(): GamepadSlotRaw {
+  const result: GamepadSlotRaw = { prev: false, next: false, cycle: false };
+  const source = gamepadSource ?? defaultGamepadSource;
+  for (const pad of source()) {
+    if (!pad) continue;
+    const held = (index: number): boolean => {
+      const btn = pad.buttons[index];
+      return !!btn && (btn.pressed || btn.value > GAMEPAD_TRIGGER_THRESHOLD);
+    };
+    result.prev ||= held(GAMEPAD_SLOT_BUTTONS.prev);
+    result.next ||= held(GAMEPAD_SLOT_BUTTONS.next);
+    result.cycle ||= held(GAMEPAD_SLOT_BUTTONS.cycle);
+  }
+  return result;
+}
+
+// ---------------------------------------------------------------------------
+// Snapshot
+// ---------------------------------------------------------------------------
+
+/** Empty snapshot with no movement and every button released. */
+export function emptyInputState(): InputState {
+  return {
+    move: { x: 0, y: 0 },
+    run: { pressed: false, held: false },
+    jump: { pressed: false, held: false },
+    interact: { pressed: false, held: false },
+    absorb: { pressed: false, held: false },
+    inject: { pressed: false, held: false },
+    invertPhase: { pressed: false, held: false },
+    pulse: { pressed: false, held: false },
+    vision: { pressed: false, held: false },
+    pause: { pressed: false, held: false },
+    slot: { pressed: false, index: null },
+  };
+}
+
+/**
+ * Polls all devices and returns the current snapshot. Must be called once
+ * per frame: edge-detected `pressed` flags are cleared by the next call.
+ */
+export function readInput(): InputState {
+  const moveKb = readKeyboardMove();
+  const moveGp = readGamepadMove();
+  const moveX = clampAnalogAxis(moveKb.x + moveGp.x);
+  const moveY = clampAnalogAxis(moveKb.y + moveGp.y);
+
+  const slotKb = readKeyboardSlotHeld();
+  const slotGpRaw = readGamepadSlotRaw();
+
+  const state = emptyInputState();
+  state.move = { x: moveX, y: moveY };
+
+  for (const action of ACTIONS) {
+    const held = readKeyboardActionHeld(action) || readMouseActionHeld(action) || readGamepadActionHeld(action);
+    const wasHeld = prevHeld.get(action) ?? false;
+    state[action] = { pressed: held && !wasHeld, held };
+    prevHeld.set(action, held);
+  }
+
+  // Slot selection: direct keyboard picks are absolute; gamepad buttons are
+  // edge-detected and cycle relative to the last known slot.
+  let slotPressed = false;
+  let slotIndex: 0 | 1 | 2 | null = null;
+  if (slotKb.key !== null && !prevKbSlot.has(slotKb.key)) {
+    slotPressed = true;
+    slotIndex = slotKb.index;
+  }
+  if (slotKb.key !== null) prevKbSlot.add(slotKb.key);
+  for (const key of prevKbSlot) {
+    if (!keysDown.has(key)) prevKbSlot.delete(key);
+  }
+
+  if (slotGpRaw.prev && !prevGpSlot.prev) {
+    slotPressed = true;
+    slotIndex = ((lastSlot + 2) % 3) as 0 | 1 | 2;
+  }
+  if (slotGpRaw.next && !prevGpSlot.next) {
+    slotPressed = true;
+    slotIndex = ((lastSlot + 1) % 3) as 0 | 1 | 2;
+  }
+  if (slotGpRaw.cycle && !prevGpSlot.cycle) {
+    slotPressed = true;
+    slotIndex = ((lastSlot + 1) % 3) as 0 | 1 | 2;
+  }
+  prevGpSlot.prev = slotGpRaw.prev;
+  prevGpSlot.next = slotGpRaw.next;
+  prevGpSlot.cycle = slotGpRaw.cycle;
+
+  if (slotIndex !== null) lastSlot = slotIndex;
+  state.slot = { pressed: slotPressed, index: slotIndex };
+
+  return state;
+}
+
+/** Clears all device state and edge history (tests, scene teardown). */
+export function resetInput(): void {
+  keysDown.clear();
+  mouseDown.clear();
+  prevHeld.clear();
+  prevKbSlot.clear();
+  prevGpSlot.prev = false;
+  prevGpSlot.next = false;
+  prevGpSlot.cycle = false;
+  lastSlot = 0;
+}
+
+// ---------------------------------------------------------------------------
+// Lifecycle
+// ---------------------------------------------------------------------------
+
+function onKeyDown(event: Event): void {
+  const code = (event as KeyboardEvent).code;
+  if (code) keysDown.add(code);
+}
+
+function onKeyUp(event: Event): void {
+  const code = (event as KeyboardEvent).code;
+  if (code) keysDown.delete(code);
+}
+
+function onMouseDown(event: Event): void {
+  mouseDown.add((event as MouseEvent).button);
+}
+
+function onMouseUp(event: Event): void {
+  mouseDown.delete((event as MouseEvent).button);
+}
+
+function onBlur(): void {
+  // Avoid stuck keys when the window loses focus mid-press.
+  keysDown.clear();
+  mouseDown.clear();
+}
+
+/** Starts listening on `target` (typically `window`). Idempotent per target. */
+export function attachInput(target: InputEventTarget): void {
+  if (attachedTarget === target) return;
+  if (attachedTarget) detachInput();
+  target.addEventListener('keydown', onKeyDown);
+  target.addEventListener('keyup', onKeyUp);
+  target.addEventListener('mousedown', onMouseDown);
+  target.addEventListener('mouseup', onMouseUp);
+  target.addEventListener('blur', onBlur);
+  attachedTarget = target;
+}
+
+/** Stops listening and clears device state. */
+export function detachInput(): void {
+  if (!attachedTarget) return;
+  attachedTarget.removeEventListener('keydown', onKeyDown);
+  attachedTarget.removeEventListener('keyup', onKeyUp);
+  attachedTarget.removeEventListener('mousedown', onMouseDown);
+  attachedTarget.removeEventListener('mouseup', onMouseUp);
+  attachedTarget.removeEventListener('blur', onBlur);
+  attachedTarget = null;
+  resetInput();
+}
