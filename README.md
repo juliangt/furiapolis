@@ -1,91 +1,93 @@
 # FURIAPOLIS
 
-**Scaffolding base de un videojuego 3D en navegador** con estética expresionista industrial / Art Déco (tipo _Metropolis_). Este repositorio es puramente **infraestructura técnica**: bucle de render, gestión de estado desacoplada, pipeline de assets de Blender y arquitectura extensible. **No contiene mecánicas de juego** ni assets finales — eso se construye encima.
+**Base scaffolding for a 3D browser game** with an industrial expressionist / Art Déco aesthetic (à la _Metropolis_). This repository is purely **technical infrastructure**: render loop, decoupled state management, Blender asset pipeline, and an extensible architecture. **No game mechanics or final assets** — those are built on top.
+
+If you are working on this repository with AI agents, read [`AGENTS.md`](./AGENTS.md) — it defines the mandatory system rules.
 
 ![stack](https://img.shields.io/badge/React%2019-TypeScript%20strict-blue) ![three](https://img.shields.io/badge/three.js-r187-green) ![vite](https://img.shields.io/badge/Vite%208-Rolldown-purple)
 
 ## Stack
 
-| Capa           | Tecnología                                                      |
-| -------------- | --------------------------------------------------------------- |
-| Bundler        | Vite 8 (+Rolldown), alias `@/` → `src/`                         |
-| UI             | React 19, TypeScript 6 (`strict: true`)                         |
-| Motor 3D       | `three` + `@react-three/fiber` + `@react-three/drei`            |
-| Físicas        | `@react-three/rapier` (mundo activo, cuerpos de prueba mínimos) |
-| Post-procesado | `@react-three/postprocessing` (Bloom + Vignette + ACES)         |
-| Estado         | `zustand` (stores fuera de React)                               |
-| Calidad        | ESLint (flat) + Prettier + `tsc -b`                             |
+| Layer          | Technology                                                       |
+| -------------- | ---------------------------------------------------------------- |
+| Bundler        | Vite 8 (+Rolldown), `@/` alias → `src/`                          |
+| UI             | React 19, TypeScript 6 (`strict: true`)                          |
+| 3D engine      | `three` + `@react-three/fiber` + `@react-three/drei`             |
+| Physics        | `@react-three/rapier` (active world, minimal test bodies)        |
+| Post-processing| `@react-three/postprocessing` (Bloom + Vignette + ACES)          |
+| State          | `zustand` (stores outside React)                                 |
+| Quality        | ESLint (flat) + Prettier + `tsc -b`                              |
 
-## Arranque
+## Getting started
 
 ```bash
 npm install
 npm run dev          # http://localhost:5173
 ```
 
-Scripts adicionales:
+Additional scripts:
 
-| Script                                  | Qué hace                                                        |
-| --------------------------------------- | --------------------------------------------------------------- |
-| `npm run build`                         | Typecheck (`tsc -b`) + build de producción                      |
-| `npm run typecheck` / `lint` / `format` | Verificación y formateo                                         |
-| `npm run assets`                        | Regenera los fixtures `.glb` de prueba en `public/models/test/` |
-| `npm run assets:verify`                 | Valida los `.glb` con el mismo GLTFLoader que usa el juego      |
+| Script                                  | What it does                                                          |
+| --------------------------------------- | --------------------------------------------------------------------- |
+| `npm run build`                         | Typecheck (`tsc -b`) + production build                               |
+| `npm run typecheck` / `lint` / `format` | Verification and formatting                                           |
+| `npm run assets`                        | Regenerates the test `.glb` fixtures in `public/models/test/`         |
+| `npm run assets:verify`                 | Validates the `.glb` files with the same GLTFLoader the game uses     |
 
-## Arquitectura
+## Architecture
 
 ```text
 src/
-├── core/                  # Lógica pura: CERO dependencias de Three.js/React (runtime)
+├── core/                  # Pure logic: ZERO Three.js/React dependencies (runtime)
 │   ├── store/             # Zustand: gameStore, settingsStore, debugStore
-│   ├── events/            # Bus de eventos tipado (TypedEventBus + GameEventMap)
-│   └── config/            # Todo lo tunable: cámara, física, calidad, luces, assets
-├── assets-pipeline/       # Infraestructura de activos Blender
-│   ├── loaders/           # useBlenderModel (Draco+caché), AssetCache, preload
-│   ├── registry.ts        # Manifiesto central: ids → rutas .glb / texturas
-│   ├── named-nodes-context.ts  # Contexto + hooks para nodos nombrados
-│   └── BlenderAsset.tsx   # Componente genérico de instanciación de .glb
-├── scene/                 # Capa R3F (render)
-│   ├── Experience.tsx     # Composición principal (sin lógica)
-│   ├── EnvironmentRig.tsx # Iluminación expresionista + niebla + sombras
-│   ├── CameraRig.tsx      # Modos de cámara declarativos (orbit/cinemática/vigilancia)
-│   ├── WorldBounds.tsx    # Suelo visual + colisionadores fijos perimetrales
-│   ├── PostFX.tsx         # Pipeline post-procesado por preset de calidad
-│   └── StatsSampler.tsx   # Muestreo de stats dentro del Canvas → debugStore
-├── entities/              # Entidades base genéricas (sin género)
-│   ├── BaseActor.tsx      # Cuerpo físico + visual placeholder + hook onTick
-│   └── InteractiveNode.tsx# Hover/activación vía bus de eventos
-├── ui/                    # Capa HTML superpuesta
-│   ├── HUD.tsx            # Fase, pausa, calidad, modos de cámara
-│   ├── LoadingScreen.tsx  # Pantalla Art Déco alimentada por useProgress
-│   └── DebugPanel.tsx     # Diagnóstico: FPS, draw calls, entidades, toggles
+│   ├── events/            # Typed event bus (TypedEventBus + GameEventMap)
+│   └── config/            # Everything tunable: camera, physics, quality, lights, assets
+├── assets-pipeline/       # Blender asset infrastructure
+│   ├── loaders/           # useBlenderModel (Draco+cache), AssetCache, preload
+│   ├── registry.ts        # Central manifest: ids → .glb / texture paths
+│   ├── named-nodes-context.ts  # Context + hooks for named nodes
+│   └── BlenderAsset.tsx   # Generic .glb instancing component
+├── scene/                 # R3F layer (render)
+│   ├── Experience.tsx     # Main composition (no logic)
+│   ├── EnvironmentRig.tsx # Expressionist lighting + fog + shadows
+│   ├── CameraRig.tsx      # Declarative camera modes (orbit/cinematic/surveillance)
+│   ├── WorldBounds.tsx    # Visual floor + fixed perimeter colliders
+│   ├── PostFX.tsx         # Post-processing pipeline per quality preset
+│   └── StatsSampler.tsx   # Stats sampling inside the Canvas → debugStore
+├── entities/              # Generic base entities (genre-free)
+│   ├── BaseActor.tsx      # Physics body + placeholder visual + onTick hook
+│   └── InteractiveNode.tsx# Hover/activation via event bus
+├── ui/                    # Overlay HTML layer
+│   ├── HUD.tsx            # Phase, pause, quality, camera modes
+│   ├── LoadingScreen.tsx  # Art Déco loading screen powered by useProgress
+│   └── DebugPanel.tsx     # Diagnostics: FPS, draw calls, entities, toggles
 └── App.tsx                # Canvas + Suspense + UI
 ```
 
-### Reglas de dependencia (impedir acoplamiento)
+### Dependency rules (prevent coupling)
 
 ```text
 core/config ← core/events ← core/store ← { assets-pipeline, entities, scene, ui }
 ```
 
-- **core** nunca importa de las capas superiores. Es puro y testeable sin DOM/WebGL.
-- **scene** compone; no decide. Los parámetros viven en `core/config`.
-- **ui** solo habla con stores y con su propio CSS; la escena no importa UI y viceversa.
-- La comunicación transversal viaja por el **bus de eventos** o por **stores**, nunca por referencias directas entre subsistemas.
+- **core** never imports from upper layers. It is pure and testable without DOM/WebGL.
+- **scene** composes; it does not decide. Parameters live in `core/config`.
+- **ui** only talks to stores and its own CSS; the scene does not import UI and vice versa.
+- Cross-cutting communication travels through the **event bus** or **stores**, never through direct references between subsystems.
 
-### Flujo de datos tipo
+### Typed data flow
 
 ```text
-HUD "Pausa" ──► gameStore.setPhase('paused') ──► <Physics paused>  (escena)
+HUD "Pause" ──► gameStore.setPhase('paused') ──► <Physics paused>  (scene)
                     │
-                    └─► gameEvents.emit('game:phase-changed') ──► cualquier sistema suscrito
+                    └─► gameEvents.emit('game:phase-changed') ──► any subscribed system
 ```
 
-## Pipeline de assets Blender
+## Blender asset pipeline
 
-1. Exporta desde Blender como **glTF 2.0 (.glb)**, con **Aplicar transformaciones** y los objetos/nodos **nombrados** (los nombres llegan a `nodes`).
-2. Coloca el archivo en `public/models/…`.
-3. Regístralo en `src/assets-pipeline/registry.ts`:
+1. Export from Blender as **glTF 2.0 (.glb)**, with **Apply Transforms** and objects/nodes **named** (names arrive in `nodes`).
+2. Place the file in `public/models/…`.
+3. Register it in `src/assets-pipeline/registry.ts`:
 
 ```ts
 export const MODEL_ASSETS = {
@@ -93,36 +95,36 @@ export const MODEL_ASSETS = {
 };
 ```
 
-4. Úsalo: `<BlenderAsset asset="city.monolith" position={[0, 0, 0]} />`.
-5. Para compresión **Draco**: `gltf-pipeline -i in.glb -o out.glb --draco.compressionLevel 7` y marca `draco: true` (la ruta del decodificador está en `core/config/assets.config.ts`; para producción, self-hospeda los binarios).
+4. Use it: `<BlenderAsset asset="city.monolith" position={[0, 0, 0]} />`.
+5. For **Draco** compression: `gltf-pipeline -i in.glb -o out.glb --draco.compressionLevel 7` and set `draco: true` (the decoder path is in `core/config/assets.config.ts`; for production, self-host the binaries).
 
-### Consumir nodos nombrados
+### Consuming named nodes
 
 ```tsx
 <BlenderAsset asset="city.monolith">
-  <Anchor toNode="Spire" /> {/* o dentro del subárbol: */}
+  <Anchor toNode="Spire" /> {/* or inside the subtree: */}
 </BlenderAsset>;
 
-// En cualquier hijo del asset:
+// In any child of the asset:
 const spire = useNamedNode('Spire');
 ```
 
-También disponibles: `useNamedNodes()` (mapa completo), `nodeName="Spire"` (renderiza solo ese subárbol) y `onNodesReady={(nodes) => …}` (callback).
+Also available: `useNamedNodes()` (full map), `nodeName="Spire"` (renders only that subtree) and `onNodesReady={(nodes) => …}` (callback).
 
-## Cómo extender
+## How to extend
 
-- **Nuevo modo de cámara**: añade una entrada a `CAMERA_CONFIG.modes` (`core/config/camera.config.ts`). Los modos scripted aceptan `drift` (órbita automática) o quedan fijos. `CameraRig` no cambia.
-- **Nuevo evento**: añade la entrada a `GameEventMap` (`core/events/game-events.ts`); emite y suscríbete con tipado total.
-- **Nueva entidad**: extiende `BaseActor` y usa `onTick(body, delta)` para el comportamiento por-frame sin tocar la base.
-- **Ajuste visual**: intensidades de luces, paleta, niebla y bloom están en `core/config/environment.config.ts` y `quality.config.ts`.
+- **New camera mode**: add an entry to `CAMERA_CONFIG.modes` (`core/config/camera.config.ts`). Scripted modes accept `drift` (automatic orbit) or stay fixed. `CameraRig` does not change.
+- **New event**: add the entry to `GameEventMap` (`core/events/game-events.ts`); emit and subscribe with full typing.
+- **New entity**: extend `BaseActor` and use `onTick(body, delta)` for per-frame behavior without touching the base.
+- **Visual tweak**: light intensities, palette, fog, and bloom live in `core/config/environment.config.ts` and `quality.config.ts`.
 
-## Convenciones
+## Conventions
 
-- Comentarios y UI en español; identificadores en inglés.
-- imports con alias `@/`; barriles (`index.ts`) por módulo.
-- Mutación imperativa de objetos three.js solo dentro de hooks de R3F (documentada con excepciones de lint donde aplica).
-- Los fixtures `.glb` son generados (`npm run assets`) — los assets reales de Blender los sustituirán vía `registry.ts` sin tocar más código.
+- **Language**: all code, comments, and documentation in English. Player-facing game content (UI strings, narrative) is in **Spanish**, served through the translation layer (i18n) — see `AGENTS.md` rule 4. That layer is pending; meanwhile, do not hardcode new player-facing strings in components.
+- Imports with the `@/` alias; barrel files (`index.ts`) per module.
+- Imperative mutation of three.js objects only inside R3F hooks (documented with lint exceptions where applicable).
+- The `.glb` fixtures are generated (`npm run assets`) — real Blender assets will replace them via `registry.ts` without touching any other code.
 
-## Hoja de ruta (no incluida en esta fase)
+## Roadmap (not included in this phase)
 
-Combate/puzzles/narrativa · controlador de personaje sobre `BaseActor.onTick` · audio · guardado (sincronizar stores) · code-splitting por nivel · self-host de decodificadores Draco · entorno HDR local.
+Combat/puzzles/narrative · character controller on `BaseActor.onTick` · audio · save system (store sync) · i18n translation layer (Spanish game content) · code-splitting per level · self-hosted Draco decoders · local HDR environment.
