@@ -26,4 +26,4 @@
 
 ## Before finishing
 
-`npm run typecheck && npm run lint && npm run build` · if assets touched: `npm run assets:verify` · if visual: `npm run dev`, check console at http://localhost:5173.
+`npm run typecheck && npm run lint && npm run test && npm run build` · if assets touched: `npm run assets:verify` · if visual: `npm run dev`, check console at http://localhost:5173.
