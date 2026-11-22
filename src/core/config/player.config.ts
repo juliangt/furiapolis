@@ -47,6 +47,23 @@ export const MOVEMENT_CONFIG = {
   stepOffset: 0.35,
 } as const;
 
+/**
+ * Kinematic character controller tuning (Rapier `KinematicCharacterController`).
+ * Not part of SPEC 06 normative values — engine-level tolerances.
+ */
+export const CONTROLLER_CONFIG = {
+  /** Collision offset between the capsule and the world, in m. */
+  collisionOffset: 0.02,
+  /** Autostep: max step height (m) — matches MOVEMENT_CONFIG.stepOffset. */
+  autostepMaxHeight: 0.35,
+  /** Autostep: minimum ledge width (m) a step must have to be climbed. */
+  autostepMinWidth: 0.2,
+  /** Snap-to-ground distance (m): keeps contact on ramps/stairs without jitter. */
+  snapToGroundDistance: 0.25,
+  /** Max walkable slope angle, in rad (45°). */
+  maxSlopeClimbAngle: 45 * (Math.PI / 180),
+} as const;
+
 /** Jump / gravity params (SPEC 06 §1.1). */
 export const JUMP_CONFIG = {
   /** Jump apex height: 1.2 m (range 1.0–1.5). */
@@ -93,15 +110,16 @@ export const SPAWN_CONFIG = {
   /** Capsule collider height in m (SPEC 06 §1). */
   capsuleHeight: 1.8,
   /** Default spawn position (level may override via scene params). */
-  position: [0, 1, 0] as readonly [number, number, number],
+  position: [0, 1, 0] as [number, number, number],
   /** Facing yaw at spawn, in rad. */
-  yaw: 0,
+  yaw: 0 as number,
 } as const;
 
 /** Aggregate player config, exported via the config barrel. */
 export const PLAYER_CONFIG = {
   movement: MOVEMENT_CONFIG,
   jump: JUMP_CONFIG,
+  controller: CONTROLLER_CONFIG,
   camera: PLAYER_CAMERA_CONFIG,
   spawn: SPAWN_CONFIG,
 } as const;
