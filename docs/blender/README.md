@@ -146,3 +146,5 @@ Each category folder under `public/models/` maps to a registry id prefix in `src
 | GAME-06 | Plataforma ascensor móvil | [sistemas/GAME-06-plataforma-ascensor.md](sistemas/GAME-06-plataforma-ascensor.md) | ☐ |
 
 **Total: 75 prompts.**
+
+> The normative registry asset-id table (one id per prompt, frozen) lives in [ASSET-IDS.md](ASSET-IDS.md).
