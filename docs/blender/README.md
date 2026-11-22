@@ -26,6 +26,21 @@
 | Estilo | Expresionismo alemán (*Metropolis*, 1927) + Art Déco / racionalismo monumental porteño; silueta fuerte, ángulos marcados, ornamento geométrico; legible a distancia |
 | Presupuestos | Tabla normativa en [spec 02 §3](../spec/02-requisitos-tecnicos.md); cada prompt indica el suyo |
 
+## Model folders and registry id prefixes
+
+Each category folder under `public/models/` maps to a registry id prefix in `src/assets-pipeline/registry.ts`:
+
+| Folder | Registry id prefix | Content |
+| --- | --- | --- |
+| `public/models/kit/` | `kit.*` | Modular construction kit pieces |
+| `public/models/chars/` | `char.*` | Player characters and NPCs |
+| `public/models/enemies/` | `enemy.*` | Enemy models |
+| `public/models/landmarks/` | `landmark.*` | Architectural landmarks |
+| `public/models/props/` | `prop.*` | Level props |
+| `public/models/game/` | `game.*` | Gameplay system models |
+| `public/models/boss/` | `boss.*` | Boss models |
+| `public/models/test/` | `test.*` | Test fixtures (do not delete) |
+
 ## Paleta de materiales (hex normalizados)
 
 | Nombre | Hex | Uso |
