@@ -11,6 +11,12 @@ export interface SettingsState {
   audioVolumes: Record<AudioBusId | 'master', number>;
   /** Colorblind band patterns (SPEC 04 §6). Persistence lands in E05/E19. */
   colorblindMode: boolean;
+  /**
+   * Accessibility (SPEC 05 §1.2): halve the harmony chromatic aberration
+   * (0/0.15/0.4/0.75 px) while keeping legibility unchanged. Persistence
+   * lands in E19.
+   */
+  reduceAberration: boolean;
   setQuality: (quality: QualityLevel) => void;
   cycleQuality: () => void;
   setCameraModeId: (modeId: CameraModeId) => void;
@@ -18,6 +24,8 @@ export interface SettingsState {
   setAudioVolume: (bus: AudioBusId | 'master', volume: number) => void;
   setColorblindMode: (enabled: boolean) => void;
   toggleColorblindMode: () => void;
+  setReduceAberration: (enabled: boolean) => void;
+  toggleReduceAberration: () => void;
 }
 
 const QUALITY_ORDER = Object.keys(QUALITY_CONFIG) as QualityLevel[];
@@ -32,6 +40,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   cameraModeId: CAMERA_CONFIG.defaultModeId,
   audioVolumes: { ...AUDIO_CONFIG.defaultVolumes },
   colorblindMode: false,
+  reduceAberration: false,
 
   setQuality: (quality) => {
     const previous = get().quality;
@@ -79,5 +88,16 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
 
   toggleColorblindMode: () => {
     get().setColorblindMode(!get().colorblindMode);
+  },
+
+  setReduceAberration: (enabled) => {
+    const previous = get().reduceAberration;
+    if (previous === enabled) return;
+    set({ reduceAberration: enabled });
+    gameEvents.emit('settings:reduce-aberration-changed', { previous, next: enabled });
+  },
+
+  toggleReduceAberration: () => {
+    get().setReduceAberration(!get().reduceAberration);
   },
 }));

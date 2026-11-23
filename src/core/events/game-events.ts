@@ -19,6 +19,11 @@ export interface GameEventMap {
   /** Colorblind mode toggled (SPEC 04 §6 patterns). Emitted by `settingsStore`. */
   'settings:colorblind-changed': { previous: boolean; next: boolean };
   /**
+   * Accessibility "reduce aberration" toggled (SPEC 05 §1.2). Emitted by
+   * `settingsStore`; the PostFX harmony driver scales the aberration ×0.5.
+   */
+  'settings:reduce-aberration-changed': { previous: boolean; next: boolean };
+  /**
    * Absorb channel loop tick (SPEC 03 §3.1, issue #4 part 8 audio hook).
    * Emitted by `AbsorbSystem` at most every `AUDIO_CONFIG.channelTick.intervalS`
    * while channeling; `core/audio` pitches a blip by `progress`.

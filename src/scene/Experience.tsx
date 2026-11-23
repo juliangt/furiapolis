@@ -4,6 +4,7 @@ import { PHYSICS_CONFIG, QUALITY_CONFIG, WORLD_PALETTE } from '@/core/config';
 import { useDebugStore, useGameStore, useSettingsStore } from '@/core/store';
 import { BaseActor, InteractiveNode } from '@/entities';
 import { CameraRig } from './CameraRig';
+import { HarmonyDeathSystem } from './HarmonyDeathSystem';
 import { EnvironmentRig } from './EnvironmentRig';
 import { PostFX } from './PostFX';
 import { WorldBounds } from './WorldBounds';
@@ -44,6 +45,13 @@ export function Experience() {
         meshes into the shared B/W schematic material (see file docstring).
       */}
       <SchematicVision />
+
+      {/*
+        Desynchronization death flow placeholder (E05 part 3): on
+        `harmony:desynced` disables input for 1.2 s ("desarme armónico") and
+        restores Stability afterwards (the E19 death screen replaces this).
+      */}
+      <HarmonyDeathSystem />
 
       {/*
         Mundo físico siempre activo (base preparada). La pausa del HUD

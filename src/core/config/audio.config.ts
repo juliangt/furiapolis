@@ -116,6 +116,34 @@ export const CHANNEL_TICK_CONFIG = {
   gain: 0.35,
 } as const;
 
+/**
+ * Heartbeat (SPEC 05 §1.2 feedback, E05 part 3): synthesized lub-dub on the
+ * AMBIENT bus — it is a continuous body-state cue, not a tool/UI action.
+ * The base 60 bpm at FULL Stability stays audible but subtle (baseIntensity),
+ * per SPEC 05 §1 ("60 ppm con estabilidad plena"), and the loudness follows
+ * the feedback curve's vignette intensity as it rises toward Desynchronization.
+ */
+export const HEARTBEAT_CONFIG = {
+  /** Bus the heartbeat plays on. */
+  bus: 'ambient' as const,
+  /** Scheduler poll interval in ms (beat lookahead granularity). */
+  schedulerIntervalMs: 25,
+  /** Lub-dub gap as a fraction of the beat period. */
+  dubSpacingFraction: 0.28,
+  /** Loudness at tier 0 (base 60 bpm, full Stability) — deliberately faint. */
+  baseIntensity: 0.06,
+  /** Loudness at tier 3 bottom (0 Stability). */
+  maxIntensity: 1,
+  /** "Lub" thump: sine with a fast pitch drop (first, stronger beat). */
+  lub: { durationS: 0.12, startHz: 68, endHz: 48, attackS: 0.005, releaseS: 0.07, filterHz: 220, gain: 0.9 } as const,
+  /** "Dub" thump: same timbre, slightly lower and softer. */
+  dub: { durationS: 0.1, startHz: 60, endHz: 42, attackS: 0.005, releaseS: 0.06, filterHz: 220, gain: 0.6 } as const,
+  /** Irregular heartbeat (last tier): relative lub-dub spacing jitter range. */
+  irregularSpacingJitter: { min: 0.75, max: 1.25 } as const,
+  /** Irregular heartbeat: relative beat-period jitter range. */
+  irregularPeriodJitter: { min: 0.9, max: 1.1 } as const,
+} as const;
+
 /** Tool sting specs (SPEC 12 §5 subset realized in v0). */
 export const STING_CONFIG = {
   /** Injection accepted: dry attack + rising resolve (root → fifth). */
@@ -128,6 +156,12 @@ export const STING_CONFIG = {
   pulseBoom: { durationS: 0.8, startHz: 120, endHz: 40, gain: 1 } as const,
   /** Capture completed: brief band chord (root + fifth of the harmonics, §5). */
   captureCompleted: { durationS: 0.35, fifthRatio: 1.5, gain: 0.6 } as const,
+  /**
+   * "Desarme armónico" placeholder sting (SPEC 05 §1.3, E05 part 3): a
+   * detuned pair sliding down — harmonic collapse. The final Desynchronization
+   * screen sound lands in E19; this stays the disarm-effect audio mark.
+   */
+  harmonicDisarm: { durationS: 0.6, startHz: 220, endHz: 90, detuneHz: 9, gain: 0.8 } as const,
 } as const;
 
 /** Aggregate audio config, exported via the config barrel. */
@@ -137,5 +171,6 @@ export const AUDIO_CONFIG = {
   bandTones: BAND_TONES,
   envelope: TONE_ENVELOPE,
   channelTick: CHANNEL_TICK_CONFIG,
+  heartbeat: HEARTBEAT_CONFIG,
   stings: STING_CONFIG,
 } as const;

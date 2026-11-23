@@ -274,7 +274,8 @@ const TEST_NODES: FrequencyNodeProps[] = [
 //   flash = one 30-point bite even while staying inside.
 // - turret-beam (25/s): placeholder geometry for the future turret drain.
 // `DamageVolumeCoordinator` (mounted AFTER the volumes) ticks the harmony
-// store ONCE per frame; dev bridge `__harmonyState()` prints Stability.
+// store ONCE per frame; dev bridges `__harmonyState()` prints Stability and
+// `__setStability(v)` forces a value (E05 part 3 feedback verification).
 // ---------------------------------------------------------------------------
 const TEST_DAMAGE_VOLUMES: Array<{
   id: string;
@@ -515,6 +516,13 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
         volumes: getDamageVolumes(),
       };
     };
+    // E05 part 3: force a Stability value to verify feedback legibility and
+    // reversibility without standing in a damage volume.
+    bridge.__setStability = (value: number) => {
+      const clamped = Math.min(100, Math.max(0, value));
+      useHarmonyStore.getState().setStability(clamped, 'dev-bridge');
+      console.info(`[frequency-sandbox] stability → ${clamped.toFixed(1)}`);
+    };
     bridge.__toggleEmitter = (id: string, active: boolean) => {
       console.info(`[frequency-sandbox] emitter ${id} → ${active ? 'active' : 'inactive'}`);
       setEmitterActive(id, active);
@@ -580,13 +588,14 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       '[frequency-sandbox] emitters:',
       nodes.filter((n) => n.kind === 'emitter').map((n) => n.id).join(', '),
       '— controls: WASD move · Shift run · Space jump · LMB hold=absorb · RMB=inject · Q=invert · R hold=pulse · 1/2/3 or wheel=slot',
-      '— bridges: __toggleEmitter, __fillSlot(hz), __unlockSlots(n), __setMode(mode), __setReceiverBusy, __lockTool, __startCapture(id), __stopCapture(), __fall(), __toolState(), __toolEvents(), __audioState(), __harmonyState()',
+      '— bridges: __toggleEmitter, __fillSlot(hz), __unlockSlots(n), __setMode(mode), __setReceiverBusy, __lockTool, __startCapture(id), __stopCapture(), __fall(), __toolState(), __toolEvents(), __audioState(), __harmonyState(), __setStability(v)',
     );
     return () => {
       for (const off of offEvents) off();
       delete bridge.__toolEvents;
       delete bridge.__audioState;
       delete bridge.__harmonyState;
+      delete bridge.__setStability;
       delete bridge.__unlockSlots;
       delete bridge.__toggleEmitter;
       delete bridge.__fillSlot;

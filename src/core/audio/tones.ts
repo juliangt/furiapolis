@@ -13,6 +13,7 @@
 import {
   BAND_TONES,
   CHANNEL_TICK_CONFIG,
+  HEARTBEAT_CONFIG,
   STING_CONFIG,
   TONE_ENVELOPE,
   type BandToneDef,
@@ -173,6 +174,50 @@ export function pulseBoomSpec(): ToneSpec {
     durationS,
     attackS: 0.01,
     releaseS: durationS - 0.01,
+    gain,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Heartbeat + desync (SPEC 05 §1.2 / §1.3, E05 part 3)
+// ---------------------------------------------------------------------------
+
+/** Shared builder: a low sine thump with a fast pitch drop and dark lowpass. */
+function heartbeatThumpSpec(
+  def: typeof HEARTBEAT_CONFIG.lub | typeof HEARTBEAT_CONFIG.dub,
+  intensity: number,
+): ToneSpec {
+  return {
+    voices: [{ type: 'sine', freqHz: def.startHz, gain: 1, glideToHz: def.endHz }],
+    durationS: def.durationS,
+    attackS: def.attackS,
+    releaseS: def.releaseS,
+    filterHz: def.filterHz,
+    gain: def.gain * clamp01(intensity),
+  };
+}
+
+/** Heartbeat "lub": first, stronger thump (SPEC 05 §1.2). */
+export function heartbeatLubSpec(intensity: number): ToneSpec {
+  return heartbeatThumpSpec(HEARTBEAT_CONFIG.lub, intensity);
+}
+
+/** Heartbeat "dub": second, softer thump. */
+export function heartbeatDubSpec(intensity: number): ToneSpec {
+  return heartbeatThumpSpec(HEARTBEAT_CONFIG.dub, intensity);
+}
+
+/** "Desarme armónico" placeholder sting: detuned pair sliding down (§1.3). */
+export function harmonicDisarmStingSpec(): ToneSpec {
+  const { durationS, startHz, endHz, detuneHz, gain } = STING_CONFIG.harmonicDisarm;
+  return {
+    voices: [
+      { type: 'sine', freqHz: startHz, gain: 1, glideToHz: endHz },
+      { type: 'sine', freqHz: startHz + detuneHz, gain: 1, glideToHz: endHz + detuneHz },
+    ],
+    durationS,
+    attackS: 0.01,
+    releaseS: durationS - 0.05,
     gain,
   };
 }
