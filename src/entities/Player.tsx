@@ -19,6 +19,7 @@ import { BaseActor } from './BaseActor';
 import { consumePlatformCarry, consumeTeleportRequest, getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
 import { createRespawnMachine, notifyDeath, notifyFall, tickRespawn } from './respawnController';
 import {
+  clampFallVelocity,
   computeDesiredVelocity,
   consumeJumpIfReady,
   integrateHorizontal,
@@ -263,6 +264,12 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
       verticalVelocityRef.current = jumpVelocity(JUMP_CONFIG.gravity, JUMP_CONFIG.jumpHeight);
     } else if (!groundedRef.current) {
       verticalVelocityRef.current -= JUMP_CONFIG.gravity * delta;
+      // Terminal velocity (SPEC 06 §1.1): bound long falls; upward motion
+      // (jump impulse / rising arc) is never clamped.
+      verticalVelocityRef.current = clampFallVelocity(
+        verticalVelocityRef.current,
+        JUMP_CONFIG.terminalFallSpeedMps,
+      );
     } else {
       verticalVelocityRef.current = 0;
     }
@@ -288,7 +295,7 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
       runSpeed: MOVEMENT_CONFIG.runSpeed,
       acceleration: MOVEMENT_CONFIG.acceleration,
       braking: MOVEMENT_CONFIG.braking,
-    });
+    }, groundedRef.current ? 1 : MOVEMENT_CONFIG.airControlFactor);
 
     // --- Kinematic move through the character controller -----------------
     // Kinematic carriers (moving platforms, E07 PUZ-01-B) push a per-frame

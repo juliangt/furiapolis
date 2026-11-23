@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { JUMP_CONFIG, MOVEMENT_CONFIG } from '../core/config';
 import {
   angleDelta,
+  clampFallVelocity,
   computeDesiredVelocity,
   consumeJumpIfReady,
   integrateHorizontal,
@@ -92,6 +93,65 @@ describe('jumpVelocity', () => {
       Math.sqrt(2 * 20 * 1.2),
       6,
     );
+  });
+});
+
+describe('terminal fall speed', () => {
+  const terminal = JUMP_CONFIG.terminalFallSpeedMps;
+  const gravity = JUMP_CONFIG.gravity;
+
+  it('clamps fall velocity at terminal after many integration steps', () => {
+    let v = 0;
+    const dt = 1 / 60;
+    for (let i = 0; i < 60 * 30; i++) {
+      // 30 simulated seconds of falling: far past any unclamped bound.
+      v = clampFallVelocity(v - gravity * dt, terminal);
+      expect(v).toBeGreaterThanOrEqual(-terminal);
+    }
+    expect(v).toBeCloseTo(-terminal, 5);
+  });
+
+  it('never clamps upward velocity (jump impulse / rising arc)', () => {
+    const jumpV = jumpVelocity(gravity, JUMP_CONFIG.jumpHeight);
+    expect(clampFallVelocity(jumpV, terminal)).toBeCloseTo(jumpV, 6);
+    expect(clampFallVelocity(5, terminal)).toBe(5);
+  });
+
+  it('keeps slow falls untouched below the terminal speed', () => {
+    expect(clampFallVelocity(-3.5, terminal)).toBe(-3.5);
+  });
+});
+
+describe('air control factor', () => {
+  const dt = 0.1;
+  const target = { x: 0, z: -3.2 };
+
+  it('matches ground acceleration when the factor is 1.0', () => {
+    const grounded = integrateHorizontal({ x: 0, z: 0 }, target, dt, TUNING, 1);
+    const air = integrateHorizontal({ x: 0, z: 0 }, target, dt, TUNING, MOVEMENT_CONFIG.airControlFactor);
+    expect(air.z).toBeCloseTo(grounded.z, 6);
+    expect(air.z).toBeCloseTo(-1.2, 5);
+  });
+
+  it('scales airborne acceleration by the factor (0.7)', () => {
+    const ground = integrateHorizontal({ x: 0, z: 0 }, target, dt, TUNING, 1);
+    const air = integrateHorizontal({ x: 0, z: 0 }, target, dt, TUNING, 0.7);
+    expect(air.z).toBeCloseTo(ground.z * 0.7, 6);
+  });
+
+  it('scales airborne braking by the factor too', () => {
+    const from = { x: 3.2, z: 0 };
+    const ground = integrateHorizontal(from, { x: 0, z: 0 }, dt, TUNING, 1);
+    const air = integrateHorizontal(from, { x: 0, z: 0 }, dt, TUNING, 0.7);
+    // The deceleration amount scales by the factor, not the resulting speed.
+    const groundBraked = from.x - ground.x;
+    expect(from.x - air.x).toBeCloseTo(groundBraked * 0.7, 6);
+  });
+
+  it('defaults to 1 so grounded movement is unchanged', () => {
+    const implicit = integrateHorizontal({ x: 0, z: 0 }, target, dt, TUNING);
+    const explicit = integrateHorizontal({ x: 0, z: 0 }, target, dt, TUNING, 1);
+    expect(implicit.z).toBeCloseTo(explicit.z, 6);
   });
 });
 

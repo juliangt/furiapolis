@@ -36,6 +36,7 @@ export function integrateHorizontal(
   target: XZVector,
   dt: number,
   tuning: HorizontalTuning,
+  airControlFactor = 1,
 ): XZVector {
   const dx = target.x - current.x;
   const dz = target.z - current.z;
@@ -47,7 +48,10 @@ export function integrateHorizontal(
   // reversal or stop uses braking for a snappier feel (SPEC 06 §1.1).
   const dot = current.x * target.x + current.z * target.z;
   const accelerating = targetSpeed > 1e-6 && dot >= 0;
-  const rate = accelerating ? tuning.acceleration : tuning.braking;
+  // Air control (SPEC 06 §1.1): airborne ticks scale the rate by
+  // `airControlFactor` (1.0 = same as ground). Grounded callers pass 1.
+  const rate =
+    (accelerating ? tuning.acceleration : tuning.braking) * airControlFactor;
   const step = Math.min(rate * dt, distance);
 
   return {
@@ -89,6 +93,18 @@ export function rotateXZ(v: XZVector, yaw: number): XZVector {
 
 export function jumpVelocity(gravity: number, height: number): number {
   return Math.sqrt(2 * gravity * height);
+}
+
+/**
+ * Clamps falling (negative) vertical velocity to `-terminalFallSpeed` so long
+ * falls are bounded (SPEC 06 §1.1). Upward velocity (jump impulse, rising
+ * arc) is never clamped.
+ */
+export function clampFallVelocity(
+  velocity: number,
+  terminalFallSpeed: number,
+): number {
+  return Math.max(velocity, -terminalFallSpeed);
 }
 
 /** Coyote-time + jump-buffer timer bookkeeping (all values in seconds). */

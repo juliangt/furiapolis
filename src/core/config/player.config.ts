@@ -27,6 +27,8 @@ const ACCELERATION_RANGE: TuningRange = { min: 8, max: 16 };
 const BRAKING_RANGE: TuningRange = { min: 12, max: 24 };
 const JUMP_HEIGHT_RANGE: TuningRange = { min: 1.0, max: 1.5 };
 const GRAVITY_RANGE: TuningRange = { min: 18, max: 24 };
+const TERMINAL_FALL_SPEED_RANGE: TuningRange = { min: 20, max: 40 };
+const AIR_CONTROL_FACTOR_RANGE: TuningRange = { min: 0.6, max: 1.0 };
 const ROTATION_SPEED_RANGE: TuningRange = { min: 8, max: 16 };
 
 /** Movement params (SPEC 06 §1.1). Speeds in m/s, accelerations in m/s². */
@@ -45,6 +47,11 @@ export const MOVEMENT_CONFIG = {
   channelingSpeedMultiplier: 0.4,
   /** Step offset: 0.35 m — climb steps without jumping (SPEC 06 §1.1). */
   stepOffset: 0.35,
+  /**
+   * Air control factor: multiplier applied to acceleration/braking while
+   * airborne (1.0 = same as ground). Range 0.6–1.0 (SPEC 06 §1.1).
+   */
+  airControlFactor: 1.0,
 } as const;
 
 /**
@@ -74,6 +81,8 @@ export const JUMP_CONFIG = {
   coyoteTime: 0.1,
   /** Jump buffer: 0.15 s (fixed by spec). */
   jumpBuffer: 0.15,
+  /** Max downward fall speed: 30 m/s (range 20–40). Bounds long falls. */
+  terminalFallSpeedMps: 30,
 } as const;
 
 /**
@@ -160,5 +169,7 @@ export const SPEC_RANGES = {
   braking: BRAKING_RANGE,
   jumpHeight: JUMP_HEIGHT_RANGE,
   gravity: GRAVITY_RANGE,
+  terminalFallSpeed: TERMINAL_FALL_SPEED_RANGE,
+  airControlFactor: AIR_CONTROL_FACTOR_RANGE,
   rotationSpeed: ROTATION_SPEED_RANGE,
 } as const;
