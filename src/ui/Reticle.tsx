@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { REJECTION_REASON_LABELS } from '@/core/config';
+import { REJECTION_REASON_LABELS, RETICLE_HZ_CONFIG } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { getTargetingSnapshot, subscribeTargeting, type TargetingSnapshot } from '@/core/systems/targeting';
 import './ui.css';
@@ -73,6 +73,11 @@ export function Reticle() {
       <span className="reticle__dot" />
       {state === 'rejected' && reason && (
         <span className="reticle__reason">{REJECTION_REASON_LABELS[reason] ?? reason}</span>
+      )}
+      {snapshot.hz !== null && (
+        <span className="reticle__hz">
+          {snapshot.hz} {RETICLE_HZ_CONFIG.unit}
+        </span>
       )}
       {flash === 'pulse-failed' && (
         <span className="reticle__reason">

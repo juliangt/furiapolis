@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { useRapier } from '@react-three/rapier';
+import { Ray } from '@dimforge/rapier3d-compat';
 import type { PerspectiveCamera } from 'three';
 import { Vector3 } from 'three';
 import { FREQUENCY_CONFIG, bandColor } from '@/core/config';
@@ -21,6 +23,7 @@ import { useToolStore } from '@/core/store';
 import { gameNowMs } from '@/core/time';
 import { frequencyNodeRegistry, toFrequencyNodeDef } from '@/entities/frequencyNodeRuntime';
 import type { FrequencyNodeRuntime } from '@/entities/frequencyNodeRuntime';
+import { playerRuntime } from '@/entities/playerRuntime';
 
 /**
  * Frame-driven frequency targeting — SPEC 03 §4 / RF-101 (issue #4 part 4).
@@ -35,9 +38,16 @@ import type { FrequencyNodeRuntime } from '@/entities/frequencyNodeRuntime';
  * Validation reuses the pure system (`validateCapture` / `validateInject`),
  * so reticle rejection reasons can never contradict the action system
  * (Part 5). The registry Map is iterated in place (no per-tick array).
+ *
+ * E07b phase 4 (RF-057): the interaction RANGE is measured from Kael's
+ * capsule center (`playerRuntime.position`), not the camera, and a Rapier
+ * raycast (same player-exclusion pattern as the CameraRig boom) rejects
+ * candidates without line of sight — the pure system receives both via
+ * injected parameters, keeping `core/systems/targeting` Rapier-free.
  */
 export function TargetingSystem() {
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
+  const { world } = useRapier();
   // Scratch aim direction (three.js interop mutation, per CameraRig).
   const aimDir = useMemo(() => new Vector3(), []);
 
@@ -49,15 +59,43 @@ export function TargetingSystem() {
       camera.position.z,
     ];
     const aim: [number, number, number] = [aimDir.x, aimDir.y, aimDir.z];
+    const playerPos: [number, number, number] = [
+      playerRuntime.position.x,
+      playerRuntime.position.y,
+      playerRuntime.position.z,
+    ];
 
-    const pick = pickBestTarget(
+    // Line-of-sight predicate injected into the pure picker: a Rapier ray
+    // from Kael's capsule center to the node, excluding the player's own
+    // rigid body (same predicate pattern as the CameraRig boom raycast).
+    const hasLineOfSight = (from: [number, number, number], to: [number, number, number]): boolean => {
+      const dx = to[0] - from[0];
+      const dy = to[1] - from[1];
+      const dz = to[2] - from[2];
+      const distance = Math.hypot(dx, dy, dz);
+      if (distance === 0) return true;
+      const ray = new Ray({ x: from[0], y: from[1], z: from[2] }, { x: dx / distance, y: dy / distance, z: dz / distance });
+      const hit = world.castRay(ray, distance, true, undefined, undefined, undefined, undefined, (collider) => {
+        const parent = collider.parent();
+        return parent === null || parent.handle !== playerRuntime.rigidBodyHandle;
+      });
+      return hit === null;
+    };
+
+    const { pick, losBlocked } = pickBestTarget(
       frequencyNodeRegistry.values() as Iterable<TargetingNode>,
       camPos,
       aim,
       FREQUENCY_CONFIG.absorb.aimToleranceDeg,
+      { playerPos, hasLineOfSight },
     );
     if (!pick) {
-      updateTargetingSnapshot(null, 'idle', null, null);
+      if (losBlocked) {
+        // Something is in the cone but walled: rejected, not idle (RF-057).
+        updateTargetingSnapshot(null, 'rejected', 'blocked', null, null);
+      } else {
+        updateTargetingSnapshot(null, 'idle', null, null, null);
+      }
       return;
     }
 
@@ -94,7 +132,9 @@ export function TargetingSystem() {
     // Primary band color for the reticle tint (SPEC 03 §4 band outline);
     // carried in the snapshot so the UI needs no entity imports.
     const bandColorHex = bandColor(runtime.bands[0] ?? 'baja');
-    updateTargetingSnapshot(node.id, resolution.state, resolution.reason, bandColorHex);
+    // RF-007 Hz readout: only emitters carry a meaningful frequency.
+    const hz = node.kind === 'emitter' ? runtime.hz : null;
+    updateTargetingSnapshot(node.id, resolution.state, resolution.reason, bandColorHex, hz);
   });
 
   return null;

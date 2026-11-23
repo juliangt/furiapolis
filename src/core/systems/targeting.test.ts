@@ -8,6 +8,7 @@ import { resolveReticleState } from './targeting';
 import {
   angularDistance,
   effectiveRange,
+  getTargetingSnapshot,
   isInCone,
   isInRange,
   pickBestTarget,
@@ -15,6 +16,7 @@ import {
   targetingRuntime,
   updateTargetingSnapshot,
   type TargetingNode,
+  type TargetingSnapshot,
 } from './targeting';
 
 const ORIGIN: [number, number, number] = [0, 0, 0];
@@ -87,31 +89,98 @@ describe('effectiveRange', () => {
 describe('pickBestTarget — SPEC 03 §7 case 3 (overlapped emitters)', () => {
   it('returns null when no node is inside the cone', () => {
     const nodes = [node('side', [10, 0, -1])];
-    expect(pickBestTarget(nodes, ORIGIN, FORWARD, 6)).toBeNull();
+    expect(pickBestTarget(nodes, ORIGIN, FORWARD, 6).pick).toBeNull();
   });
 
   it('picks the only candidate inside the cone', () => {
     const nodes = [node('center', [0, 0, -10]), node('side', [10, 0, -1])];
-    expect(pickBestTarget(nodes, ORIGIN, FORWARD, 6)?.node.id).toBe('center');
+    expect(pickBestTarget(nodes, ORIGIN, FORWARD, 6).pick?.node.id).toBe('center');
   });
 
   it('two overlapped emitters: smallest angular distance wins', () => {
     // Both inside the 6° cone; `a` is 1° off-center, `b` is 3°.
     const a = node('a', [Math.tan((1 * Math.PI) / 180) * 10, 0, -10]);
     const b = node('b', [Math.tan((3 * Math.PI) / 180) * 10, 0, -10]);
-    expect(pickBestTarget([a, b], ORIGIN, FORWARD, 6)?.node.id).toBe('a');
-    expect(pickBestTarget([b, a], ORIGIN, FORWARD, 6)?.node.id).toBe('a');
+    expect(pickBestTarget([a, b], ORIGIN, FORWARD, 6).pick?.node.id).toBe('a');
+    expect(pickBestTarget([b, a], ORIGIN, FORWARD, 6).pick?.node.id).toBe('a');
   });
 
   it('excludes off-cone nodes even when they are closer in meters', () => {
     const near = node('near', [5, 0, -0.5]); // ~3 m away, far off the ray
     const far = node('far', [0, 0, -11]);
-    expect(pickBestTarget([near, far], ORIGIN, FORWARD, 6)?.node.id).toBe('far');
+    expect(pickBestTarget([near, far], ORIGIN, FORWARD, 6).pick?.node.id).toBe('far');
   });
 
   it('reports the angular distance of the winner', () => {
-    const pick = pickBestTarget([node('a', [0, 0, -10])], ORIGIN, FORWARD, 6);
+    const { pick } = pickBestTarget([node('a', [0, 0, -10])], ORIGIN, FORWARD, 6);
     expect(pick?.angularDistance).toBe(0);
+  });
+});
+
+describe('pickBestTarget — RF-057 range from Kael (E07b phase 4)', () => {
+  it('measures range from the player position, not the camera', () => {
+    // Node 1 m from the camera but 30 m from Kael (behind the camera): out
+    // of range even though the camera is right next to it.
+    const cam: [number, number, number] = [0, 2, 0];
+    const player: [number, number, number] = [0, 1, 30];
+    const near = node('near', [0, 2, -1]);
+    const far = node('far', [0, 2, -20]); // ~50 m from the player: also out
+    const { pick } = pickBestTarget([near, far], cam, FORWARD, 6, { playerPos: player });
+    // Both out of range — the WINNER must still be reported; the range test
+    // happens outside the pure picker, so assert the measured distance
+    // origin instead: the near node reports the PLAYER→node distance.
+    expect(pick?.node.id).toBe('near');
+    expect(pick?.distanceM).toBeCloseTo(Math.hypot(0, 1, 31), 6);
+    // And that distance fails the config range test (default 12 m): the
+    // scene-level isInRange check rejects it — no acting from the camera.
+    expect(isInRange(pick?.distanceM ?? 0, effectiveRange(pick!.node))).toBe(false);
+  });
+
+  it('falls back to camera distance when no player position is given', () => {
+    const { pick } = pickBestTarget([node('a', [0, 0, -10])], ORIGIN, FORWARD, 6);
+    expect(pick?.distanceM).toBe(10);
+  });
+});
+
+describe('pickBestTarget — line of sight injection (RF-057, E07b phase 4)', () => {
+  it('excludes LOS-blocked candidates: reports blocked instead of a pick', () => {
+    const nodes = [node('walled', [0, 0, -10])];
+    const result = pickBestTarget(nodes, ORIGIN, FORWARD, 6, {
+      hasLineOfSight: () => false,
+    });
+    expect(result.pick).toBeNull();
+    expect(result.losBlocked).toBe(true);
+  });
+
+  it('a node behind a wall is never selected even when angularly best', () => {
+    const best = node('walled', [0, 0, -10]); // dead center
+    const second = node('visible', [Math.tan((4 * Math.PI) / 180) * 10, 0, -10]);
+    const result = pickBestTarget([best, second], ORIGIN, FORWARD, 6, {
+      // Only the off-center node is visible.
+      hasLineOfSight: (_from, to) => to[0] !== 0,
+    });
+    expect(result.pick?.node.id).toBe('visible');
+    expect(result.losBlocked).toBe(false);
+  });
+
+  it('idle (not blocked) when the cone is empty, with or without LOS', () => {
+    const nodes = [node('side', [10, 0, -1])];
+    const blind = pickBestTarget(nodes, ORIGIN, FORWARD, 6, { hasLineOfSight: () => false });
+    expect(blind.pick).toBeNull();
+    expect(blind.losBlocked).toBe(false);
+  });
+
+  it('passes the range origin as the LOS ray origin', () => {
+    const player: [number, number, number] = [5, 0, 0];
+    const froms: Array<[number, number, number]> = [];
+    pickBestTarget([node('a', [0, 0, -10])], ORIGIN, FORWARD, 6, {
+      playerPos: player,
+      hasLineOfSight: (from) => {
+        froms.push(from);
+        return true;
+      },
+    });
+    expect(froms).toEqual([player]);
   });
 });
 
@@ -180,24 +249,35 @@ describe('resolveReticleState — RF-101', () => {
 
 describe('targeting snapshot runtime', () => {
   it('mutates in place and reports whether anything changed', () => {
-    const changed = updateTargetingSnapshot('em.1', 'hovering', null, '#E8A33D');
+    const changed = updateTargetingSnapshot('em.1', 'hovering', null, '#E8A33D', 42);
     expect(changed).toBe(true);
     expect(targetingRuntime.targetId).toBe('em.1');
     expect(targetingRuntime.bandColorHex).toBe('#E8A33D');
-    expect(updateTargetingSnapshot('em.1', 'hovering', null, '#E8A33D')).toBe(false);
-    updateTargetingSnapshot(null, 'idle', null, null);
+    expect(targetingRuntime.hz).toBe(42);
+    expect(updateTargetingSnapshot('em.1', 'hovering', null, '#E8A33D', 42)).toBe(false);
+    updateTargetingSnapshot(null, 'idle', null, null, null);
+  });
+
+  it('carries the targeted emitter Hz and clears it on idle', () => {
+    updateTargetingSnapshot('em.1', 'hovering', null, '#E8A33D', 42);
+    expect(getTargetingSnapshot().hz).toBe(42);
+    updateTargetingSnapshot('em.1', 'hovering', null, '#E8A33D', 57);
+    expect(getTargetingSnapshot().hz).toBe(57);
+    updateTargetingSnapshot(null, 'idle', null, null, null);
+    expect(getTargetingSnapshot().hz).toBeNull();
   });
 
   it('notifies subscribers only on change, with a fresh copy', () => {
-    const seen: unknown[] = [];
+    const seen: TargetingSnapshot[] = [];
     const unsubscribe = subscribeTargeting((snapshot) => seen.push(snapshot));
-    updateTargetingSnapshot('em.1', 'hovering', null, '#E8A33D');
-    updateTargetingSnapshot('em.1', 'hovering', null, '#E8A33D'); // no change → no notify
-    updateTargetingSnapshot(null, 'idle', null, null);
+    updateTargetingSnapshot('em.1', 'hovering', null, '#E8A33D', 42);
+    updateTargetingSnapshot('em.1', 'hovering', null, '#E8A33D', 42); // no change → no notify
+    updateTargetingSnapshot(null, 'idle', null, null, null);
     unsubscribe();
-    updateTargetingSnapshot('em.2', 'hovering', null, '#45C8D8'); // unsubscribed → no notify
+    updateTargetingSnapshot('em.2', 'hovering', null, '#45C8D8', 57); // unsubscribed → no notify
     expect(seen).toHaveLength(2);
     expect(seen[0]).not.toBe(targetingRuntime); // copies, never the live object
-    updateTargetingSnapshot(null, 'idle', null, null);
+    expect(seen[0].hz).toBe(42);
+    updateTargetingSnapshot(null, 'idle', null, null, null);
   });
 });

@@ -41,5 +41,14 @@ export const GAME_CLOCK_CONFIG = {
   maxDeltaS: 0.1,
 } as const;
 
+/**
+ * Reticle frequency readout (RF-007, E07b phase 4): unit label rendered next
+ * to the targeted emitter's Hz. Centralized here (interim i18n rule).
+ */
+export const RETICLE_HZ_CONFIG = {
+  /** Unit label, e.g. `42 Hz`. */
+  unit: 'Hz',
+} as const;
+
 /** Clases de entidad para registro/debug; sin semántica de género. */
 export type EntityKind = 'actor' | 'prop' | 'interactive' | 'scenery' | 'frequency';
