@@ -41,6 +41,27 @@ export const VISION_CONFIG = {
   transitionTimeS: 0.3,
 
   /**
+   * Screen-space outline pass (SPEC 04 §3 line work, E04 phase 2). Pure
+   * numbers only: the scene layer derives three.js-specific values (texel
+   * offsets, resolution scaling) from these.
+   */
+  outline: {
+    /** Nominal edge width in pixels at `referenceHeightPx` (SPEC 04: ~2 px @ 1080p). */
+    widthPx: 2,
+    /** Resolution the `widthPx` value is calibrated for; width scales linearly with height. */
+    referenceHeightPx: 1080,
+    /**
+     * Relative depth discontinuity (fraction of the center pixel's depth)
+     * that counts as a silhouette edge.
+     */
+    depthThreshold: 0.02,
+    /** View-space normal distance that counts as a crease/interior edge. */
+    normalThreshold: 0.25,
+    /** Line opacity over the schematic fill. */
+    opacity: 1.0,
+  },
+
+  /**
    * Per-mesh opt-out tag: set `mesh.userData.excludeVision = true` (or
    * `userData.visionExclude = <category>`) to keep a mesh's original
    * materials while the vision mode is active. The check walks ancestors
