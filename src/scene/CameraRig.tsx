@@ -1,11 +1,29 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
+import { useRapier } from '@react-three/rapier';
+import { Ray } from '@dimforge/rapier3d-compat';
 import type { PerspectiveCamera } from 'three';
 import { Vector3 } from 'three';
-import { CAMERA_CONFIG } from '@/core/config/camera.config';
+import {
+  CAMERA_CONFIG,
+  ORBIT_STICK_SPEED,
+  PLAYER_CAMERA_CONFIG,
+  SPAWN_CONFIG,
+} from '@/core/config';
 import type { CameraModeDefinition } from '@/core/config/camera.config';
+import { attachOrbitInput, detachOrbitInput, readOrbitInput } from '@/core/input';
 import { useSettingsStore } from '@/core/store';
+import { playerRuntime } from '@/entities/playerRuntime';
+import {
+  boomDistance,
+  boomOffset,
+  cameraRightXZ,
+  clampPitch,
+  integrateAngle,
+  smoothingAlpha,
+  smoothDistance,
+} from './orbitalCameraMath';
 
 interface ScriptedPose {
   position: [number, number, number];
@@ -61,9 +79,97 @@ function ScriptedCamera({ mode }: { mode: CameraModeDefinition }) {
   return null;
 }
 
+/** Safety gap between the camera and the surface hit by the boom ray (m). */
+const ORBIT_COLLISION_MARGIN = 0.2;
+
+/**
+ * Cámara orbital en tercera persona que sigue al jugador (SPEC 06 §2).
+ * Yaw/pitch desde arrastre de ratón / stick derecho; pivote sobre la cápsula
+ * (altura objetivo + offset de hombro); colisión por raycast del boom con
+ * recorte suavizado. Escribe `playerRuntime.cameraYaw` cada frame como base
+ * de movimiento relativo a cámara (sin React re-render por frame).
+ */
+function OrbitPlayerCamera() {
+  const camera = useThree((state) => state.camera) as PerspectiveCamera;
+  const { world } = useRapier();
+  const cam = PLAYER_CAMERA_CONFIG;
+
+  const yawRef = useRef(0);
+  const pitchRef = useRef(0);
+  const distanceRef = useRef<number>(cam.distance);
+  const pivotRef = useRef(
+    new Vector3(
+      playerRuntime.position.x,
+      playerRuntime.position.y + (cam.targetHeight - SPAWN_CONFIG.capsuleHeight / 2),
+      playerRuntime.position.z,
+    ),
+  );
+  // Scratch objects (frame code, zero per-tick allocation for three.js math).
+  const desiredPivot = useMemo(() => new Vector3(), []);
+  const offsetVec = useMemo(() => new Vector3(), []);
+
+  useEffect(() => {
+    attachOrbitInput(window);
+    return () => detachOrbitInput();
+  }, []);
+
+  useFrame((_, delta) => {
+    // --- Orbit input: pointer drag (rad/px) + right stick (rad/s) --------
+    const orbit = readOrbitInput();
+    yawRef.current = integrateAngle(yawRef.current, orbit.pointerDX * cam.sensitivity);
+    pitchRef.current = integrateAngle(pitchRef.current, -orbit.pointerDY * cam.sensitivity);
+    yawRef.current = integrateAngle(yawRef.current, orbit.stickX * ORBIT_STICK_SPEED * delta);
+    pitchRef.current = integrateAngle(pitchRef.current, -orbit.stickY * ORBIT_STICK_SPEED * delta);
+    pitchRef.current = clampPitch(pitchRef.current, cam.pitch.min, cam.pitch.max);
+
+    // --- Follow pivot (smoothed, framerate-independent α) ----------------
+    const pivotLift = cam.targetHeight - SPAWN_CONFIG.capsuleHeight / 2;
+    const right = cameraRightXZ(yawRef.current);
+    desiredPivot.set(
+      playerRuntime.position.x + right.x * cam.shoulderOffset,
+      playerRuntime.position.y + pivotLift + right.y * cam.shoulderOffset,
+      playerRuntime.position.z + right.z * cam.shoulderOffset,
+    );
+    const alpha = smoothingAlpha(cam.smoothing, delta);
+    pivotRef.current.lerp(desiredPivot, alpha);
+
+    // --- Boom collision: raycast from the pivot toward the camera --------
+    const offset = boomOffset(yawRef.current, pitchRef.current, 1);
+    offsetVec.set(offset.x, offset.y, offset.z);
+    // The Rapier ray is built per frame from the current pivot/direction (the
+    // react-hooks compiler forbids mutating hook-created objects later).
+    const boomRay = new Ray(
+      { x: pivotRef.current.x, y: pivotRef.current.y, z: pivotRef.current.z },
+      { x: offsetVec.x, y: offsetVec.y, z: offsetVec.z },
+    );
+    // Exclude the player's own colliders (pivot sits inside the capsule span).
+    const hit = world.castRay(boomRay, cam.maxDistance, true, undefined, undefined, undefined, undefined, (collider) => {
+      const parent = collider.parent();
+      return parent === null || parent.handle !== playerRuntime.rigidBodyHandle;
+    });
+    const targetDistance = boomDistance(
+      hit ? hit.timeOfImpact : null,
+      cam.distance,
+      cam.minDistance,
+      cam.maxDistance,
+      ORBIT_COLLISION_MARGIN,
+    );
+    distanceRef.current = smoothDistance(distanceRef.current, targetDistance, alpha);
+
+    // --- Final pose + camera-relative basis for the Player ---------------
+    offsetVec.multiplyScalar(distanceRef.current);
+    camera.position.copy(pivotRef.current).add(offsetVec);
+    camera.lookAt(pivotRef.current);
+    playerRuntime.cameraYaw = yawRef.current;
+  });
+
+  return null;
+}
+
 /**
  * Controlador de cámara desacoplado de la lógica de juego.
  * - 'orbit': delega en OrbitControls (entrada del usuario).
+ * - 'orbit-player': cámara orbital en tercera persona con colisión (SPEC 06 §2).
  * - resto: modos scripted declarados en CAMERA_CONFIG.modes.
  * Añadir un modo nuevo = añadir entrada en la config; nada más.
  */
@@ -83,6 +189,10 @@ export function CameraRig() {
     camera.updateProjectionMatrix();
   }, [camera, mode]);
   /* eslint-enable react-hooks/immutability */
+
+  if (modeId === 'orbit-player') {
+    return <OrbitPlayerCamera key={modeId} />;
+  }
 
   if (modeId === 'orbit') {
     return (

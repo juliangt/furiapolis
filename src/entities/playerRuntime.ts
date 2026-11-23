@@ -13,6 +13,14 @@ export const playerRuntime = {
   position: { x: SPAWN_CONFIG.position[0], y: SPAWN_CONFIG.position[1], z: SPAWN_CONFIG.position[2] },
   velocity: { x: 0, y: 0, z: 0 },
   yaw: SPAWN_CONFIG.yaw,
+  /**
+   * Camera yaw basis written every frame by the orbital camera rig and read
+   * by the Player controller (camera-relative movement). Frame-mutable on
+   * purpose: never put this in a store (it would re-render every frame).
+   */
+  cameraYaw: SPAWN_CONFIG.yaw,
+  /** Rapier handle of the player rigid body (lets the camera exclude it from ray casts). */
+  rigidBodyHandle: -1,
 };
 
 /** Module-level forced state (single player instance per session). */

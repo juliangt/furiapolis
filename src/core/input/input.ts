@@ -148,6 +148,12 @@ export function setGamepadSource(source: GamepadSource | null): void {
   gamepadSource = source;
 }
 
+/** Current gamepad list (respects the injected test source). Reused by sibling input modules. */
+export function readGamepads(): readonly (GamepadLike | null)[] {
+  const source = gamepadSource ?? defaultGamepadSource;
+  return source();
+}
+
 /** Default provider: the standard Web Gamepad API. */
 function defaultGamepadSource(): readonly (GamepadLike | null)[] {
   if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {

@@ -58,8 +58,8 @@ export function integrateHorizontal(
 
 /**
  * Desired horizontal velocity from a movement input (components in [-1, 1],
- * analog magnitude preserved). Direction is world-space; camera-relative
- * basis arrives with the camera controller in a later part.
+ * analog magnitude preserved). Direction is world-space; pass the result
+ * through `rotateXZ` with the camera yaw for camera-relative movement.
  */
 export function computeDesiredVelocity(
   moveX: number,
@@ -76,6 +76,17 @@ export function computeDesiredVelocity(
 }
 
 /** Initial vertical velocity to reach `height` under `gravity`. */
+/**
+ * Rotates a horizontal vector by `yaw` around the Y axis. At yaw 0 the basis
+ * is world-aligned (forward = -Z, right = +X); with the camera yaw this maps
+ * local movement input into the camera-relative world basis.
+ */
+export function rotateXZ(v: XZVector, yaw: number): XZVector {
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  return { x: v.x * cos + v.z * sin, z: -v.x * sin + v.z * cos };
+}
+
 export function jumpVelocity(gravity: number, height: number): number {
   return Math.sqrt(2 * gravity * height);
 }

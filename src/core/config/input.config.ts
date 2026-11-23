@@ -67,6 +67,12 @@ export const GAMEPAD_BUTTON_MAP: Partial<Record<InputAction, readonly number[]>>
 /** Gamepad movement source: left stick axes [xIndex, yIndex]. */
 export const GAMEPAD_STICK = { xAxis: 0, yAxis: 1 } as const;
 
+/** Gamepad camera orbit source: right stick axes (SPEC 06 §2). */
+export const GAMEPAD_RIGHT_STICK = { xAxis: 2, yAxis: 3 } as const;
+
+/** Right-stick orbit speed: rad/s at full deflection (SPEC 06 §2 tuning). */
+export const ORBIT_STICK_SPEED = 3;
+
 /** D-pad slots cycling (SPEC 06: active tool slot). */
 export const GAMEPAD_SLOT_BUTTONS = { prev: 14, next: 15, cycle: 3 } as const; // dpad left/right, Y
 

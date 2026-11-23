@@ -18,6 +18,7 @@ import {
   integrateHorizontal,
   jumpVelocity,
   resetJumpTimers,
+  rotateXZ,
   stepYawToward,
   updateJumpTimers,
   type JumpTimers,
@@ -115,16 +116,20 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     }
 
     // --- Horizontal velocity --------------------------------------------
-    // World-aligned basis for now (forward = -Z); the camera controller
-    // (part 4) will supply the camera-relative basis.
+    // Camera-relative basis (SPEC 06 §2): the camera rig writes its yaw into
+    // `playerRuntime.cameraYaw` every frame; yaw 0 falls back to the
+    // world-aligned basis (forward = -Z).
     const speedMultiplier = movementLocked ? 0 : channeling ? MOVEMENT_CONFIG.channelingSpeedMultiplier : 1;
-    const desired = computeDesiredVelocity(input.move.x, -input.move.y, input.run.held, {
-      speedMultiplier,
-      walkSpeed: MOVEMENT_CONFIG.walkSpeed,
-      runSpeed: MOVEMENT_CONFIG.runSpeed,
-      acceleration: MOVEMENT_CONFIG.acceleration,
-      braking: MOVEMENT_CONFIG.braking,
-    });
+    const desired = rotateXZ(
+      computeDesiredVelocity(input.move.x, -input.move.y, input.run.held, {
+        speedMultiplier,
+        walkSpeed: MOVEMENT_CONFIG.walkSpeed,
+        runSpeed: MOVEMENT_CONFIG.runSpeed,
+        acceleration: MOVEMENT_CONFIG.acceleration,
+        braking: MOVEMENT_CONFIG.braking,
+      }),
+      playerRuntime.cameraYaw,
+    );
     velocityRef.current = integrateHorizontal(velocityRef.current, desired, delta, {
       speedMultiplier,
       walkSpeed: MOVEMENT_CONFIG.walkSpeed,
@@ -174,6 +179,8 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
       z: velocityRef.current.z,
     };
     playerRuntime.yaw = yawRef.current;
+    // Expose the body handle so the camera can exclude the player from ray casts.
+    playerRuntime.rigidBodyHandle = body.handle;
   };
 
   return (
