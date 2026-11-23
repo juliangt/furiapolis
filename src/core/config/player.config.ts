@@ -157,6 +157,28 @@ export const RESPAWN_CONFIG = {
   },
 } as const;
 
+/**
+ * Animation resolver tunables (SPEC 06 §1.3, E07d part 3). Consumed by the
+ * pure resolver in `core/systems/animation.ts`; the runtime mixer (part 4)
+ * consumes its decisions without hardcoding values.
+ */
+export const ANIMATION_CONFIG = {
+  /** Crossfade range fixed by the spec: 0.15–0.25 s. */
+  crossfadeRange: { min: 0.15, max: 0.25 },
+  /** Default crossfade used for every clip switch (within spec range). */
+  crossfadeS: 0.2,
+  /** Stride sync: walk/run playback speed = real speed / reference speed. */
+  walkReferenceSpeedMps: MOVEMENT_CONFIG.walkSpeed,
+  runReferenceSpeedMps: MOVEMENT_CONFIG.runSpeed,
+  /** Stride-sync playback speed clamp (SPEC 06 §1.3: 0.6–1.4). */
+  playbackSpeedClamp: { min: 0.6, max: 1.4 },
+  /**
+   * `hurt` overlay duration in s (SPEC 06 §1.3: 0.5 s above priorities
+   * 8–12; damage never alters locomotion, RF-066).
+   */
+  hurtOverlayS: 0.5,
+} as const;
+
 /** Aggregate player config, exported via the config barrel. */
 export const PLAYER_CONFIG = {
   movement: MOVEMENT_CONFIG,
@@ -165,6 +187,7 @@ export const PLAYER_CONFIG = {
   camera: PLAYER_CAMERA_CONFIG,
   spawn: SPAWN_CONFIG,
   respawn: RESPAWN_CONFIG,
+  animation: ANIMATION_CONFIG,
 } as const;
 
 // Re-export ranges so tuning tools / dev overlays can validate against SPEC 06.

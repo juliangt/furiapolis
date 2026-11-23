@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | 1 | Controlador de Kael | implementado (cápsula sin modelo) | E02 |
 | 1.1 | Parámetros de motor y tope de caída | hecho (E07b) — velocidad terminal de 30 m/s | E07b |
-| 1.3 | Kael riggeado, Diapasón y animación | **pendiente** — ninguna etapa lo cubría hasta v1.1 | E07d |
+| 1.3 | Kael riggeado, Diapasón y animación | **en curso** (E07d) — assets `char.kael` y `tool.diapason` hechos; resolver puro de la máquina de animación hecho (`core/systems/animation.ts`, con tests); integración del `AnimationMixer` en el jugador pendiente | E07d |
 | 2 | Cámara orbital: seguimiento y colisión | implementado | E02 |
 | 2.1 | Esquema de entrada de cámara | hecho (E07b) (D-04: *pointer lock* + respaldo de arrastre central) | E07b |
 | 3 | Mapa de input | hecho (E07b) — conflicto Correr/Inyectar corregido (D-05); *rebinding* en E19 | E02 → E07b |
@@ -64,7 +64,7 @@
 
 **Clips obligatorios (12):** `idle`, `walk`, `run`, `jump`, `fall`, `land`, `absorb`, `inject`, `pulse`, `hurt`, `calibrate`, `death`.
 
-**Máquina de animación.** Un `AnimationMixer` sobre el modelo; sin estado React por frame. Prioridad de mayor a menor:
+**Máquina de animación.** Un `AnimationMixer` sobre el modelo; sin estado React por frame. Las reglas de prioridad viven en un resolver puro y testado (`core/systems/animation.ts`, E07d parte 3): estado del controlador + eventos de un frame → `{clip, mode, speed, crossfadeS, overlay}`; la integración del mixer es la parte 4. Prioridad de mayor a menor:
 
 | Prioridad | Condición | Clip | Reproducción |
 | --- | --- | --- | --- |
