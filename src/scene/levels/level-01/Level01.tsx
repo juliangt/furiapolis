@@ -30,6 +30,7 @@ import {
 } from './level-01.data';
 import { WagonPuzzle, WagonRails } from './WagonPuzzle';
 import { RotatingPitPlatforms } from './RotatingPitPlatforms';
+import { SubstationPuzzle } from './SubstationPuzzle';
 
 /**
  * LEVEL 01 entry — "Las Bóvedas del Subte Profundo" (SPEC 09 N1, E07 part 2).
@@ -70,6 +71,11 @@ export function Level01() {
           Mounted BEFORE <Player> so its per-frame carry delta lands in the
           controller's same-frame displacement. */}
       <RotatingPitPlatforms />
+
+      {/* PUZ-01-C: substation — 3 free-order band injections (latching per
+          receiver, RF-087 flags), gauge lamps, dock gate on solve. Mounted
+          AFTER the FrequencyNodes so their runtime entries exist first. */}
+      <SubstationPuzzle />
 
       {/* Diapasón frame pipeline (targeting/absorb/inject/invert/pulse). */}
       <LevelFrequencySystems />

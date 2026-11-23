@@ -60,6 +60,13 @@ export interface SaveData {
   /** Confirmed Balanza decisions in order (SPEC 05 §4.1, max 8). */
   balance: string[];
   puzzlesSolved: string[];
+  /**
+   * Per-step puzzle flags (E07 part 5): ids of intermediate latches (e.g.
+   * `rx.n1.sub-1`) that persist across death/respawn (RF-087) even while the
+   * owning puzzle is still unsolved. Flat string list, same shape as
+   * `puzzlesSolved`.
+   */
+  puzzleFlags: string[];
   settings: SavedSettings;
 }
 
@@ -179,6 +186,7 @@ export function parseSave(raw: string): ParseSaveResult {
     !Array.isArray(data.slots) ||
     !Array.isArray(data.balance) ||
     !Array.isArray(data.puzzlesSolved) ||
+    !Array.isArray(data.puzzleFlags) ||
     !isFiniteNumber(data.harmony) ||
     !isFiniteNumber(data.slotsUnlocked) ||
     typeof data.settings.quality !== 'string' ||

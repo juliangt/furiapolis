@@ -59,6 +59,15 @@ export interface SaveStoreState {
    * solved state must survive death/respawn (RF-087 family) and sessions.
    */
   markPuzzleSolved: (puzzleId: string) => void;
+  /** Intermediate per-step latches (e.g. PUZ-01-C receiver ids), RF-087. */
+  puzzleFlags: string[];
+  /**
+   * Register a per-step puzzle flag and persist it immediately (idempotent).
+   * First consumer: PUZ-01-C substation receiver latches (E07 part 5) — a
+   * latched receiver must survive death/respawn even before the whole puzzle
+   * is solved (RF-087 family).
+   */
+  markPuzzleFlag: (flagId: string) => void;
 
   /** Persist the full checkpoint snapshot under the given level/station ids. */
   requestCheckpoint: (levelId: string, checkpointId: string | null) => void;
@@ -75,7 +84,11 @@ export interface SaveStoreState {
 }
 
 /** Build the full snapshot from the current game stores. */
-function buildSnapshot(checkpoint: SaveCheckpointRef | null, puzzlesSolved: string[]): SaveData {
+function buildSnapshot(
+  checkpoint: SaveCheckpointRef | null,
+  puzzlesSolved: string[],
+  puzzleFlags: string[],
+): SaveData {
   const settings = useSettingsStore.getState();
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -86,6 +99,7 @@ function buildSnapshot(checkpoint: SaveCheckpointRef | null, puzzlesSolved: stri
     slotsUnlocked: countUnlockedSlots(useToolStore.getState().slots),
     balance: buildSaveBalance(useBalanceStore.getState().decisions),
     puzzlesSolved: [...puzzlesSolved],
+    puzzleFlags: [...puzzleFlags],
     settings: buildSaveSettings(settings),
   };
 }
@@ -149,19 +163,28 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
   lastCheckpoint: null,
   discardedReason: null,
   puzzlesSolved: [],
+  puzzleFlags: [],
 
   markPuzzleSolved: (puzzleId) => {
     const puzzles = get().puzzlesSolved;
     if (puzzles.includes(puzzleId)) return;
     set({ puzzlesSolved: [...puzzles, puzzleId] });
     // Persist right away so the latch survives death/respawn and sessions.
-    atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved));
+    atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved, get().puzzleFlags));
+  },
+
+  markPuzzleFlag: (flagId) => {
+    const flags = get().puzzleFlags;
+    if (flags.includes(flagId)) return;
+    set({ puzzleFlags: [...flags, flagId] });
+    // Persist right away: a mid-puzzle death must keep the step latches.
+    atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved, get().puzzleFlags));
   },
 
   requestCheckpoint: (levelId, checkpointId) => {
     const checkpoint = { levelId, checkpointId };
     set({ lastCheckpoint: checkpoint });
-    atomicWrite(buildSnapshot(checkpoint, get().puzzlesSolved));
+    atomicWrite(buildSnapshot(checkpoint, get().puzzlesSolved, get().puzzleFlags));
   },
 
   saveSettingsPortion: () => {
@@ -171,7 +194,7 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
     if (!data) {
       // No checkpoint yet: write a minimal save carrying settings only
       // (empty level/station). A later checkpoint overwrites levelId.
-      atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved));
+      atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved, get().puzzleFlags));
       return;
     }
     const settings = buildSaveSettings(useSettingsStore.getState());
@@ -188,7 +211,7 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
       return;
     }
     if (!data) return; // No save: fresh start.
-    set({ puzzlesSolved: [...data.puzzlesSolved] });
+    set({ puzzlesSolved: [...data.puzzlesSolved], puzzleFlags: [...data.puzzleFlags] });
     // Balance decisions are checkpoint content (SPEC 05 §3): RF-044 keeps
     // them across death — restoring the save restores them verbatim.
     const balance = restoreBalanceDecisions(data.balance);
@@ -218,7 +241,7 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
     } catch {
       // Storage unavailable: nothing to clean.
     }
-    set({ lastCheckpoint: null, puzzlesSolved: [] });
+    set({ lastCheckpoint: null, puzzlesSolved: [], puzzleFlags: [] });
     useBalanceStore.getState().reset();
   },
 }));

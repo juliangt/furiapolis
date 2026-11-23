@@ -41,6 +41,7 @@ const validSave: SaveData = {
   slotsUnlocked: 3,
   balance: [],
   puzzlesSolved: ['puzzle-door-1'],
+  puzzleFlags: [],
   settings: {
     quality: 'medium',
     subs: false,
@@ -124,6 +125,21 @@ describe('saveStore round-trip', () => {
     expect(useSettingsStore.getState().quality).toBe('medium');
     expect(useSettingsStore.getState().subtitles).toBe(false);
     expect(useSettingsStore.getState().colorblindMode).toBe(true);
+  });
+
+  it('persists per-step puzzle flags immediately (RF-087 mid-puzzle latches)', () => {
+    useSaveStore.setState({ lastCheckpoint: null, puzzlesSolved: [], puzzleFlags: [] });
+    useSaveStore.getState().markPuzzleFlag('rx.n1.sub-1');
+    useSaveStore.getState().markPuzzleFlag('rx.n1.sub-2');
+    // Idempotent.
+    useSaveStore.getState().markPuzzleFlag('rx.n1.sub-1');
+    expect(useSaveStore.getState().puzzleFlags).toEqual(['rx.n1.sub-1', 'rx.n1.sub-2']);
+    const stored = JSON.parse(storage.get(SAVE_STORAGE_KEY)!) as SaveData;
+    expect(stored.puzzleFlags).toEqual(['rx.n1.sub-1', 'rx.n1.sub-2']);
+    // Reload restores the flags.
+    useSaveStore.setState({ puzzleFlags: [] });
+    useSaveStore.getState().loadSave();
+    expect(useSaveStore.getState().puzzleFlags).toEqual(['rx.n1.sub-1', 'rx.n1.sub-2']);
   });
 });
 

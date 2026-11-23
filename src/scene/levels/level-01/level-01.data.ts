@@ -1,6 +1,6 @@
 import type { FrequencyNodeProps, DamageVolumeKind } from '@/entities';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
-import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
+import { LEVELS, SPAWN_CONFIG, type Band, type Vec3 } from '@/core/config';
 
 /**
  * LEVEL-01 DATA — "Las Bóvedas del Subte Profundo" (cota −60 m, SPEC 09 N1).
@@ -218,6 +218,11 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
   { id: 'em.n1.aux', kind: 'emitter', bands: ['baja'], hz: 18.5, position: [-28, 1.2, 3.5] },
   // High-band emitter feed for the substation (vapor section).
   { id: 'em.n1.vapor', kind: 'emitter', bands: ['alta'], hz: 92, position: [44, 1.2, -5] },
+  // PUZ-01-C substation source panel (E07 part 5): baja/media emitters beside
+  // st-n1-02 so the room is SELF-CONTAINED (beat ③) — with em.n1.vapor the
+  // player can absorb all 3 bands here and feed the receivers in free order.
+  { id: 'em.n1.sub-baja', kind: 'emitter', bands: ['baja'], hz: 18.5, position: [44, 1.2, -6.6] },
+  { id: 'em.n1.sub-media', kind: 'emitter', bands: ['media'], hz: 40, position: [44, 1.2, -3.4] },
   // PUZ-01-A traction-motor receiver: mounted on a pedestal on the andén,
   // right beside the wagon parked at the Túnel 1 mouth (see LEVEL_01_WAGON).
   {
@@ -248,19 +253,22 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     effects: { media: { speedScale: 1, direction: -1 } },
     position: [2.6, 1.2, -2.2],
   },
-  // Substation receivers (PUZ-01-C), row facing the west entrance.
+  // Substation receivers (PUZ-01-C), row facing the west entrance. Each takes
+  // ONE band (baja/media/alta, free order — any accepted injection latches);
+  // the per-band effect table is a placeholder speedScale consumed by the
+  // SubstationPuzzle component (cleared on latch, like PUZ-01-B).
   {
     id: 'rx.n1.sub-1',
     kind: 'receiver',
     bands: ['baja'],
-    effects: { baja: { targetState: 'gate.open' } },
+    effects: { baja: { speedScale: 1 } },
     position: [52, 1.2, -2],
   },
   {
     id: 'rx.n1.sub-2',
     kind: 'receiver',
     bands: ['media'],
-    effects: { media: { speedScale: 1, direction: 1 } },
+    effects: { media: { speedScale: 1 } },
     position: [52, 1.2, 0],
   },
   {
@@ -277,8 +285,8 @@ export const LEVEL_01_MECHANISMS: Record<string, 'gate' | 'platform' | 'coil' | 
   'rx.n1.motor': 'wagon',
   'rx.n1.rot-oeste': 'platform',
   'rx.n1.rot-este': 'platform',
-  'rx.n1.sub-1': 'gate',
-  'rx.n1.sub-2': 'platform',
+  'rx.n1.sub-1': 'coil',
+  'rx.n1.sub-2': 'coil',
   'rx.n1.sub-3': 'coil',
 };
 
@@ -305,6 +313,44 @@ export const LEVEL_01_WAGON = {
   departSpeed: 1.6,
   /** Final car-center z once departed (fully clear of the walking line). */
   departZ: -4.2,
+};
+
+// ---------------------------------------------------------------------------
+// PUZ-01-C — substation reactivation (SPEC 09 N1 beat ③, E07 part 5). Three
+// receivers (rx.n1.sub-1..3, bands baja/media/alta) each latch on ONE accepted
+// injection, in FREE ORDER; all 3 latched → the substation gauges light and a
+// graybox gate sealing the exit arch to the funicular dock (x = 60) slides
+// open. Per-receiver latches are puzzle FLAGS in the save store (RF-087):
+// they survive death/respawn and reload even before the puzzle is solved.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_01_SUBSTATION = {
+  /** Save-registry puzzle id. */
+  puzzleId: 'PUZ-01-C',
+  /** Receivers in the row, west→east-facing order along +z. */
+  receivers: [
+    { key: 'baja', receiverId: 'rx.n1.sub-1' },
+    { key: 'media', receiverId: 'rx.n1.sub-2' },
+    { key: 'alta', receiverId: 'rx.n1.sub-3' },
+  ] as Array<{ key: Band; receiverId: string }>,
+  /** Gauge column with one lamp per receiver (stands beside the row). */
+  gauge: {
+    /** Column base position (on the slab, east of the receivers). */
+    position: [54, 0, 0] as Vec3,
+    /** Lamp Y heights, bottom→top matching receivers[] order. */
+    lampYs: [1.3, 2.0, 2.7],
+  },
+  /** Graybox gate sealing the exit arch (kit.wall-brick-arch at x 60.25). */
+  gate: {
+    /** Gate panel center at rest (blocking the arch opening). */
+    position: [60.25, 1.9, 0] as Vec3,
+    /** Panel full extents (x thickness, y height, z width). */
+    size: [0.7, 3.6, 4] as Vec3,
+    /** Open travel: panel slides UP into the wall by this many meters. */
+    openRise: 3.3,
+    /** Slide speed in m/s. */
+    openSpeed: 1.4,
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -408,6 +454,8 @@ export const LEVEL_01_SIGNS: LevelSignPlacement[] = [
   // PUZ-01-B invert hint (early Invert tutorial, per plan): workshop plate at
   // the west pit edge, between the two rotating-platform receivers.
   { text: 'TALLER: FASE INVERTIDA [Q] PARA ENGRANAJES CONTRARIOS', position: [2.2, 1.8, 0], rotationY: Math.PI / 2 },
+  // PUZ-01-C hint: free-order injection across the 3 substation bands.
+  { text: 'SUBESTACIÓN: INYECTA LAS 3 BANDAS — ORDEN LIBRE', position: [40.6, 1.8, -3], rotationY: Math.PI / 2 },
 ];
 
 // ---------------------------------------------------------------------------
