@@ -73,6 +73,26 @@ export const MODEL_ASSETS = {
     draco: true,
     source: 'blender-export',
   },
+  'kit.column-artdeco': {
+    url: '/models/kit/column-artdeco.glb',
+    draco: true,
+    source: 'blender-export',
+  },
+  'kit.dome-copper': {
+    url: '/models/kit/dome-copper.glb',
+    draco: true,
+    source: 'blender-export',
+  },
+  'kit.facade-artdeco': {
+    url: '/models/kit/facade-artdeco.glb',
+    draco: true,
+    source: 'blender-export',
+  },
+  'kit.mansard-roof': {
+    url: '/models/kit/mansard-roof.glb',
+    draco: true,
+    source: 'blender-export',
+  },
 } satisfies Record<string, ModelAssetDefinition>;
 
 export type ModelAssetId = keyof typeof MODEL_ASSETS;
