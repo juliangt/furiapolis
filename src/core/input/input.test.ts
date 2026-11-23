@@ -110,6 +110,31 @@ describe('button edge detection', () => {
     expect(snapshot.absorb.held).toBe(true);
     expect(snapshot.absorb.pressed).toBe(true);
   });
+
+  it('RT holds inject without triggering run (D-05)', () => {
+    setGamepadSource(() => [fakeGamepad([], [0, 0, 0, 0, 0, 0, 0, { value: 1 }])]); // index 7 = RT
+    const snapshot = readInput();
+    expect(snapshot.inject.held).toBe(true);
+    expect(snapshot.run.held).toBe(false);
+    expect(snapshot.run.pressed).toBe(false);
+  });
+
+  it('B holds run (D-05)', () => {
+    setGamepadSource(() => [fakeGamepad([], [0, { pressed: true }])]); // index 1 = B
+    const snapshot = readInput();
+    expect(snapshot.run.held).toBe(true);
+    expect(snapshot.inject.held).toBe(false);
+  });
+
+  it('B and RT act independently when held together (D-05)', () => {
+    setGamepadSource(() => [
+      fakeGamepad([], [0, { pressed: true }, 0, 0, 0, 0, 0, { value: 1 }]),
+    ]); // index 1 = B, index 7 = RT
+    const snapshot = readInput();
+    expect(snapshot.run.held).toBe(true);
+    expect(snapshot.inject.held).toBe(true);
+    expect(snapshot.jump.held).toBe(false);
+  });
 });
 
 describe('keyboard and gamepad equivalence', () => {
@@ -140,13 +165,13 @@ describe('keyboard and gamepad equivalence', () => {
     expect(kb.jump.pressed).toBe(true);
   });
 
-  it('Shift and gamepad RT produce identical run states', () => {
+  it('Shift and gamepad B produce identical run states (D-05)', () => {
     dispatchKey(target, 'keydown', 'ShiftLeft');
     const kb = readInput();
     detachInput();
     resetInput();
 
-    setGamepadSource(() => [fakeGamepad([], [0, 0, 0, 0, 0, 0, 0, { value: 1 }])]); // index 7 = RT
+    setGamepadSource(() => [fakeGamepad([], [0, { pressed: true }])]); // index 1 = B
     const gp = readInput();
 
     expect(kb.run).toEqual(gp.run);
