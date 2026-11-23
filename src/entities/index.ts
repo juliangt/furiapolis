@@ -47,6 +47,7 @@ export type {
 export { Player } from './Player';
 export type { PlayerProps } from './Player';
 export { playerRuntime, setPlayerControllerState } from './playerRuntime';
+export { pushPlatformCarry, consumePlatformCarry } from './playerRuntime';
 export {
   computeDesiredVelocity,
   consumeJumpIfReady,

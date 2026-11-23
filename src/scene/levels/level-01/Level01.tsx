@@ -29,6 +29,7 @@ import {
   SPAWN,
 } from './level-01.data';
 import { WagonPuzzle, WagonRails } from './WagonPuzzle';
+import { RotatingPitPlatforms } from './RotatingPitPlatforms';
 
 /**
  * LEVEL 01 entry — "Las Bóvedas del Subte Profundo" (SPEC 09 N1, E07 part 2).
@@ -47,7 +48,7 @@ export function Level01() {
       <LevelAmbience ambience={LEVEL_01.ambience} />
 
       {/* Fixed physics floors (slabs under every walkable area, incl. the pit
-          shell; the TEMP pit bridge stands in for part 4's platforms). */}
+          shell; the pit itself is crossed ONLY via PUZ-01-B's platforms). */}
       <LevelFloors slabs={LEVEL_01_FLOORS} />
 
       {/* Kit graybox purely from data. */}
@@ -63,6 +64,12 @@ export function Level01() {
       <WagonRails from={-16} to={-13} z={0} />
       <WagonRails from={-16} to={-13} z={-4.2} />
       <WagonPuzzle />
+
+      {/* PUZ-01-B: rotating carrier platforms over the vías pit (media 40 Hz
+          inject ×2, east one with inverted phase — early Invert tutorial).
+          Mounted BEFORE <Player> so its per-frame carry delta lands in the
+          controller's same-frame displacement. */}
+      <RotatingPitPlatforms />
 
       {/* Diapasón frame pipeline (targeting/absorb/inject/invert/pulse). */}
       <LevelFrequencySystems />

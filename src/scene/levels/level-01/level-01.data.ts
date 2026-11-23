@@ -191,9 +191,8 @@ export const LEVEL_01_FLOORS: LevelFloorSlab[] = [
   // ③ Sala de vías: floor splits around the pit (x 4..11, full z width).
   { position: [2, -0.4, 0], size: [4, 1, 20] },
   { position: [17.5, -0.4, 0], size: [13, 1, 20] },
-  // TEMP pit bridge — graybox stand-in for PUZ-01-B's rotating platforms
-  // (part 4): overlaps both pit edges by 0.5 m, no lip, trivially walkable.
-  { position: [7.5, -0.4, 0], size: [8, 1, 2], visible: false },
+  // (No bridge slab: PUZ-01-B's rotating platforms (E07 part 4) are the ONLY
+  // way across — see LEVEL_01_PIT_PLATFORMS / RotatingPitPlatforms.)
   // Pit shell (walls + floor, 6 m deep) so the fall reads as a foso de vías.
   { position: [7.5, -3.1, -10], size: [7, 6, 0.5] },
   { position: [7.5, -3.1, 10], size: [7, 6, 0.5] },
@@ -228,6 +227,27 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     effects: { media: { targetState: 'wagon.depart', speedScale: 1 } },
     position: [-17.4, 1.2, 2.5],
   },
+  // PUZ-01-B pit-platform receivers (E07 part 4), both on the WEST pit edge
+  // so the player can feed both from safety before boarding. The west
+  // platform answers a normal MEDIA sample (direction +1); the east one's
+  // table is written INVERTED (direction −1), so a normal injection spins its
+  // drive the wrong way (clutch disengaged) and the player must INVERT the
+  // slot (Q) before injecting — phase −1 negates the tabled direction back
+  // to +1 (RF-013). This teaches Invert early, ahead of Nivel 2.
+  {
+    id: 'rx.n1.rot-oeste',
+    kind: 'receiver',
+    bands: ['media'],
+    effects: { media: { speedScale: 1, direction: 1 } },
+    position: [2.6, 1.2, 2.2],
+  },
+  {
+    id: 'rx.n1.rot-este',
+    kind: 'receiver',
+    bands: ['media'],
+    effects: { media: { speedScale: 1, direction: -1 } },
+    position: [2.6, 1.2, -2.2],
+  },
   // Substation receivers (PUZ-01-C), row facing the west entrance.
   {
     id: 'rx.n1.sub-1',
@@ -255,6 +275,8 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
 /** Placeholder mechanism kind per receiver id (graybox reactions). */
 export const LEVEL_01_MECHANISMS: Record<string, 'gate' | 'platform' | 'coil' | 'wagon'> = {
   'rx.n1.motor': 'wagon',
+  'rx.n1.rot-oeste': 'platform',
+  'rx.n1.rot-este': 'platform',
   'rx.n1.sub-1': 'gate',
   'rx.n1.sub-2': 'platform',
   'rx.n1.sub-3': 'coil',
@@ -283,6 +305,61 @@ export const LEVEL_01_WAGON = {
   departSpeed: 1.6,
   /** Final car-center z once departed (fully clear of the walking line). */
   departZ: -4.2,
+};
+
+// ---------------------------------------------------------------------------
+// PUZ-01-B — two rotating carrier platforms over the pit (SPEC 09 N1 beat ②,
+// E07 part 4). Each platform is a kinematic body shuttling along X, driven by
+// a crank wheel whose ROTATION carries it (the wheel spins with the injected
+// sample's effective direction; the carrier engages only on the correct
+// phase). The cycles are MIRRORED and equal-width so the platforms meet with
+// a short run-jump gap at the inner ends every half cycle:
+//
+//   west platform: x ∈ [2.5 .. 6.5]  (boards at the west pit edge x = 4)
+//   east platform: x ∈ [12.5 .. 8.5] (dismounts past the east edge x = 11)
+//
+// Aligned: west at 6.5 (east edge 7.5) faces east at 8.5 (west edge 7.5).
+// Unsynced platforms rest at 2.5 / 12.5 → a 7.5 m gap over kv.n1.foso, far
+// beyond SPEC 06's ~4.2 m run-jump: the pit is uncrossable until both are fed.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_01_PIT_PLATFORMS = {
+  /** Save-registry puzzle id (RF-087 family persistence latch). */
+  puzzleId: 'PUZ-01-B',
+  /** Carrier body full extents (x length, y height, z width); top at y 0.1. */
+  size: [2, 0.5, 3] as Vec3,
+  /** Carrier top surface (level with the kit plate floors). */
+  topY: 0.1,
+  /** Shuttle speed in m/s (slow: readable + safe ride). */
+  speed: 1.15,
+  /** Dwell at each end in s (jump-timing readability). */
+  dwellS: 1.1,
+  platforms: [
+    {
+      key: 'oeste',
+      /** Receiver that powers this platform (normal MEDIA phase). */
+      receiverId: 'rx.n1.rot-oeste',
+      /** Rest / boarding position (over the west floor). */
+      restX: 2.5,
+      /** Shuttle range along X. */
+      minX: 2.5,
+      maxX: 6.5,
+      /** Initial shuttle direction (east, mirrored with the east platform). */
+      initialDir: 1 as 1 | -1,
+      /** Z center of the carrier (track strip opening z ∈ [−1.5, 1.5]). */
+      z: 0,
+    },
+    {
+      key: 'este',
+      /** Receiver expecting an INVERTED (phase −1) MEDIA sample. */
+      receiverId: 'rx.n1.rot-este',
+      restX: 12.5,
+      minX: 8.5,
+      maxX: 12.5,
+      initialDir: -1 as 1 | -1,
+      z: 0,
+    },
+  ],
 };
 
 // ---------------------------------------------------------------------------
@@ -328,6 +405,9 @@ export const LEVEL_01_KILL_VOLUMES: Array<{ id: string; position: Vec3; size: Ve
 export const LEVEL_01_SIGNS: LevelSignPlacement[] = [
   { text: LEVEL_01.cota, position: [-35.8, 1.8, 2], rotationY: Math.PI / 2 },
   { text: 'FUNICULAR → PUERTO', position: [74, 1.8, 3], rotationY: -Math.PI / 2 },
+  // PUZ-01-B invert hint (early Invert tutorial, per plan): workshop plate at
+  // the west pit edge, between the two rotating-platform receivers.
+  { text: 'TALLER: FASE INVERTIDA [Q] PARA ENGRANAJES CONTRARIOS', position: [2.2, 1.8, 0], rotationY: Math.PI / 2 },
 ];
 
 // ---------------------------------------------------------------------------
@@ -348,7 +428,7 @@ export const LEVEL_01_LANDMARKS: readonly LevelLandmark[] = [
   { name: 'anden-east', position: [-18, 0], hint: 'turbine emitters at z 3.5; track strip clear' },
   { name: 'tunnel-1', position: [-8, 0], hint: 'brick run, plate floor' },
   { name: 'tracks-room-west', position: [2, 0], hint: 'sala de vías, pit ahead (x 4..11)' },
-  { name: 'pit-bridge', position: [7.5, 0], hint: 'TEMP bridge over the 7 m pit (part 4 platforms)' },
+  { name: 'pit-bridge', position: [2.5, 0], hint: 'PUZ-01-B west boarding edge — receivers at z ±2.2' },
   { name: 'tracks-room-east', position: [13, 0], hint: 'east half, track dressing' },
   { name: 'tunnel-2', position: [32, 0], hint: 'second brick run' },
   { name: 'substation', position: [46, 0], hint: 'st-n1-02 + steam jets' },

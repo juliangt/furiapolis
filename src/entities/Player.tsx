@@ -15,7 +15,7 @@ import { gameEvents } from '@/core/events';
 import { attachInput, detachInput, readInput } from '@/core/input';
 import { useCheckpointStore, useToolStore, useVisionStore } from '@/core/store';
 import { BaseActor } from './BaseActor';
-import { consumeTeleportRequest, getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
+import { consumePlatformCarry, consumeTeleportRequest, getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
 import { createRespawnMachine, notifyDeath, notifyFall, tickRespawn } from './respawnController';
 import {
   computeDesiredVelocity,
@@ -261,10 +261,15 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     });
 
     // --- Kinematic move through the character controller -----------------
+    // Kinematic carriers (moving platforms, E07 PUZ-01-B) push a per-frame
+    // world-space carry delta when the player stands on them; it is added to
+    // the controller displacement so the ride is collision-safe and the
+    // controller keeps its grounded/snap logic.
+    const carry = consumePlatformCarry();
     const displacement = {
-      x: velocityRef.current.x * delta,
-      y: verticalVelocityRef.current * delta,
-      z: velocityRef.current.z * delta,
+      x: velocityRef.current.x * delta + (carry?.x ?? 0),
+      y: verticalVelocityRef.current * delta + (carry?.y ?? 0),
+      z: velocityRef.current.z * delta + (carry?.z ?? 0),
     };
     const collider = body.collider(0);
     if (!collider) return;

@@ -63,3 +63,24 @@ export function consumeTeleportRequest(): TeleportRequest | null {
   pendingTeleport = null;
   return request;
 }
+
+/**
+ * Pending platform carry delta (world-space translation to add to the
+ * player's next movement), pushed per frame by kinematic carriers (E07 part
+ * 4 PUZ-01-B) when the player is standing on them. Consumed — and cleared —
+ * by the Player frame loop, same pattern as the teleport request: the
+ * snapshot stays read-only and one carrier writes at most one carry/frame.
+ */
+let pendingCarry: { x: number; y: number; z: number } | null = null;
+
+/** Push a carry delta for this frame (overwrites any unconsumed one). */
+export function pushPlatformCarry(delta: { x: number; y: number; z: number }): void {
+  pendingCarry = delta;
+}
+
+/** Consumes the pending carry (Player frame loop); null when none. */
+export function consumePlatformCarry(): { x: number; y: number; z: number } | null {
+  const carry = pendingCarry;
+  pendingCarry = null;
+  return carry;
+}
