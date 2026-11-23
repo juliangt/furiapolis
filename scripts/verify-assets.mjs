@@ -17,9 +17,15 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// RF-131 (SPEC 13 §2.1): collider presets live as metadata in the registry.
+// registry.ts is erasable-syntax-only TypeScript, so this gate imports it
+// directly (run with `node --experimental-strip-types`, see package.json).
+const { MODEL_ASSETS } = await import('../src/assets-pipeline/registry.ts');
+
 const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
 const { DRACOLoader } = await import('three/examples/jsm/loaders/DRACOLoader.js');
 const { Worker: ThreadWorker } = await import('node:worker_threads');
+const { Box3, Vector3 } = await import('three');
 
 // Draco support: kit pieces are Draco-compressed (Blender export, level 7).
 // The game resolves the decoder via ASSETS_CONFIG.dracoDecoderPath; in Node
@@ -95,7 +101,6 @@ globalThis.fetch = async (input, init) => {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MODELS_DIR = join(ROOT, 'public', 'models');
-const REGISTRY_PATH = join(ROOT, 'src', 'assets-pipeline', 'registry.ts');
 
 // ---------------------------------------------------------------------------
 // Normative budget classes (SPEC 02 §3 / docs/blender/ASSET-IDS.md)
@@ -273,14 +278,114 @@ function listGlbFiles(dir, base = dir) {
   return out;
 }
 
-/** Lightweight parse of MODEL_ASSETS (no TS import): id -> url. */
-function parseRegistry() {
-  const source = readFileSync(REGISTRY_PATH, 'utf8');
-  const map = new Map();
-  const re = /'([^']+)':\s*\{\s*url:\s*'([^']+)'/g;
-  let m;
-  while ((m = re.exec(source)) !== null) map.set(m[1], m[2]);
-  return map;
+/**
+ * Lightweight parse of MODEL_ASSETS (no TS import): id -> url.
+ * (Replaced by a direct import of the registry module above — the regex
+ * parser cannot see the RF-131 collider metadata.)
+ */
+
+// ---------------------------------------------------------------------------
+// Collider proxy checks (RF-131, SPEC 13 §2.1)
+// 'contains': the .glb bbox must fit inside the proxy union.
+// 'fit': the proxy must fit inside the .glb bbox (conservative proxies).
+// ---------------------------------------------------------------------------
+// 3 cm tolerance: proxy presets are gameplay shapes, not render bounds; the
+// gate must catch gross mismatches (missing/wrong preset), not mm chatter.
+const PROXY_EPS = 0.03;
+
+function shapePoints(shape) {
+  // Sample points of the shape used for the 'fit' (inside-bbox) test.
+  const [ox, oy, oz] = shape.offset ?? [0, 0, 0];
+  const pts = [];
+  if (shape.type === 'box') {
+    const [hx, hy, hz] = shape.halfExtents;
+    const c = Math.cos(shape.rotY ?? 0);
+    const s = Math.sin(shape.rotY ?? 0);
+    for (const dx of [-hx, hx]) {
+      for (const dy of [-hy, hy]) {
+        for (const dz of [-hz, hz]) {
+          pts.push([ox + dx * c + dz * s, oy + dy, oz - dx * s + dz * c]);
+        }
+      }
+    }
+  } else {
+    const r = shape.radius;
+    for (const dy of [-shape.halfHeight, shape.halfHeight]) {
+      for (const dx of [-r, r]) {
+        for (const dz of [-r, r]) pts.push([ox + dx, oy + dy, oz + dz]);
+      }
+    }
+  }
+  return pts;
+}
+
+function pointInShape(p, shape) {
+  // Used for the 'contains' (bbox-inside-proxy) test: bbox corners must land
+  // in the union of shapes (rotY-aware for boxes).
+  const [ox, oy, oz] = shape.offset ?? [0, 0, 0];
+  if (shape.type === 'box') {
+    const c = Math.cos(shape.rotY ?? 0);
+    const s = Math.sin(shape.rotY ?? 0);
+    const dx = p[0] - ox;
+    const dz = p[2] - oz;
+    const lx = dx * c - dz * s;
+    const lz = dx * s + dz * c;
+    const [hx, hy, hz] = shape.halfExtents;
+    return (
+      Math.abs(lx) <= hx + PROXY_EPS &&
+      Math.abs(p[1] - oy) <= hy + PROXY_EPS &&
+      Math.abs(lz) <= hz + PROXY_EPS
+    );
+  }
+  const dx = p[0] - ox;
+  const dz = p[2] - oz;
+  return (
+    dx * dx + dz * dz <= (shape.radius + PROXY_EPS) ** 2 &&
+    Math.abs(p[1] - oy) <= shape.halfHeight + PROXY_EPS
+  );
+}
+
+function bboxCorners(box) {
+  const pts = [];
+  for (const x of [box.min.x, box.max.x]) {
+    for (const y of [box.min.y, box.max.y]) {
+      for (const z of [box.min.z, box.max.z]) pts.push([x, y, z]);
+    }
+  }
+  return pts;
+}
+
+function inBBox(p, box) {
+  return (
+    p[0] >= box.min.x - PROXY_EPS &&
+    p[0] <= box.max.x + PROXY_EPS &&
+    p[1] >= box.min.y - PROXY_EPS &&
+    p[1] <= box.max.y + PROXY_EPS &&
+    p[2] >= box.min.z - PROXY_EPS &&
+    p[2] <= box.max.z + PROXY_EPS
+  );
+}
+
+/**
+ * Returns an error string for the proxy/bbox mismatch, or null when OK.
+ */
+function checkColliderProxy(preset, box, label) {
+  if (preset.kind !== 'solid') return null;
+  const shapes = preset.shapes;
+  if (shapes.length === 0) return null;
+  if (preset.verify === 'contains') {
+    const outside = bboxCorners(box).filter((p) => !shapes.some((s) => pointInShape(p, s)));
+    if (outside.length > 0) {
+      return `proxy does not contain the .glb bbox (${outside.length}/8 corners outside)`;
+    }
+    return null;
+  }
+  // 'fit': every proxy sample point must sit inside the mesh bbox.
+  const outside = shapes.flatMap((s) => shapePoints(s)).filter((p) => !inBBox(p, box));
+  if (outside.length > 0) {
+    return `proxy sticks out of the .glb bbox (${outside.length} sample point(s) outside)`;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -324,6 +429,26 @@ for (const rel of glbFiles) {
   const { registryId, classKey, budget, warning } = classify(rel);
   if (warning) warnings.push(`${label}: ${warning}`);
 
+  // RF-131: collider proxy preset vs the real .glb bounding box.
+  const preset = MODEL_ASSETS[registryId]?.collider;
+  let proxyStatus = '';
+  if (preset && preset.kind === 'solid') {
+    const box = new Box3().setFromObject(loaded.scene);
+    const proxyError = checkColliderProxy(preset, box, label);
+    if (proxyError) {
+      errors.push(
+        `${label}: [${registryId}] collider proxy ${proxyError} ` +
+          `(bbox min ${[box.min.x, box.min.y, box.min.z].map((v) => v.toFixed(2))} ` +
+          `max ${[box.max.x, box.max.y, box.max.z].map((v) => v.toFixed(2))})`,
+      );
+      proxyStatus = 'PROXY-FAIL';
+    } else {
+      proxyStatus = `proxy-${preset.verify}`;
+    }
+  } else if (preset?.kind === 'none') {
+    proxyStatus = 'none';
+  }
+
   // LOD1 handling: geometry name containing "lod1" -> warning-only LOD1 limit.
   let isLod1 = false;
   loaded.scene.traverse((child) => {
@@ -354,12 +479,13 @@ for (const rel of glbFiles) {
     tris,
     sizeKb,
     budget: `${trisBudget} tris / ${budget.kb} KB`,
+    proxy: proxyStatus,
     status,
   });
 }
 
 // Registry cross-check: every MODEL_ASSETS entry must point to an existing file.
-const registry = parseRegistry();
+const registry = new Map(Object.entries(MODEL_ASSETS).map(([id, def]) => [id, def.url]));
 const onDisk = new Set(glbFiles.map((rel) => `/models/${rel.replaceAll('\\', '/')}`));
 const registryPaths = new Set();
 for (const [id, url] of registry) {
@@ -382,7 +508,7 @@ for (const url of onDisk) {
 const pad = (s, n) => String(s).padEnd(n);
 console.log('\n=== Asset budget/structure gate ===\n');
 console.log(
-  pad('id/file', 34) + pad('class', 12) + pad('tris', 9) + pad('size(KB)', 10) + pad('budget', 20) + 'status',
+  pad('id/file', 34) + pad('class', 12) + pad('tris', 9) + pad('size(KB)', 10) + pad('budget', 20) + pad('proxy', 14) + 'status',
 );
 for (const r of rows) {
   console.log(
@@ -391,6 +517,7 @@ for (const r of rows) {
       pad(r.tris, 9) +
       pad(r.sizeKb, 10) +
       pad(r.budget, 20) +
+      pad(r.proxy, 14) +
       r.status,
   );
 }

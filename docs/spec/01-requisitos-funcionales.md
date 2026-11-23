@@ -10,7 +10,7 @@
 
 | ID | Requisito | Criterio de aceptación | Prio | Estado |
 | --- | --- | --- | --- | --- |
-| RF-001 | Controlador de Kael en tercera persona: cápsula Rapier sobre `KinematicCharacterController` (cuerpo cinemático `kinematicPosition`) | Recorre un plano de prueba con rampas y escalones de 0.3 m sin temblar ni atravesar geometría a 60 FPS | P0 | hecho (E02). ⚠ En N1 las piezas del kit no tienen colisión (RF-131) |
+| RF-001 | Controlador de Kael en tercera persona: cápsula Rapier sobre `KinematicCharacterController` (cuerpo cinemático `kinematicPosition`) | Recorre un plano de prueba con rampas y escalones de 0.3 m sin temblar ni atravesar geometría a 60 FPS | P0 | hecho (E02); en N1 ya no se atraviesa el kit — proxies de colisión (RF-131, E07c) |
 | RF-002 | Caminar 3.2 m/s, correr 6.0 m/s, aceleración 12 m/s², frenado 18 m/s² | Al soltar input el personaje se detiene en < 0.5 s sin derrape | P0 | hecho (E02) |
 | RF-003 | Salto: altura máx. 1.2 m; *coyote time* 0.1 s; *jump buffer* 0.15 s | Un salto justo al borde de una pasarela aún se ejecuta dentro de la ventana de coyote | P0 | hecho (E02) |
 | RF-004 | Caída al vacío definida por *kill volume* del nivel | Respawn en el último *checkpoint* en < 2 s, sin perder puzles ya resueltos | P0 | hecho (E02, E05). Las ranuras vuelven al contenido del *checkpoint* (RF-037) |
@@ -75,7 +75,7 @@
 | --- | --- | --- | --- | --- |
 | RF-050 | Emisores (turbina, péndulo, bobina) emiten su frecuencia de forma continua y visible (pulso geométrico + sonido) | La frecuencia emitida es legible en HUD al apuntar | P0 | parcial (E03, E07b). Visual y etiqueta de Hz en retícula hechos; sin sonido de proximidad (RF-116) |
 | RF-051 | Receptores cambian de estado según la muestra inyectada: velocidad, sentido, nivel de agua, inclinación | Cada receptor define su tabla de estados y se comporta exactamente según ella | P0 | parcial (E03, E07). `speedScale`, `direction` y `targetState` hechos; nivel de agua (E12) e inclinación (E13) pendientes |
-| RF-052 | Plataformas móviles movidas por frecuencia usan interpolación cinemática (no física caótica) | Una plataforma en movimiento transporta al jugador de forma estable sin túneles de colisión | P0 | parcial (E07). Verificado en lanzadera horizontal en N1; sin sistema genérico ni arrastre vertical/angular (RF-134, E07c) |
+| RF-052 | Plataformas móviles movidas por frecuencia usan interpolación cinemática (no física caótica) | Una plataforma en movimiento transporta al jugador de forma estable sin túneles de colisión | P0 | hecho (E07/E07c). El sistema genérico (RF-134) cubre lineal, vertical y orbital (con arrastre angular) con herencia de velocidad; N1 usa el sistema (PUZ-01-B/D). Falta el gobierno DIRECTO del ciclo por el receptor (hoy lo hace la capa de puzle vía la puerta `active`) |
 | RF-053 | Puzles de secuencia (Teatro): validar orden de inyecciones antes de que el eco se disipe (timer) | Un orden incorrecto resetea el encadenado con feedback claro, sin daño | P0 | pendiente (E14) |
 | RF-054 | Zonas de gravedad alterada (N7, jefe F3): escala de gravedad 0.3×–2× por estado de bobina | La transición de gravedad es suave (< 0.5 s) y el control sigue siendo funcional | P0 | pendiente (E15) |
 | RF-055 | Compuertas y puentes levadizos con estados cerrado/abriendo/abierto; nunca empujan al jugador | Nada de clipping entre compuerta y jugador durante la animación | P0 | parcial (E07). Compuertas de N1 retiran su collider al abrir; puente levadizo pendiente |
@@ -172,14 +172,14 @@
 | ID | Requisito | Prio | Estado |
 | --- | --- | --- | --- |
 | RF-130 | Un solo origen de gravedad para el jugador; sin cuerpos dinámicos con significado de juego | P0 | hecho (E02) |
-| RF-131 | Toda pieza sólida del kit declara proxy de colisión | P0 | pendiente (E07c) |
+| RF-131 | Toda pieza sólida del kit declara proxy de colisión | P0 | hecho (E07c) |
 | RF-132 | Disparadores por contención del centro de la cápsula, disparo por flanco y daño deduplicado | P0 | hecho (E02, E05) |
-| RF-133 | Peligros con ciclo on/off y formas orientadas (caja, esfera, haz) | P0 | pendiente (E07c) |
-| RF-134 | Transportador cinemático genérico (lineal, vertical, orbital) con herencia de velocidad al saltar | P0 | pendiente (E07c) |
+| RF-133 | Peligros con ciclo on/off y formas orientadas (caja, esfera, haz) | P0 | hecho (E07c): ciclo on/off puro en `core/systems/hazardCycle.ts` (periodo/fase en datos; vapor de prueba verificado en navegador con alternancia exacta de su periodo, ±5 %) y formas caja orientada / esfera / haz en `core/systems/volumeShapes.ts` |
+| RF-134 | Transportador cinemático genérico (lineal, vertical, orbital) con herencia de velocidad al saltar | P0 | hecho (E07c): los tres trayectos verificados en sala de pruebas (orbital = disco giratorio con arrastre angular, velocidad tangente ω×r al saltar y yaw arrastrado) y N1 migrado al sistema (PUZ-01-B/D); pendiente el gobierno DIRECTO del ciclo por el receptor de frecuencia |
 | RF-135 | Ningún mecanismo empuja ni atrapa; altura libre ≥ 2.0 m bajo plataformas | P0 | parcial (E07) |
 | RF-136 | El mecanismo devuelve siempre el receptor a reposo tras consumir el efecto | P0 | hecho (E07) |
 | RF-137 | Reloj de juego único; la pausa congela toda la simulación | P0 | hecho (E07b) |
 | RF-138 | Los latches de puzle nunca retroceden al morir | P0 | hecho (E07) |
-| RF-139 | Validador de datos de nivel en los tests | P1 | pendiente (E07c) |
+| RF-139 | Validador de datos de nivel en los tests | P1 | hecho (E07c) |
 
 Los criterios de aceptación de RF-130…RF-139 están en [SPEC 13 §15](13-fisica-plataformas-peligros.md).

@@ -16,7 +16,7 @@ import { attachInput, detachInput, readInput, suppressPressedEdges } from '@/cor
 import { useCheckpointStore, useGameStore, useToolStore, useVisionStore } from '@/core/store';
 import { getGameDelta } from '@/core/time';
 import { BaseActor } from './BaseActor';
-import { consumePlatformCarry, consumeTeleportRequest, getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
+import { consumeCarrierRide, consumePlatformCarry, consumeTeleportRequest, getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
 import { createRespawnMachine, notifyDeath, notifyFall, tickRespawn } from './respawnController';
 import {
   clampFallVelocity,
@@ -31,6 +31,7 @@ import {
   type JumpTimers,
   type XZVector,
 } from './playerMovement';
+import { inheritCarrierVelocity } from '@/core/systems/carrier';
 
 export interface PlayerProps {
   id?: string;
@@ -259,9 +260,33 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
       JUMP_CONFIG.jumpBuffer,
     );
 
+    // --- Carrier ride (RF-134, SPEC 13 §5.1) -----------------------------
+    // Resolved ONCE per frame before the velocity integration: generic
+    // carriers (KinematicCarrier) pushed offers this frame; the highest deck
+    // under the capsule wins. The legacy ad-hoc channel
+    // (pushPlatformCarry — pit platforms, funicular, still unmigrated)
+    // remains a separate fallback consumed below.
+    const ride = consumeCarrierRide();
+
     // --- Vertical velocity ----------------------------------------------
     if (jumpRequested) {
-      verticalVelocityRef.current = jumpVelocity(JUMP_CONFIG.gravity, JUMP_CONFIG.jumpHeight);
+      let vy = jumpVelocity(JUMP_CONFIG.gravity, JUMP_CONFIG.jumpHeight);
+      let vxz: XZVector = velocityRef.current;
+      // Velocity inheritance on jump (SPEC 13 §5.1 req 2): a jump off a
+      // moving carrier adds its instantaneous velocity, capped
+      // (JUMP_CONFIG.carrierVelocityInheritMps), so the jump keeps the ride
+      // momentum without letting fast carriers fling the player.
+      if (ride) {
+        const inherited = inheritCarrierVelocity(
+          { x: vxz.x, y: vy, z: vxz.z },
+          ride.velocity,
+          JUMP_CONFIG.carrierVelocityInheritMps,
+        );
+        vxz = { x: inherited.x, z: inherited.z };
+        vy = inherited.y;
+        velocityRef.current = vxz;
+      }
+      verticalVelocityRef.current = vy;
     } else if (!groundedRef.current) {
       verticalVelocityRef.current -= JUMP_CONFIG.gravity * delta;
       // Terminal velocity (SPEC 06 §1.1): bound long falls; upward motion
@@ -298,11 +323,14 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     }, groundedRef.current ? 1 : MOVEMENT_CONFIG.airControlFactor);
 
     // --- Kinematic move through the character controller -----------------
-    // Kinematic carriers (moving platforms, E07 PUZ-01-B) push a per-frame
-    // world-space carry delta when the player stands on them; it is added to
-    // the controller displacement so the ride is collision-safe and the
-    // controller keeps its grounded/snap logic.
-    const carry = consumePlatformCarry();
+    // Kinematic carriers push a per-frame world-space carry delta when the
+    // player stands on them; it is added to the controller displacement so
+    // the ride is collision-safe and the controller keeps its
+    // grounded/snap logic. Generic carriers (RF-134) resolved their ride
+    // above; the legacy ad-hoc channel (E07 PUZ-01-B / PUZ-01-D) is kept as
+    // a fallback until the N1 migration (issue #38 part 5).
+    const legacyCarry = consumePlatformCarry();
+    const carry = ride?.delta ?? legacyCarry;
     const displacement = {
       x: velocityRef.current.x * delta + (carry?.x ?? 0),
       y: verticalVelocityRef.current * delta + (carry?.y ?? 0),
@@ -325,10 +353,20 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     groundedRef.current = grounded;
 
     // --- Yaw toward movement direction (MOVEMENT_CONFIG.rotationSpeed) ---
+    // Angular carry (RF-134 part II): a spinning deck rotates the rider's
+    // yaw by ω·dt each frame. The movement-yaw pass keeps steering authority
+    // (it overwrites yawRef whenever the player is moving); while standing
+    // still the body is rotated so the rider turns with the disc.
+    if (ride?.yawDelta) {
+      yawRef.current += ride.yawDelta;
+    }
     const speedSq = velocityRef.current.x ** 2 + velocityRef.current.z ** 2;
     if (speedSq > 1e-4) {
       const targetYaw = Math.atan2(velocityRef.current.x, velocityRef.current.z);
       yawRef.current = stepYawToward(yawRef.current, targetYaw, MOVEMENT_CONFIG.rotationSpeed * delta);
+      YAW_QUATERNION.setFromAxisAngle(Y_AXIS, yawRef.current);
+      body.setNextKinematicRotation(YAW_QUATERNION);
+    } else if (ride?.yawDelta) {
       YAW_QUATERNION.setFromAxisAngle(Y_AXIS, yawRef.current);
       body.setNextKinematicRotation(YAW_QUATERNION);
     }

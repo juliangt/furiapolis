@@ -11,6 +11,7 @@ import './ui.css';
 export function DebugPanel() {
   const visible = useDebugStore((state) => state.panelVisible);
   const stats = useDebugStore((state) => state.stats);
+  const physicsStats = useDebugStore((state) => state.physicsStats);
   const physicsDebugVisible = useDebugStore((state) => state.physicsDebugVisible);
   const setPhysicsDebugVisible = useDebugStore((state) => state.setPhysicsDebugVisible);
   const gridVisible = useDebugStore((state) => state.gridVisible);
@@ -59,6 +60,29 @@ export function DebugPanel() {
         <dd>{CAMERA_CONFIG.modes[cameraModeId].label}</dd>
         <dt>Calidad</dt>
         <dd>{QUALITY_CONFIG[quality].label}</dd>
+        <dt>Colliders</dt>
+        <dd>
+          {physicsStats.colliders}{' '}
+          <small className="debug-panel__detail">
+            (fijos {physicsStats.collidersFixed} · cin. {physicsStats.collidersKinematic} · din.{' '}
+            {physicsStats.collidersDynamic})
+          </small>
+        </dd>
+        <dt>Cuerpos cinemáticos</dt>
+        <dd>
+          {physicsStats.kinematicBodies}{' '}
+          <small className="debug-panel__detail">(objetivo ≤ 40)</small>
+        </dd>
+        <dt>Raycasts / frame</dt>
+        <dd>
+          {physicsStats.raycastsPerFrame}{' '}
+          <small className="debug-panel__detail">(objetivo ≤ 40)</small>
+        </dd>
+        <dt>Física</dt>
+        <dd>
+          {physicsStats.physicsMs > 0 ? `${physicsStats.physicsMs} ms` : '—'}{' '}
+          <small className="debug-panel__detail">(objetivo ≤ 2 ms)</small>
+        </dd>
       </dl>
       <div className="debug-panel__toggles">
         <label>

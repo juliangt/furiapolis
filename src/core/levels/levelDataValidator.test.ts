@@ -1,0 +1,377 @@
+import { describe, expect, it } from 'vitest';
+import { FREQUENCY_BANDS } from '@/core/config/frequency.config';
+import { LEVELS } from '@/core/config/levels.config';
+import { MODEL_ASSETS } from '@/assets-pipeline/registry';
+import {
+  LEVEL_01_DAMAGE_VOLUMES,
+  LEVEL_01_FLOORS,
+  LEVEL_01_FUNICULAR,
+  LEVEL_01_KILL_VOLUMES,
+  LEVEL_01_KIT,
+  LEVEL_01_MECHANISMS,
+  LEVEL_01_NODES,
+  LEVEL_01_PIT_PLATFORMS,
+  LEVEL_01_SIGNS,
+  LEVEL_01_STATIONS,
+  LEVEL_01_SUBSTATION,
+  LEVEL_01_WAGON,
+  SPAWN,
+} from '@/scene/levels/level-01/level-01.data';
+import {
+  SANDBOX_CARRIERS,
+  SANDBOX_DAMAGE_VOLUMES,
+  SANDBOX_KILL_VOLUME,
+  SANDBOX_TRIGGER_VOLUMES,
+} from '@/scene/sandbox/sandbox.data';
+import {
+  LEVEL_DESIGN_LIMITS,
+  validateCarrier,
+  validateLevelData,
+  validateTestRoomData,
+  validateVolumeShape,
+  type CarrierData,
+  type DesignGapData,
+  type LevelDataInput,
+  type LevelIssueCode,
+  type LevelValidatorContext,
+} from './levelDataValidator';
+
+// ---------------------------------------------------------------------------
+// Registry / band context (wired from the REAL registry + REAL band table:
+// the gate validates the same sources the game consumes).
+// ---------------------------------------------------------------------------
+
+const assetIds = new Set(Object.keys(MODEL_ASSETS));
+const solidColliderIds = new Set(
+  Object.entries(MODEL_ASSETS)
+    .filter(([, def]) => 'collider' in def && def.collider.kind === 'solid')
+    .map(([id]) => id),
+);
+// SPEC 13 §2.1: pieces allowed to ship without a collider preset (collision
+// provided elsewhere or purely decorative).
+const noProxyAllowedIds = new Set([
+  'kit.plate-floor', // slab provides the collision (KIT-17)
+  'kit.gear-small', // gears: none, unless a puzzle mounts them as a platform
+  'kit.gear-medium',
+  'kit.gear-large',
+  'kit.pipe-straight', // pipes above 2.2 m (KIT-13/14)
+  'kit.pipe-elbow',
+  'kit.dome-copper', // background / skyline (KIT-07)
+  'kit.mansard-roof', // rooftop dressing (KIT-20)
+]);
+const bands = FREQUENCY_BANDS.map((band) => ({ id: band.id, minHz: band.minHz, maxHz: band.maxHz }));
+
+const ctx: LevelValidatorContext = {
+  assetIds,
+  solidColliderIds,
+  noProxyAllowedIds,
+  bands,
+  stationIds: LEVELS[0].stationIds,
+  puzzleIds: LEVELS[0].puzzleIds,
+};
+
+// ---------------------------------------------------------------------------
+// LEVEL-01 input assembly (mirrors what Level01.tsx + the puzzle components
+// actually mount; carrier configs derived from the level data records).
+// ---------------------------------------------------------------------------
+
+const pitPlatformCenterY = LEVEL_01_PIT_PLATFORMS.topY - LEVEL_01_PIT_PLATFORMS.size[1] / 2;
+const pitPlatformCarriers: CarrierData[] = LEVEL_01_PIT_PLATFORMS.platforms.map((platform) => ({
+  id: `carrier.n1.pit.${platform.key}`,
+  axis: 'x',
+  origin: [platform.minX, pitPlatformCenterY, platform.z],
+  target: [platform.maxX, pitPlatformCenterY, platform.z],
+  size: LEVEL_01_PIT_PLATFORMS.size,
+  cruiseSpeed: LEVEL_01_PIT_PLATFORMS.speed,
+  accel: LEVEL_01_PIT_PLATFORMS.accel,
+  dwellS: LEVEL_01_PIT_PLATFORMS.dwellS,
+}));
+const funicularCarrier: CarrierData = {
+  id: 'carrier.n1.funicular',
+  axis: 'x',
+  origin: LEVEL_01_FUNICULAR.position,
+  target: [LEVEL_01_FUNICULAR.endX, LEVEL_01_FUNICULAR.position[1], LEVEL_01_FUNICULAR.position[2]],
+  size: LEVEL_01_FUNICULAR.size,
+  cruiseSpeed: LEVEL_01_FUNICULAR.cruiseSpeed,
+  accel: LEVEL_01_FUNICULAR.accel,
+  // One-way ride: no dwell at the far end (onArrive ends the cycle).
+  dwellS: 0,
+  rideBandAbove: LEVEL_01_FUNICULAR.rideBand.bandAbove,
+};
+
+/** Design gaps derived from the PUZ-01-B shuttle geometry (SPEC 13 §10). */
+const pitHalfLength = LEVEL_01_PIT_PLATFORMS.size[0] / 2;
+const [west, east] = LEVEL_01_PIT_PLATFORMS.platforms;
+// Parked at rest extremes (west at restX, east at restX): the inner edges are
+// 8 m apart — deliberately unjumpable so luck cannot cross the pit.
+const unsyncedGapM = east.restX - pitHalfLength - (west.restX + pitHalfLength);
+// Both at the inner extremes (west maxX, east minX): edges meet → gap 0.
+const alignedGapM = Math.max(0, east.minX - pitHalfLength - (west.maxX + pitHalfLength));
+const designGaps: DesignGapData[] = [
+  { id: 'gaps.n1.pit-unsynced', widthM: unsyncedGapM, crossable: false },
+  { id: 'gaps.n1.pit-aligned', widthM: alignedGapM, crossable: true },
+];
+
+const level01: LevelDataInput = {
+  id: LEVELS[0].id,
+  spawn: SPAWN,
+  kit: LEVEL_01_KIT,
+  floors: LEVEL_01_FLOORS,
+  nodes: LEVEL_01_NODES,
+  mechanisms: LEVEL_01_MECHANISMS,
+  puzzles: [
+    { id: 'PUZ-01-A', receiverIds: [LEVEL_01_WAGON.receiverId] },
+    { id: 'PUZ-01-B', receiverIds: LEVEL_01_PIT_PLATFORMS.platforms.map((p) => p.receiverId) },
+    { id: 'PUZ-01-C', receiverIds: LEVEL_01_SUBSTATION.receivers.map((r) => r.receiverId) },
+    { id: 'PUZ-01-D', receiverIds: [LEVEL_01_FUNICULAR.receiverId] },
+  ],
+  stations: LEVEL_01_STATIONS,
+  killVolumes: LEVEL_01_KILL_VOLUMES,
+  damageVolumes: LEVEL_01_DAMAGE_VOLUMES,
+  carriers: [...pitPlatformCarriers, funicularCarrier],
+  signs: LEVEL_01_SIGNS,
+  designGaps,
+};
+
+// ---------------------------------------------------------------------------
+
+function clone(): LevelDataInput {
+  return structuredClone(level01) as LevelDataInput;
+}
+
+function expectFailure(input: LevelDataInput, code: LevelIssueCode): void {
+  const result = validateLevelData(input, ctx);
+  expect(result.ok, JSON.stringify(result.errors, null, 2)).toBe(false);
+  expect(
+    result.errors.some((error) => error.code === code),
+    `expected a "${code}" issue, got: ${JSON.stringify(result.errors)}`,
+  ).toBe(true);
+}
+
+// ---------------------------------------------------------------------------
+
+describe('validateLevelData — real LEVEL-01 data (SPEC 13 §12)', () => {
+  it('passes on the shipped level data', () => {
+    const result = validateLevelData(level01, ctx);
+    expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('sanity of the derived design gaps', () => {
+    // The pit must read as unjumpable while unsynced (≥ 5 m) and a short
+    // run-jump when aligned (≤ 3.5 m).
+    expect(unsyncedGapM).toBeGreaterThanOrEqual(LEVEL_DESIGN_LIMITS.minUnjumpableGapM);
+    expect(designGaps[1].widthM).toBeLessThanOrEqual(LEVEL_DESIGN_LIMITS.maxCrossableGapM);
+  });
+});
+
+describe('validateTestRoomData — real sandbox data', () => {
+  it('passes on the shipped sandbox carriers / volumes', () => {
+    const result = validateTestRoomData({
+      id: 'sandbox',
+      killVolumes: [SANDBOX_KILL_VOLUME],
+      damageVolumes: SANDBOX_DAMAGE_VOLUMES,
+      triggerVolumes: SANDBOX_TRIGGER_VOLUMES,
+      carriers: SANDBOX_CARRIERS,
+    });
+    expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('rejects a zero-speed orbit disc', () => {
+    const carriers = structuredClone(SANDBOX_CARRIERS) as unknown as CarrierData[];
+    carriers[2].orbitAngularSpeed = 0;
+    const result = validateTestRoomData({ id: 'sandbox', carriers });
+    expect(result.ok).toBe(false);
+    expect(result.errors.some((error) => error.code === 'invalid-carrier')).toBe(true);
+  });
+});
+
+// --- Broken fixtures: each §12 rule fails the gate on a targeted break. ----
+
+describe('validateLevelData — broken fixtures fail per check', () => {
+  it('§12.1 duplicate ids', () => {
+    const input = clone();
+    input.damageVolumes[1].id = input.damageVolumes[0].id;
+    expectFailure(input, 'duplicate-id');
+  });
+
+  it('§12.1 manifest puzzle with no driving receivers', () => {
+    const input = clone();
+    input.puzzles[0].receiverIds = [];
+    expectFailure(input, 'missing-mechanism');
+  });
+
+  it('§12.1 unknown puzzle id', () => {
+    const input = clone();
+    input.puzzles[0].id = 'PUZ-99-Z';
+    expectFailure(input, 'unknown-puzzle');
+  });
+
+  it('§12.1 puzzle receiver not in the nodes', () => {
+    const input = clone();
+    input.puzzles[0].receiverIds = ['rx.n1.ghost'];
+    expectFailure(input, 'unknown-receiver');
+  });
+
+  it('§12.2 fewer than 2 stations', () => {
+    const input = clone();
+    input.stations = [];
+    expectFailure(input, 'too-few-stations');
+  });
+
+  it('§12.2 station missing from the manifest', () => {
+    const input = clone();
+    input.stations[0].id = 'st-n1-99';
+    expectFailure(input, 'station-mismatch');
+  });
+
+  it('§12.2 station not over a slab', () => {
+    const input = clone();
+    input.stations[0].position = [200, 0, 0];
+    expectFailure(input, 'station-off-slab');
+  });
+
+  it('§12.3 receiver not consumed by any mechanism', () => {
+    const input = clone();
+    delete input.mechanisms['rx.n1.rot-este'];
+    expectFailure(input, 'missing-mechanism');
+  });
+
+  it('§12.3 emitter Hz outside its declared band', () => {
+    const input = clone();
+    const aux = input.nodes.find((node) => node.id === 'em.n1.aux');
+    expect(aux).toBeDefined();
+    aux!.hz = 27; // baja ends at 25, media starts at 30
+    expectFailure(input, 'band-hz-mismatch');
+  });
+
+  it('§12.4 unregistered kit asset', () => {
+    const input = clone();
+    input.kit[0].asset = 'kit.not-in-registry';
+    expectFailure(input, 'unknown-asset');
+  });
+
+  it('§12.4 solid kit piece with a disabled collider proxy', () => {
+    const input = clone();
+    const wall = input.kit.find((piece) => piece.asset === 'kit.wall-brick-straight');
+    expect(wall).toBeDefined();
+    wall!.collider = null;
+    expectFailure(input, 'no-collider-proxy');
+  });
+
+  it('§12.4 spawn not over a slab', () => {
+    const input = clone();
+    input.spawn = [500, 1, 0];
+    expectFailure(input, 'spawn-off-slab');
+  });
+
+  it('§12.5 no global kill-volume catcher', () => {
+    const input = clone();
+    input.killVolumes = input.killVolumes.filter((kv) => !kv.id.includes('global'));
+    expect(input.killVolumes.length).toBeGreaterThan(0);
+    expectFailure(input, 'no-global-catcher');
+  });
+
+  it('NaN in level data', () => {
+    const input = clone();
+    input.spawn = [Number.NaN, 1, 0];
+    expectFailure(input, 'not-finite');
+  });
+
+  it('invalid damage-volume size', () => {
+    const input = clone();
+    input.damageVolumes[0].size = [0, 0, 0];
+    expectFailure(input, 'invalid-size');
+  });
+
+  it('invalid hazard cycle (ON longer than the period)', () => {
+    const input = clone();
+    input.damageVolumes[0].cycle = { periodS: 2, onDurationS: 3 };
+    expectFailure(input, 'invalid-cycle');
+  });
+
+  it('carrier with origin == target on the travel axis', () => {
+    const input = clone();
+    input.carriers![0].target[0] = input.carriers![0].origin[0];
+    expectFailure(input, 'invalid-carrier');
+  });
+
+  it('carrier with negative dwell', () => {
+    const input = clone();
+    input.carriers![0].dwellS = -1;
+    expectFailure(input, 'invalid-carrier');
+  });
+
+  it('§12.6 design gap outside the §10 limits', () => {
+    const input = clone();
+    input.designGaps![0].widthM = 4; // crossable ceiling 3.5, unjumpable floor 5.0
+    expectFailure(input, 'invalid-gap');
+  });
+
+  it('§12.7 empty sign text', () => {
+    const input = clone();
+    input.signs![0].text = '   ';
+    expectFailure(input, 'empty-sign');
+  });
+});
+
+// --- Focused unit checks on the shared validators. --------------------------
+
+describe('validateCarrier / validateVolumeShape — focused cases', () => {
+  const baseCarrier: CarrierData = {
+    id: 'carrier.test',
+    axis: 'x',
+    origin: [0, 0, 0],
+    target: [4, 0, 0],
+    size: [2, 0.5, 2],
+    cruiseSpeed: 1,
+    accel: 1,
+    dwellS: 1,
+  };
+
+  it('accepts a one-way ride with dwellS = 0 (funicular pattern)', () => {
+    expect(validateCarrier({ ...baseCarrier, dwellS: 0 })).toEqual([]);
+  });
+
+  it('rejects an orbit disc with zero angular speed', () => {
+    const issues = validateCarrier({
+      ...baseCarrier,
+      axis: 'orbit',
+      origin: [1, 0, 1],
+      target: [1, 0, 1],
+      size: [3.2, 0.3, 0],
+      orbitAngularSpeed: 0,
+    });
+    expect(issues.map((issue) => issue.code)).toContain('invalid-carrier');
+  });
+
+  it('rejects a vertical carrier whose endpoints coincide', () => {
+    const issues = validateCarrier({ ...baseCarrier, axis: 'y', target: [0, 0, 0] });
+    expect(issues.map((issue) => issue.code)).toContain('invalid-carrier');
+  });
+
+  it('rejects a sphere volume without a positive radius', () => {
+    const issues = validateVolumeShape(
+      { id: 'v', shape: 'sphere', radius: 0, position: [0, 0, 0] },
+      'damageVolumes',
+    );
+    expect(issues.map((issue) => issue.code)).toContain('invalid-size');
+  });
+
+  it('rejects a beam with zero direction', () => {
+    const issues = validateVolumeShape(
+      { id: 'v', shape: 'beam', radius: 1, beamLength: 4, direction: [0, 0, 0], position: [0, 0, 0] },
+      'damageVolumes',
+    );
+    expect(issues.map((issue) => issue.code)).toContain('invalid-shape');
+  });
+
+  it('rejects an unknown damage kind', () => {
+    const issues = validateVolumeShape(
+      { id: 'v', kind: 'laser', position: [0, 0, 0], size: [1, 1, 1] },
+      'damageVolumes',
+    );
+    expect(issues.map((issue) => issue.code)).toContain('invalid-shape');
+  });
+});

@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from 'react';
+import { Fragment, useEffect, useMemo } from 'react';
 import { CanvasTexture } from 'three';
-import { CuboidCollider, RigidBody } from '@react-three/rapier';
+import { CuboidCollider, CylinderCollider, RigidBody, useRapier } from '@react-three/rapier';
 import { BlenderAsset } from '@/assets-pipeline';
-import type { ModelAssetId } from '@/assets-pipeline/registry';
+import { getColliderPreset } from '@/assets-pipeline/registry';
+import type { ColliderPreset, ColliderShape, ModelAssetId } from '@/assets-pipeline/registry';
 import type { LevelDefinition, LevelAmbience, Vec3 } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import {
@@ -13,6 +14,7 @@ import {
 } from '@/core/store';
 import { classifyBand } from '@/core/systems/frequency';
 import { targetingRuntime } from '@/core/systems/targeting';
+import { countPhysicsWorld, physicsBudgetSample } from '../physicsBudget';
 import { playerRuntime, requestTeleport } from '@/entities/playerRuntime';
 import { TargetingSystem } from '../TargetingSystem';
 import { InteractionSystem } from '../InteractionSystem';
@@ -91,6 +93,11 @@ export function LevelAmbience({ ambience }: { ambience: LevelAmbience }) {
 // LevelKit — renders kit/prop BlenderAssets purely from a data array
 // (same pattern as KitShowcase). Assets MUST be registered in
 // `assets-pipeline/registry.ts` (rule 3) — the ids are typed.
+//
+// Collision (RF-131, SPEC 13 §2.1): each piece's registry `collider` preset
+// is mounted as ONE fixed RigidBody around the visual (the .glb itself never
+// contributes colliders). A placement can override or disable the preset via
+// `collider` (`null` = no collision for this placement only).
 // ---------------------------------------------------------------------------
 
 export interface KitPiecePlacement {
@@ -98,19 +105,72 @@ export interface KitPiecePlacement {
   position: Vec3;
   /** Y rotation (rad). */
   rotationY?: number;
+  /**
+   * Override the registry collider preset for THIS placement: a full preset
+   * replaces it; `null` disables collision (e.g. a dressing piece sunk into
+   * the floor). Default: the registry preset.
+   */
+  collider?: ColliderPreset | null;
+}
+
+/** Proxy shapes of one preset, mounted inside the piece's fixed RigidBody. */
+function KitProxyShapes({ shapes }: { shapes: readonly ColliderShape[] }) {
+  return (
+    <>
+      {shapes.map((shape, index) =>
+        shape.type === 'box' ? (
+          // Box proxies: args are half-extents; rotY segments arcs.
+          <CuboidCollider
+            key={index}
+            args={[...shape.halfExtents]}
+            position={shape.offset ? [...shape.offset] : [0, 0, 0]}
+            rotation-y={shape.rotY ?? 0}
+            friction={0.9}
+          />
+        ) : (
+          // Cylinder proxies: args are [halfHeight, radius].
+          <CylinderCollider
+            key={index}
+            args={[shape.halfHeight, shape.radius]}
+            position={shape.offset ?? [0, 0, 0]}
+            friction={0.9}
+          />
+        ),
+      )}
+    </>
+  );
 }
 
 export function LevelKit({ pieces }: { pieces: readonly KitPiecePlacement[] }) {
   return (
     <>
-      {pieces.map((piece, index) => (
-        <BlenderAsset
-          key={`${piece.asset}-${index}`}
-          asset={piece.asset}
-          position={piece.position}
-          rotation-y={piece.rotationY ?? 0}
-        />
-      ))}
+      {pieces.map((piece, index) => {
+        // Resolve the proxy: placement override > registry preset > none.
+        const override = piece.collider;
+        const preset = override !== undefined ? override : getColliderPreset(piece.asset);
+        const shapes = preset && preset.kind === 'solid' ? preset.shapes : [];
+        const body = (
+          <BlenderAsset
+            asset={piece.asset}
+            position={piece.position}
+            rotation-y={piece.rotationY ?? 0}
+          />
+        );
+        if (shapes.length === 0) return <Fragment key={`${piece.asset}-${index}`}>{body}</Fragment>;
+        return (
+          <RigidBody
+            key={`${piece.asset}-${index}`}
+            type="fixed"
+            colliders={false}
+            position={piece.position}
+            rotation-y={piece.rotationY ?? 0}
+          >
+            {/* Visual only here (position/rotation already on the body). */}
+            <BlenderAsset asset={piece.asset} />
+            <KitProxyShapes shapes={shapes} />
+          </RigidBody>
+        );
+      })}
     </>
   );
 }
@@ -165,6 +225,45 @@ export interface LevelLandmark {
 }
 
 export function LevelDevBridge({ landmarks }: { landmarks: readonly LevelLandmark[] }) {
+  // Physics inspection (E07c verification + SPEC 13 §13 budget measuring):
+  // collider/body counts and a Rapier raycast probe for collider checks.
+  const { world, rapier } = useRapier();
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const bridge = window as unknown as Record<string, unknown>;
+    bridge.__physicsStats = () => ({
+      ...countPhysicsWorld(world),
+      physicsMs: physicsBudgetSample.physicsMs,
+      raycastsPerFrame: physicsBudgetSample.raycastsPerFrame,
+    });
+    // Raw world handle for ad-hoc DEV inspection (e.g. budget debugging).
+    bridge.__world = world;
+    bridge.__ray = (
+      ox: number,
+      oy: number,
+      oz: number,
+      dx: number,
+      dy: number,
+      dz: number,
+      maxToi = 30,
+    ) => {
+      const ray = new rapier.Ray({ x: ox, y: oy, z: oz }, { x: dx, y: dy, z: dz });
+      const hit = world.castRay(ray, maxToi, true, undefined, undefined, undefined, undefined, (collider) => {
+        const parent = collider.parent();
+        return parent === null || parent.handle !== playerRuntime.rigidBodyHandle;
+      });
+      if (!hit) return null;
+      return {
+        toi: hit.timeOfImpact,
+        point: ray.pointAt(hit.timeOfImpact),
+      };
+    };
+    return () => {
+      delete bridge.__physicsStats;
+      delete bridge.__world;
+      delete bridge.__ray;
+    };
+  }, [world, rapier]);
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     const bridge = window as unknown as Record<string, unknown>;
@@ -188,7 +287,7 @@ export function LevelDevBridge({ landmarks }: { landmarks: readonly LevelLandmar
       );
     };
     console.info(
-      '[level] dev bridge: __tpLandmark(name), __landmarks() — landmarks:',
+      '[level] dev bridge: __tpLandmark(name), __landmarks(), __physicsStats(), __ray(ox,oy,oz,dx,dy,dz,maxToi?) — landmarks:',
       landmarks.map((entry) => entry.name).join(' → '),
     );
     return () => {

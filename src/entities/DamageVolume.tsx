@@ -5,10 +5,11 @@ import type { Vec3 } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { useHarmonyStore } from '@/core/store';
 import { getGameDelta } from '@/core/time';
+import { isHazardActive, type HazardCycleConfig } from '@/core/systems/hazardCycle';
 import type { HarmonyDamageSourceId } from '@/core/config';
-import { isInsideBox } from './killVolumeMath';
 import { InteractiveNode } from './InteractiveNode';
 import { playerRuntime } from './playerRuntime';
+import { volumeContains, type VolumeShapeProps } from './volumeShape';
 import {
   collectActiveDamageSources,
   registerDamageVolume,
@@ -17,15 +18,25 @@ import {
 } from './damageVolumeRuntime';
 
 /**
- * Reusable damage volumes (E05 part 2 / SPEC 05 §1.1).
+ * Reusable damage volumes (E05 part 2 / E07c hazards v2, RF-133).
  *
- * Each volume is a level-data-driven AABB: per frame it tests
- * `playerRuntime.position` against its extents (same cheap O(1) AABB model
- * as `KillVolume` — no Rapier sensors needed for a kinematic player) and
- * writes the boolean into the module registry. It NEVER writes the store:
- * the single `DamageVolumeCoordinator` (mounted once, after the volumes)
- * collects the sources and drives `harmonyStore.tickHarmony` exactly once
- * per frame. See `damageVolumeRuntime.ts` for the coordinator rationale.
+ * Each volume is a level-data-driven region: per frame it tests
+ * `playerRuntime.position` against its shape (oriented box, sphere or beam —
+ * same cheap O(1) model as `KillVolume` — no Rapier sensors needed for a
+ * kinematic player) and writes the boolean into the module registry. It NEVER
+ * writes the store: the single `DamageVolumeCoordinator` (mounted once, after
+ * the volumes) collects the sources and drives `harmonyStore.tickHarmony`
+ * exactly once per frame. See `damageVolumeRuntime.ts` for the coordinator
+ * rationale.
+ *
+ * Cycles (RF-133, SPEC 13 §9): an optional `cycle` config gives the volume an
+ * on/off square wave — period, ON duration and phase all come from level
+ * data. The wave is driven by an accumulator on the GAME clock (RF-137: the
+ * cycle freezes while paused), and the pure math lives in
+ * `core/systems/hazardCycle.ts` (unit-tested to the ±5 % acceptance bound —
+ * in fact exact). While OFF, the volume neither damages nor shows its
+ * placeholder hitbox, so "todo peligro es visible y audible antes de hacer
+ * daño" reads on the emitter itself.
  *
  * Visible hitboxes (SPEC 05 §1.1 "hitbox volumétrico visible"):
  * - `steam-jet`     → translucent volumetric box, gently churning.
@@ -49,16 +60,17 @@ const KIND_SOURCE: Record<DamageVolumeKind, HarmonyDamageSourceId> = {
   'turret-beam': 'turret-beam',
 };
 
-export interface DamageVolumeProps {
+export interface DamageVolumeProps extends VolumeShapeProps {
   id: string;
   kind: DamageVolumeKind;
-  /** Box center in world space (from level data). */
+  /** Volume center in world space (from level data). BEAM: segment base. */
   position?: Vec3;
-  /** Full box extents in m (from level data). */
-  size?: Vec3;
+  /**
+   * Optional on/off cycle (RF-133): period / ON duration / phase in level
+   * data. Absent = always active (E05 behavior).
+   */
+  cycle?: HazardCycleConfig;
 }
-
-const DEFAULT_SIZE: Vec3 = [1.5, 1.5, 1.5];
 
 /** Kind-specific hitbox colors (single-place palette for the volumes). */
 const KIND_COLOR: Record<DamageVolumeKind, string> = {
@@ -68,13 +80,22 @@ const KIND_COLOR: Record<DamageVolumeKind, string> = {
   'turret-beam': '#ff8c5a',
 };
 
-export function DamageVolume({ id, kind, position = [0, 0, 0], size = DEFAULT_SIZE }: DamageVolumeProps) {
+const DEFAULT_SIZE: Vec3 = [1.5, 1.5, 1.5];
+
+export function DamageVolume({ id, kind, position = [0, 0, 0], cycle, ...shape }: DamageVolumeProps) {
   // Animatable visuals (mutated per frame; no React state).
   const groupRef = useRef<Group>(null);
   const volumeMaterialRef = useRef<MeshStandardMaterial>(null);
   const coilMaterialRef = useRef<MeshStandardMaterial>(null);
   /** Electric flash countdown (s), driven by `harmony:damaged` events. */
   const flashRemainingRef = useRef(0);
+  /** Game-time accumulator for the cycle (RF-137: freezes while paused). */
+  const gameTimeRef = useRef(0);
+  // Stable props snapshot (frame code never allocates per frame).
+  const shapeRef = useRef(shape);
+  const size = shape.size ?? DEFAULT_SIZE;
+  /** Last containment result (for DEV telemetry only). */
+  const insideRef = useRef(false);
 
   useEffect(() => {
     registerDamageVolume(id, KIND_SOURCE[kind]);
@@ -91,19 +112,22 @@ export function DamageVolume({ id, kind, position = [0, 0, 0], size = DEFAULT_SI
     });
   }, [kind]);
 
-  useFrame((state) => {
-    // --- Containment: O(1) AABB test, boundary counts as inside. -------
-    setDamageVolumeInside(
-      id,
-      isInsideBox(playerRuntime.position, { x: position[0], y: position[1], z: position[2] }, {
-        width: size[0],
-        height: size[1],
-        depth: size[2],
-      }),
-    );
+  useFrame(() => {
+    // --- Cycle (RF-133): advance the game clock and evaluate the wave. ---
+    let active = true;
+    if (cycle) {
+      gameTimeRef.current += getGameDelta();
+      active = isHazardActive(cycle, gameTimeRef.current);
+    }
+
+    // --- Containment: O(1) shape test, boundary counts as inside. -------
+    // An OFF-cycle volume is not a damage source regardless of position.
+    const inside = active && volumeContains(shapeRef.current, position, playerRuntime.position);
+    insideRef.current = inside;
+    setDamageVolumeInside(id, inside);
 
     // --- Hitbox presentation (refs only). ------------------------------
-    const t = state.clock.elapsedTime;
+    const t = gameTimeRef.current;
     const material = volumeMaterialRef.current;
     if (material) {
       if (kind === 'desync-zone') {
@@ -128,15 +152,33 @@ export function DamageVolume({ id, kind, position = [0, 0, 0], size = DEFAULT_SI
         coil.emissiveIntensity = 0.4 + 0.2 * Math.sin(t * 2.2);
       }
     }
+    // Cycle feedback: hide the whole hitbox while OFF (RF-133 — the hazard
+    // is only visible while it can hurt). Electric coils keep the coil
+    // electrode visible but unlit-flashing is handled above.
+    if (cycle && groupRef.current) {
+      groupRef.current.visible = active;
+    }
+
+    // Dev-only telemetry for headless verification (read `__hazards()`):
+    // active state, containment and game time so cycle timing and damage
+    // gating can be sampled in-browser.
+    if (import.meta.env.DEV) {
+      const bridge = globalThis as unknown as Record<string, unknown>;
+      const registry = (bridge.__hazards ??= {}) as Record<string, unknown>;
+      const entry: Record<string, unknown> = { inside: insideRef.current, t: +t.toFixed(3) };
+      if (cycle) entry.active = active;
+      registry[id] = entry;
+    }
   });
 
   return (
     <InteractiveNode id={id} position={position}>
       <group ref={groupRef}>
-        {/* Translucent hitbox volume (all kinds share the box shape here;
-            real level art replaces the placeholder geometry later). */}
-        <mesh>
-          <boxGeometry args={[size[0], size[1], size[2]]} />
+        {/* Translucent hitbox volume (placeholder geometry; real level art
+            replaces it later). Spheres/beams still render as a marker box —
+            enough for the graybox room. */}
+        <mesh rotation-y={shape.yawRad ?? 0}>
+          <boxGeometry args={size} />
           <meshStandardMaterial
             ref={volumeMaterialRef}
             color={KIND_COLOR[kind]}
@@ -195,6 +237,12 @@ export function DamageVolumeCoordinator() {
       deltaS: delta,
       sources: collectActiveDamageSources(),
     });
+    // Dev-only telemetry: live Stability so browser verification can read it.
+    if (import.meta.env.DEV) {
+      const bridge = globalThis as unknown as Record<string, unknown>;
+      const registry = (bridge.__hazards ??= {}) as Record<string, unknown>;
+      registry.__harmony = useHarmonyStore.getState().stability;
+    }
   });
 
   return null;

@@ -6,6 +6,42 @@
  * lo que permite mover/re-nombrar/comprimir archivos en un solo sitio.
  */
 
+/**
+ * Collision (RF-131, SPEC 13 §2.1): .glb files contribute NO collision.
+ * Every solid kit piece declares its **proxy** here — simple shapes (boxes /
+ * cylinder), never the mesh. `LevelKit` mounts one fixed RigidBody with these
+ * shapes next to each placement (a placement may override it from the level
+ * data), and `assets:verify` checks the preset against the .glb bounding box:
+ * - 'contains': the .glb bbox must fit INSIDE the proxy (walls, railings —
+ *   the proxy is never smaller than what is visible).
+ * - 'fit': the proxy must fit INSIDE the bbox (deliberately conservative or
+ *   partial proxies: vault crowns, foundry columns, walkway stairs).
+ */
+export type ColliderShape =
+  | {
+      type: 'box';
+      /** Box half-extents (m). */
+      halfExtents: readonly [number, number, number];
+      /** Box center relative to the asset placement origin (m). */
+      offset?: readonly [number, number, number];
+      /** Y rotation (rad) — used to segment arcs (curved railing). */
+      rotY?: number;
+    }
+  | {
+      type: 'cylinder';
+      /** Radius (m). */
+      radius: number;
+      /** Half-height (m). */
+      halfHeight: number;
+      offset?: readonly [number, number, number];
+    };
+
+export type ColliderPreset =
+  /** No collision: decorative/background piece, or collision provided elsewhere (slab, mechanism body). */
+  | { kind: 'none' }
+  /** Solid piece: LevelKit mounts a fixed RigidBody with these shapes. */
+  | { kind: 'solid'; shapes: readonly ColliderShape[]; verify: 'contains' | 'fit' };
+
 /** Definición de un modelo exportado desde Blender (.glb). */
 export interface ModelAssetDefinition {
   url: string;
@@ -13,6 +49,12 @@ export interface ModelAssetDefinition {
   draco: boolean;
   /** Procedencia del asset; útil para tooling y debug. */
   source: 'blender-export' | 'generated-fixture';
+  /**
+   * Collision proxy (SPEC 13 §2.1). Absent = `kind: 'none'`. Normative
+   * presets derived from the docs/blender/kit/ prompts, checked against each
+   * .glb's real bounding box by scripts/verify-assets.mjs.
+   */
+  collider?: ColliderPreset;
 }
 
 /** Definición de una textura suelta (no embebida en el .glb). */
@@ -42,103 +84,227 @@ export const MODEL_ASSETS = {
     url: '/models/kit/wall-brick-straight.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-01 (SPEC 13 §2.1): solid box 4 x 4 x 0.5, origin at base center,
+    // centered on the wall core (the .glb relief protrudes up to ~0.25 m
+    // beyond the core; the proxy stays at the visible face — verify 'fit').
+    collider: {
+      kind: 'solid',
+      verify: 'fit',
+      shapes: [{ type: 'box', halfExtents: [2, 2, 0.25], offset: [0, 2, 0.105] }],
+    },
   },
   'kit.wall-brick-arch': {
     url: '/models/kit/wall-brick-arch.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-02: two side pillars (full height, outside the 1.6 m opening) +
+    // shoulder boxes above the semicircle springing + lintel over the crown.
+    // Opening (x -0.8..0.8, up to y 3.2) stays passable (>= 1.2 m min width).
+    collider: {
+      kind: 'solid',
+      verify: 'fit',
+      shapes: [
+        { type: 'box', halfExtents: [0.6, 2, 0.16], offset: [-1.4, 2, 0] },
+        { type: 'box', halfExtents: [0.6, 2, 0.16], offset: [1.4, 2, 0] },
+        { type: 'box', halfExtents: [0.2, 0.4, 0.16], offset: [-1, 2.8, 0] },
+        { type: 'box', halfExtents: [0.2, 0.4, 0.16], offset: [1, 2.8, 0] },
+        { type: 'box', halfExtents: [0.8, 0.4, 0.16], offset: [0, 3.6, 0] },
+      ],
+    },
   },
   'kit.vault-tunnel': {
     url: '/models/kit/vault-tunnel.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-03: crown box only — above jump reach; its job is keeping the
+    // camera boom arm from poking through the vault (SPEC 13 §2.1 KIT-03).
+    collider: {
+      kind: 'solid',
+      verify: 'fit',
+      shapes: [{ type: 'box', halfExtents: [2, 0.25, 1.4], offset: [0, 2.22, 0] }],
+    },
   },
   'kit.beam-riveted': {
     url: '/models/kit/beam-riveted.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-04: centered box, walkable over when flush with the floor.
+    collider: {
+      kind: 'solid',
+      verify: 'contains',
+      shapes: [{ type: 'box', halfExtents: [2, 0.265, 0.24], offset: [0, 0.015, -0.04] }],
+    },
   },
   'kit.column-foundry': {
     url: '/models/kit/column-foundry.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-06: cylinder around the 0.6 m shaft (fit: the base/capital flare is
+    // wider than the normative r 0.3 and stays passable decoration).
+    collider: {
+      kind: 'solid',
+      verify: 'fit',
+      shapes: [{ type: 'cylinder', radius: 0.3, halfHeight: 2, offset: [0, 2, 0] }],
+    },
   },
   'kit.plate-floor': {
     url: '/models/kit/plate-floor.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-17: collision comes from the room slab (LevelFloors), not the plate.
+    collider: { kind: 'none' },
   },
   'kit.walkway-stairs': {
     url: '/models/kit/walkway-stairs.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-18: six stepped boxes + landing (NEVER a ramp: ~47 deg slope exceeds
+    // the 45 deg max; autostep 0.35 m climbs the 0.25 m steps) + two thin
+    // railing boxes on the sides.
+    collider: {
+      kind: 'solid',
+      verify: 'fit',
+      shapes: [
+        ...Array.from({ length: 6 }, (_, i) => ({
+          type: 'box' as const,
+          halfExtents: [(2 - i * (1 / 3)) / 2, (1.5 - i * 0.25) / 2, 0.7] as const,
+          offset: [(2 + i * (1 / 3)) / 2, (1.5 - i * 0.25) / 2, 0] as const,
+        })),
+        { type: 'box', halfExtents: [1, 0.525, 0.025], offset: [1, 2.025, -0.675] },
+        { type: 'box', halfExtents: [1, 0.525, 0.025], offset: [1, 2.025, 0.675] },
+      ],
+    },
   },
   'kit.column-artdeco': {
     url: '/models/kit/column-artdeco.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-05: box 0.9 x 5.0 x 0.9, origin at base center.
+    collider: {
+      kind: 'solid',
+      verify: 'contains',
+      shapes: [{ type: 'box', halfExtents: [0.45, 2.5, 0.45], offset: [0, 2.5, 0] }],
+    },
   },
   'kit.dome-copper': {
     url: '/models/kit/dome-copper.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-07: background/skyline — no proxy (SPEC 13 §2.1).
+    collider: { kind: 'none' },
   },
   'kit.facade-artdeco': {
     url: '/models/kit/facade-artdeco.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-19: box 4 x 8 x 0.6 — the windows are NOT openings.
+    collider: {
+      kind: 'solid',
+      verify: 'contains',
+      shapes: [{ type: 'box', halfExtents: [2, 4, 0.4], offset: [0, 4, -0.05] }],
+    },
   },
   'kit.mansard-roof': {
     url: '/models/kit/mansard-roof.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-20: rooftop dressing — no proxy (SPEC 13 §2.1).
+    collider: { kind: 'none' },
   },
   // E06 part 4 — mechanisms (KIT-10..14/16), see docs/blender/kit/.
   'kit.gear-small': {
     url: '/models/kit/gear-small.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-10..12: no proxy; a puzzle that uses a gear as a platform overrides
+    // this per placement with a cylinder (SPEC 13 §2.1).
+    collider: { kind: 'none' },
   },
   'kit.gear-medium': {
     url: '/models/kit/gear-medium.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-11: see gear-small.
+    collider: { kind: 'none' },
   },
   'kit.gear-large': {
     url: '/models/kit/gear-large.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-12: see gear-small.
+    collider: { kind: 'none' },
   },
   'kit.pipe-straight': {
     url: '/models/kit/pipe-straight.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-13: no proxy when mounted above 2.2 m (N1 dressing); a placement at
+    // floor level overrides with a cylinder per SPEC 13 §2.1.
+    collider: { kind: 'none' },
   },
   'kit.pipe-elbow': {
     url: '/models/kit/pipe-elbow.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-14: see pipe-straight.
+    collider: { kind: 'none' },
   },
   'kit.valve-giant': {
     url: '/models/kit/valve-giant.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-16: box 1.2 x 1.6 x 1.2 extended to cover the full .glb bbox
+    // (body + handwheel reach x -0.5..1.46).
+    collider: {
+      kind: 'solid',
+      verify: 'contains',
+      shapes: [{ type: 'box', halfExtents: [0.98, 0.8, 0.57], offset: [0.48, 0.8, 0] }],
+    },
   },
   // E06 part 5 — urban (KIT-08/09/15), see docs/blender/kit/.
   'kit.railing-straight': {
     url: '/models/kit/railing-straight.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-08: solid box 2 x 1.05 x 0.12 — blocks walking, jumpable (1.2 m).
+    collider: {
+      kind: 'solid',
+      verify: 'contains',
+      shapes: [{ type: 'box', halfExtents: [1.06, 0.53, 0.06], offset: [0, 0.53, 0] }],
+    },
   },
   'kit.railing-curve': {
     url: '/models/kit/railing-curve.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-09: three tangent boxes segmenting the 90 deg arc (R 1.5, from the
+    // +X axis toward -Z), centers at 15/45/75 deg (proxy radius 1.47 and
+    // slim half-lengths keep every box corner inside the mesh bbox).
+    collider: {
+      kind: 'solid',
+      verify: 'fit',
+      shapes: [15, 45, 75].map((deg) => {
+        const a = (deg * Math.PI) / 180;
+        return {
+          type: 'box' as const,
+          halfExtents: [0.4, 0.53, 0.05] as const,
+          offset: [1.47 * Math.cos(a), 0.53, -1.47 * Math.sin(a)] as const,
+          rotY: Math.PI / 2 + a,
+        };
+      }),
+    },
   },
   'kit.lamp-monumental': {
     url: '/models/kit/lamp-monumental.glb',
     draco: true,
     source: 'blender-export',
+    // KIT-15 (optional preset, enabled): slender base/fuste box covering the
+    // .glb bbox (the mast arm reaches x 0.7).
+    collider: {
+      kind: 'solid',
+      verify: 'contains',
+      shapes: [{ type: 'box', halfExtents: [0.5, 2.24, 0.25], offset: [0.22, 2.24, 0] }],
+    },
   },
 } satisfies Record<string, ModelAssetDefinition>;
 
@@ -160,4 +326,10 @@ export function getModelAsset(id: ModelAssetId): ModelAssetDefinition {
 
 export function listModelAssets(): ModelAssetDefinition[] {
   return Object.values(MODEL_ASSETS);
+}
+
+/** Collision proxy preset of a model (undefined = `kind: 'none'`). */
+export function getColliderPreset(id: ModelAssetId): ColliderPreset | undefined {
+  const def: ModelAssetDefinition = MODEL_ASSETS[id];
+  return def.collider;
 }

@@ -8,7 +8,24 @@ import {
   type Vec3,
 } from '@/core/config';
 import { useSettingsStore } from '@/core/store';
-import { KillVolume, Player } from '@/entities';
+import { gameEvents } from '@/core/events';
+import {
+  DamageVolume,
+  DamageVolumeCoordinator,
+  KillVolume,
+  KinematicCarrier,
+  Player,
+  TriggerVolume,
+  playerRuntime,
+  requestTeleport,
+} from '@/entities';
+import {
+  SANDBOX_CARRIERS,
+  SANDBOX_DAMAGE_VOLUMES,
+  SANDBOX_KILL_VOLUME,
+  SANDBOX_PIT,
+  SANDBOX_TRIGGER_VOLUMES,
+} from './sandbox.data';
 
 /**
  * Dev-only game-feel sandbox (E02 part 6 / issue #3).
@@ -18,7 +35,10 @@ import { KillVolume, Player } from '@/entities';
  * It exists to validate SPEC 06 §1/§2 game feel: ramp/stair stability, jump
  * distances, camera collision on thin walls and kill-volume respawn.
  *
- * All player-relevant numbers are derived from core/config at module scope —
+ * E07c (issue #38): the carrier / hazard / trigger test rooms render from
+ * `sandbox.data.ts` (plain records) so the RF-139 validator tests check the
+ * SAME numbers the scene mounts — the gate cannot drift from the scene.
+ * All player-relevant game-feel numbers are derived from core/config —
  * tune `player.config.ts`, not this file.
  */
 
@@ -37,7 +57,6 @@ const GAP_BEYOND = Math.round(RUN_JUMP_REACH * 1.15 * 10) / 10; // ~4.8 m
 
 // --- Layout constants -------------------------------------------------------
 const SPAWN: Vec3 = [-26, SPAWN_CONFIG.capsuleHeight / 2 + 0.1, 0];
-const PIT = { minX: 22, maxX: 30, minZ: 12, maxZ: 20, depth: 5 };
 
 const COLOR_GROUND = '#1c2135';
 const COLOR_RAMP = '#3d4a70';
@@ -112,6 +131,30 @@ export function SandboxScene() {
     setCameraModeId('orbit-player');
   }, [setCameraModeId]);
 
+  // Dev-only verification bridge (same pattern as the frequency sandbox):
+  // `__teleport(x, z, y?)` reaches the carriers room without walking (the
+  // embedded-browser rAF throttling makes synthetic-key navigation coarse);
+  // `__player()` reads the player snapshot for carry assertions;
+  // `__triggers` records TriggerVolume edge events with wall-clock times.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const bridge = globalThis as unknown as Record<string, unknown>;
+    bridge.__teleport = (x: number, z: number, y?: number) => requestTeleport(x, z, y);
+    bridge.__player = () => ({ ...playerRuntime.position, yaw: playerRuntime.yaw });
+    const log: Array<{ id: string; entered: boolean; t: number }> = [];
+    bridge.__triggers = log;
+    const off = [
+      gameEvents.on('trigger:entered', ({ id }) => log.push({ id, entered: true, t: Math.round(performance.now() / 100) / 10 })),
+      gameEvents.on('trigger:exited', ({ id }) => log.push({ id, entered: false, t: Math.round(performance.now() / 100) / 10 })),
+    ];
+    return () => {
+      delete bridge.__teleport;
+      delete bridge.__player;
+      delete bridge.__triggers;
+      off.forEach((dispose) => dispose());
+    };
+  }, []);
+
   return (
     <>
       {/* --- Floor: two slabs leaving a hole for the kill pit (NE corner). --- */}
@@ -127,22 +170,19 @@ export function SandboxScene() {
       </RigidBody>
 
       {/* --- Kill pit: walls + floor under the hole, KillVolume at the bottom. */}
-      <GrayBox position={[PIT.minX - 0.25, -PIT.depth / 2, (PIT.minZ + PIT.maxZ) / 2]} size={[0.5, PIT.depth, PIT.maxZ - PIT.minZ]} color={COLOR_GROUND} />
-      <GrayBox position={[(PIT.minX + PIT.maxX) / 2, -PIT.depth / 2, PIT.minZ - 0.25]} size={[PIT.maxX - PIT.minX + 1, PIT.depth, 0.5]} color={COLOR_GROUND} />
-      <GrayBox position={[PIT.maxX + 0.25, -PIT.depth / 2, (PIT.minZ + PIT.maxZ) / 2]} size={[0.5, PIT.depth, PIT.maxZ - PIT.minZ]} color={COLOR_GROUND} />
-      <GrayBox position={[(PIT.minX + PIT.maxX) / 2, -PIT.depth / 2, PIT.maxZ + 0.25]} size={[PIT.maxX - PIT.minX + 1, PIT.depth, 0.5]} color={COLOR_GROUND} />
-      <GrayBox position={[(PIT.minX + PIT.maxX) / 2, -PIT.depth - 0.25, (PIT.minZ + PIT.maxZ) / 2]} size={[PIT.maxX - PIT.minX + 1, 0.5, PIT.maxZ - PIT.minZ + 1]} color={COLOR_GROUND} />
-      {/* The kill volume must cover the whole floor opening: a narrower box
-          leaves a dead ring where the player lands on the pit floor and
-          never respawns (found by E02 integration testing). */}
+      <GrayBox position={[SANDBOX_PIT.minX - 0.25, -SANDBOX_PIT.depth / 2, (SANDBOX_PIT.minZ + SANDBOX_PIT.maxZ) / 2]} size={[0.5, SANDBOX_PIT.depth, SANDBOX_PIT.maxZ - SANDBOX_PIT.minZ]} color={COLOR_GROUND} />
+      <GrayBox position={[(SANDBOX_PIT.minX + SANDBOX_PIT.maxX) / 2, -SANDBOX_PIT.depth / 2, SANDBOX_PIT.minZ - 0.25]} size={[SANDBOX_PIT.maxX - SANDBOX_PIT.minX + 1, SANDBOX_PIT.depth, 0.5]} color={COLOR_GROUND} />
+      <GrayBox position={[SANDBOX_PIT.maxX + 0.25, -SANDBOX_PIT.depth / 2, (SANDBOX_PIT.minZ + SANDBOX_PIT.maxZ) / 2]} size={[0.5, SANDBOX_PIT.depth, SANDBOX_PIT.maxZ - SANDBOX_PIT.minZ]} color={COLOR_GROUND} />
+      <GrayBox position={[(SANDBOX_PIT.minX + SANDBOX_PIT.maxX) / 2, -SANDBOX_PIT.depth / 2, SANDBOX_PIT.maxZ + 0.25]} size={[SANDBOX_PIT.maxX - SANDBOX_PIT.minX + 1, SANDBOX_PIT.depth, 0.5]} color={COLOR_GROUND} />
+      <GrayBox position={[(SANDBOX_PIT.minX + SANDBOX_PIT.maxX) / 2, -SANDBOX_PIT.depth - 0.25, (SANDBOX_PIT.minZ + SANDBOX_PIT.maxZ) / 2]} size={[SANDBOX_PIT.maxX - SANDBOX_PIT.minX + 1, 0.5, SANDBOX_PIT.maxZ - SANDBOX_PIT.minZ + 1]} color={COLOR_GROUND} />
       <KillVolume
-        id="volume.sandbox.pit"
-        position={[(PIT.minX + PIT.maxX) / 2, -PIT.depth + 1, (PIT.minZ + PIT.maxZ) / 2]}
-        size={[PIT.maxX - PIT.minX, 2.5, PIT.maxZ - PIT.minZ]}
+        id={SANDBOX_KILL_VOLUME.id}
+        position={SANDBOX_KILL_VOLUME.position}
+        size={SANDBOX_KILL_VOLUME.size}
       />
       {/* Thin gold lip so the pit edge reads visually. */}
-      <mesh position={[PIT.minX, 0.01, (PIT.minZ + PIT.maxZ) / 2]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[0.3, PIT.maxZ - PIT.minZ]} />
+      <mesh position={[SANDBOX_PIT.minX, 0.01, (SANDBOX_PIT.minZ + SANDBOX_PIT.maxZ) / 2]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[0.3, SANDBOX_PIT.maxZ - SANDBOX_PIT.minZ]} />
         <meshBasicMaterial color={COLOR_LIP} />
       </mesh>
 
@@ -182,6 +222,42 @@ export function SandboxScene() {
       {[-25, -20, -15, -10, -5, 0, 5, 10, 15, 20, 25].map((x) => (
         <MarkerBar key={`marker.${x}`} position={[x, 0.25, 16]} />
       ))}
+
+      {/* --- Kinematic carriers test room (RF-134, issue #38 parts 2-3). ----
+          Configs live in sandbox.data.ts (validated by the RF-139 tests):
+          shuttle = horizontal linear carry, piston = vertical carry with
+          dwell, disc = orbit with angular carry. Boarding steps (0.3 m,
+          autostep) lead onto both decks. */}
+      <GrayBox position={[-18.9, 0.2, 10]} size={[1.6, 0.4, 2.6]} color={COLOR_STEP} />
+      {SANDBOX_CARRIERS.map((carrier) => (
+        <KinematicCarrier key={carrier.id} {...carrier} />
+      ))}
+      {/* Landing platform at the shuttle's far end (ride to the end and hop). */}
+      <GrayBox position={[-6.4, 0.3, 10]} size={[1.6, 0.6, 2.6]} color={COLOR_PLATFORM} />
+      {/* Elevated landing platform level with the piston's top extreme. */}
+      <GrayBox position={[2.8, 1.5, 10]} size={[2, 3, 2.6]} color={COLOR_PLATFORM} />
+
+      {/* --- Hazards + triggers test room (RF-133, issue #38 part 4). -------
+          All volumes are visible placeholders around z = 0 (teleport to
+          [18, 0, 0] via `__teleport`); each shape of SPEC 13 §9 is laid out
+          along +X so they can be walked through one after another. Configs
+          live in sandbox.data.ts (validated by the RF-139 tests). */}
+      {SANDBOX_DAMAGE_VOLUMES.map((volume) => (
+        <DamageVolume key={volume.id} {...volume} />
+      ))}
+
+      {/* Generic TriggerVolume: crossing the green floor plate fires
+          trigger:entered / trigger:exited once each (visible wireframe). */}
+      <mesh position={[21, 0.05, 8]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[3, 3]} />
+        <meshBasicMaterial color="#3fa34d" transparent opacity={0.3} />
+      </mesh>
+      {SANDBOX_TRIGGER_VOLUMES.map((volume) => (
+        <TriggerVolume key={volume.id} {...volume} />
+      ))}
+
+      {/* One coordinator for the whole sandbox (mounted after the volumes). */}
+      <DamageVolumeCoordinator />
 
       {/* --- Player ---------------------------------------------------------- */}
       <Player position={SPAWN} />

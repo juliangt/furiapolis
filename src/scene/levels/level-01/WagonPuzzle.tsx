@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import type { Group } from 'three';
-import { bandColor, type Vec3 } from '@/core/config';
+import { bandColor } from '@/core/config';
 import { useSaveStore } from '@/core/store';
 import { getGameDelta } from '@/core/time';
 import {
@@ -48,6 +48,7 @@ export function WagonPuzzle() {
     size,
     departSpeed,
     departZ,
+    rails,
   } = LEVEL_01_WAGON;
   const groupRef = useRef<Group>(null);
   // One-shot latch (re-render only on solve/restore — never per frame).
@@ -96,6 +97,20 @@ export function WagonPuzzle() {
 
   return (
     <>
+      {/* Track rail dressing for the siding (visual only), from data. */}
+      {rails.map((rail, index) => (
+        <group key={index}>
+          <mesh position={[(rail.from + rail.to) / 2, 0.05, rail.z - 0.75]}>
+            <boxGeometry args={[rail.to - rail.from, 0.1, 0.12]} />
+            <meshStandardMaterial color="#3a3428" roughness={0.7} metalness={0.5} />
+          </mesh>
+          <mesh position={[(rail.from + rail.to) / 2, 0.05, rail.z + 0.75]}>
+            <boxGeometry args={[rail.to - rail.from, 0.1, 0.12]} />
+            <meshStandardMaterial color="#3a3428" roughness={0.7} metalness={0.5} />
+          </mesh>
+        </group>
+      ))}
+
       {/* Car body: fixed body while parked (blocks the arch); collider removed
           on departure so the visual-only transit can never push the player. */}
       <RigidBody type="fixed" colliders={departed ? false : undefined} position={position}>
@@ -123,24 +138,6 @@ export function WagonPuzzle() {
           ))}
         </group>
       </RigidBody>
-    </>
-  );
-}
-
-/** Track rail dressing for the wagon siding (visual only), from data. */
-export function WagonRails({ from, to, z = 0 }: { from: number; to: number; z?: number }) {
-  const rails: Vec3[] = [
-    [ (from + to) / 2, 0.05, z - 0.75 ],
-    [ (from + to) / 2, 0.05, z + 0.75 ],
-  ];
-  return (
-    <>
-      {rails.map((rail, index) => (
-        <mesh key={index} position={rail}>
-          <boxGeometry args={[to - from, 0.1, 0.12]} />
-          <meshStandardMaterial color="#3a3428" roughness={0.7} metalness={0.5} />
-        </mesh>
-      ))}
     </>
   );
 }

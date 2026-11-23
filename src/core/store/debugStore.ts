@@ -17,6 +17,43 @@ export interface RuntimeStats {
   drawCallsVisionOff: number;
 }
 
+/** Presupuesto de física (SPEC 13 §13, E07c parte 7): muestreado ~2 Hz
+ * desde dentro de <Physics> (ver scene/PhysicsStatsSampler). */
+export interface PhysicsRuntimeStats {
+  colliders: number;
+  collidersFixed: number;
+  collidersKinematic: number;
+  collidersDynamic: number;
+  /** Objetivo ≤ 40 (SPEC 13 §13). */
+  kinematicBodies: number;
+  /** Cámara + puntería (raycasts por frame). Objetivo ≤ 40. */
+  raycastsPerFrame: number;
+  /** Tiempo de paso de Rapier (ms/frame medio). Objetivo ≤ 2 ms. */
+  physicsMs: number;
+}
+
+export const EMPTY_PHYSICS_STATS: PhysicsRuntimeStats = {
+  colliders: 0,
+  collidersFixed: 0,
+  collidersKinematic: 0,
+  collidersDynamic: 0,
+  kinematicBodies: 0,
+  raycastsPerFrame: 0,
+  physicsMs: 0,
+};
+
+function physicsStatsEqual(a: PhysicsRuntimeStats, b: PhysicsRuntimeStats): boolean {
+  return (
+    a.colliders === b.colliders &&
+    a.collidersFixed === b.collidersFixed &&
+    a.collidersKinematic === b.collidersKinematic &&
+    a.collidersDynamic === b.collidersDynamic &&
+    a.kinematicBodies === b.kinematicBodies &&
+    a.raycastsPerFrame === b.raycastsPerFrame &&
+    a.physicsMs === b.physicsMs
+  );
+}
+
 export interface DebugState {
   panelVisible: boolean;
   /** Wireframes de colisionadores de Rapier. */
@@ -25,11 +62,14 @@ export interface DebugState {
   gridVisible: boolean;
   /** Muestreado ~2 Hz desde dentro del Canvas (ver scene/StatsSampler). */
   stats: RuntimeStats;
+  /** Muestreado ~2 Hz desde dentro de <Physics> (E07c parte 7). */
+  physicsStats: PhysicsRuntimeStats;
   togglePanel: () => void;
   setPanelVisible: (visible: boolean) => void;
   setPhysicsDebugVisible: (visible: boolean) => void;
   toggleGrid: () => void;
   reportStats: (stats: RuntimeStats) => void;
+  reportPhysicsStats: (stats: PhysicsRuntimeStats) => void;
 }
 
 export const useDebugStore = create<DebugState>()((set, get) => ({
@@ -46,6 +86,7 @@ export const useDebugStore = create<DebugState>()((set, get) => ({
     drawCallsVisionOn: 0,
     drawCallsVisionOff: 0,
   },
+  physicsStats: { ...EMPTY_PHYSICS_STATS },
 
   togglePanel: () => {
     const enabled = !get().panelVisible;
@@ -73,5 +114,10 @@ export const useDebugStore = create<DebugState>()((set, get) => ({
       return;
     }
     set({ stats });
+  },
+
+  reportPhysicsStats: (stats) => {
+    if (physicsStatsEqual(get().physicsStats, stats)) return;
+    set({ physicsStats: stats });
   },
 }));

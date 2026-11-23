@@ -2,6 +2,10 @@ export { BaseActor } from './BaseActor';
 export type { BaseActorProps, ActorShape } from './BaseActor';
 export { InteractiveNode } from './InteractiveNode';
 export type { InteractiveNodeProps } from './InteractiveNode';
+export { TriggerVolume } from './TriggerVolume';
+export type { TriggerVolumeProps } from './TriggerVolume';
+export { volumeContains } from './volumeShape';
+export type { VolumeShape, VolumeShapeProps } from './volumeShape';
 export { CalibrationStation } from './CalibrationStation';
 export type { CalibrationStationProps } from './CalibrationStation';
 export {
@@ -23,6 +27,8 @@ export {
   unregisterDamageVolume,
 } from './damageVolumeRuntime';
 export { FrequencyNode } from './FrequencyNode';
+export { KinematicCarrier } from './KinematicCarrier';
+export type { KinematicCarrierProps } from './KinematicCarrier';
 export { bandPatternTexture } from './bandPatternTexture';
 export type { FrequencyNodeProps } from './FrequencyNode';
 export type { FrequencyNodeRuntime } from './frequencyNodeRuntime';
@@ -48,6 +54,8 @@ export { Player } from './Player';
 export type { PlayerProps } from './Player';
 export { playerRuntime, setPlayerControllerState } from './playerRuntime';
 export { pushPlatformCarry, consumePlatformCarry } from './playerRuntime';
+export { offerCarrierRide, consumeCarrierRide } from './playerRuntime';
+export { requestTeleport } from './playerRuntime';
 export {
   computeDesiredVelocity,
   consumeJumpIfReady,

@@ -3,6 +3,7 @@ import { BlenderAsset } from '@/assets-pipeline';
 import { PHYSICS_CONFIG, QUALITY_CONFIG, WORLD_PALETTE } from '@/core/config';
 import { useDebugStore, useGameStore, useSettingsStore } from '@/core/store';
 import { BaseActor, InteractiveNode } from '@/entities';
+import { PhysicsStatsSampler } from './PhysicsStatsSampler';
 import { CameraRig } from './CameraRig';
 import { GameClockDriver } from './GameClockDriver';
 import { HarmonyDeathSystem } from './HarmonyDeathSystem';
@@ -85,6 +86,11 @@ export function Experience() {
           `useRapier()` (raycast del boom), que lanza fuera del contexto.
         */}
         <CameraRig />
+        {/*
+          Presupuesto de física (E07c parte 7, SPEC 13 §13): dev-only, mide
+          colliders/cinemáticos/raycasts/tiempo de paso → DebugPanel.
+        */}
+        <PhysicsStatsSampler />
         {LEVEL1_ACTIVE ? (
           /* Level-01 graybox (E07 part 1): declarative composition from the
              level manifest + data file (see scene/levels/levelFramework.tsx). */

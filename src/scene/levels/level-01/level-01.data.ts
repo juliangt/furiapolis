@@ -329,6 +329,11 @@ export const LEVEL_01_WAGON = {
   departSpeed: 1.6,
   /** Final car-center z once departed (fully clear of the walking line). */
   departZ: -4.2,
+  /** Siding rail dressing segments (visual only) rendered under the car path. */
+  rails: [
+    { from: -16, to: -13, z: 0 },
+    { from: -16, to: -13, z: -4.2 },
+  ],
 };
 
 // ---------------------------------------------------------------------------
@@ -379,9 +384,9 @@ export const LEVEL_01_SUBSTATION = {
 // Once aboard (interior AABB check), a short 0.8 s dwell fires and the car
 // DEPARTS AUTOMATICALLY (timer choice: no extra interaction inside the car,
 // the ride reads as a cinematic exit; documented in FunicularPuzzle.tsx).
-// The ride is a kinematic-body shuttle along +X (accel → cruise → brake)
-// carrying the player through the exit arch via the standard
-// `pushPlatformCarry` channel. Reaching end-of-track emits
+// The ride is a `KinematicCarrier` shuttle along +X (accel → cruise → brake)
+// carrying the player through the exit arch via the standard carrier-ride
+// channel (SPEC 13 §5). Reaching end-of-track emits
 // `level:completed {levelId: 'level-01', nextLevelId: null}` — E08/E19 will
 // replace the placeholder overlay with the real valve/balance screen.
 // ---------------------------------------------------------------------------
@@ -410,6 +415,32 @@ export const LEVEL_01_FUNICULAR = {
   brakeDistance: 3,
   /** Dwell after boarding detection before the car departs, in s. */
   departDelayS: 0.8,
+  /** West door panel: slide-up speed in m/s and final panel-center Y (open). */
+  door: {
+    openSpeed: 1.4,
+    openY: 2.75,
+  },
+  /**
+   * Boarding band (PUZ-01-D departure trigger) as `isRidingCarrier` margins
+   * over the interior AABB: XZ margins are NEGATIVE (the interior is tighter
+   * than the deck) and the band extends 1.4 m above the deck top — values
+   * preserved from the ad-hoc implementation.
+   */
+  boardBand: {
+    marginX: -0.15,
+    marginZ: -0.15,
+    bandAbove: 1.4,
+  },
+  /**
+   * Ride band while the car moves (glue carry band of the ad-hoc code):
+   * XZ margins OVER the deck half-extents and 1.4 m of headroom — the wider
+   * brother of `boardBand` so the player stays glued through the ride.
+   */
+  rideBand: {
+    marginX: 0.6,
+    marginZ: 0.3,
+    bandAbove: 1.4,
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -437,8 +468,17 @@ export const LEVEL_01_PIT_PLATFORMS = {
   topY: 0.1,
   /** Shuttle speed in m/s (slow: readable + safe ride). */
   speed: 1.15,
+  /**
+   * Ease-in/out acceleration in m/s². The ad-hoc shuttle ran at CONSTANT
+   * speed with hard stops; the generic cycle eases, so this value is high
+   * enough that the accel/brake ramps (≈ 6 cm at each end) are imperceptible
+   * and the cycle timing matches the previous tuning.
+   */
+  accel: 20,
   /** Dwell at each end in s (jump-timing readability). */
   dwellS: 1.1,
+  /** Seconds a wrong-direction injection keeps the wheel spinning (idle window). */
+  wrongSpinS: 2.2,
   platforms: [
     {
       key: 'oeste',

@@ -1,5 +1,6 @@
 import type { PlayerControllerState } from '@/core/config';
 import { SPAWN_CONFIG } from '@/core/config';
+import { resolveCarrierRide, type CarrierRideOffer } from '@/core/systems/carrier';
 
 /**
  * Read-only per-frame snapshot of the player, written by the controller's
@@ -83,4 +84,28 @@ export function consumePlatformCarry(): { x: number; y: number; z: number } | nu
   const carry = pendingCarry;
   pendingCarry = null;
   return carry;
+}
+
+/**
+ * Generic carrier ride offers (RF-134, SPEC 13 §5.1): any number of
+ * `KinematicCarrier` entities may hold the player in a given frame. Offers
+ * accumulate here; the Player frame loop consumes exactly one resolved ride —
+ * the highest deck under the capsule wins (`resolveCarrierRide`, SPEC 13
+ * §5.1 req 3), so overlapping carriers can never double-carry.
+ */
+let pendingRideOffers: CarrierRideOffer[] = [];
+
+/** Offer a ride for this frame (one call per carrier per frame). */
+export function offerCarrierRide(offer: CarrierRideOffer): void {
+  pendingRideOffers.push(offer);
+}
+
+/**
+ * Consumes the resolved ride for this frame (Player frame loop); null when no
+ * carrier holds the player. Clears every pending offer (one frame, one ride).
+ */
+export function consumeCarrierRide(): CarrierRideOffer | null {
+  const ride = resolveCarrierRide(pendingRideOffers);
+  pendingRideOffers = [];
+  return ride;
 }

@@ -143,6 +143,10 @@
   color: var(--color-text);
 }
 
+.debug-panel__detail {
+  color: var(--color-text-dim);
+}
+
 .debug-panel__toggles {
   display: flex;
   flex-direction: column;

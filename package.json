@@ -16,7 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "assets": "node scripts/generate-test-assets.mjs",
-    "assets:verify": "node scripts/verify-assets.mjs"
+    "assets:verify": "node --experimental-strip-types scripts/verify-assets.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
