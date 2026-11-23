@@ -1,0 +1,218 @@
+import { useEffect, useRef, useState } from 'react';
+import { createPortal, useFrame } from '@react-three/fiber';
+import {
+  AnimationMixer,
+  LoopOnce,
+  LoopRepeat,
+  type AnimationAction,
+  type Object3D,
+} from 'three';
+import { BlenderAsset, useBlenderModel, type NamedNodeMap } from '@/assets-pipeline';
+import { ANIMATION_CONFIG } from '@/core/config';
+import { gameEvents } from '@/core/events';
+import { resolveAnimation, type KaelClipName } from '@/core/systems/animation';
+import { getGameDelta } from '@/core/time';
+import { DiapasonTool } from '@/scene/DiapasonTool';
+import { playerRuntime } from './playerRuntime';
+
+/** Root node of the char.kael clone (mixer binding anchor). */
+const KAEL_ROOT_NODE = 'FUR_CHR_01_Kael';
+/** Forearm anchor for the Diapasón (CHR-02 mount point). */
+const FORK_MOUNT_NODE = 'ForkMount';
+/**
+ * ForkMount's local +Y points out of the forearm (CHR-02 mounting note):
+ * the tool is authored +Y toward the hand, so rotate the mount -90 deg
+ * around local X to align them.
+ */
+const FORK_MOUNT_CORRECTION: [number, number, number] = [-Math.PI / 2, 0, 0];
+
+/** Fallback one-shot durations (s) while a clip action is not resolved yet. */
+const FALLBACK_CLIP_S: Partial<Record<KaelClipName, number>> = { pulse: 0.8, inject: 0.4 };
+
+/**
+ * Kael's animated visual (E07d part 4) — SPEC 06 §1.3.
+ *
+ * Renders the `char.kael` registry asset (never direct `useGLTF`) and drives
+ * one `AnimationMixer` from the pure resolver (`core/systems/animation.ts`):
+ * per frame it gathers the controller snapshot (`playerRuntime`, written by
+ * the Player tick) plus one-frame edge events, calls `resolveAnimation` and
+ * cross-fades (0.15–0.25 s) to the target action. NO React state in the frame
+ * loop (AGENTS.md rule 1): mixer, actions and timers live in refs.
+ *
+ * Layering: the `hurt` overlay plays 0.5 s ON TOP of the resolved clip
+ * (RF-066: damage never alters locomotion) as a second action on the mixer;
+ * both weights blend during its fade — the resolved clip is never replaced.
+ * Landing is detected from the grounded snapshot (airborne → grounded while
+ * falling) and the `death` clip flows from the existing dead pin, so the
+ * respawn flow is untouched.
+ */
+export function KaelModel() {
+  // Shared cached GLTF (registry route); provides the clip list — the scene
+  // clone comes from <BlenderAsset> below (SkeletonUtils clone per instance).
+  const model = useBlenderModel('char.kael');
+
+  const [forkMount, setForkMount] = useState<Object3D | null>(null);
+
+  // --- Mixer state (refs only, mutated in the frame loop) -----------------
+  const mixerRef = useRef<AnimationMixer | null>(null);
+  const actionsRef = useRef<Partial<Record<KaelClipName, AnimationAction>>>({});
+  const currentClipRef = useRef<KaelClipName | null>(null);
+  const overlayRef = useRef<{ action: AnimationAction; timeLeft: number } | null>(null);
+  // One-shot action timers (s; > 0 = the resolver should hold the clip).
+  const pulseTimerRef = useRef(0);
+  const injectTimerRef = useRef(0);
+  // Event latches (one frame): landing edge + bus edges.
+  const prevAirborneRef = useRef(false);
+  const hurtEdgeRef = useRef(false);
+  const pulsePendingRef = useRef(false);
+  const injectPendingRef = useRef(false);
+
+  const handleNodes = (nodes: NamedNodeMap) => {
+    setForkMount(nodes[FORK_MOUNT_NODE] ?? null);
+    if (mixerRef.current || !nodes[KAEL_ROOT_NODE]) return;
+    mixerRef.current = new AnimationMixer(nodes[KAEL_ROOT_NODE]);
+  };
+
+  useEffect(
+    () => () => {
+      mixerRef.current?.stopAllAction();
+      mixerRef.current = null;
+    },
+    [],
+  );
+
+  // --- Event bus → one-frame latches (consumed by the frame loop) --------
+  useEffect(
+    () =>
+      gameEvents.on('pulse:released', () => {
+        pulsePendingRef.current = true;
+      }),
+    [],
+  );
+  // NOTE: SPEC 06 §1.3 places `inject` on "cast in progress", but no cast
+  // start event reaches the bus (InjectSystem casts in refs). The clip is
+  // latched on `frequency:injected` (cast completion) and lasts the clip
+  // length — documented deviation in the E07d plan notes.
+  useEffect(
+    () =>
+      gameEvents.on('frequency:injected', () => {
+        injectPendingRef.current = true;
+      }),
+    [],
+  );
+  useEffect(
+    () =>
+      gameEvents.on('harmony:damaged', () => {
+        hurtEdgeRef.current = true;
+      }),
+    [],
+  );
+
+  /** Resolves (and caches) the action for a clip; null if not bound yet. */
+  const ensureAction = (clip: KaelClipName): AnimationAction | null => {
+    const mixer = mixerRef.current;
+    if (!mixer) return null;
+    let action = actionsRef.current[clip];
+    if (!action) {
+      const clipData = model.animations.find((a) => a.name === clip);
+      if (!clipData) return null;
+      action = mixer.clipAction(clipData);
+      actionsRef.current[clip] = action;
+    }
+    return action;
+  };
+
+  useFrame(() => {
+    const mixer = mixerRef.current;
+    // Simulation delta (RF-137): animations freeze while paused/hidden.
+    const delta = getGameDelta();
+    if (!mixer || delta === 0) return;
+    mixer.update(delta);
+
+    // --- One-shot timers + pending bus events → durations ------------------
+    if (pulsePendingRef.current) {
+      pulseTimerRef.current = ensureAction('pulse')?.getClip().duration ?? FALLBACK_CLIP_S.pulse ?? 0;
+      pulsePendingRef.current = false;
+    }
+    if (injectPendingRef.current) {
+      injectTimerRef.current = ensureAction('inject')?.getClip().duration ?? FALLBACK_CLIP_S.inject ?? 0;
+      injectPendingRef.current = false;
+    }
+    if (pulseTimerRef.current > 0) pulseTimerRef.current = Math.max(0, pulseTimerRef.current - delta);
+    if (injectTimerRef.current > 0) injectTimerRef.current = Math.max(0, injectTimerRef.current - delta);
+
+    // --- Hurt overlay lifecycle (0.5 s above priorities 8–12) --------------
+    const overlay = overlayRef.current;
+    if (overlay) {
+      overlay.timeLeft -= delta;
+      if (overlay.timeLeft <= 0) {
+        overlay.action.fadeOut(ANIMATION_CONFIG.crossfadeS);
+        overlayRef.current = null;
+      }
+    }
+
+    // --- Snapshot + edges (one frame lag behind the Player tick: fine) -----
+    const rt = playerRuntime;
+    const landed = prevAirborneRef.current && rt.grounded && rt.velocity.y <= 0;
+    prevAirborneRef.current = !rt.grounded;
+    const hurtEdge = hurtEdgeRef.current;
+    hurtEdgeRef.current = false;
+
+    const decision = resolveAnimation({
+      controllerState: rt.state,
+      deadCause: rt.deadCause,
+      rising: rt.velocity.y > 0,
+      horizontalSpeedMps: Math.hypot(rt.velocity.x, rt.velocity.z),
+      pulseActive: pulseTimerRef.current > 0,
+      injectActive: injectTimerRef.current > 0,
+      events: { landed, hurt: hurtEdge, pulse: false, inject: false },
+    });
+
+    // --- Cross-fade to the resolved clip -----------------------------------
+    const action = ensureAction(decision.clip);
+    if (action) {
+      const needsRestart =
+        decision.clip !== currentClipRef.current ||
+        // A finished one-shot re-triggered under the same clip (e.g. two
+        // pulses back to back): replay it instead of staying clamped.
+        (decision.mode === 'once' && !action.isRunning());
+      if (needsRestart) {
+        const prev = currentClipRef.current ? actionsRef.current[currentClipRef.current] : null;
+        action.reset();
+        action.setLoop(decision.mode === 'loop' ? LoopRepeat : LoopOnce, Infinity);
+        if (decision.mode === 'once') action.clampWhenFinished = true;
+        action.fadeIn(decision.crossfadeS).play();
+        prev?.fadeOut(decision.crossfadeS);
+        currentClipRef.current = decision.clip;
+      }
+      // Stride sync (walk/run) arrives in `decision.speed`; everything else is 1.
+      action.setEffectiveTimeScale(decision.speed);
+    }
+
+    // --- Hurt overlay starts ON TOP (locomotion clip untouched) ------------
+    if (decision.overlay && !overlayRef.current) {
+      const hurtAction = ensureAction('hurt');
+      if (hurtAction) {
+        hurtAction.reset();
+        hurtAction.setLoop(LoopOnce, Infinity);
+        hurtAction.clampWhenFinished = true;
+        hurtAction.fadeIn(ANIMATION_CONFIG.crossfadeS / 2).play();
+        overlayRef.current = { action: hurtAction, timeLeft: decision.overlay.durationS };
+      }
+    }
+  });
+
+  return (
+    <>
+      <BlenderAsset asset="char.kael" onNodesReady={handleNodes} />
+      {forkMount
+        ? createPortal(
+            // Position zero: the anchor carries the placement; only the
+            // documented -90 deg local-X correction is applied.
+            <DiapasonTool position={[0, 0, 0]} rotation={FORK_MOUNT_CORRECTION} />,
+            forkMount,
+          )
+        : null}
+    </>
+  );
+}

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { CapsuleCollider, useRapier } from '@react-three/rapier';
 import type { RapierRigidBody } from '@react-three/rapier';
 import { Quaternion, Vector3 } from 'three';
@@ -16,6 +16,7 @@ import { attachInput, detachInput, readInput, suppressPressedEdges } from '@/cor
 import { useCheckpointStore, useGameStore, useToolStore, useVisionStore } from '@/core/store';
 import { getGameDelta } from '@/core/time';
 import { BaseActor } from './BaseActor';
+import { KaelModel } from './KaelModel';
 import { consumeCarrierRide, consumePlatformCarry, consumeTeleportRequest, getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
 import { createRespawnMachine, notifyDeath, notifyFall, tickRespawn } from './respawnController';
 import {
@@ -103,6 +104,7 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     () =>
       gameEvents.on('player:fell', () => {
         if (notifyFall(respawnMachineRef.current) === 'pin-dead') {
+          playerRuntime.deadCause = 'fall';
           setPlayerControllerState('dead');
         }
       }),
@@ -115,6 +117,7 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     () =>
       gameEvents.on('player:died', () => {
         if (notifyDeath(respawnMachineRef.current, 'desync') === 'pin-dead') {
+          playerRuntime.deadCause = 'desync';
           setPlayerControllerState('dead');
         }
       }),
@@ -387,10 +390,19 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
 
   return (
     <BaseActor id={id} kind="actor" bodyType="kinematicPosition" position={position} rotation={[0, yaw, 0]} onTick={onTick}>
-      <mesh castShadow receiveShadow>
-        <capsuleGeometry args={[CAPSULE_RADIUS, CAPSULE_HALF_HEIGHT * 2, 6, 16]} />
-        <meshStandardMaterial color="#4a6fa5" roughness={0.5} metalness={0.25} />
-      </mesh>
+      {/* Visual: the rigged char.kael (E07d part 4). The capsule mesh only
+          survives as the load fallback — the COLLIDER NEVER CHANGES (E07d
+          DoD 3: puzzle physics and E07 tests are untouched). */}
+      <Suspense
+        fallback={
+          <mesh castShadow receiveShadow>
+            <capsuleGeometry args={[CAPSULE_RADIUS, CAPSULE_HALF_HEIGHT * 2, 6, 16]} />
+            <meshStandardMaterial color="#4a6fa5" roughness={0.5} metalness={0.25} />
+          </mesh>
+        }
+      >
+        <KaelModel />
+      </Suspense>
       <CapsuleCollider args={[CAPSULE_HALF_HEIGHT, CAPSULE_RADIUS]} />
     </BaseActor>
   );
