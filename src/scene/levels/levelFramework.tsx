@@ -1,9 +1,11 @@
 import { useEffect, useMemo } from 'react';
 import { CanvasTexture } from 'three';
+import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { BlenderAsset } from '@/assets-pipeline';
 import type { ModelAssetId } from '@/assets-pipeline/registry';
 import type { LevelDefinition, LevelAmbience, Vec3 } from '@/core/config';
 import { useCheckpointStore, useSettingsStore } from '@/core/store';
+import { playerRuntime, requestTeleport } from '@/entities/playerRuntime';
 
 /**
  * ===========================================================================
@@ -97,6 +99,92 @@ export function LevelKit({ pieces }: { pieces: readonly KitPiecePlacement[] }) {
       ))}
     </>
   );
+}
+
+// ---------------------------------------------------------------------------
+// LevelFloors — data-driven fixed physics slabs. Kit `plate-floor` pieces are
+// VISUAL only (BlenderAsset has no colliders, same as KitShowcase): the player
+// walks on these fixed CuboidColliders, each optionally rendered as a graybox
+// slab mesh. Keep slabs generous (one per room/run), tops level across the
+// whole level so no step rises appear on the critical path (SPEC 06).
+// ---------------------------------------------------------------------------
+
+export interface LevelFloorSlab {
+  /** Center of the fixed cuboid collider. */
+  position: Vec3;
+  /** Full box extents (m). */
+  size: Vec3;
+  /** Render the matching graybox slab mesh (default true). */
+  visible?: boolean;
+}
+
+export function LevelFloors({ slabs }: { slabs: readonly LevelFloorSlab[] }) {
+  return (
+    <>
+      {slabs.map((slab, index) => (
+        <RigidBody key={index} type="fixed" colliders={false} position={slab.position}>
+          <CuboidCollider args={[slab.size[0] / 2, slab.size[1] / 2, slab.size[2] / 2]} friction={0.9} />
+          {slab.visible !== false && (
+            <mesh castShadow receiveShadow>
+              <boxGeometry args={slab.size} />
+              <meshStandardMaterial color="#241a12" roughness={0.75} metalness={0.15} />
+            </mesh>
+          )}
+        </RigidBody>
+      ))}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// LevelDevBridge — dev-only navigation aid (E07 part 2 verification):
+// `__tpLandmark(name)` teleports the player to a named waypoint and
+// `__landmarks()` dumps the ordered start → exit walk. Landmarks live in the
+// level data file; the ordered list doubles as the documented traversal.
+// ---------------------------------------------------------------------------
+
+export interface LevelLandmark {
+  name: string;
+  /** XZ ground position (Y resolves via physics). */
+  position: [number, number];
+  hint?: string;
+}
+
+export function LevelDevBridge({ landmarks }: { landmarks: readonly LevelLandmark[] }) {
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const bridge = window as unknown as Record<string, unknown>;
+    bridge.__landmarks = () => landmarks;
+    bridge.__playerPos = () => ({ ...playerRuntime.position });
+    bridge.__tp = (x: number, z: number) => {
+      requestTeleport(x, z);
+      console.info(`[level] teleport → (${x}, ${z})`);
+    };
+    bridge.__tpLandmark = (name: string) => {
+      const landmark = landmarks.find((entry) => entry.name === name);
+      if (!landmark) {
+        console.info(
+          `[level] unknown landmark "${name}" — available: ${landmarks.map((entry) => entry.name).join(', ')}`,
+        );
+        return;
+      }
+      requestTeleport(landmark.position[0], landmark.position[1]);
+      console.info(
+        `[level] teleport → ${landmark.name} (${landmark.position[0]}, ${landmark.position[1]}) ${landmark.hint ?? ''}`,
+      );
+    };
+    console.info(
+      '[level] dev bridge: __tpLandmark(name), __landmarks() — landmarks:',
+      landmarks.map((entry) => entry.name).join(' → '),
+    );
+    return () => {
+      delete bridge.__tp;
+      delete bridge.__tpLandmark;
+      delete bridge.__landmarks;
+      delete bridge.__playerPos;
+    };
+  }, [landmarks]);
+  return null;
 }
 
 // ---------------------------------------------------------------------------

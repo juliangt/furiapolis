@@ -5,20 +5,35 @@ import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
 /**
  * LEVEL-01 DATA — "Las Bóvedas del Subte Profundo" (cota −60 m, SPEC 09 N1).
  *
- * Pure transforms only (E07 part 1 graybox): every placement is a plain
- * record; the entry `Level01.tsx` maps these arrays onto framework pieces.
- * Graybox layout = a main tunnel hall (kit masonry + floor plates) with:
- * spawn platform + "cota −60 m" sign (west), tutorial emitter row (center),
- * the PUZ-01-C three-receiver substation bay (east, free sequence), and the
- * two Calibration Stations (st-n1-01 at spawn, st-n1-02 before the bay).
- * Gameplay rules (puzzle solving, level completion) are NOT here — they
- * land with the E07 progression part; this is the navigable manifest.
+ * E07 PART 2 — full graybox layout, start → funicular dock. Pure transforms
+ * only: every placement is a plain record; `Level01.tsx` maps the arrays onto
+ * the framework pieces. The walkable path is LINEAR along +X (west → east):
+ *
+ *   ① Andén (platform)     x ∈ [−36, −16]   spawn, st-n1-01, tutorial turbine
+ *                                           emitters; wagon track strip kept
+ *                                           clear for PUZ-01-A (part 3).
+ *   ② Túnel 1              x ∈ [−16,   0]   brick walls + vaults, plate floor.
+ *   ③ Sala de vías         x ∈ [  0,  24]   rotating-tracks room with the 7 m
+ *                                           PIT (x 4..11) over a kill volume;
+ *                                           TEMP graybox bridge keeps the path
+ *                                           walkable until PUZ-01-B rotating
+ *                                           platforms land (part 4).
+ *   ④ Túnel 2              x ∈ [ 24,  40]   second brick run.
+ *   ⑤ Subestación          x ∈ [ 40,  60]   st-n1-02 + PUZ-01-C receivers.
+ *   ⑥ Andén del funicular  x ∈ [ 60,  76]   dock + track stub (funicular is
+ *                                           part 6); exit arch east.
+ *
+ * Floor top everywhere = y 0.1 (kit plate height). No elevation changes on
+ * the critical path → zero required jumps, no step rises (trivially within
+ * SPEC 06 limits: max run-jump gap ~4 m, step rise ≤ 0.35 m). Max real gap =
+ * the 7 m pit, deliberately uncrossable by jumping (kill volume below).
+ * Gameplay rules (puzzle solving, completion) are NOT here — part 3/4/6.
  */
 
 /** Single source of truth: the level manifest from core config. */
 export const LEVEL_01 = LEVELS[0];
 
-/** Spawn vector (capsule-derived Y, same formula as the sandboxes). */
+/** Spawn vector (capsule-derived Y + plate top offset, same as sandboxes). */
 export const SPAWN: Vec3 = [
   LEVEL_01.spawn.position[0],
   SPAWN_CONFIG.capsuleHeight / 2 + 0.1,
@@ -26,91 +41,206 @@ export const SPAWN: Vec3 = [
 ];
 
 // ---------------------------------------------------------------------------
-// Kit layout (registered kit.* ids only — rule 3). Graybox station hall:
-// 4 m bays of wall-brick pairs + vault-tunnel spans along X, plate-floor
-// runway, railings framing the pit in front of the substation bay.
+// Kit layout (registered kit.* ids only — rule 3). Small builders below keep
+// the manifest readable; everything expands to plain transforms.
 // ---------------------------------------------------------------------------
 
-export const LEVEL_01_KIT: KitPiecePlacement[] = [
-  // North wall run (z = -6): straight walls every 4 m, vault on top.
-  ...[-8, -4, 0, 4, 8].map(
-    (x): KitPiecePlacement => ({ asset: 'kit.wall-brick-straight', position: [x, 0, -6.25] }),
-  ),
-  ...[-8, -4, 0, 4, 8].map(
-    (x): KitPiecePlacement => ({
-      asset: 'kit.vault-tunnel',
-      position: [x, 4, -6.25],
-      rotationY: Math.PI / 2,
-    }),
-  ),
-  // South wall run (z = +6) with an arch doorway at x = 4 (east exit).
-  ...[-8, -4, 0, 8].map(
-    (x): KitPiecePlacement => ({ asset: 'kit.wall-brick-straight', position: [x, 0, 6.25] }),
-  ),
-  { asset: 'kit.wall-brick-arch', position: [4, 0, 6.25] },
-  ...[-8, -4, 0, 8].map(
-    (x): KitPiecePlacement => ({
-      asset: 'kit.vault-tunnel',
-      position: [x, 4, 6.25],
-      rotationY: Math.PI / 2,
-    }),
-  ),
-  // West end cap (behind spawn) + east end cap (arch: continues the tour).
-  { asset: 'kit.wall-brick-straight', position: [-10.25, 0, 0], rotationY: Math.PI / 2 },
-  { asset: 'kit.wall-brick-arch', position: [10.25, 0, 0], rotationY: Math.PI / 2 },
-  // Plate-floor runway down the middle (2 m tiles, x from -8 to +8).
-  ...Array.from({ length: 9 }, (_, i): KitPiecePlacement => ({
+/** Straight brick wall run along X at height y (module: 4×0.5×4, base origin). */
+function wallRunX(xs: readonly number[], z: number, y = 0): KitPiecePlacement[] {
+  return xs.map((x) => ({ asset: 'kit.wall-brick-straight', position: [x, y, z] }));
+}
+/** Vault row along X (vault segment is 4 m long in X → rotY π/2 spans it over an X run). */
+function vaultRunX(xs: readonly number[], z: number, y = 4): KitPiecePlacement[] {
+  return xs.map((x) => ({
+    asset: 'kit.vault-tunnel',
+    position: [x, y, z],
+    rotationY: Math.PI / 2,
+  }));
+}
+/** Wall run along Z (rotated straight modules) + optional arch at center. */
+function wallRunZ(zs: readonly number[], x: number, arch = false): KitPiecePlacement[] {
+  const run: KitPiecePlacement[] = zs.map((z) => ({
+    asset: 'kit.wall-brick-straight',
+    position: [x, 0, z],
+    rotationY: Math.PI / 2,
+  }));
+  if (!arch) return run;
+  return [
+    ...run,
+    { asset: 'kit.wall-brick-arch', position: [x, 0, 0], rotationY: Math.PI / 2 },
+  ];
+}
+/** 2×2 m plate-floor row along X at z (walkway visual; colliders come from slabs). */
+function plateRunX(x0: number, count: number, z: number): KitPiecePlacement[] {
+  return Array.from({ length: count }, (_, i): KitPiecePlacement => ({
     asset: 'kit.plate-floor',
-    position: [-8 + i * 2, 0, 0],
-  })),
-  // Railing pit framing in front of the substation bay (x = 4…8, z = 2…4).
-  { asset: 'kit.railing-straight', position: [5, 0, 2] },
-  { asset: 'kit.railing-curve', position: [8.5, 0, 2], rotationY: Math.PI / 2 },
-  // Set dressing: monumental lamps along the platform (Abisal sodium look).
-  { asset: 'kit.lamp-monumental', position: [-6, 0, 4.5] },
-  { asset: 'kit.lamp-monumental', position: [2, 0, 4.5] },
-  // Inactive Sabueso seed (SPEC 09 N1 "siembra decorativa"): valve + gears.
-  { asset: 'kit.gear-medium', position: [-4, 1, -4] },
-  { asset: 'kit.gear-large', position: [-4, 2.5, -4] },
-  { asset: 'kit.pipe-straight', position: [-2, 3.5, -5], rotationY: Math.PI / 2 },
-  { asset: 'kit.valve-giant', position: [9, 0, 4] },
+    position: [x0 + i * 2, 0, z],
+  }));
+}
+
+export const LEVEL_01_KIT: KitPiecePlacement[] = [
+  // ── ① Andén (x −36..−16, z ±7): side walls + vaults, sealed west cap. ──
+  ...wallRunX([-34, -30, -26, -22, -18], -7.25),
+  ...vaultRunX([-34, -30, -26, -22, -18], -7.25),
+  ...wallRunX([-34, -30, -26, -22, -18], 7.25),
+  ...vaultRunX([-34, -30, -26, -22, -18], 7.25),
+  { asset: 'kit.wall-brick-straight', position: [-36.25, 0, 0], rotationY: Math.PI / 2 },
+  // East seal: arch exit to Túnel 1 at z = 0, straight flanks (z ±4.5).
+  ...wallRunZ([4.5, -4.5], -16.25, true),
+  // ── ② Túnel 1 (x −16..0, z ±2.25): masonry barrel vault over plate floor. ──
+  ...wallRunX([-14, -10, -6, -2], -2.25),
+  ...vaultRunX([-14, -10, -6, -2], -2.25),
+  ...wallRunX([-14, -10, -6, -2], 2.25),
+  ...vaultRunX([-14, -10, -6, -2], 2.25),
+  ...plateRunX(-15, 8, -1),
+  ...plateRunX(-15, 8, 1),
+  // ── ③ Sala de vías (x 0..24, z ±10): perimeter + pit railings + dressing. ──
+  ...wallRunX([2, 6, 10, 14, 18, 22], -10.25),
+  ...vaultRunX([2, 6, 10, 14, 18, 22], -10.25),
+  ...wallRunX([2, 6, 10, 14, 18, 22], 10.25),
+  ...vaultRunX([2, 6, 10, 14, 18, 22], 10.25),
+  // West seal flanking the Túnel 1 mouth; east seal with arch exit to Túnel 2.
+  ...wallRunZ([6.25, -6.25], -0.25),
+  ...wallRunZ([6.25, -6.25], 24.25, true),
+  // Pit safety railings (pit x 4..11): both edges, both sides of the bridge
+  // opening (z −1.5..1.5). 2 m railing modules rotated to run along Z.
+  ...[-8.5, -6.5, -4.5, -2.5, 2.5, 4.5, 6.5, 8.5].flatMap((z): KitPiecePlacement[] => [
+    { asset: 'kit.railing-straight', position: [4, 0.1, z], rotationY: Math.PI / 2 },
+    { asset: 'kit.railing-straight', position: [11, 0.1, z], rotationY: Math.PI / 2 },
+  ]),
+  // Foundry columns at the room corners (ceiling line for the art pass).
+  { asset: 'kit.column-foundry', position: [2, 0, -8] },
+  { asset: 'kit.column-foundry', position: [2, 0, 8] },
+  { asset: 'kit.column-foundry', position: [22, 0, -8] },
+  { asset: 'kit.column-foundry', position: [22, 0, 8] },
+  // Rotating-track dressing (PROP-N1-05 mechanisms land in part 4): riveted
+  // track segments lying on the floor beside the pit approach.
+  { asset: 'kit.beam-riveted', position: [13, 0.35, -6] },
+  { asset: 'kit.beam-riveted', position: [13, 0.35, 6] },
+  { asset: 'kit.gear-large', position: [7.5, -2.5, -9.8] },
+  { asset: 'kit.gear-medium', position: [9.5, -1.5, -9.8] },
+  { asset: 'kit.lamp-monumental', position: [2, 0, 5] },
+  { asset: 'kit.lamp-monumental', position: [22, 0, -5] },
+  // ── ④ Túnel 2 (x 24..40): second masonry run + plates. ──
+  ...wallRunX([26, 30, 34, 38], -2.25),
+  ...vaultRunX([26, 30, 34, 38], -2.25),
+  ...wallRunX([26, 30, 34, 38], 2.25),
+  ...vaultRunX([26, 30, 34, 38], 2.25),
+  ...plateRunX(25, 8, -1),
+  ...plateRunX(25, 8, 1),
+  // ── ⑤ Subestación (x 40..60, z ±8): framed by arches on both ends. ──
+  ...wallRunX([42, 46, 50, 54, 58], -8.25),
+  ...vaultRunX([42, 46, 50, 54, 58], -8.25),
+  ...wallRunX([42, 46, 50, 54, 58], 8.25),
+  ...vaultRunX([42, 46, 50, 54, 58], 8.25),
+  ...wallRunZ([6.25, -6.25], 39.75, true),
+  ...wallRunZ([6, -6], 60.25, true),
+  ...plateRunX(41, 10, 0),
+  { asset: 'kit.column-foundry', position: [42, 0, -6] },
+  { asset: 'kit.column-foundry', position: [42, 0, 6] },
+  { asset: 'kit.column-foundry', position: [58, 0, -6] },
+  { asset: 'kit.column-foundry', position: [58, 0, 6] },
+  { asset: 'kit.pipe-straight', position: [50, 3.5, -7.9], rotationY: 0 },
+  { asset: 'kit.pipe-elbow', position: [52, 3.5, -7.9] },
+  { asset: 'kit.valve-giant', position: [57, 0, 7] },
+  { asset: 'kit.gear-medium', position: [45, 1, 6] },
+  { asset: 'kit.lamp-monumental', position: [44, 0, -5] },
+  { asset: 'kit.lamp-monumental', position: [56, 0, 5] },
+  // ── ⑥ Andén del funicular (x 60..76, z ±6): dock + track stub exit. ──
+  ...wallRunX([62, 66, 70, 74], -6.25),
+  ...vaultRunX([62, 66, 70, 74], -6.25),
+  ...wallRunX([62, 66, 70, 74], 6.25),
+  ...vaultRunX([62, 66, 70, 74], 6.25),
+  ...wallRunZ([4, -4], 76.25, true),
+  ...plateRunX(67, 4, -1),
+  ...plateRunX(67, 4, 1),
+  // Funicular track stub (PROP-N1-04; the funicular car itself is part 6):
+  // two riveted rails running east through the exit arch.
+  { asset: 'kit.beam-riveted', position: [74, 0.35, -0.75] },
+  { asset: 'kit.beam-riveted', position: [74, 0.35, 0.75] },
+  { asset: 'kit.railing-straight', position: [73, 0.1, -2], rotationY: 0 },
+  { asset: 'kit.railing-straight', position: [73, 0.1, 2], rotationY: 0 },
+  { asset: 'kit.valve-giant', position: [75, 0, -4] },
+  { asset: 'kit.lamp-monumental', position: [62, 0, 5] },
+  { asset: 'kit.lamp-monumental', position: [70, 0, -5] },
+  // Inactive Sabueso seed (SPEC 09 N1 "siembra decorativa"): gears + valve.
+  { asset: 'kit.gear-medium', position: [-31, 1, -5] },
+  { asset: 'kit.gear-large', position: [-31, 2.5, -5] },
 ];
 
 // ---------------------------------------------------------------------------
-// FrequencyNodes — the PUZ-01-C fixture: absorb from the three emitters,
-// inject into the three substation receivers in free sequence (SPEC 09 N1).
-// Receiver mechanisms are placeholder graybox, animated per currentEffect
-// (same pattern as the frequency sandbox).
+// Physics floors — fixed CuboidColliders under every walkable area (kit
+// plate-floor pieces are VISUAL only; the player walks on these slabs).
+// Slab tops all sit at y = 0.1 (kit plate height), so every floor is level.
+// ---------------------------------------------------------------------------
+
+export interface LevelFloorSlab {
+  /** Center of the fixed cuboid. */
+  position: Vec3;
+  /** Full extents. */
+  size: Vec3;
+  /** Render a graybox slab mesh matching the collider (default true). */
+  visible?: boolean;
+}
+
+export const LEVEL_01_FLOORS: LevelFloorSlab[] = [
+  // ① Andén slab (x −37..−15, z ±7).
+  { position: [-26, -0.4, 0], size: [22, 1, 14] },
+  // ② Túnel 1 floor (x −16..0, z ±2).
+  { position: [-8, -0.4, 0], size: [16, 1, 4] },
+  // ③ Sala de vías: floor splits around the pit (x 4..11, full z width).
+  { position: [2, -0.4, 0], size: [4, 1, 20] },
+  { position: [17.5, -0.4, 0], size: [13, 1, 20] },
+  // TEMP pit bridge — graybox stand-in for PUZ-01-B's rotating platforms
+  // (part 4): overlaps both pit edges by 0.5 m, no lip, trivially walkable.
+  { position: [7.5, -0.4, 0], size: [8, 1, 2], visible: false },
+  // Pit shell (walls + floor, 6 m deep) so the fall reads as a foso de vías.
+  { position: [7.5, -3.1, -10], size: [7, 6, 0.5] },
+  { position: [7.5, -3.1, 10], size: [7, 6, 0.5] },
+  { position: [4, -3.1, 0], size: [0.5, 6, 20] },
+  { position: [11, -3.1, 0], size: [0.5, 6, 20] },
+  { position: [7.5, -6.1, 0], size: [7, 0.2, 20] },
+  // ④ Túnel 2 floor (x 24..40, z ±2).
+  { position: [32, -0.4, 0], size: [16, 1, 4] },
+  // ⑤ Subestación slab (x 40..60, z ±8).
+  { position: [50, -0.4, 0], size: [20, 1, 16] },
+  // ⑥ Funicular dock slab (x 60..76, z ±6).
+  { position: [68, -0.4, 0], size: [16, 1, 12] },
+];
+
+// ---------------------------------------------------------------------------
+// FrequencyNodes — tutorial emitters on the andén (beat ①, PUZ-01-A spot:
+// the wagon track strip z ∈ [−1.5, 1.5] stays clear) and the PUZ-01-C
+// substation receivers (3 nodes, free sequence) in the substation room.
 // ---------------------------------------------------------------------------
 
 export const LEVEL_01_NODES: FrequencyNodeProps[] = [
-  // Tutorial emitters (beat ①): turbine row on the platform.
-  { id: 'em.n1.turbina', kind: 'emitter', bands: ['media'], hz: 40, position: [-3, 1.2, 2] },
-  { id: 'em.n1.aux', kind: 'emitter', bands: ['baja'], hz: 18.5, position: [-1, 1.2, 2] },
-  // Substation receivers (PUZ-01-C) in the east bay.
+  { id: 'em.n1.turbina', kind: 'emitter', bands: ['media'], hz: 40, position: [-30, 1.2, 3.5] },
+  { id: 'em.n1.aux', kind: 'emitter', bands: ['baja'], hz: 18.5, position: [-28, 1.2, 3.5] },
+  // High-band emitter feed for the substation (vapor section).
+  { id: 'em.n1.vapor', kind: 'emitter', bands: ['alta'], hz: 92, position: [44, 1.2, -5] },
+  // Substation receivers (PUZ-01-C), row facing the west entrance.
   {
     id: 'rx.n1.sub-1',
     kind: 'receiver',
     bands: ['baja'],
     effects: { baja: { targetState: 'gate.open' } },
-    position: [6, 1.2, 0],
+    position: [52, 1.2, -2],
   },
   {
     id: 'rx.n1.sub-2',
     kind: 'receiver',
     bands: ['media'],
     effects: { media: { speedScale: 1, direction: 1 } },
-    position: [6, 1.2, 2],
+    position: [52, 1.2, 0],
   },
   {
     id: 'rx.n1.sub-3',
     kind: 'receiver',
     bands: ['alta'],
     effects: { alta: { speedScale: 1 } },
-    position: [6, 1.2, 4],
+    position: [52, 1.2, 2],
   },
-  // High-band emitter feed for the substation (vapor section, north side).
-  { id: 'em.n1.vapor', kind: 'emitter', bands: ['alta'], hz: 92, position: [0, 1.2, -4] },
 ];
 
 /** Placeholder mechanism kind per receiver id (graybox reactions). */
@@ -121,8 +251,8 @@ export const LEVEL_01_MECHANISMS: Record<string, 'gate' | 'platform' | 'coil'> =
 };
 
 // ---------------------------------------------------------------------------
-// DamageVolumes (SPEC 05 §1.1) — steam jets over grid grates ("vapor por
-// rejillas"), legible but avoidable on the runway.
+// DamageVolumes (SPEC 05 §1.1) — steam jets + a desync zone, all inside the
+// substation room so the earlier beats stay tutorial-safe.
 // ---------------------------------------------------------------------------
 
 export const LEVEL_01_DAMAGE_VOLUMES: Array<{
@@ -131,34 +261,63 @@ export const LEVEL_01_DAMAGE_VOLUMES: Array<{
   position: Vec3;
   size: Vec3;
 }> = [
-  { id: 'dv.n1.vapor-1', kind: 'steam-jet', position: [-2, 1, -2], size: [1.5, 2, 1.5] },
-  { id: 'dv.n1.vapor-2', kind: 'steam-jet', position: [2, 1, 3], size: [1.5, 2, 1.5] },
-  { id: 'dv.n1.desync', kind: 'desync-zone', position: [8, 1, -3], size: [2.5, 2, 2.5] },
+  { id: 'dv.n1.vapor-1', kind: 'steam-jet', position: [46, 1, -3], size: [1.5, 2, 1.5] },
+  { id: 'dv.n1.vapor-2', kind: 'steam-jet', position: [48, 1, 3], size: [1.5, 2, 1.5] },
+  { id: 'dv.n1.desync', kind: 'desync-zone', position: [56, 1, -4], size: [2.5, 2, 2.5] },
 ];
 
 // ---------------------------------------------------------------------------
-// Calibration Stations (SPEC 05 §2: st-n1-01 spawn, st-n1-02 before bay).
+// Calibration Stations (SPEC 05 §2: st-n1-01 andén, st-n1-02 before the
+// substation receivers).
 // ---------------------------------------------------------------------------
 
 export const LEVEL_01_STATIONS: Array<{ id: string; levelId: string; position: Vec3 }> = [
-  { id: 'st-n1-01', levelId: LEVEL_01.id, position: [-8, 0, 4] },
-  { id: 'st-n1-02', levelId: LEVEL_01.id, position: [2, 0, -3] },
+  { id: 'st-n1-01', levelId: LEVEL_01.id, position: [-33, 0, 4] },
+  { id: 'st-n1-02', levelId: LEVEL_01.id, position: [42, 0, -5] },
 ];
 
 // ---------------------------------------------------------------------------
-// KillVolume — falls outside the tunnel (the tunnel floor is solid; the pit
-// framing behind the railings kills like the sandbox fall trigger).
+// KillVolumes — the pit under the (future) rotating platforms, plus a global
+// safety volume under the whole level catching any seam fall.
 // ---------------------------------------------------------------------------
 
 export const LEVEL_01_KILL_VOLUMES: Array<{ id: string; position: Vec3; size: Vec3 }> = [
-  { id: 'kv.n1.pit', position: [0, -4, 0], size: [60, 4, 60] },
+  { id: 'kv.n1.foso', position: [7.5, -4, 0], size: [7, 4, 20] },
+  { id: 'kv.n1.global', position: [20, -8, 0], size: [160, 4, 60] },
 ];
 
 // ---------------------------------------------------------------------------
-// Diegetic sign: "cota −60 m" plate at spawn (placeholder text — i18n
-// migration pending; physical sign, not HUD).
+// Diegetic signs (placeholder text — i18n migration pending; physical plates).
 // ---------------------------------------------------------------------------
 
 export const LEVEL_01_SIGNS: LevelSignPlacement[] = [
-  { text: LEVEL_01.cota, position: [-9, 1.8, 2], rotationY: Math.PI / 2 },
+  { text: LEVEL_01.cota, position: [-35.8, 1.8, 2], rotationY: Math.PI / 2 },
+  { text: 'FUNICULAR → PUERTO', position: [74, 1.8, 3], rotationY: -Math.PI / 2 },
+];
+
+// ---------------------------------------------------------------------------
+// Navigation landmarks — dev bridge `__tpLandmark(name)` teleports through
+// these for headless traversal checks (rAF throttling makes synthetic input
+// coarse). The ordered list IS the documented start → dock walk.
+// ---------------------------------------------------------------------------
+
+export interface LevelLandmark {
+  name: string;
+  /** XZ ground position (Y is resolved by physics). */
+  position: [number, number];
+  hint: string;
+}
+
+export const LEVEL_01_LANDMARKS: readonly LevelLandmark[] = [
+  { name: 'spawn', position: [-34, 0], hint: 'andén west — st-n1-01 + cota sign' },
+  { name: 'anden-east', position: [-18, 0], hint: 'turbine emitters at z 3.5; track strip clear' },
+  { name: 'tunnel-1', position: [-8, 0], hint: 'brick run, plate floor' },
+  { name: 'tracks-room-west', position: [2, 0], hint: 'sala de vías, pit ahead (x 4..11)' },
+  { name: 'pit-bridge', position: [7.5, 0], hint: 'TEMP bridge over the 7 m pit (part 4 platforms)' },
+  { name: 'tracks-room-east', position: [13, 0], hint: 'east half, track dressing' },
+  { name: 'tunnel-2', position: [32, 0], hint: 'second brick run' },
+  { name: 'substation', position: [46, 0], hint: 'st-n1-02 + steam jets' },
+  { name: 'receivers', position: [51, 0], hint: 'PUZ-01-C row at x 52 (baja/media/alta)' },
+  { name: 'dock', position: [66, 0], hint: 'funicular dock' },
+  { name: 'funicular-stub', position: [74, 0], hint: 'track stub rails, exit arch east' },
 ];

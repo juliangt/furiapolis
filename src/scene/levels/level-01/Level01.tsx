@@ -6,12 +6,21 @@ import {
   KillVolume,
   Player,
 } from '@/entities';
-import { LevelAmbience, LevelKit, LevelSign, LevelSpawn } from '../levelFramework';
+import {
+  LevelAmbience,
+  LevelDevBridge,
+  LevelFloors,
+  LevelKit,
+  LevelSign,
+  LevelSpawn,
+} from '../levelFramework';
 import {
   LEVEL_01,
   LEVEL_01_DAMAGE_VOLUMES,
+  LEVEL_01_FLOORS,
   LEVEL_01_KIT,
   LEVEL_01_KILL_VOLUMES,
+  LEVEL_01_LANDMARKS,
   LEVEL_01_NODES,
   LEVEL_01_SIGNS,
   LEVEL_01_STATIONS,
@@ -19,14 +28,14 @@ import {
 } from './level-01.data';
 
 /**
- * LEVEL 01 entry — "Las Bóvedas del Subte Profundo" (SPEC 09 N1, E07 part 1).
+ * LEVEL 01 entry — "Las Bóvedas del Subte Profundo" (SPEC 09 N1, E07 part 2).
  *
  * THIN composition per the level framework pattern (see levelFramework.tsx
  * docstring): maps the `level-01.data.ts` arrays onto the shared pieces.
- * No logic here — puzzle rules and the `level:completed` progression land
- * with E07 part 6. Reached via the dev-gated `?scene=level1` switch in
- * `Experience.tsx` (the campaign flow wiring comes later; the scaffold demo
- * stays the default experience for now).
+ * The full graybox path spawn → funicular dock is data-only (five beats:
+ * andén → túneles → sala de vías with the pit → subestación → dock).
+ * No logic here — puzzle rules (PUZ-01-A..D) and `level:completed`
+ * progression land with E07 parts 3/4/6. Reached via `?scene=level1`.
  */
 export function Level01() {
   return (
@@ -34,14 +43,9 @@ export function Level01() {
       <LevelSpawn level={LEVEL_01} position={SPAWN} />
       <LevelAmbience ambience={LEVEL_01.ambience} />
 
-      {/* Floor (solid, inside the kit walls) + perimeter kill volume. */}
-      <mesh position={[0, -0.05, 0]} rotation-x={-Math.PI / 2} receiveShadow>
-        <planeGeometry args={[22, 14]} />
-        <meshStandardMaterial color="#241a12" roughness={0.75} metalness={0.15} />
-      </mesh>
-      {LEVEL_01_KILL_VOLUMES.map((volume) => (
-        <KillVolume key={volume.id} {...volume} />
-      ))}
+      {/* Fixed physics floors (slabs under every walkable area, incl. the pit
+          shell; the TEMP pit bridge stands in for part 4's platforms). */}
+      <LevelFloors slabs={LEVEL_01_FLOORS} />
 
       {/* Kit graybox purely from data. */}
       <LevelKit pieces={LEVEL_01_KIT} />
@@ -62,10 +66,18 @@ export function Level01() {
         <CalibrationStation key={station.id} {...station} />
       ))}
 
-      {/* Diegetic depth plate at spawn. */}
+      {/* Kill volumes: the vías pit + a global fall catcher. */}
+      {LEVEL_01_KILL_VOLUMES.map((volume) => (
+        <KillVolume key={volume.id} {...volume} />
+      ))}
+
+      {/* Diegetic depth plates (spawn + funicular dock). */}
       {LEVEL_01_SIGNS.map((sign, index) => (
         <LevelSign key={index} {...sign} />
       ))}
+
+      {/* Dev-only traversal aid: window.__tpLandmark(name). */}
+      <LevelDevBridge landmarks={LEVEL_01_LANDMARKS} />
 
       <Player position={SPAWN} />
     </>

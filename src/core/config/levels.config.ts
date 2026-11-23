@@ -62,13 +62,13 @@ const LEVEL_01: LevelDefinition = {
   ambience: {
     fog: { color: '#c2571e', density: 0.055 },
     accents: [
-      { color: '#ff8a3d', intensity: 24, distance: 26, decay: 2, position: [8, 3, 10] },
-      { color: '#ffb15e', intensity: 24, distance: 26, decay: 2, position: [-8, 3, -10] },
-      { color: '#e8a94f', intensity: 18, distance: 22, decay: 2, position: [0, 4, -16] },
+      { color: '#ff8a3d', intensity: 24, distance: 26, decay: 2, position: [-30, 4, 0] },
+      { color: '#ffb15e', intensity: 24, distance: 26, decay: 2, position: [8, 4, 0] },
+      { color: '#e8a94f', intensity: 18, distance: 26, decay: 2, position: [50, 5, 0] },
     ],
     postPreset: 'abisal',
   },
-  spawn: { position: [0, 8], yaw: Math.PI },
+  spawn: { position: [-34, 0], yaw: 0 },
   stationIds: ['st-n1-01', 'st-n1-02'],
   puzzleIds: ['PUZ-01-A', 'PUZ-01-B', 'PUZ-01-C', 'PUZ-01-D'],
 };
