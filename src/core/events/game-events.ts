@@ -164,13 +164,14 @@ export interface GameEventMap {
   /**
    * Checkpoint save requested (SPEC 05 §3 / SPEC 02 §4 `furiapolis.save.v1`).
    * Part 5 (save system) consumes this; until then it is observable on the
-   * bus only. Emitted at calibration completion AND at the initial spawn
-   * checkpoint points later. Payload identifies the level and the station
-   * that produced it (`stationId` may be `null` for non-station sources
-   * such as the future Balance confirmation). `origin` is the station/spawn
-   * position the in-memory respawn checkpoint (part 7) stores as the respawn
-   * transform — the persistent save never carries free position (SPEC 05 §3),
-   * this field is session-only.
+   * bus only. Emitted at calibration completion AND at balance confirmation
+   * (SPEC 05 §4.1: the valve checkpoint points at the NEXT level's entry
+   * station). Payload identifies the level and the station that produced it
+   * (`stationId` may be `null` only for spawn baselines — never for balance
+   * confirmations). `origin` is the station/spawn position the in-memory
+   * respawn checkpoint (part 7) stores as the respawn transform; when absent
+   * the capture resolves the level config's spawn baseline — the persistent
+   * save never carries free position (SPEC 05 §3), this field is session-only.
    */
   'checkpoint:requested': {
     stationId: string | null;
