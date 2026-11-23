@@ -141,6 +141,139 @@ export function tickCarrierCycle(
 }
 
 // ---------------------------------------------------------------------------
+// Cycle: orbital / spinning deck (RF-134 part II, SPEC 13 §5.1 req 1)
+// ---------------------------------------------------------------------------
+
+/**
+ * Orbital cycle configuration (units: meters, seconds, radians).
+ *
+ * Convention: the angle θ is measured on the XZ plane from +X toward +Z.
+ * The support point sits at `center + radius · (cos θ, sin θ)`; positive
+ * `angularSpeed` advances θ (clockwise seen from above). The tangent
+ * velocity is the analytic derivative d/dt — perpendicular to the radius,
+ * magnitude `|angularSpeed| · radius` — i.e. ω × r for rotation about the
+ * vertical axis. There is no dwell: a spin cycle is continuous rotation.
+ */
+export interface CarrierOrbitConfig {
+  /** World X/Z of the rotation axis. */
+  centerX: number;
+  centerZ: number;
+  /** Support-point distance from the axis, meters (≥ 0; 0 = on the axis). */
+  radius: number;
+  /** Signed angular speed, rad/s. */
+  angularSpeed: number;
+  /** Angle at t = 0, radians (measured from +X toward +Z). */
+  startAngle: number;
+}
+
+/** Mutable orbital cycle state, owned by the entity (mutated in refs). */
+export interface CarrierOrbitState {
+  /** Current angle, radians (kept wrapped to [0, 2π)). */
+  angle: number;
+  /** Current angular velocity, rad/s (constant; 0 only when ω is 0). */
+  angularVelocity: number;
+}
+
+/** Creates the initial orbital state (angle at `startAngle`). */
+export function createCarrierOrbit(config: CarrierOrbitConfig): CarrierOrbitState {
+  return {
+    angle: wrapAngle(config.startAngle),
+    angularVelocity: config.angularSpeed,
+  };
+}
+
+const TWO_PI = Math.PI * 2;
+
+/** Wraps an angle to [0, 2π). */
+function wrapAngle(angle: number): number {
+  return ((angle % TWO_PI) + TWO_PI) % TWO_PI;
+}
+
+/**
+ * Advances the orbital cycle by `dt` seconds in place (and returns it).
+ * Constant angular speed — no easing, no dwell; a spin has no extremes.
+ * Deterministic: identical (state, config, dt) sequences produce identical
+ * motion. Non-positive deltas (paused frame, RF-137) are ignored.
+ */
+export function tickCarrierOrbit(
+  state: CarrierOrbitState,
+  config: CarrierOrbitConfig,
+  dt: number,
+): CarrierOrbitState {
+  if (dt <= 0) return state;
+  state.angle = wrapAngle(state.angle + config.angularSpeed * dt);
+  state.angularVelocity = config.angularSpeed;
+  return state;
+}
+
+/** World position of the support point at `radius`/`angle` on the circle. */
+export function carrierOrbitPoint(
+  centerX: number,
+  centerZ: number,
+  radius: number,
+  angle: number,
+): { x: number; z: number } {
+  return { x: centerX + radius * Math.cos(angle), z: centerZ + radius * Math.sin(angle) };
+}
+
+/**
+ * Tangent velocity of the support point (ω × r): perpendicular to the
+ * radius, magnitude `|ω| · radius`, pointing along increasing θ.
+ */
+export function carrierOrbitTangentVelocity(
+  radius: number,
+  angularSpeed: number,
+  angle: number,
+): { x: number; z: number } {
+  return { x: -angularSpeed * radius * Math.sin(angle), z: angularSpeed * radius * Math.cos(angle) };
+}
+
+/** Per-frame rigid-spin carry for one rider standing on a rotating deck. */
+export interface CarrierSpinCarry {
+  /** World XZ displacement of the support point this frame, meters. */
+  deltaX: number;
+  deltaZ: number;
+  /** Instantaneous tangent velocity (ω × r), m/s (inherited on jump). */
+  velocityX: number;
+  velocityZ: number;
+  /** Yaw carried this frame, radians (= ω · dt). */
+  yawDelta: number;
+}
+
+/**
+ * Rigid spin carry at the rider's own radius (spinning disc, SPEC 13 §5.1
+ * req 1): the rider's XZ offset from the axis is rotated exactly by
+ * ω · dt — NOT approximated as `velocity · dt`, so large frames still land
+ * on the circle. For a point carrier on a circle this equals the orbit
+ * cycle; for a disc every rider is carried at its own radius.
+ */
+export function spinCarrierRider(
+  centerX: number,
+  centerZ: number,
+  angularSpeed: number,
+  dt: number,
+  riderX: number,
+  riderZ: number,
+): CarrierSpinCarry {
+  const rx = riderX - centerX;
+  const rz = riderZ - centerZ;
+  const dTheta = dt > 0 ? angularSpeed * dt : 0;
+  const cos = Math.cos(dTheta);
+  const sin = Math.sin(dTheta);
+  // Rotation by +dTheta on the XZ plane (θ measured from +X toward +Z).
+  const nx = rx * cos - rz * sin;
+  const nz = rx * sin + rz * cos;
+  const tangent = carrierOrbitTangentVelocity(Math.hypot(rx, rz), angularSpeed, Math.atan2(rz, rx));
+  return {
+    deltaX: nx - rx,
+    deltaZ: nz - rz,
+    velocityX: tangent.x,
+    velocityZ: tangent.z,
+    yawDelta: dTheta,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Ride detection (SPEC 13 §5 carry band)
 // ---------------------------------------------------------------------------
 
@@ -198,6 +331,11 @@ export interface CarrierRideOffer {
   delta: { x: number; y: number; z: number };
   /** Instantaneous carrier velocity, m/s (inherited on jump, capped). */
   velocity: { x: number; y: number; z: number };
+  /**
+   * Yaw carried this frame, radians (angular carry, RF-134 part II).
+   * Only spinning decks push it; linear/vertical carriers omit it (0).
+   */
+  yawDelta?: number;
 }
 
 /**

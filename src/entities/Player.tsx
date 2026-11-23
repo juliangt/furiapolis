@@ -353,10 +353,20 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     groundedRef.current = grounded;
 
     // --- Yaw toward movement direction (MOVEMENT_CONFIG.rotationSpeed) ---
+    // Angular carry (RF-134 part II): a spinning deck rotates the rider's
+    // yaw by ω·dt each frame. The movement-yaw pass keeps steering authority
+    // (it overwrites yawRef whenever the player is moving); while standing
+    // still the body is rotated so the rider turns with the disc.
+    if (ride?.yawDelta) {
+      yawRef.current += ride.yawDelta;
+    }
     const speedSq = velocityRef.current.x ** 2 + velocityRef.current.z ** 2;
     if (speedSq > 1e-4) {
       const targetYaw = Math.atan2(velocityRef.current.x, velocityRef.current.z);
       yawRef.current = stepYawToward(yawRef.current, targetYaw, MOVEMENT_CONFIG.rotationSpeed * delta);
+      YAW_QUATERNION.setFromAxisAngle(Y_AXIS, yawRef.current);
+      body.setNextKinematicRotation(YAW_QUATERNION);
+    } else if (ride?.yawDelta) {
       YAW_QUATERNION.setFromAxisAngle(Y_AXIS, yawRef.current);
       body.setNextKinematicRotation(YAW_QUATERNION);
     }

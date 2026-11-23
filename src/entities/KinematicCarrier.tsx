@@ -1,13 +1,17 @@
 import { useRef } from 'react';
-import { CuboidCollider } from '@react-three/rapier';
+import { CuboidCollider, CylinderCollider } from '@react-three/rapier';
 import type { RapierRigidBody } from '@react-three/rapier';
+import { Quaternion, Vector3 } from 'three';
 import { WORLD_PALETTE, type Vec3 } from '@/core/config';
 import {
   createCarrierCycle,
+  createCarrierOrbit,
   isRidingCarrier,
+  spinCarrierRider,
   tickCarrierCycle,
-  type CarrierCycleConfig,
+  tickCarrierOrbit,
   type CarrierCycleState,
+  type CarrierOrbitState,
 } from '@/core/systems/carrier';
 import { getGameDelta } from '@/core/time';
 import { BaseActor } from './BaseActor';
@@ -16,38 +20,49 @@ import { playerRuntime } from './playerRuntime';
 
 /**
  * Generic kinematic carrier (RF-134, SPEC 13 §5.1): a `kinematicPosition`
- * deck that ping-pongs between two endpoints along ONE world axis (linear
- * A↔B or vertical — the same cycle math, different axis mapping), with dwell
- * at the extremes and ease-in/ease-out. The cycle math is pure
+ * deck that either (a) ping-pongs between two endpoints along ONE world axis
+ * (`axis: 'x' | 'y' | 'z'` — linear A↔B or vertical, same cycle math) or
+ * (b) spins about its own center as a flat disc (`axis: 'orbit'` — rigid
+ * angular carry, RF-134 part II). The cycle math is pure
  * (`core/systems/carrier.ts`); this entity only composes: it advances the
- * cycle with the GAME delta (RF-137), moves the Rapier body, and offers the
- * player a ride (per-frame delta + velocity) when the capsule center is in
- * the carry band over the deck (SPEC 13 §5). Overlapping carriers are
- * resolved by the runtime (highest deck wins) — one carrier per player.
+ * cycle with the GAME delta (RF-137), moves/rotates the Rapier body, and
+ * offers the player a ride (per-frame delta + velocity + yaw delta) when the
+ * capsule center is in the carry band over the deck (SPEC 13 §5). Overlapping
+ * carriers are resolved by the runtime (highest deck wins) — one carrier per
+ * player.
  *
- * The angular/orbital trajectory and angular carry are part II of RF-134
- * (issue #38) and are intentionally NOT here yet.
+ * Orbit mode: the disc center stays at `origin`; the deck rotates about +Y.
+ * Each rider is carried at its OWN radius (exact rigid rotation via
+ * `spinCarrierRider`), so the tangent velocity on jump is ω × r and the yaw
+ * delta is ω · dt. No dwell — a spin is continuous rotation.
  *
  * No per-frame React state: all motion mutates refs/three objects.
  */
 export interface KinematicCarrierProps {
   id: string;
-  /** World axis of travel: 'x' | 'y' | 'z' ('y' = vertical carrier). */
-  axis: 'x' | 'y' | 'z';
-  /** Deck CENTER position at extreme A. */
+  /** Travel mode: world axis `'x' | 'y' | 'z'`, or `'orbit'` (spinning disc). */
+  axis: 'x' | 'y' | 'z' | 'orbit';
+  /** Deck CENTER position (linear: at extreme A; orbit: fixed disc center). */
   origin: Vec3;
   /** Deck CENTER position at extreme B (only `axis` component differs). */
   target: Vec3;
-  /** Deck box size, meters. */
+  /**
+   * Deck size, meters. Linear: box [w, h, d]. Orbit: size[0] is the DISC
+   * DIAMETER and size[1] its thickness (size[2] unused).
+   */
   size: Vec3;
-  /** Cruise speed between extremes, m/s. */
-  cruiseSpeed: number;
-  /** Ease-in/out acceleration, m/s². */
-  accel: number;
-  /** Dwell at each extreme, seconds. */
-  dwellS: number;
+  /** Cruise speed between extremes, m/s (linear/vertical modes). */
+  cruiseSpeed?: number;
+  /** Ease-in/out acceleration, m/s² (linear/vertical modes). */
+  accel?: number;
+  /** Dwell at each extreme, seconds (linear/vertical modes). */
+  dwellS?: number;
   /** Initial travel direction: 1 = toward `target`, −1 = toward `origin`. */
   initialDirection?: 1 | -1;
+  /** Orbit mode: signed angular speed rad/s (positive = +X toward +Z). */
+  orbitAngularSpeed?: number;
+  /** Orbit mode: angle at mount, radians (default 0, from +X toward +Z). */
+  orbitStartAngle?: number;
   /** XZ boarding margin, meters ([x, z], default 0.45 / 0.35 per SPEC 13 §5). */
   rideMarginXZ?: [number, number];
   /** Carry band height above the deck top, meters (default 1.2 per SPEC 13 §5). */
@@ -56,91 +71,111 @@ export interface KinematicCarrierProps {
   color?: string;
 }
 
+/** +Y unit axis for the spin quaternion (module constant, no allocation). */
+const UP = new Vector3(0, 1, 0);
+
 export function KinematicCarrier({
   id,
   axis,
   origin,
   target,
   size,
-  cruiseSpeed,
-  accel,
-  dwellS,
+  cruiseSpeed = 2,
+  accel = 1.5,
+  dwellS = 0,
   initialDirection = 1,
+  orbitAngularSpeed = 1,
+  orbitStartAngle = 0,
   rideMarginXZ = [0.45, 0.35],
   rideBandAbove = 1.2,
   color = '#4a5568',
 }: KinematicCarrierProps) {
+  const isOrbit = axis === 'orbit';
+
   // Mutable cycle state (frame-only; never React state, rule 1).
-  const cycleRef = useRef<CarrierCycleState>(
-    createCarrierCycle({
-      origin: origin[axisIndex(axis)],
-      target: target[axisIndex(axis)],
-      cruiseSpeed,
-      accel,
-      dwellS,
-      initialDirection,
-    }),
+  const cycleRef = useRef<CarrierCycleState | null>(
+    isOrbit
+      ? null
+      : createCarrierCycle({
+          origin: origin[axisIndex(axis)],
+          target: target[axisIndex(axis)],
+          cruiseSpeed,
+          accel,
+          dwellS,
+          initialDirection,
+        }),
   );
+  const orbitRef = useRef<CarrierOrbitState | null>(
+    isOrbit
+      ? createCarrierOrbit({
+          centerX: origin[0],
+          centerZ: origin[2],
+          radius: 0, // riders are carried at their own radius (rigid disc)
+          angularSpeed: orbitAngularSpeed,
+          startAngle: orbitStartAngle,
+        })
+      : null,
+  );
+  // Reusable spin quaternion (frame-mutated, never recreated).
+  const spinQuatRef = useRef(new Quaternion());
 
   const onTick = (body: RapierRigidBody, _rawDelta: number) => {
     // Simulation delta (RF-137): carrier motion freezes while paused/hidden.
     const delta = getGameDelta();
-    const cycle = cycleRef.current;
-    const axisIdx = axisIndex(axis);
+    const topY = origin[1] + size[1] / 2;
 
-    const prev = cycle.position;
-    tickCarrierCycle(cycle, cycleConfig(axisIdx, origin, target, cruiseSpeed, accel, dwellS), delta);
-
-    // World-space transform: translate ONLY along the drive axis.
-    const offset = cycle.position - origin[axisIdx];
-    const center: Vec3 = [origin[0], origin[1], origin[2]];
-    center[axisIdx] = origin[axisIdx] + offset;
-    body.setNextKinematicTranslation({ x: center[0], y: center[1], z: center[2] });
-
-    // Carry offer (SPEC 13 §5): delta + velocity while the capsule center is
-    // in the band over the deck. Deck top derives from the live center (the
-    // deck moves), half extents from size. Overlap resolution (highest deck
-    // wins) happens in the runtime at consume time — never here.
-    const deltaAxis = cycle.position - prev;
-    const topY = center[1] + size[1] / 2;
-    const riding = isRidingCarrier(
-      playerRuntime.position,
-      {
-        centerX: center[0],
-        centerZ: center[2],
+    if (isOrbit) {
+      tickOrbit(body, {
+        id,
+        state: orbitRef.current!,
+        centerX: origin[0],
+        centerZ: origin[2],
+        centerY: origin[1],
+        radius: size[0] / 2,
+        angularSpeed: orbitAngularSpeed,
+        delta,
         topY,
-        halfX: size[0] / 2,
-        halfZ: size[2] / 2,
-        marginX: rideMarginXZ[0],
-        marginZ: rideMarginXZ[1],
-      },
-      rideBandAbove,
-    );
-    if (riding && (deltaAxis !== 0 || cycle.velocity !== 0)) {
-      const velocity = {
-        x: axisIdx === 0 ? cycle.velocity : 0,
-        y: axisIdx === 1 ? cycle.velocity : 0,
-        z: axisIdx === 2 ? cycle.velocity : 0,
-      };
-      const rideDelta = {
-        x: axisIdx === 0 ? deltaAxis : 0,
-        y: axisIdx === 1 ? deltaAxis : 0,
-        z: axisIdx === 2 ? deltaAxis : 0,
-      };
-      offerCarrierRide({ carrierId: id, deckY: topY, delta: rideDelta, velocity });
+        halfXZ: size[0] / 2,
+        rideMarginXZ,
+        rideBandAbove,
+        quat: spinQuatRef.current,
+      });
+      return;
     }
 
-    // Dev-only telemetry for headless verification (read `__carriers()`).
-    if (import.meta.env.DEV) {
-      const bridge = globalThis as unknown as Record<string, unknown>;
-      const registry = (bridge.__carriers ??= {}) as Record<string, unknown>;
-      registry[id] = {
-        pos: +cycle.position.toFixed(3),
-        v: +cycle.velocity.toFixed(3),
-        dir: cycle.direction,
-      };
-    }
+    tickLinear(body, {
+      id,
+      state: cycleRef.current!,
+      axisIdx: axisIndex(axis),
+      origin,
+      target,
+      size,
+      cruiseSpeed,
+      accel,
+      dwellS,
+      delta,
+      topY,
+      rideMarginXZ,
+      rideBandAbove,
+    });
   };
+
+  if (isOrbit) {
+    return (
+      <BaseActor id={id} kind="actor" bodyType="kinematicPosition" position={origin} onTick={onTick}>
+        <CylinderCollider args={[size[1] / 2, size[0] / 2]} />
+        <mesh castShadow receiveShadow>
+          <cylinderGeometry args={[size[0] / 2, size[0] / 2, size[1], 32]} />
+          <meshStandardMaterial color={color} roughness={0.6} metalness={0.4} />
+        </mesh>
+        {/* Off-center gold marker so the spin reads visually. */}
+        <mesh position={[size[0] * 0.28, size[1] / 2 + 0.01, 0]} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[size[0] * 0.3, size[0] * 0.3]} />
+          <meshBasicMaterial color={WORLD_PALETTE.accentGold} />
+        </mesh>
+      </BaseActor>
+    );
+  }
 
   return (
     <BaseActor id={id} kind="actor" bodyType="kinematicPosition" position={origin} onTick={onTick}>
@@ -158,26 +193,159 @@ export function KinematicCarrier({
   );
 }
 
-// --- Small axis helpers (kept module-local; no state) -----------------------
+// --- Per-mode frame logic (kept module-local; no state) ---------------------
+
+interface LinearTickArgs {
+  id: string;
+  state: CarrierCycleState;
+  axisIdx: 0 | 1 | 2;
+  origin: Vec3;
+  target: Vec3;
+  size: Vec3;
+  cruiseSpeed: number;
+  accel: number;
+  dwellS: number;
+  delta: number;
+  topY: number;
+  rideMarginXZ: [number, number];
+  rideBandAbove: number;
+}
+
+/** Linear/vertical mode: advance the ping-pong cycle and translate on one axis. */
+function tickLinear(body: RapierRigidBody, a: LinearTickArgs): void {
+  const prev = a.state.position;
+  tickCarrierCycle(
+    a.state,
+    {
+      origin: a.origin[a.axisIdx],
+      target: a.target[a.axisIdx],
+      cruiseSpeed: a.cruiseSpeed,
+      accel: a.accel,
+      dwellS: a.dwellS,
+    },
+    a.delta,
+  );
+
+  // World-space transform: translate ONLY along the drive axis.
+  const offset = a.state.position - a.origin[a.axisIdx];
+  const center: Vec3 = [a.origin[0], a.origin[1], a.origin[2]];
+  center[a.axisIdx] = a.origin[a.axisIdx] + offset;
+  body.setNextKinematicTranslation({ x: center[0], y: center[1], z: center[2] });
+
+  // Carry offer (SPEC 13 §5): delta + velocity while the capsule center is
+  // in the band over the deck. Overlap resolution (highest deck wins)
+  // happens in the runtime at consume time — never here.
+  const deltaAxis = a.state.position - prev;
+  const riding = isRidingCarrier(
+    playerRuntime.position,
+    {
+      centerX: center[0],
+      centerZ: center[2],
+      topY: a.topY,
+      halfX: a.size[0] / 2,
+      halfZ: a.size[2] / 2,
+      marginX: a.rideMarginXZ[0],
+      marginZ: a.rideMarginXZ[1],
+    },
+    a.rideBandAbove,
+  );
+  if (riding && (deltaAxis !== 0 || a.state.velocity !== 0)) {
+    offerCarrierRide({
+      carrierId: a.id,
+      deckY: a.topY,
+      delta: {
+        x: a.axisIdx === 0 ? deltaAxis : 0,
+        y: a.axisIdx === 1 ? deltaAxis : 0,
+        z: a.axisIdx === 2 ? deltaAxis : 0,
+      },
+      velocity: {
+        x: a.axisIdx === 0 ? a.state.velocity : 0,
+        y: a.axisIdx === 1 ? a.state.velocity : 0,
+        z: a.axisIdx === 2 ? a.state.velocity : 0,
+      },
+    });
+  }
+
+  // Dev-only telemetry for headless verification (read `__carriers()`).
+  writeTelemetry(a.id, {
+    pos: +a.state.position.toFixed(3),
+    v: +a.state.velocity.toFixed(3),
+    dir: a.state.direction,
+  });
+}
+
+interface OrbitTickArgs {
+  id: string;
+  state: CarrierOrbitState;
+  centerX: number;
+  centerZ: number;
+  centerY: number;
+  radius: number;
+  angularSpeed: number;
+  delta: number;
+  topY: number;
+  halfXZ: number;
+  rideMarginXZ: [number, number];
+  rideBandAbove: number;
+  quat: Quaternion;
+}
+
+/**
+ * Orbit mode: advance the spin angle, rotate the body about +Y, and carry
+ * each rider at its own radius (exact rigid rotation: delta = rotation by
+ * ω·dt, velocity = ω × r tangent, yawDelta = ω·dt).
+ */
+function tickOrbit(body: RapierRigidBody, a: OrbitTickArgs): void {
+  tickCarrierOrbit(
+    a.state,
+    { centerX: a.centerX, centerZ: a.centerZ, radius: a.radius, angularSpeed: a.angularSpeed, startAngle: a.state.angle },
+    a.delta,
+  );
+  a.quat.setFromAxisAngle(UP, a.state.angle);
+  body.setNextKinematicTranslation({ x: a.centerX, y: a.centerY, z: a.centerZ });
+  body.setNextKinematicRotation(a.quat);
+
+  const rider = playerRuntime.position;
+  const riding = isRidingCarrier(
+    rider,
+    {
+      centerX: a.centerX,
+      centerZ: a.centerZ,
+      topY: a.topY,
+      halfX: a.halfXZ,
+      halfZ: a.halfXZ,
+      marginX: a.rideMarginXZ[0],
+      marginZ: a.rideMarginXZ[1],
+    },
+    a.rideBandAbove,
+  );
+  if (riding && a.angularSpeed !== 0 && a.delta > 0) {
+    const spin = spinCarrierRider(a.centerX, a.centerZ, a.angularSpeed, a.delta, rider.x, rider.z);
+    offerCarrierRide({
+      carrierId: a.id,
+      deckY: a.topY,
+      delta: { x: spin.deltaX, y: 0, z: spin.deltaZ },
+      velocity: { x: spin.velocityX, y: 0, z: spin.velocityZ },
+      yawDelta: spin.yawDelta,
+    });
+  }
+
+  // Dev-only telemetry for headless verification (read `__carriers()`).
+  writeTelemetry(a.id, {
+    angle: +a.state.angle.toFixed(3),
+    omega: a.angularSpeed,
+  });
+}
+
+function writeTelemetry(id: string, entry: Record<string, unknown>): void {
+  if (!import.meta.env.DEV) return;
+  const bridge = globalThis as unknown as Record<string, unknown>;
+  const registry = (bridge.__carriers ??= {}) as Record<string, unknown>;
+  registry[id] = entry;
+}
+
+// --- Small helpers -----------------------------------------------------------
 
 function axisIndex(axis: 'x' | 'y' | 'z'): 0 | 1 | 2 {
   return axis === 'x' ? 0 : axis === 'y' ? 1 : 2;
-}
-
-/** Rebuilds the scalar config view each tick (cheap, avoids stale closures). */
-function cycleConfig(
-  axisIdx: 0 | 1 | 2,
-  origin: Vec3,
-  target: Vec3,
-  cruiseSpeed: number,
-  accel: number,
-  dwellS: number,
-): CarrierCycleConfig {
-  return {
-    origin: origin[axisIdx],
-    target: target[axisIdx],
-    cruiseSpeed,
-    accel,
-    dwellS,
-  };
 }

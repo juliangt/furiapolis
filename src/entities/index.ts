@@ -51,6 +51,7 @@ export type { PlayerProps } from './Player';
 export { playerRuntime, setPlayerControllerState } from './playerRuntime';
 export { pushPlatformCarry, consumePlatformCarry } from './playerRuntime';
 export { offerCarrierRide, consumeCarrierRide } from './playerRuntime';
+export { requestTeleport } from './playerRuntime';
 export {
   computeDesiredVelocity,
   consumeJumpIfReady,

@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   createCarrierCycle,
+  createCarrierOrbit,
+  carrierOrbitPoint,
+  carrierOrbitTangentVelocity,
   inheritCarrierVelocity,
   isRidingCarrier,
   resolveCarrierRide,
+  spinCarrierRider,
   tickCarrierCycle,
+  tickCarrierOrbit,
   type CarrierCycleConfig,
   type CarrierCycleState,
   type CarrierDeck,
+  type CarrierOrbitConfig,
 } from './carrier';
 
 const LINEAR: CarrierCycleConfig = {
@@ -252,5 +258,154 @@ describe('inheritCarrierVelocity (jump inheritance, SPEC 13 §5.1 req 2)', () =>
       2.5,
     );
     expect(out.y).toBeCloseTo(6.93 - 1.5, 6);
+  });
+});
+
+describe('carrier orbit — circular trajectory (RF-134 part II)', () => {
+  const ORBIT: CarrierOrbitConfig = {
+    centerX: 3,
+    centerZ: -2,
+    radius: 4,
+    angularSpeed: 1.2,
+    startAngle: 0,
+  };
+
+  it('starts at the configured start angle', () => {
+    const state = createCarrierOrbit({ ...ORBIT, startAngle: Math.PI / 3 });
+    expect(state.angle).toBeCloseTo(Math.PI / 3, 12);
+    expect(state.angularVelocity).toBe(ORBIT.angularSpeed);
+  });
+
+  it('keeps the support point on the circle at constant |ω|r speed', () => {
+    const state = createCarrierOrbit(ORBIT);
+    for (let i = 0; i < 600; i++) {
+      tickCarrierOrbit(state, ORBIT, 1 / 60);
+      const p = carrierOrbitPoint(ORBIT.centerX, ORBIT.centerZ, ORBIT.radius, state.angle);
+      const dist = Math.hypot(p.x - ORBIT.centerX, p.z - ORBIT.centerZ);
+      expect(dist).toBeCloseTo(ORBIT.radius, 9);
+    }
+  });
+
+  it('matches the analytic position after a known elapsed time', () => {
+    const state = createCarrierOrbit(ORBIT);
+    const dt = 1 / 60;
+    for (let i = 0; i < 120; i++) tickCarrierOrbit(state, ORBIT, dt);
+    const elapsed = 120 * dt; // 2 s
+    const expected = ORBIT.angularSpeed * elapsed;
+    expect(state.angle).toBeCloseTo(expected % (Math.PI * 2), 9);
+    const p = carrierOrbitPoint(ORBIT.centerX, ORBIT.centerZ, ORBIT.radius, state.angle);
+    expect(p.x).toBeCloseTo(ORBIT.centerX + ORBIT.radius * Math.cos(expected), 9);
+    expect(p.z).toBeCloseTo(ORBIT.centerZ + ORBIT.radius * Math.sin(expected), 9);
+  });
+
+  it('tangent velocity equals ω × r: perpendicular to the radius, |v| = |ω|·r', () => {
+    const angle = 0.7;
+    const v = carrierOrbitTangentVelocity(ORBIT.radius, ORBIT.angularSpeed, angle);
+    // Magnitude.
+    expect(Math.hypot(v.x, v.z)).toBeCloseTo(Math.abs(ORBIT.angularSpeed) * ORBIT.radius, 9);
+    // Perpendicular to the radius (dot product = 0).
+    const rx = Math.cos(angle);
+    const rz = Math.sin(angle);
+    expect(v.x * rx + v.z * rz).toBeCloseTo(0, 9);
+    // Points along increasing θ.
+    expect(v.x).toBeCloseTo(-ORBIT.angularSpeed * ORBIT.radius * Math.sin(angle), 9);
+    expect(v.z).toBeCloseTo(ORBIT.angularSpeed * ORBIT.radius * Math.cos(angle), 9);
+  });
+
+  it('reverses direction with a negative angular speed', () => {
+    const config = { ...ORBIT, angularSpeed: -0.8 };
+    const state = createCarrierOrbit(config);
+    tickCarrierOrbit(state, config, 1 / 60);
+    expect(state.angle).toBeCloseTo(2 * Math.PI - 0.8 / 60, 9);
+    expect(state.angularVelocity).toBe(-0.8);
+  });
+
+  it('wraps the angle to [0, 2π) and stays deterministic', () => {
+    const a = createCarrierOrbit(ORBIT);
+    const b = createCarrierOrbit(ORBIT);
+    for (let i = 0; i < 3600; i++) {
+      tickCarrierOrbit(a, ORBIT, 1 / 60);
+      tickCarrierOrbit(b, ORBIT, 1 / 60);
+      expect(a.angle).toBe(b.angle);
+      expect(a.angle).toBeGreaterThanOrEqual(0);
+      expect(a.angle).toBeLessThan(Math.PI * 2);
+    }
+  });
+
+  it('ignores non-positive deltas (paused frame, RF-137)', () => {
+    const state = createCarrierOrbit(ORBIT);
+    tickCarrierOrbit(state, ORBIT, 0);
+    tickCarrierOrbit(state, ORBIT, -0.5);
+    expect(state.angle).toBe(0);
+  });
+
+  it('a zero-radius orbit spins in place without displacement', () => {
+    const config = { ...ORBIT, radius: 0 };
+    const state = createCarrierOrbit(config);
+    tickCarrierOrbit(state, config, 0.5);
+    const p = carrierOrbitPoint(config.centerX, config.centerZ, 0, state.angle);
+    expect(p.x).toBeCloseTo(config.centerX, 9);
+    expect(p.z).toBeCloseTo(config.centerZ, 9);
+  });
+});
+
+describe('spinCarrierRider — rigid angular carry on a spinning disc', () => {
+  const CX = 10;
+  const CZ = -4;
+  const OMEGA = 1.5;
+  const DT = 1 / 60;
+
+  it('rotates the rider offset exactly onto the circle (radius preserved)', () => {
+    const rider = { x: CX + 1.2, z: CZ + 0.8 };
+    const spin = spinCarrierRider(CX, CZ, OMEGA, DT, rider.x, rider.z);
+    const before = Math.hypot(rider.x - CX, rider.z - CZ);
+    const after = Math.hypot(rider.x + spin.deltaX - CX, rider.z + spin.deltaZ - CZ);
+    expect(after).toBeCloseTo(before, 9);
+  });
+
+  it('does not move the rider on the axis', () => {
+    const spin = spinCarrierRider(CX, CZ, OMEGA, DT, CX, CZ);
+    expect(spin.deltaX).toBeCloseTo(0, 12);
+    expect(spin.deltaZ).toBeCloseTo(0, 12);
+    expect(spin.velocityX).toBeCloseTo(0, 12);
+    expect(spin.velocityZ).toBeCloseTo(0, 12);
+    expect(spin.yawDelta).toBeCloseTo(OMEGA * DT, 12);
+  });
+
+  it('delta ≈ velocity · dt for small frames', () => {
+    const rider = { x: CX + 2, z: CZ };
+    const spin = spinCarrierRider(CX, CZ, OMEGA, DT, rider.x, rider.z);
+    const v = carrierOrbitTangentVelocity(2, OMEGA, 0);
+    expect(spin.velocityX).toBeCloseTo(v.x, 9);
+    expect(spin.velocityZ).toBeCloseTo(v.z, 9);
+    expect(spin.deltaZ / DT).toBeCloseTo(v.z, 2);
+  });
+
+  it('stays exact for large frames (rotation, not v·dt approximation)', () => {
+    const dt = 0.1; // far beyond the RF-137 clamp; radius must still hold
+    const rider = { x: CX - 1, z: CZ + 1.5 };
+    const spin = spinCarrierRider(CX, CZ, OMEGA, dt, rider.x, rider.z);
+    const r = Math.hypot(rider.x - CX, rider.z - CZ);
+    const after = Math.hypot(rider.x + spin.deltaX - CX, rider.z + spin.deltaZ - CZ);
+    expect(after).toBeCloseTo(r, 9);
+  });
+
+  it('carries yaw by ω·dt and reverses with negative ω', () => {
+    expect(spinCarrierRider(CX, CZ, OMEGA, DT, CX + 1, CZ).yawDelta).toBeCloseTo(OMEGA * DT, 12);
+    expect(spinCarrierRider(CX, CZ, -OMEGA, DT, CX + 1, CZ).yawDelta).toBeCloseTo(-OMEGA * DT, 12);
+    expect(spinCarrierRider(CX, CZ, OMEGA, 0, CX + 1, CZ).yawDelta).toBe(0);
+  });
+
+  it('matches the point-orbit cycle when the rider sits at a fixed radius', () => {
+    // A rider held at radius 4 on the same circle the orbit cycle drives:
+    // one tick of each must produce the same world displacement.
+    const orbit: CarrierOrbitConfig = { centerX: CX, centerZ: CZ, radius: 4, angularSpeed: OMEGA, startAngle: 0 };
+    const state = createCarrierOrbit(orbit);
+    const before = carrierOrbitPoint(CX, CZ, 4, state.angle);
+    tickCarrierOrbit(state, orbit, DT);
+    const after = carrierOrbitPoint(CX, CZ, 4, state.angle);
+    const spin = spinCarrierRider(CX, CZ, OMEGA, DT, before.x, before.z);
+    expect(after.x - before.x).toBeCloseTo(spin.deltaX, 9);
+    expect(after.z - before.z).toBeCloseTo(spin.deltaZ, 9);
   });
 });

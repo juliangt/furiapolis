@@ -8,7 +8,7 @@ import {
   type Vec3,
 } from '@/core/config';
 import { useSettingsStore } from '@/core/store';
-import { KillVolume, KinematicCarrier, Player } from '@/entities';
+import { KillVolume, KinematicCarrier, Player, playerRuntime, requestTeleport } from '@/entities';
 
 /**
  * Dev-only game-feel sandbox (E02 part 6 / issue #3).
@@ -111,6 +111,21 @@ export function SandboxScene() {
   useEffect(() => {
     setCameraModeId('orbit-player');
   }, [setCameraModeId]);
+
+  // Dev-only verification bridge (same pattern as the frequency sandbox):
+  // `__teleport(x, z, y?)` reaches the carriers room without walking (the
+  // embedded-browser rAF throttling makes synthetic-key navigation coarse);
+  // `__player()` reads the player snapshot for carry assertions.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const bridge = globalThis as unknown as Record<string, unknown>;
+    bridge.__teleport = (x: number, z: number, y?: number) => requestTeleport(x, z, y);
+    bridge.__player = () => ({ ...playerRuntime.position, yaw: playerRuntime.yaw });
+    return () => {
+      delete bridge.__teleport;
+      delete bridge.__player;
+    };
+  }, []);
 
   return (
     <>
@@ -215,6 +230,20 @@ export function SandboxScene() {
       />
       {/* Elevated landing platform level with the piston's top extreme. */}
       <GrayBox position={[2.8, 1.5, 10]} size={[2, 3, 2.6]} color={COLOR_PLATFORM} />
+
+      {/* Spinning disc (RF-134 part II, issue #38 part 3): standing on it
+          must carry the rider along the circle (ω × r tangent) and rotate
+          their yaw; a run-jump off the rim inherits the tangent velocity
+          (capped 2.5 m/s). Top surface at 0.3 m = step height, so it can be
+          walked onto directly from the floor. */}
+      <KinematicCarrier
+        id="carrier.sandbox.disc"
+        axis="orbit"
+        origin={[8, 0.15, 10]}
+        target={[8, 0.15, 10]}
+        size={[3.2, 0.3, 0]}
+        orbitAngularSpeed={1.1}
+      />
 
       {/* --- Player ---------------------------------------------------------- */}
       <Player position={SPAWN} />
