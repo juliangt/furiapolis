@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import type { MeshStandardMaterial, Texture } from 'three';
+import { DoubleSide, Vector3, type Group, type MeshStandardMaterial, type Texture } from 'three';
 import { bandColor, type Band, type Vec3 } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { useGameStore, useSettingsStore } from '@/core/store';
@@ -69,6 +69,23 @@ export function FrequencyNode({
   );
   const discMaterialRef = useRef<MeshStandardMaterial>(null);
   const ringMaterialRef = useRef<MeshStandardMaterial>(null);
+  // Legibility tilt (E07 part 8): the disc/ring face +z inside a child group
+  // that lookAts the camera every frame (ref mutation only — rule 1). A
+  // floor-parallel disc at waist height is nearly edge-on from standing eye
+  // height, so emitters did not read as "absorbable" at approach distance.
+  const tiltRef = useRef<Group>(null);
+  const worldPosRef = useRef<Vector3>(new Vector3());
+  useFrame((state) => {
+    const tilt = tiltRef.current;
+    if (!tilt) return;
+    tilt.lookAt(state.camera.position);
+    // Proximity fade: a camera-facing plate right at the player's feet fills
+    // the whole view. Shrink it smoothly once the camera is within ~2.5 m.
+    tilt.getWorldPosition(worldPosRef.current);
+    const d = worldPosRef.current.distanceTo(state.camera.position);
+    const s = Math.min(1, Math.max(0, (d - 1.2) / 1.3));
+    if (tilt.scale.x !== s) tilt.scale.setScalar(s);
+  });
   useEffect(() => {
     if (discMaterialRef.current) discMaterialRef.current.needsUpdate = true;
     if (ringMaterialRef.current) ringMaterialRef.current.needsUpdate = true;
@@ -146,34 +163,40 @@ export function FrequencyNode({
       // flattened; single chromatic source applies in BOTH modes).
       userData={{ excludeVision: true }}
     >
-      {/* Placeholder visual: emissive disc (facing up) + thin ring. Emitters
-          dim when inactive; receivers show a ring only. Cheap materials. */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0, 0]}>
-        <circleGeometry args={[0.35, 24]} />
-        <meshStandardMaterial
-          ref={discMaterialRef}
-          color={primaryColor}
-          emissive={primaryColor}
-          emissiveIntensity={kind === 'emitter' ? (activeVisual ? 1.2 : 0.15) : 0.6}
-          roughness={0.4}
-          metalness={0.2}
-          alphaMap={patternTexture ?? undefined}
-          transparent={colorblindMode}
-        />
-      </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 0]}>
-        <ringGeometry args={[0.45, 0.52, 32]} />
-        <meshStandardMaterial
-          ref={ringMaterialRef}
-          color={primaryColor}
-          emissive={primaryColor}
-          emissiveIntensity={kind === 'emitter' ? (activeVisual ? 0.9 : 0.1) : 0.45}
-          roughness={0.5}
-          metalness={0.1}
-          alphaMap={patternTexture ?? undefined}
-          transparent={colorblindMode}
-        />
-      </mesh>
+      {/* Placeholder visual: emissive disc + thin ring inside the camera-facing
+          tilt group (see tiltRef above). Emitters dim when inactive; receivers
+          show a ring only. Cheap materials. DoubleSide so the plate stays
+          visible while the lookAt settles across a frame. */}
+      <group ref={tiltRef}>
+        <mesh>
+          <circleGeometry args={[0.35, 24]} />
+          <meshStandardMaterial
+            ref={discMaterialRef}
+            color={primaryColor}
+            emissive={primaryColor}
+            emissiveIntensity={kind === 'emitter' ? (activeVisual ? 1.2 : 0.15) : 0.6}
+            roughness={0.4}
+            metalness={0.2}
+            alphaMap={patternTexture ?? undefined}
+            transparent={colorblindMode}
+            side={DoubleSide}
+          />
+        </mesh>
+        <mesh position={[0, 0, 0.02]}>
+          <ringGeometry args={[0.45, 0.52, 32]} />
+          <meshStandardMaterial
+            ref={ringMaterialRef}
+            color={primaryColor}
+            emissive={primaryColor}
+            emissiveIntensity={kind === 'emitter' ? (activeVisual ? 0.9 : 0.1) : 0.45}
+            roughness={0.5}
+            metalness={0.1}
+            alphaMap={patternTexture ?? undefined}
+            transparent={colorblindMode}
+            side={DoubleSide}
+          />
+        </mesh>
+      </group>
     </group>
   );
 }

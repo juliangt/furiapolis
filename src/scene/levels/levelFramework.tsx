@@ -229,20 +229,28 @@ export function LevelSpawn({ level, position }: { level: LevelDefinition; positi
 // ---------------------------------------------------------------------------
 function createPlateTexture(text: string): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 128;
+  canvas.width = 1024;
+  canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) {
     ctx.fillStyle = '#181410';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.strokeStyle = '#e8a94f';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+    ctx.lineWidth = 12;
+    ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
     ctx.fillStyle = '#e8a94f';
-    ctx.font = 'bold 64px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 4);
+    // Shrink-to-fit: the E07 hint plates carry long sentences that overflowed
+    // the fixed 64px font (fillText clips at the canvas edges → unreadable).
+    // Find the largest font that keeps the whole line inside the frame.
+    const maxWidth = canvas.width - 96;
+    let fontPx = 128;
+    do {
+      ctx.font = `bold ${fontPx}px monospace`;
+      fontPx -= 4;
+    } while (fontPx > 24 && ctx.measureText(text).width > maxWidth);
+    ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 8);
   }
   return canvas;
 }
