@@ -375,7 +375,14 @@ function ReceiverMechanism({ id, kind }: { id: string; kind: MechanismKind }) {
   });
 
   return (
-    <group ref={groupRef} position={[0, MECHANISM_Y, 0]}>
+    <group
+      ref={groupRef}
+      position={[0, MECHANISM_Y, 0]}
+      // Band mechanisms keep their band colors under schematic vision
+      // (SPEC 04 §3: "mecanismos de banda" get fill + outline in their band
+      // color, they are NOT flattened) — same exclusion as FrequencyNode.
+      userData={{ excludeVision: true }}
+    >
       {/* Mechanism colors come from the SINGLE band palette (SPEC 03 §1.1
           via `bandColor`): coil = alta (carmesí→violeta gradient endpoints),
           platform = media (cian), gate = baja (ámbar). Colorblind mode adds
