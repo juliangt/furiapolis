@@ -46,7 +46,7 @@ Each dev scene exposes `window.__*` verification bridges (teleport, slot fill, s
 | `npm run typecheck` / `lint` / `test`   | Verification and unit tests                                            |
 | `npm run format`                        | Prettier                                                               |
 | `npm run assets:verify`                 | Loads every `.glb` with the game's GLTFLoader (Draco included), checks budgets and registry ↔ disk consistency |
-| `npm run assets`                        | ⚠ Regenerates the test fixtures **and overwrites `public/models/kit/wall-brick-straight.glb`** (the real KIT-01 piece) with a 12-triangle placeholder. Do not run it on a tree with real assets until [#36](https://github.com/juliangt/furiapolis/issues/36) is fixed |
+| `npm run assets`                        | Regenerates the `test.*` fixtures in `public/models/test/` (safe to run: it never touches `public/models/kit/`) |
 
 ## Architecture
 

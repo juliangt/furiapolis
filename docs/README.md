@@ -36,4 +36,3 @@
 - Todo número de gameplay vive en `core/config` (nunca hardcodeado).
 - Los niveles son graybox primero, art después (nunca al revés).
 - Un asset que no cumple su prompt (dimensiones, nodos, presupuesto) se regenera antes de entrar a un nivel.
-- ⚠ **No ejecutar `npm run assets` sobre un árbol con assets reales**: sobrescribe `public/models/kit/wall-brick-straight.glb` (la pieza real KIT-01) con un placeholder. Ver la issue [#36](https://github.com/juliangt/furiapolis/issues/36).

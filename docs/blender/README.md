@@ -123,9 +123,10 @@ Run `npm run assets:verify`. For every `.glb` under `public/models/` it:
 
 The `test.*` fixtures (`public/models/test/`) are **generated placeholders committed on purpose** so a fresh clone
 has something to load: they are rebuilt by `npm run assets` (`scripts/generate-test-assets.mjs`), declared in the
-registry with `source: 'generated-fixture'`, and sit far below every budget (≤ 48 tris / ≤ 7 KB). The original
-`kit.wall-brick-straight` placeholder (12 tris) was replaced by the real KIT-01 export in E06; real Blender exports
-always replace a placeholder at the same path, so only `draco` and `source` change in the registry.
+registry with `source: 'generated-fixture'`, and sit far below every budget (≤ 48 tris / ≤ 7 KB). The generator only
+writes inside `public/models/test/` — it never touches `public/models/kit/`, where the real Blender exports live.
+(The original `kit.wall-brick-straight` placeholder was replaced by the real KIT-01 export in E06; real Blender
+exports always replace a placeholder at the same path, so only `draco` and `source` change in the registry.)
 
 ### Draco decoder in production
 
