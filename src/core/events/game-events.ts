@@ -1,5 +1,6 @@
 import type { CameraModeId } from '../config/camera.config';
 import type { EntityKind, GamePhase } from '../config/game.config';
+import type { AudioBusId } from '../config/audio.config';
 import type { QualityLevel } from '../config/quality.config';
 import { TypedEventBus } from './event-bus';
 
@@ -13,6 +14,14 @@ export interface GameEventMap {
   /** Fase de la app cambió (loading → playing, pausa, etc.). */
   'game:phase-changed': { previous: GamePhase; next: GamePhase };
   'settings:quality-changed': { previous: QualityLevel; next: QualityLevel };
+  /** Bus volume changed (SPEC 12 §1 / RF-113). `bus` excludes the master. */
+  'settings:volume-changed': { bus: AudioBusId; previous: number; next: number };
+  /**
+   * Absorb channel loop tick (SPEC 03 §3.1, issue #4 part 8 audio hook).
+   * Emitted by `AbsorbSystem` at most every `AUDIO_CONFIG.channelTick.intervalS`
+   * while channeling; `core/audio` pitches a blip by `progress`.
+   */
+  'tool:absorb-tick': { hz: number; band: 'baja' | 'media' | 'alta'; progress: number };
   'camera:mode-changed': { previous: CameraModeId; next: CameraModeId };
   'entity:spawned': { id: string; kind: EntityKind };
   'entity:removed': { id: string };

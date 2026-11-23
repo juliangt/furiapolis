@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { FREQUENCY_CONFIG } from '@/core/config';
+import { AUDIO_CONFIG, FREQUENCY_CONFIG } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { isActionHeld } from '@/core/input';
 import { useToolStore } from '@/core/store';
 import { advanceAbsorbChannel, startAbsorbChannel, type AbsorbChannel } from '@/core/systems/absorb';
-import { createCapture, validateCapture } from '@/core/systems/frequency';
+import { classifyBand, createCapture, validateCapture } from '@/core/systems/frequency';
 import {
   getPlayerControllerStatePin,
   setPlayerControllerState,
@@ -40,7 +40,10 @@ export function AbsorbSystem() {
   // Whether WE own the 'channeling' pin (death may overwrite it with 'dead';
   // in that case the respawn flow owns clearing it).
   const ownsPinRef = useRef(false);
+  // Throttle accumulator for the audio channel tick (issue #4 part 8).
+  const tickAccumulatorRef = useRef(0);
   const duration = FREQUENCY_CONFIG.absorb.channelDuration;
+  const tickInterval = AUDIO_CONFIG.channelTick.intervalS;
 
   const releasePin = useMemo(
     () => () => {
@@ -74,6 +77,7 @@ export function AbsorbSystem() {
       if (!validation.ok) return;
 
       channelRef.current = startAbsorbChannel(node.id);
+      tickAccumulatorRef.current = 0;
       tool.startCapture(node.id);
       setPlayerControllerState('channeling');
       ownsPinRef.current = true;
@@ -98,6 +102,16 @@ export function AbsorbSystem() {
     if (result.step.kind === 'channeling') {
       // Data-only per-frame write (progress ring reads it via selector).
       tool.updateCaptureProgress(result.step.progress);
+      // Throttled audio tick: pitch rises with channel progress (part 8).
+      tickAccumulatorRef.current += delta;
+      if (tickAccumulatorRef.current >= tickInterval) {
+        tickAccumulatorRef.current = 0;
+        gameEvents.emit('tool:absorb-tick', {
+          hz: node!.hz,
+          band: classifyBand(node!.hz) ?? 'media',
+          progress: result.step.progress,
+        });
+      }
       return;
     }
 

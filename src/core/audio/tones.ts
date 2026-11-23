@@ -1,0 +1,178 @@
+/**
+ * Pure tone-spec builders — SPEC 12 §2 synthesis rules (issue #4 part 8).
+ *
+ * Everything here is a declarative description of a sound (oscillator
+ * voices + envelope + filter). Zero Web Audio / three.js / React imports:
+ * the engine (`engine.ts`) renders a spec into nodes, which keeps the whole
+ * synthesis layer unit-testable.
+ *
+ * Hz→pitch mapping lives in `BAND_TONES` (core/config/audio.config.ts) and
+ * follows SPEC 12 §2 per-band multipliers; see that file's header comment.
+ */
+
+import {
+  BAND_TONES,
+  CHANNEL_TICK_CONFIG,
+  STING_CONFIG,
+  TONE_ENVELOPE,
+  type BandToneDef,
+} from '../config';
+
+/** Band id, mirrors SPEC 03 §1.1 (kept structural to avoid core/systems import). */
+export type ToneBand = 'baja' | 'media' | 'alta';
+
+/** One oscillator voice of a tone spec. */
+export interface ToneVoice {
+  type: OscillatorType;
+  /** Fundamental frequency in Hz (already multiplied — the audible pitch). */
+  freqHz: number;
+  /** Voice gain relative to the tone. */
+  gain: number;
+  /** Detune in cents (second carrier layer, `media` band). */
+  detuneCents?: number;
+  /** AM tremolo rate in Hz + depth 0..1 (`baja` band). */
+  amHz?: number;
+  amDepth?: number;
+  /** Optional pitch glide target in Hz (pulse boom drop). */
+  glideToHz?: number;
+}
+
+/** Declarative one-shot sound: voices + envelope + optional lowpass. */
+export interface ToneSpec {
+  voices: ToneVoice[];
+  /** Total duration in seconds. */
+  durationS: number;
+  attackS: number;
+  releaseS: number;
+  /** Lowpass cutoff in Hz; omitted = unfiltered. */
+  filterHz?: number;
+  /** Overall gain 0..1 before the bus volume. */
+  gain: number;
+}
+
+/**
+ * Inverted-phase color (SPEC 12 §2): same note with inverted envelope and a
+ * darker tone (lowpass −200 Hz). Applied whenever phase is −1.
+ */
+const PHASE_FILTER_OFFSET_HZ = 200;
+
+/** Clamp helper (no Math import cost concerns; kept local for purity). */
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+/**
+ * Sustained band tone at exact Hz (SPEC 12 §2 / RF-110). `phase` −1 applies
+ * the inverted-phase color. This is the `playBand(band, hz)` API payload.
+ */
+export function bandToneSpec(band: ToneBand, hz: number, phase: 1 | -1 = 1): ToneSpec {
+  const def: BandToneDef = BAND_TONES[band];
+  const carrierHz = hz * def.carrierMultiplier;
+  const voices: ToneVoice[] = [
+    { type: def.type, freqHz: carrierHz, gain: 1 },
+  ];
+  if (def.detuneCents !== 0) {
+    voices.push({ type: def.type, freqHz: carrierHz, gain: 0.6, detuneCents: def.detuneCents });
+  }
+  if (def.harmonicMultiplier > 0 && def.harmonicGain > 0) {
+    voices.push({ type: 'sine', freqHz: hz * def.harmonicMultiplier, gain: def.harmonicGain });
+  }
+  if (def.amMultiplier > 0 && def.amDepth > 0) {
+    // AM at the REAL frequency f (not the carrier), per SPEC 12 §2 row 1.
+    voices[0] = { ...voices[0], amHz: hz * def.amMultiplier, amDepth: def.amDepth };
+  }
+  return {
+    voices,
+    durationS: TONE_ENVELOPE.attackS + TONE_ENVELOPE.releaseS,
+    attackS: TONE_ENVELOPE.attackS,
+    releaseS: TONE_ENVELOPE.releaseS,
+    filterHz: phase === -1 ? def.filterHz - PHASE_FILTER_OFFSET_HZ : def.filterHz,
+    gain: def.gain,
+  };
+}
+
+/**
+ * Absorb channel-loop tick: a short blip whose pitch rises with progress
+ * (cheap v0 stand-in for a continuous rising tone).
+ */
+export function channelTickSpec(band: ToneBand, hz: number, progress: number): ToneSpec {
+  const def = BAND_TONES[band];
+  const p = clamp01(progress);
+  const multiplier =
+    CHANNEL_TICK_CONFIG.carrierMultiplierStart +
+    (CHANNEL_TICK_CONFIG.carrierMultiplierEnd - CHANNEL_TICK_CONFIG.carrierMultiplierStart) * p;
+  return {
+    voices: [{ type: def.type, freqHz: hz * multiplier, gain: 1 }],
+    durationS: CHANNEL_TICK_CONFIG.durationS,
+    attackS: 0.005,
+    releaseS: CHANNEL_TICK_CONFIG.durationS - 0.005,
+    gain: CHANNEL_TICK_CONFIG.gain,
+  };
+}
+
+/** Capture completed: brief band chord (root + fifth of the harmonics, §5). */
+export function captureCompletedSpec(band: ToneBand, hz: number): ToneSpec {
+  const { durationS, fifthRatio, gain } = STING_CONFIG.captureCompleted;
+  const def = BAND_TONES[band];
+  return {
+    voices: [
+      { type: def.type, freqHz: hz * def.carrierMultiplier, gain: 1 },
+      { type: def.type, freqHz: hz * def.carrierMultiplier * fifthRatio, gain: 0.6 },
+    ],
+    durationS,
+    attackS: 0.01,
+    releaseS: durationS - 0.01,
+    gain,
+  };
+}
+
+/** Injection accepted: dry attack + rising resolve (§5 "Inyección OK"). */
+export function injectSuccessSpec(band: ToneBand, hz: number): ToneSpec {
+  const { durationS, fifthRatio, gain } = STING_CONFIG.injectSuccess;
+  const def = BAND_TONES[band];
+  const root = hz * def.carrierMultiplier;
+  return {
+    voices: [
+      { type: 'sine', freqHz: root, gain: 1 },
+      { type: 'sine', freqHz: root * fifthRatio, gain: 0.7 },
+    ],
+    durationS,
+    attackS: 0.005,
+    releaseS: durationS - 0.005,
+    gain,
+  };
+}
+
+/** Rejection: two detuned dissonant sines, 0.3 s (§5 "Rechazo"). */
+export function injectRejectedSpec(): ToneSpec {
+  const { durationS, detuneHz, baseHz, gain } = STING_CONFIG.injectRejected;
+  return {
+    voices: [
+      { type: 'sine', freqHz: baseHz, gain: 1 },
+      { type: 'sine', freqHz: baseHz + detuneHz, gain: 1 },
+    ],
+    durationS,
+    attackS: 0.01,
+    releaseS: durationS - 0.01,
+    gain,
+  };
+}
+
+/** Invert toggle blip (short, dark: filtered so it reads as "phase flipped"). */
+export function invertBlipSpec(band: ToneBand, hz: number): ToneSpec {
+  const { durationS, gain } = STING_CONFIG.invertBlip;
+  const spec = bandToneSpec(band, hz, -1);
+  return { ...spec, durationS, attackS: 0.005, releaseS: durationS - 0.005, gain: gain * spec.gain };
+}
+
+/** Resonance pulse: low boom, pitch drop 120 → 40 Hz. */
+export function pulseBoomSpec(): ToneSpec {
+  const { durationS, startHz, endHz, gain } = STING_CONFIG.pulseBoom;
+  return {
+    voices: [{ type: 'sine', freqHz: startHz, gain: 1, glideToHz: endHz }],
+    durationS,
+    attackS: 0.01,
+    releaseS: durationS - 0.01,
+    gain,
+  };
+}

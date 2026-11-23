@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { AUDIO_CONFIG, type AudioBusId } from '@/core/config/audio.config';
 import { CAMERA_CONFIG, type CameraModeId } from '@/core/config/camera.config';
 import { DEFAULT_QUALITY, QUALITY_CONFIG, type QualityLevel } from '@/core/config/quality.config';
 import { gameEvents } from '@/core/events';
@@ -6,10 +7,13 @@ import { gameEvents } from '@/core/events';
 export interface SettingsState {
   quality: QualityLevel;
   cameraModeId: CameraModeId;
+  /** Per-bus audio volumes, 0..1 (SPEC 12 §1 / RF-113). */
+  audioVolumes: Record<AudioBusId | 'master', number>;
   setQuality: (quality: QualityLevel) => void;
   cycleQuality: () => void;
   setCameraModeId: (modeId: CameraModeId) => void;
   cycleCameraModeId: () => void;
+  setAudioVolume: (bus: AudioBusId | 'master', volume: number) => void;
 }
 
 const QUALITY_ORDER = Object.keys(QUALITY_CONFIG) as QualityLevel[];
@@ -22,6 +26,7 @@ const CAMERA_MODE_ORDER = Object.keys(CAMERA_CONFIG.modes) as CameraModeId[];
 export const useSettingsStore = create<SettingsState>()((set, get) => ({
   quality: DEFAULT_QUALITY,
   cameraModeId: CAMERA_CONFIG.defaultModeId,
+  audioVolumes: { ...AUDIO_CONFIG.defaultVolumes },
 
   setQuality: (quality) => {
     const previous = get().quality;
@@ -45,5 +50,18 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   cycleCameraModeId: () => {
     const index = CAMERA_MODE_ORDER.indexOf(get().cameraModeId);
     get().setCameraModeId(CAMERA_MODE_ORDER[(index + 1) % CAMERA_MODE_ORDER.length]);
+  },
+
+  setAudioVolume: (bus, volume) => {
+    const { min, max } = AUDIO_CONFIG.volumeClamp;
+    const clamped = Math.min(max, Math.max(min, volume));
+    const previous = get().audioVolumes[bus];
+    if (previous === clamped) return;
+    set({ audioVolumes: { ...get().audioVolumes, [bus]: clamped } });
+    // Master volume has no dedicated bus event; `core/audio` subscribes to the
+    // store directly. Per-bus changes also emit for decoupled consumers.
+    if (bus !== 'master') {
+      gameEvents.emit('settings:volume-changed', { bus, previous, next: clamped });
+    }
   },
 }));

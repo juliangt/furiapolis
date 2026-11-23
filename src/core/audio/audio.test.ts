@@ -1,0 +1,364 @@
+/**
+ * Unit tests for core/audio pure parts (issue #4 part 8).
+ *
+ * Web Audio itself is untestable in Vitest: the engine tests run against a
+ * minimal fake AudioContext; hook routing runs against a recording engine.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AUDIO_CONFIG, BAND_TONES } from '../config';
+import { gameEvents } from '../events';
+import { AudioEngine, type AudioEventTarget } from './engine';
+import { attachAudio } from './hooks';
+import {
+  bandToneSpec,
+  captureCompletedSpec,
+  channelTickSpec,
+  injectRejectedSpec,
+  injectSuccessSpec,
+  invertBlipSpec,
+  pulseBoomSpec,
+  type ToneSpec,
+} from './tones';
+
+// ---------------------------------------------------------------------------
+// Pure synthesis specs (SPEC 12 §2)
+// ---------------------------------------------------------------------------
+
+describe('bandToneSpec (Hz→pitch mapping)', () => {
+  it('maps each band with its SPEC §2 multiplier and distinct timbre', () => {
+    const baja = bandToneSpec('baja', 15);
+    const media = bandToneSpec('media', 45);
+    const alta = bandToneSpec('alta', 90);
+
+    // Baja: sine carrier f×8 with AM at the real f + sub at f×2.
+    expect(baja.voices[0]).toMatchObject({ type: 'sine', freqHz: 120, amHz: 15 });
+    expect(baja.voices.some((v) => v.freqHz === 30)).toBe(true);
+    expect(baja.filterHz).toBe(BAND_TONES.baja.filterHz);
+
+    // Media: triangle carrier f×4 with detune layer.
+    expect(media.voices[0]).toMatchObject({ type: 'triangle', freqHz: 180 });
+    expect(media.voices[1]?.detuneCents).toBe(BAND_TONES.media.detuneCents);
+    expect(media.voices[0].amHz).toBeUndefined();
+
+    // Alta: sine carrier f×8 + f×16 harmonic mixed low.
+    expect(alta.voices[0]).toMatchObject({ type: 'sine', freqHz: 720 });
+    expect(alta.voices[1]).toMatchObject({ freqHz: 1440, gain: BAND_TONES.alta.harmonicGain });
+  });
+
+  it('preserves exact Hz within a band: different Hz → different carrier pitch', () => {
+    const low = bandToneSpec('baja', 10).voices[0].freqHz;
+    const high = bandToneSpec('baja', 25).voices[0].freqHz;
+    expect(high / low).toBeCloseTo(2.5, 5); // same ×8 ratio preserved
+  });
+
+  it('keeps the three bands audibly distinct (different carriers/types)', () => {
+    const specs = [
+      bandToneSpec('baja', 20), // carrier 160 Hz
+      bandToneSpec('media', 50), // carrier 200 Hz
+      bandToneSpec('alta', 80), // carrier 640 Hz
+    ];
+    const carriers = specs.map((s) => s.voices[0]);
+    expect(new Set(carriers.map((v) => v.freqHz)).size).toBe(3);
+    expect(new Set(carriers.map((v) => v.type)).size).toBe(2); // sine vs triangle
+    expect(specs.map((s) => s.gain)).toEqual([
+      BAND_TONES.baja.gain,
+      BAND_TONES.media.gain,
+      BAND_TONES.alta.gain,
+    ]);
+  });
+
+  it('inverted phase darkens the tone (lowpass −200 Hz)', () => {
+    const normal = bandToneSpec('alta', 90, 1);
+    const inverted = bandToneSpec('alta', 90, -1);
+    expect(inverted.filterHz).toBe((normal.filterHz ?? 0) - 200);
+  });
+});
+
+describe('channelTickSpec', () => {
+  it('rises in pitch with progress and clamps', () => {
+    const hz = 20;
+    const at0 = channelTickSpec('baja', hz, 0).voices[0].freqHz;
+    const atHalf = channelTickSpec('baja', hz, 0.5).voices[0].freqHz;
+    const at1 = channelTickSpec('baja', hz, 1).voices[0].freqHz;
+    expect(at0).toBeLessThan(atHalf);
+    expect(atHalf).toBeLessThan(at1);
+    // Clamping keeps progress outside 0..1 monotone.
+    expect(channelTickSpec('baja', hz, 2).voices[0].freqHz).toBe(at1);
+    expect(channelTickSpec('baja', hz, -1).voices[0].freqHz).toBe(at0);
+  });
+});
+
+describe('sting specs (SPEC 12 §5 subset)', () => {
+  it('rejection is two dissonant detuned sines of 0.3 s', () => {
+    const spec = injectRejectedSpec();
+    expect(spec.voices).toHaveLength(2);
+    expect(spec.voices[0].freqHz).not.toBe(spec.voices[1].freqHz);
+    expect(Math.abs(spec.voices[1].freqHz - spec.voices[0].freqHz)).toBe(
+      AUDIO_CONFIG.stings.injectRejected.detuneHz,
+    );
+    expect(spec.durationS).toBeCloseTo(0.3, 5);
+  });
+
+  it('inject success resolves upward (root → fifth)', () => {
+    const spec = injectSuccessSpec('media', 45);
+    expect(spec.voices[1].freqHz / spec.voices[0].freqHz).toBeCloseTo(
+      AUDIO_CONFIG.stings.injectSuccess.fifthRatio,
+      5,
+    );
+  });
+
+  it('capture completed is a band chord (root + fifth)', () => {
+    const spec = captureCompletedSpec('baja', 12);
+    expect(spec.voices).toHaveLength(2);
+    expect(spec.voices[1].freqHz / spec.voices[0].freqHz).toBeCloseTo(1.5, 5);
+  });
+
+  it('invert blip reuses the band tone with the inverted (darker) color', () => {
+    const blip = invertBlipSpec('alta', 90);
+    expect(blip.filterHz).toBe(BAND_TONES.alta.filterHz - 200);
+    expect(blip.durationS).toBe(AUDIO_CONFIG.stings.invertBlip.durationS);
+  });
+
+  it('pulse boom glides 120 → 40 Hz', () => {
+    const spec = pulseBoomSpec();
+    expect(spec.voices[0].freqHz).toBe(AUDIO_CONFIG.stings.pulseBoom.startHz);
+    expect(spec.voices[0].glideToHz).toBe(AUDIO_CONFIG.stings.pulseBoom.endHz);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Engine with a fake AudioContext
+// ---------------------------------------------------------------------------
+
+class FakeParam {
+  value = 0;
+  calls: Array<Record<string, number>> = [];
+  setValueAtTime(v: number) {
+    this.calls.push({ setValueAtTime: v });
+    this.value = v;
+  }
+  linearRampToValueAtTime(v: number) {
+    this.calls.push({ ramp: v });
+    this.value = v;
+  }
+}
+
+class FakeNode {
+  connections: FakeNode[] = [];
+  gain = new FakeParam();
+  frequency = new FakeParam();
+  detune = new FakeParam();
+  type = 'sine';
+  started = 0;
+  stopped = 0;
+  connect(dest: FakeNode) {
+    this.connections.push(dest);
+    return dest;
+  }
+  disconnect() {}
+  start() {
+    this.started += 1;
+  }
+  stop() {
+    this.stopped += 1;
+  }
+}
+
+class FakeAudioContext {
+  static instances: FakeAudioContext[] = [];
+  static initialState: 'suspended' | 'running' | 'closed' = 'running';
+  currentTime = 0;
+  sampleRate = 48000;
+  state: 'suspended' | 'running' | 'closed' = FakeAudioContext.initialState;
+  destination = new FakeNode();
+  oscillators: FakeNode[] = [];
+  resumes = 0;
+  closed = false;
+  constructor() {
+    FakeAudioContext.instances.push(this);
+  }
+  resume() {
+    this.resumes += 1;
+    return Promise.resolve();
+  }
+  close() {
+    this.closed = true;
+    return Promise.resolve();
+  }
+  createOscillator() {
+    const osc = new FakeNode();
+    this.oscillators.push(osc);
+    return osc;
+  }
+  createGain() {
+    return new FakeNode();
+  }
+  createBiquadFilter() {
+    const filter = new FakeNode();
+    filter.type = 'lowpass';
+    return filter;
+  }
+  createDynamicsCompressor() {
+    return new FakeNode();
+  }
+}
+
+describe('AudioEngine (fake context)', () => {
+  let engine: AudioEngine;
+
+  beforeEach(() => {
+    FakeAudioContext.instances = [];
+    (globalThis as { AudioContext?: unknown }).AudioContext = FakeAudioContext;
+    engine = new AudioEngine();
+  });
+
+  afterEach(() => {
+    engine.dispose();
+    delete (globalThis as { AudioContext?: unknown }).AudioContext;
+    vi.restoreAllMocks();
+  });
+
+  function fakeTarget(): AudioEventTarget {
+    return {
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+  }
+
+  it('is a no-op before the first gesture (no context, no throw)', () => {
+    expect(() => engine.playTone(bandToneSpec('baja', 15))).not.toThrow();
+    expect(engine.initialized).toBe(false);
+  });
+
+  it('creates the context on gesture and applies bus volumes', () => {
+    engine.setVolume('master', 0.5);
+    engine.setVolume('mechanics', 0.25);
+    engine.attach(fakeTarget());
+    engine.onGesture();
+
+    expect(engine.initialized).toBe(true);
+    expect(FakeAudioContext.instances).toHaveLength(1);
+    expect(engine.getVolumes().master).toBe(0.5);
+  });
+
+  it('clamps volumes into 0..1', () => {
+    engine.setVolume('master', 5);
+    expect(engine.getVolumes().master).toBe(1);
+    engine.setVolume('master', -2);
+    expect(engine.getVolumes().master).toBe(0);
+  });
+
+  it('playTone builds one oscillator per voice plus AM LFOs', () => {
+    engine.onGesture();
+    const ctx = FakeAudioContext.instances[0];
+    const spec: ToneSpec = bandToneSpec('baja', 15); // carrier + sub + AM
+    engine.playTone(spec, 'mechanics');
+    // 2 voices + 1 AM LFO.
+    expect(ctx.oscillators).toHaveLength(3);
+    expect(ctx.oscillators.every((osc) => osc.started === 1 && osc.stopped === 1)).toBe(true);
+    expect(ctx.oscillators[0].frequency.value).toBe(120); // 15 Hz × 8
+  });
+
+  it('resume() is retried when the context stays suspended', () => {
+    FakeAudioContext.initialState = 'suspended';
+    engine.onGesture();
+    const ctx = FakeAudioContext.instances[0];
+    expect(ctx.resumes).toBe(1);
+    engine.onGesture(); // second gesture while still suspended
+    expect(ctx.resumes).toBe(2);
+    FakeAudioContext.initialState = 'running';
+  });
+
+  it('degrades permanently when Web Audio is unavailable', () => {
+    delete (globalThis as { AudioContext?: unknown }).AudioContext;
+    expect(() => engine.onGesture()).not.toThrow();
+    expect(engine.initialized).toBe(false);
+    expect(engine.playTone(bandToneSpec('baja', 15))).toBeUndefined();
+  });
+
+  it('dispose closes the context and detaches gestures', () => {
+    engine.onGesture();
+    const ctx = FakeAudioContext.instances[0];
+    engine.dispose();
+    expect(ctx.closed).toBe(true);
+    expect(engine.initialized).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Event → hook routing (recording engine)
+// ---------------------------------------------------------------------------
+
+describe('attachAudio event routing', () => {
+  afterEach(() => {
+    gameEvents.clear();
+  });
+
+  function recordingEngine() {
+    const played: Array<{ spec: ToneSpec; bus: string }> = [];
+    const attached: unknown[] = [];
+    return {
+      played,
+      attached,
+      setVolume: () => {},
+      attach: (target: unknown) => attached.push(target),
+      detachGesture: () => {},
+      playTone: (spec: ToneSpec, bus: string) => played.push({ spec, bus }),
+      getVolumes: () => ({ ...AUDIO_CONFIG.defaultVolumes }),
+    };
+  }
+
+  it('routes tool events to the right hook + bus', () => {
+    const engine = recordingEngine();
+    const detach = attachAudio(undefined, { engine: engine as never });
+    try {
+      gameEvents.emit('tool:capture-completed', {
+        sample: { hz: 15, phase: 1, band: 'baja', sourceId: 'e1' },
+        slotIndex: 0,
+      });
+      gameEvents.emit('tool:inject-success', {
+        receiverId: 'r1',
+        band: 'media',
+        effect: {},
+      });
+      gameEvents.emit('tool:inject-rejected', { receiverId: null, reason: 'band-mismatch' });
+      gameEvents.emit('tool:invert-toggled', { slotIndex: 0, phase: -1 });
+      gameEvents.emit('pulse:released', { origin: { x: 0, y: 0, z: 0 }, radius: 10 });
+
+      expect(engine.played.map((p) => p.bus)).toEqual([
+        'mechanics', // capture chord
+        'mechanics', // inject success
+        'ui', // rejection
+        'ui', // invert blip
+        'mechanics', // pulse boom
+      ]);
+      // Capture chord uses the exact sample Hz (RF-110).
+      const chord = engine.played[0].spec;
+      expect(chord.voices[0].freqHz).toBe(15 * BAND_TONES.baja.carrierMultiplier);
+    } finally {
+      detach();
+    }
+  });
+
+  it('routes the absorb tick with rising progress pitch', () => {
+    const engine = recordingEngine();
+    const detach = attachAudio(undefined, { engine: engine as never });
+    try {
+      gameEvents.emit('tool:absorb-tick', { hz: 20, band: 'baja', progress: 0.9 });
+      const spec = engine.played[0].spec;
+      expect(spec.voices[0].freqHz).toBeGreaterThan(20 * BAND_TONES.baja.carrierMultiplier);
+    } finally {
+      detach();
+    }
+  });
+
+  it('detach removes all bus handlers', () => {
+    const engine = recordingEngine();
+    const detach = attachAudio(undefined, { engine: engine as never });
+    detach();
+    expect(gameEvents.listenerCount('tool:capture-completed')).toBe(0);
+    expect(gameEvents.listenerCount('pulse:released')).toBe(0);
+    gameEvents.emit('pulse:released', { origin: { x: 0, y: 0, z: 0 }, radius: 10 });
+    expect(engine.played).toHaveLength(0);
+  });
+});
