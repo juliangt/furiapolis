@@ -53,6 +53,26 @@ export const MODEL_ASSETS = {
     draco: true,
     source: 'blender-export',
   },
+  'kit.beam-riveted': {
+    url: '/models/kit/beam-riveted.glb',
+    draco: true,
+    source: 'blender-export',
+  },
+  'kit.column-foundry': {
+    url: '/models/kit/column-foundry.glb',
+    draco: true,
+    source: 'blender-export',
+  },
+  'kit.plate-floor': {
+    url: '/models/kit/plate-floor.glb',
+    draco: true,
+    source: 'blender-export',
+  },
+  'kit.walkway-stairs': {
+    url: '/models/kit/walkway-stairs.glb',
+    draco: true,
+    source: 'blender-export',
+  },
 } satisfies Record<string, ModelAssetDefinition>;
 
 export type ModelAssetId = keyof typeof MODEL_ASSETS;
