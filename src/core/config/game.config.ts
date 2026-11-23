@@ -50,5 +50,20 @@ export const RETICLE_HZ_CONFIG = {
   unit: 'Hz',
 } as const;
 
+/**
+ * Player-facing interaction strings (RF-007 / RF-102, E07b phase 5):
+ * prompts shown by `ui/InteractionPrompt`. Centralized here per the interim
+ * i18n rule (AGENTS.md rule 4 — no new hardcoded player-facing strings
+ * outside core/config). Interactables reference these at registration.
+ */
+export const INTERACTION_STRINGS = {
+  /** Calibration Station display name + action verb (SPEC 05 §2). */
+  calibration: { name: 'Estación de Calibración', action: 'Calibrar' },
+  /** Key glyph shown while the last input device is keyboard/mouse (SPEC 11 §4). */
+  keyGlyph: 'E',
+  /** Gamepad glyph shown while the last input device is gamepad (SPEC 11 §4, X). */
+  padGlyph: 'X',
+} as const;
+
 /** Clases de entidad para registro/debug; sin semántica de género. */
 export type EntityKind = 'actor' | 'prop' | 'interactive' | 'scenery' | 'frequency';

@@ -105,6 +105,28 @@ let lastSlot: 0 | 1 | 2 = 0;
 let pendingWheelSteps = 0;
 
 /**
+ * Last REAL input device the player used (SPEC 11 §4 glyph selection):
+ * keyboard/mouse map to the keyboard glyph family, gamepad to the pad
+ * glyphs. Keyboard/mouse share `'keyboard'` (both render key glyphs);
+ * gamepad is detected while polling (no DOM event exists for pads).
+ * Defaults to `'keyboard'` until a pad is actually used.
+ */
+export type InputDeviceId = 'keyboard' | 'gamepad';
+let lastInputDevice: InputDeviceId = 'keyboard';
+
+/**
+ * Last input device the player actually used (SPEC 11 §4): UI prompts pick
+ * the glyph family from this. Pure getter over module state.
+ */
+export function getLastInputDevice(): InputDeviceId {
+  return lastInputDevice;
+}
+
+function markInputDevice(device: InputDeviceId): void {
+  lastInputDevice = device;
+}
+
+/**
  * Structural subset of the DOM `Gamepad` interface. A real `Gamepad`
  * satisfies it; tests pass lightweight fakes.
  */
@@ -201,7 +223,11 @@ function isGamepadButtonHeld(pad: GamepadLike, action: InputAction): boolean {
 function readGamepadActionHeld(action: InputAction): boolean {
   const source = gamepadSource ?? defaultGamepadSource;
   for (const pad of source()) {
-    if (pad && isGamepadButtonHeld(pad, action)) return true;
+    if (pad && isGamepadButtonHeld(pad, action)) {
+      // A real gamepad poll hit: remember the device (SPEC 11 §4 glyphs).
+      markInputDevice('gamepad');
+      return true;
+    }
   }
   return false;
 }
@@ -222,8 +248,9 @@ function readGamepadMove(): { x: number; y: number } {
     if (!pad) continue;
     const rawX = pad.axes[GAMEPAD_STICK.xAxis] ?? 0;
     const rawY = pad.axes[GAMEPAD_STICK.yAxis] ?? 0;
-    // Stick up is negative raw y; our convention is +y = forward.
-    return applyRadialDeadzone(rawX, -rawY);
+    const deadzoned = applyRadialDeadzone(rawX, -rawY);
+    if (deadzoned.x !== 0 || deadzoned.y !== 0) markInputDevice('gamepad');
+    return deadzoned;
   }
   return { x: 0, y: 0 };
 }
@@ -390,6 +417,7 @@ export function resetInput(): void {
   prevGpSlot.cycle = false;
   lastSlot = 0;
   pendingWheelSteps = 0;
+  lastInputDevice = 'keyboard';
 }
 
 // ---------------------------------------------------------------------------
@@ -397,6 +425,7 @@ export function resetInput(): void {
 // ---------------------------------------------------------------------------
 
 function onKeyDown(event: Event): void {
+  markInputDevice('keyboard');
   const code = (event as KeyboardEvent).code;
   if (code) keysDown.add(code);
 }
@@ -407,6 +436,8 @@ function onKeyUp(event: Event): void {
 }
 
 function onMouseDown(event: Event): void {
+  // Mouse shares the keyboard glyph family (SPEC 11 §4).
+  markInputDevice('keyboard');
   mouseDown.add((event as MouseEvent).button);
 }
 
@@ -421,6 +452,7 @@ function onBlur(): void {
 }
 
 function onWheel(event: Event): void {
+  markInputDevice('keyboard');
   const wheel = event as WheelEvent;
   if (wheel.deltaMode !== 0) return; // only pixel-mode notches count
   if (wheel.deltaY >= WHEEL_SLOT_THRESHOLD) pendingWheelSteps += 1;

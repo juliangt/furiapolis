@@ -22,6 +22,7 @@ import { describeSnapshot } from '@/core/store/checkpointStore';
 import { requestTeleport } from '@/entities/playerRuntime';
 import { targetingRuntime } from '@/core/systems/targeting';
 import { TargetingSystem } from '@/scene/TargetingSystem';
+import { InteractionSystem } from '@/scene/InteractionSystem';
 import { AbsorbSystem } from '@/scene/AbsorbSystem';
 import { InjectSystem } from '@/scene/InjectSystem';
 import { InvertSystem } from '@/scene/InvertSystem';
@@ -712,6 +713,9 @@ export function FrequencyScene() {
     <>
       {/* --- Targeting frame system (RF-101): writes the targeting snapshot. */}
       <TargetingSystem />
+      {/* --- Interaction prompts (RF-007/RF-102): single-owner E edge for the
+           CalibrationStations mounted below. ------------------------------ */}
+      <InteractionSystem />
       {/* --- Absorb mode (part 5): runs after targeting in the frame order. */}
       <AbsorbSystem />
       {/* --- Inject mode (part 6): cast + cooldown + informative rejection. */}

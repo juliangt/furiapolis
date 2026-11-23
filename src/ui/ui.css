@@ -570,3 +570,49 @@
   text-transform: uppercase;
   color: rgba(220, 224, 235, 0.5);
 }
+
+/* E07b phase 5 (RF-007/RF-102): central interaction prompt (SPEC 06 §4).
+   Centered near the bottom, same chip tone language as the HUD. Pointer
+   transparent like the rest of the HUD overlay. */
+.interaction-prompt {
+  position: absolute;
+  bottom: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: rgba(16, 12, 8, 0.72);
+  border: 1px solid rgba(232, 169, 79, 0.45);
+  color: #e8e4dc;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.interaction-prompt__glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(232, 169, 79, 0.7);
+  color: #e8a94f;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.interaction-prompt__name {
+  font-weight: 600;
+  color: #e8a94f;
+}
+
+.interaction-prompt__action {
+  color: #cfc9bd;
+}

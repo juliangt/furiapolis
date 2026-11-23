@@ -1,9 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Group, MeshStandardMaterial } from 'three';
-import { HARMONY_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
+import {
+  HARMONY_CONFIG,
+  INTERACTION_STRINGS,
+  WORLD_PALETTE,
+  type Vec3,
+} from '@/core/config';
 import { gameEvents } from '@/core/events';
-import { isActionHeld } from '@/core/input';
+import { registerInteractable, unregisterInteractable } from '@/core/systems/interaction';
 import { useGameStore, useHarmonyStore } from '@/core/store';
 import { getGameDelta } from '@/core/time';
 import {
@@ -16,7 +21,7 @@ import {
   registerCalibrationStation,
   unregisterCalibrationStation,
 } from './calibrationStationRuntime';
-import { getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
+import { getPlayerControllerStatePin, setPlayerControllerState } from './playerRuntime';
 
 /**
  * PLACEHOLDER VISUALS (issue #6 part 4): graybox brass-ish primitives — the
@@ -33,24 +38,23 @@ export interface CalibrationStationProps {
   position?: Vec3;
 }
 
-/** Squared-distance helper (avoids sqrt for the per-frame radius check). */
-function withinRadius(px: number, pz: number, sx: number, sz: number, radiusM: number): boolean {
-  const dx = px - sx;
-  const dz = pz - sz;
-  return dx * dx + dz * dz <= radiusM * radiusM;
-}
-
 /**
  * Calibration Station (SPEC 05 §2, issue #6 part 4) — follows the entity
  * conventions WITHOUT embedding genre logic in the base `InteractiveNode`
  * (it registers itself as `interactive` and composes the pure calibration
  * system + harmony store directly).
  *
- * Interaction model:
- * - Press `E` within `interactRadiusM` (edge-detected by polling
- *   `isActionHeld('interact')` — the per-frame `readInput()` snapshot is
- *   owned by the Player loop and must be consumed exactly once per frame,
- *   so this entity polls held state like `AbsorbSystem` does).
+ * Interaction model (E07b phase 5, RF-007/RF-102 — central interaction
+ * system):
+ * - The station REGISTERS itself as an interaction candidate
+ *   (`registerInteractable`) with its display strings from
+ *   `INTERACTION_STRINGS` (interim i18n rule). The scene
+ *   `InteractionSystem` owns selection (radius + front cone + hysteresis)
+ *   AND the single `E` press edge; this entity does NOT poll input.
+ * - When the edge is consumed with this station's prompt active, the bus
+ *   emits `interaction:activated { nodeId }`; the subscription below
+ *   starts the channel for its id (so two interactables can never both
+ *   start on the same press).
  * - The press starts a COMMITTED 2 s channel (releasing E mid-channel does
  *   NOT cancel — the restore + save must not be lossy). During the channel
  *   the player controller is pinned to `interacting` (movement locked, the
@@ -71,8 +75,8 @@ function withinRadius(px: number, pz: number, sx: number, sz: number, radiusM: n
  *   is idempotent, `calibration:completed.restored` reports `false`, and the
  *   checkpoint is re-requested so part 5 always gets a fresh save point).
  *
- * Zero React state in the frame loop: the channel, the input edge memory and
- * the visual pulse live in refs; the runtime registry carries observability.
+ * Zero React state in the frame loop: the channel and the visual pulse live
+ * in refs; the runtime registry carries observability.
  */
 export function CalibrationStation({ id, levelId, position = [0, 0, 0] }: CalibrationStationProps) {
   const registerEntity = useGameStore((state) => state.registerEntity);
@@ -83,22 +87,52 @@ export function CalibrationStation({ id, levelId, position = [0, 0, 0] }: Calibr
 
   const channelRef = useRef<CalibrationChannel | null>(null);
   const ownsPinRef = useRef(false);
-  const interactHeldPrevRef = useRef(false);
   const pulseRef = useRef(0);
 
   const durationS = HARMONY_CONFIG.calibration.channelDurationS;
-  const radiusM = HARMONY_CONFIG.calibration.interactRadiusM;
 
   useEffect(() => {
     registerEntity(id, 'interactive');
     gameEvents.emit('entity:spawned', { id, kind: 'interactive' });
     registerCalibrationStation({ id, levelId, channeling: false, progress: 0, completionCount: 0 });
+    // Central interaction candidate (RF-007/RF-102): the scene
+    // `InteractionSystem` selects this station and owns the E edge; display
+    // strings come from core/config (interim i18n rule).
+    registerInteractable({
+      id,
+      name: INTERACTION_STRINGS.calibration.name,
+      action: INTERACTION_STRINGS.calibration.action,
+      position,
+    });
     return () => {
+      unregisterInteractable(id);
       unregisterCalibrationStation(id);
       unregisterEntity(id);
       gameEvents.emit('entity:removed', { id });
     };
-  }, [id, levelId, registerEntity, unregisterEntity]);
+  }, [id, levelId, position, registerEntity, unregisterEntity]);
+
+  // Activation path: the central system owns the single E edge; when the
+  // edge is consumed with THIS station's prompt active, the bus fires
+  // `interaction:activated { nodeId }` and we start the committed channel.
+  useEffect(() => {
+    const offActivated = gameEvents.on('interaction:activated', ({ nodeId }) => {
+      if (nodeId !== id) return;
+      if (channelRef.current) return; // channel already running (committed)
+      // Death owns the pin; never start a channel while it holds it.
+      if (getPlayerControllerStatePin() === 'dead') return;
+      channelRef.current = startCalibrationChannel(id);
+      ownsPinRef.current = true;
+      setPlayerControllerState('interacting');
+      const station = getCalibrationStation(id);
+      if (station) {
+        station.channeling = true;
+        station.progress = 0;
+      }
+      gameEvents.emit('calibration:started', { stationId: id });
+    });
+    return offActivated;
+  }, [id]);
 
   // Unmount safety: never leave the controller pinned.
   useEffect(
@@ -136,24 +170,9 @@ export function CalibrationStation({ id, levelId, position = [0, 0, 0] }: Calibr
     const channel = channelRef.current;
 
     if (!channel) {
-      // --- Idle: edge-detect the E press within radius --------------------
-      const held = isActionHeld('interact');
-      const pressed = held && !interactHeldPrevRef.current;
-      interactHeldPrevRef.current = held;
-      if (!pressed) return;
-      // Death owns the pin; never start a channel while it holds it.
-      if (getPlayerControllerStatePin() === 'dead') return;
-      const pos = playerRuntime.position;
-      if (!withinRadius(pos.x, pos.z, position[0], position[2], radiusM)) return;
-
-      channelRef.current = startCalibrationChannel(id);
-      ownsPinRef.current = true;
-      setPlayerControllerState('interacting');
-      if (station) {
-        station.channeling = true;
-        station.progress = 0;
-      }
-      gameEvents.emit('calibration:started', { stationId: id });
+      // --- Idle: activation comes via `interaction:activated` (bus) -------
+      // (the central interaction system owns selection + the E edge; see
+      // the subscription above).
       return;
     }
 
