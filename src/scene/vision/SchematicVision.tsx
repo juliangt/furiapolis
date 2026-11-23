@@ -39,8 +39,7 @@ function originalColor(material: Material | Material[], out: Color): Color {
 }
 
 /**
- * Exclusion predicate: a mesh is excluded when it (or any ancestor, so a
- * tagged group excludes its whole subtree) carries one of the config tags:
+ * Exclusion tags (see `schematicCandidates.ts` for the predicate itself):
  * - `userData.excludeVision = true` — per-mesh/group opt-out.
  * - `userData.visionExclude = <category>` — category opt-out (SPEC 04 §3:
  *   sky, particles, HUD-3D sprites, ghost/reveal layers).
@@ -248,7 +247,6 @@ export function SchematicVision() {
         rescanTimerRef.current = 0;
         swapEligibleMeshes(scene, savedRef.current, schematicMaterial);
       }
-      mixUniformRef.current.value = visionMixState.mix;
     }
 
     if (swappedRef.current) {
