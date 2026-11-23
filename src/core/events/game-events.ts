@@ -122,6 +122,20 @@ export interface GameEventMap {
    */
   'harmony:changed': { value: number; delta: number; source: string };
   /**
+   * Stability damage applied by a hazard source (SPEC 05 §1.1). Emitted by
+   * `harmonyStore.tickHarmony` per applied source; `source` mirrors the
+   * `HarmonyDamageSourceId` union (kept as a string so `core/events` stays
+   * structural). Not emitted for the Resonance Pulse cost (that goes
+   * through `harmony:changed` with source `'pulse'`).
+   */
+  'harmony:damaged': { source: string; amount: number; value: number };
+  /**
+   * Stability reached 0 → Desynchronization (SPEC 05 §1.3). Emitted ONCE
+   * by `harmonyStore` when the value crosses to 0 (not re-emitted while
+   * the player stays at 0); the death flow (E01) consumes this signal.
+   */
+  'harmony:desynced': { value: 0 };
+  /**
    * Schematic vision toggled (SPEC 04 / issue #5). Emitted by
    * `visionStore.setVisionActive`; the scene's vision system applies or
    * restores materials from this signal (store remains the source of truth).
