@@ -170,6 +170,8 @@ Verificación: `npm run assets:verify` carga cada `.glb` con el mismo `GLTFLoade
   ],
   "settings": {
     "quality": "high", "subs": true, "colorblind": false,
+    "reduceAberration": false,             // opcional (aditivo); ausente en guardados antiguos
+    "sensitivity": 0.12,                   // opcional (aditivo); rad/px
     "volumes": { "master": 0.8, "ambient": 0.7, "mechanic": 0.9, "ui": 0.8 }
   }
 }
@@ -181,7 +183,8 @@ Reglas:
 - **Carga** al arrancar, antes de montar React. Si `schemaVersion` difiere o la validación estricta falla, el guardado se descarta y se arranca limpio con `save:discarded` (el aviso en pantalla llega en E19).
 - `puzzlesSolved` admite ids de puzle y sub-flags con espacio de nombres ([SPEC 13 §8](13-fisica-plataformas-peligros.md)). Solo el id simple cuenta como «resuelto».
 - `settings.colorblind` es un booleano (patrones por banda activados o no); el bus `mechanics` se serializa como `mechanic`. `sourceId` de una muestra no se persiste.
-- **No persistido todavía:** reducir aberración y sensibilidad de cámara (RF-106, E19). **Pendiente de definir:** el checkpoint que fija la Válvula de Balanza hoy se emite con `stationId: null` y pisaría el checkpoint anterior; E08 debe hacer que apunte a la entrada del nivel siguiente.
+- `settings.reduceAberration` y `settings.sensitivity` son opcionales (cambio aditivo, `schemaVersion` sigue en 1): los guardados que no los traen cargan con sus valores por defecto ([RF-106](01-requisitos-funcionales.md)).
+- El checkpoint de la Válvula de Balanza apunta a la **entrada del nivel siguiente** ([SPEC 05 §4.1](05-estabilidad-progreso.md)); mientras solo exista el nivel 1, cae a la entrada del nivel actual — nunca es `null`.
 - El **snapshot de sesión** (`checkpointStore`: posición, yaw, ranuras, puzles) nunca se persiste: sirve solo al respawn.
 - **Evolución del esquema:** un cambio aditivo (campo nuevo, opcional, con valor por defecto) mantiene `schemaVersion: 1`; un cambio incompatible sube la versión y descarta los guardados anteriores. Antes del release 0.9 se prefieren cambios aditivos.
 
