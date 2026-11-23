@@ -132,10 +132,13 @@ export function SandboxScene() {
       <GrayBox position={[PIT.maxX + 0.25, -PIT.depth / 2, (PIT.minZ + PIT.maxZ) / 2]} size={[0.5, PIT.depth, PIT.maxZ - PIT.minZ]} color={COLOR_GROUND} />
       <GrayBox position={[(PIT.minX + PIT.maxX) / 2, -PIT.depth / 2, PIT.maxZ + 0.25]} size={[PIT.maxX - PIT.minX + 1, PIT.depth, 0.5]} color={COLOR_GROUND} />
       <GrayBox position={[(PIT.minX + PIT.maxX) / 2, -PIT.depth - 0.25, (PIT.minZ + PIT.maxZ) / 2]} size={[PIT.maxX - PIT.minX + 1, 0.5, PIT.maxZ - PIT.minZ + 1]} color={COLOR_GROUND} />
+      {/* The kill volume must cover the whole floor opening: a narrower box
+          leaves a dead ring where the player lands on the pit floor and
+          never respawns (found by E02 integration testing). */}
       <KillVolume
         id="volume.sandbox.pit"
         position={[(PIT.minX + PIT.maxX) / 2, -PIT.depth + 1, (PIT.minZ + PIT.maxZ) / 2]}
-        size={[PIT.maxX - PIT.minX - 1, 2.5, PIT.maxZ - PIT.minZ - 1]}
+        size={[PIT.maxX - PIT.minX, 2.5, PIT.maxZ - PIT.minZ]}
       />
       {/* Thin gold lip so the pit edge reads visually. */}
       <mesh position={[PIT.minX, 0.01, (PIT.minZ + PIT.maxZ) / 2]} rotation-x={-Math.PI / 2}>
