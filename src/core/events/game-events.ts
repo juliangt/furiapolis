@@ -214,6 +214,12 @@ export interface GameEventMap {
     levelId: string;
     effects: Record<string, number>;
   };
+  /**
+   * Level completed (SPEC 09: level-end valve / Válvula de Balanza). Emitted
+   * by the level progression system (E07 part 6); until then it is only
+   * observable on the bus. Payload is structural (ids only).
+   */
+  'level:completed': { levelId: string; nextLevelId: string | null };
   'debug:panel-toggled': { enabled: boolean };
 }
 
