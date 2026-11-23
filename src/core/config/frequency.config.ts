@@ -1,0 +1,120 @@
+/**
+ * Diapasón (frequency tool) tunables — SPEC 03 (normative values + allowed
+ * tuning ranges). All frequency numbers MUST live here; the pure system
+ * (`core/systems/frequency.ts`) consumes this config without hardcoding
+ * values.
+ *
+ * Pure constants; no three.js / React / Rapier dependencies (core/config must
+ * stay leaf-level).
+ */
+
+import type { TuningRange } from './player.config';
+
+/** Frequency bands (SPEC 03 §1.1). Derivation of `band` from `hz` is pure. */
+export type Band = 'baja' | 'media' | 'alta';
+
+/** Phase of a captured sample: 1 = normal, -1 = inverted (SPEC 03 §3.3). */
+export type Phase = 1 | -1;
+
+interface BandDef {
+  id: Band;
+  /** Inclusive lower bound in Hz. */
+  minHz: number;
+  /** Inclusive upper bound in Hz. */
+  maxHz: number;
+  /** HUD / outline color for the band (SPEC 03 §1.1). */
+  color: string;
+  /** Secondary color, only used by the `alta` gradient (carmesí→violeta). */
+  colorAlt?: string;
+}
+
+const CHANNEL_DURATION_RANGE: TuningRange = { min: 0.5, max: 1.5 };
+const ABSORB_RANGE_RANGE: TuningRange = { min: 8, max: 16 };
+const AIM_TOLERANCE_RANGE: TuningRange = { min: 4, max: 10 };
+const INJECT_CAST_RANGE: TuningRange = { min: 0.2, max: 0.6 };
+const INJECT_COOLDOWN_RANGE: TuningRange = { min: 0.3, max: 1.0 };
+const PULSE_COST_RANGE: TuningRange = { min: 15, max: 35 };
+const PULSE_RADIUS_RANGE: TuningRange = { min: 8, max: 14 };
+const PULSE_STUN_RANGE: TuningRange = { min: 3, max: 8 };
+
+/** Band table (SPEC 03 §1.1). Out-of-band Hz values classify as `null`. */
+export const FREQUENCY_BANDS: readonly BandDef[] = [
+  { id: 'baja', minHz: 10, maxHz: 25, color: '#E8A33D' },
+  { id: 'media', minHz: 30, maxHz: 60, color: '#45C8D8' },
+  { id: 'alta', minHz: 70, maxHz: 120, color: '#C84B5A', colorAlt: '#8A4BC8' },
+] as const;
+
+/**
+ * Absorber mode (SPEC 03 §3.1). Channeling is cancellable at any moment
+ * without cost (movement / range loss / emitter stopping mid-channel).
+ */
+export const ABSORB_CONFIG = {
+  /** Raycast reach in m (range 8–16). */
+  range: 12,
+  /** Channeling duration in s (range 0.5–1.5). */
+  channelDuration: 0.8,
+  /** Aim angular tolerance in degrees (range 4–10). */
+  aimToleranceDeg: 6,
+} as const;
+
+/** Inject mode (SPEC 03 §3.2). */
+export const INJECT_CONFIG = {
+  /** Raycast reach in m (range 8–16). */
+  range: 12,
+  /** Cast time in s (range 0.2–0.6). */
+  castTime: 0.3,
+  /** Cooldown after a successful injection, in s (range 0.3–1.0). */
+  cooldown: 0.5,
+} as const;
+
+/**
+ * Resonance Pulse (SPEC 03 §3.4). `stunDuration` is the automaton lock
+ * duration; the pulse NEVER touches Diapasón slots (SPEC 03 §7 case 4).
+ */
+export const PULSE_CONFIG = {
+  /** Hold time to charge the pulse, in s (fixed by spec: 0.6 s). */
+  holdTime: 0.6,
+  /** Stability cost (range 15–35). */
+  cost: 25,
+  /** Hemisphere radius in m (range 8–14). */
+  radius: 10,
+  /** Automaton paralysis (lock) duration in s (range 3–8). */
+  stunDuration: 5,
+  /** Dense fog dissipation duration in s (range 5–12). */
+  fogDissipation: 8,
+  /** Internal recharge after a pulse, in s (range 1–4). */
+  internalCooldown: 2,
+} as const;
+
+/** Diapasón slots (SPEC 03 §2). */
+export const SLOT_CONFIG = {
+  /** Total slots: `slot 0..2`. */
+  count: 3,
+  /**
+   * Unlock rules: slot 0 available from N1; slot 1 unlocks after completing
+   * N2; slot 2 after N5 (delivered diegetically in the Confitería del
+   * Molino Aéreo).
+   */
+  unlockAtNode: ['N1', 'N2', 'N5'] as readonly string[],
+} as const;
+
+/** Aggregate frequency config, exported via the config barrel. */
+export const FREQUENCY_CONFIG = {
+  bands: FREQUENCY_BANDS,
+  absorb: ABSORB_CONFIG,
+  inject: INJECT_CONFIG,
+  pulse: PULSE_CONFIG,
+  slots: SLOT_CONFIG,
+} as const;
+
+/** Tuning ranges so dev overlays / tuning tools can validate against SPEC 03. */
+export const FREQUENCY_SPEC_RANGES = {
+  channelDuration: CHANNEL_DURATION_RANGE,
+  absorbRange: ABSORB_RANGE_RANGE,
+  aimTolerance: AIM_TOLERANCE_RANGE,
+  injectCast: INJECT_CAST_RANGE,
+  injectCooldown: INJECT_COOLDOWN_RANGE,
+  pulseCost: PULSE_COST_RANGE,
+  pulseRadius: PULSE_RADIUS_RANGE,
+  pulseStun: PULSE_STUN_RANGE,
+} as const;
