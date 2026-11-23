@@ -294,6 +294,15 @@ export const MODEL_ASSETS = {
       }),
     },
   },
+  // E07d part 1 — first rigged character (CHR-01), see docs/blender/personajes/.
+  'char.kael': {
+    url: '/models/chars/kael.glb',
+    draco: true,
+    source: 'blender-export',
+    // No proxy: the playable body is a Rapier kinematic capsule driven by the
+    // character controller (SPEC 13 §1); the mesh must never collide.
+    collider: { kind: 'none' },
+  },
   'kit.lamp-monumental': {
     url: '/models/kit/lamp-monumental.glb',
     draco: true,
