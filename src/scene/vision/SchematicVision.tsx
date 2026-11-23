@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import type { IUniform, Material, Mesh, Object3D, Scene } from 'three';
+import type { IUniform, Material, Mesh, Scene } from 'three';
 import { Color, MeshLambertMaterial } from 'three';
 import { VISION_CONFIG } from '@/core/config';
 import { useVisionStore } from '@/core/store';
 import { getGameDelta } from '@/core/time';
 import { visionMixState } from './visionMix';
+import { collectSchematicCandidates, type VisionTagNames } from './schematicCandidates';
 
 /**
  * Saved material state per eligible mesh, so deactivation restores the
@@ -17,6 +18,13 @@ interface SavedMaterial {
   /** `material.color` of the first saved material (schematic solid as fallback). */
   color: Color;
 }
+
+/** Tag names passed to the pure candidate filter (kept in sync with `VISION_CONFIG`). */
+const VISION_TAGS: VisionTagNames = {
+  exclude: VISION_CONFIG.excludeTag,
+  category: VISION_CONFIG.excludeCategoryTag,
+  reveal: VISION_CONFIG.revealTag,
+};
 
 /**
  * Extracts the base color used as the color→B/W crossfade start point.
@@ -40,15 +48,35 @@ function originalColor(material: Material | Material[], out: Color): Color {
  *   E04 phase 4): they render only during vision with their own ghost
  *   material owned by `RevealLayers`, never the schematic swap.
  */
-function isExcluded(mesh: Mesh, scene: Scene): boolean {
-  let node: Object3D | null = mesh;
-  while (node && node !== scene) {
-    if (node.userData[VISION_CONFIG.excludeTag] === true) return true;
-    if (typeof node.userData[VISION_CONFIG.excludeCategoryTag] === 'string') return true;
-    if (typeof node.userData[VISION_CONFIG.revealTag] === 'string') return true;
-    node = node.parent;
+/**
+ * Walks `root`, swapping every eligible mesh not yet in `saved` to the
+ * schematic material and recording its original material/base color.
+ *
+ * Used both by the one-shot activation walk (empty `saved`) and by the
+ * periodic re-scan while vision is active (`saved` = already-swapped meshes,
+ * so only late-mounted ones are touched — E07b phase 7). Late-mounted meshes
+ * appear schematic immediately at the CURRENT mix: `uVisionMix` is a single
+ * shared uniform refreshed every frame, so no per-mesh transition state is
+ * needed; their saved base color feeds the per-draw `uOriginalColor` via
+ * `onBeforeRender`.
+ *
+ * Selection (eligibility + known-set diff) is delegated to the pure
+ * `collectSchematicCandidates` helper (unit-tested without three.js).
+ */
+function swapEligibleMeshes(
+  root: Scene,
+  saved: Map<Mesh, SavedMaterial>,
+  schematicMaterial: Material,
+): void {
+  const candidates = collectSchematicCandidates(root, saved, VISION_TAGS);
+  for (const candidate of candidates) {
+    const mesh = candidate as Mesh;
+    saved.set(mesh, {
+      material: mesh.material,
+      color: originalColor(mesh.material, new Color()),
+    });
+    mesh.material = schematicMaterial;
   }
-  return false;
 }
 
 /**
@@ -79,8 +107,16 @@ function isExcluded(mesh: Mesh, scene: Scene): boolean {
  * Both endpoints are lambert-lit, so the crossfade is a smooth albedo lerp.
  *
  * The swap itself still happens as a single binary step (at mix leaving 0,
- * restore at mix returning to 0) to keep the scene walk once-per-toggle;
- * what the user perceives during the 0.3 s is a continuous crossfade.
+ * restore at mix returning to 0); what the user perceives during the 0.3 s
+ * is a continuous crossfade.
+ *
+ * E07b phase 7 — late-mounted meshes: entities/props spawned WHILE vision is
+ * active miss the one-shot activation walk, so while the swap is live the
+ * scene graph is re-walked every `VISION_CONFIG.rescanIntervalS` of game
+ * delta and only meshes not yet swapped are picked up (see
+ * `schematicCandidates.ts` and `swapEligibleMeshes` below). They appear
+ * schematic immediately at the current mix; when the mix returns to 0 their
+ * originals restore like everything else.
  *
  * Mid-ramp reversibility: the mix approaches the store target linearly each
  * frame, so toggling mid-ramp flips the ramp direction from the current
@@ -108,6 +144,8 @@ export function SchematicVision() {
   const scene = useThree((state) => state.scene);
   const savedRef = useRef(new Map<Mesh, SavedMaterial>());
   const swappedRef = useRef(false);
+  /** GAME-delta accumulator for the throttled mid-vision re-scan. */
+  const rescanTimerRef = useRef(0);
 
   // The two injected uniforms, kept in stable refs so onBeforeCompile and
   // onBeforeRender share them and useFrame writes `uVisionMix` each frame.
@@ -186,23 +224,31 @@ export function SchematicVision() {
     if (visionMixState.mix > 0 && !swappedRef.current) {
       // One-shot scene walk: swap every eligible mesh to the shared material.
       savedRef.current.clear();
-      scene.traverse((object) => {
-        const mesh = object as Mesh;
-        if (!mesh.isMesh || isExcluded(mesh, scene)) return;
-        savedRef.current.set(mesh, {
-          material: mesh.material,
-          color: originalColor(mesh.material, new Color()),
-        });
-        mesh.material = schematicMaterial;
-      });
+      swapEligibleMeshes(scene, savedRef.current, schematicMaterial);
       swappedRef.current = true;
     } else if (visionMixState.mix === 0 && swappedRef.current) {
-      // Restore originals exactly as captured (single or array).
+      // Restore originals exactly as captured (single or array) — including
+      // meshes mounted mid-vision and caught by the re-scan below.
       for (const [mesh, saved] of savedRef.current) {
         mesh.material = saved.material;
       }
       savedRef.current.clear();
       swappedRef.current = false;
+      rescanTimerRef.current = 0;
+    }
+
+    // --- Re-scan (E07b phase 7): catch meshes mounted while vision is on ---
+    // Enemies/props spawned mid-vision miss the one-shot activation walk, so
+    // while the swap is live we re-walk the graph every `rescanIntervalS` of
+    // GAME delta (pause-safe, matching the ramp). Cost: one traverse per
+    // interval; the known-set diff means only NEW eligible meshes are touched.
+    if (swappedRef.current) {
+      rescanTimerRef.current += getGameDelta();
+      if (rescanTimerRef.current >= VISION_CONFIG.rescanIntervalS) {
+        rescanTimerRef.current = 0;
+        swapEligibleMeshes(scene, savedRef.current, schematicMaterial);
+      }
+      mixUniformRef.current.value = visionMixState.mix;
     }
 
     if (swappedRef.current) {

@@ -41,6 +41,15 @@ export const VISION_CONFIG = {
   transitionTimeS: 0.3,
 
   /**
+   * Re-scan interval in seconds of GAME delta while vision is active (E07b
+   * phase 7): how often the scene graph is re-walked to catch meshes mounted
+   * after the activation walk (enemies/props spawned mid-vision). Cost is one
+   * `scene.traverse` per interval; only not-yet-swapped eligible meshes are
+   * touched, via the known-set diff in `schematicCandidates.ts`.
+   */
+  rescanIntervalS: 0.25,
+
+  /**
    * Screen-space outline pass (SPEC 04 §3 line work, E04 phase 2). Pure
    * numbers only: the scene layer derives three.js-specific values (texel
    * offsets, resolution scaling) from these.
