@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { gameEvents } from '../events';
 import { createSlots, classifyBand } from '../systems/frequency';
 import { useBalanceStore } from './balanceStore';
-import { useCheckpointStore } from './checkpointStore';
+import { attachCheckpointCapture, useCheckpointStore } from './checkpointStore';
 import { useHarmonyStore } from './harmonyStore';
 import { useSaveStore } from './saveStore';
 import { useToolStore } from './toolStore';
+
+// Capture wiring is idempotent and module-scoped: attach once for the file.
+attachCheckpointCapture();
 
 /**
  * Reset every store the checkpoint snapshot touches. localStorage is not
@@ -127,5 +131,50 @@ describe('checkpointStore (E05 part 7)', () => {
 
     expect(useToolStore.getState().slots[0].kind).not.toBe('filled');
     expect(useHarmonyStore.getState().stability).toBe(100);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// attachCheckpointCapture (issue #35): the balance confirmation checkpoint
+// (no `origin`) must still capture the in-memory respawn snapshot, resolved
+// from the level config's spawn baseline (SPEC 05 §4.1).
+// ---------------------------------------------------------------------------
+
+describe('attachCheckpointCapture', () => {
+  beforeEach(() => {
+    resetStores();
+    useBalanceStore.getState().reset();
+  });
+
+  it('captures the respawn snapshot at the level spawn for a balance checkpoint (no origin)', () => {
+    fillActiveSlot(45);
+    useBalanceStore.getState().confirmDecision('cristal', 'level-01');
+
+    const snap = useCheckpointStore.getState().snapshot!;
+    expect(snap.levelId).toBe('level-01');
+    expect(snap.stationId).toBe('st-n1-01');
+    // level-01 spawn baseline: (−34, 0) XZ, yaw 0 (levels.config.ts).
+    expect(snap.position).toEqual({ x: -34, y: 0, z: 0 });
+    expect(snap.yaw).toBe(0);
+    expect(snap.harmony).toBe(100);
+    expect(snap.slots[0].kind).toBe('filled');
+  });
+
+  it('keeps the station origin when the request carries one (calibration path)', () => {
+    gameEvents.emit('checkpoint:requested', {
+      stationId: 'st-n1-02',
+      levelId: 'level-01',
+      origin: { x: 1, y: 2, z: 3 },
+    });
+
+    const snap = useCheckpointStore.getState().snapshot!;
+    expect(snap.stationId).toBe('st-n1-02');
+    expect(snap.position).toEqual({ x: 1, y: 2, z: 3 });
+    expect(snap.yaw).toBe(0);
+  });
+
+  it('skips requests for unknown level ids (config error, no sane transform)', () => {
+    useBalanceStore.getState().confirmDecision('hierro', 'unknown-level');
+    expect(useCheckpointStore.getState().snapshot).toBeNull();
   });
 });

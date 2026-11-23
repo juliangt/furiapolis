@@ -102,7 +102,7 @@ Consecuencia para el diseño de niveles: una muestra absorbida después de la ú
 
 - Al final de cada nivel, la **Válvula de Distribución Principal** (`game.balance-valve`) abre la pantalla de decisión (RF-104): dos palancas con las consecuencias resumidas del nivel siguiente y el cómputo actual. Confirmación en dos pasos. Irreversible (RF-044): el store no expone ninguna forma de revertir una decisión.
 - Registro: `balance[n] = 'cristal' | 'hierro'`, n = 1..8. La decisión n moldea el nivel n+1; el nivel 1 es neutro.
-- Al confirmar se emiten `balance:decision-confirmed` y `balance:effects-applied`, y se pide un nuevo checkpoint. **E08 debe hacer que ese checkpoint apunte a la entrada del nivel siguiente** (hoy saldría con `stationId: null` y pisaría el anterior).
+- Al confirmar se emiten `balance:decision-confirmed` y `balance:effects-applied`, y se pide un nuevo checkpoint. Ese checkpoint apunta a la **entrada del nivel siguiente** (la decisión n moldea el nivel n+1); mientras solo exista el nivel 1, cae a la entrada del nivel actual — nunca sale con `stationId: null`. La captura del snapshot de respawn resuelve la posición base de spawn del nivel cuando la petición no trae `origin`.
 
 ### 4.2 Matriz de efectos en el nivel siguiente (tunables en `balance.config.ts`)
 

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { AUDIO_CONFIG, type AudioBusId } from '@/core/config/audio.config';
 import { CAMERA_CONFIG, type CameraModeId } from '@/core/config/camera.config';
+import { PLAYER_CAMERA_CONFIG } from '@/core/config/player.config';
 import { DEFAULT_QUALITY, QUALITY_CONFIG, type QualityLevel } from '@/core/config/quality.config';
 import { gameEvents } from '@/core/events';
 
@@ -22,6 +23,12 @@ export interface SettingsState {
   reduceAberration: boolean;
   /** Accessibility subtitles (SPEC 02 §4 `settings.subs`). Default on. */
   subtitles: boolean;
+  /**
+   * Camera mouse sensitivity in rad/px (issue #34, SPEC 06 §2 range
+   * 0.05–0.25). Persisted by the E05 save system (`settings.sensitivity`);
+   * consumed per-frame via `getState()` (no re-render per frame).
+   */
+  cameraSensitivity: number;
   setQuality: (quality: QualityLevel) => void;
   cycleQuality: () => void;
   setCameraModeId: (modeId: CameraModeId) => void;
@@ -33,6 +40,7 @@ export interface SettingsState {
   toggleReduceAberration: () => void;
   setSubtitles: (enabled: boolean) => void;
   toggleSubtitles: () => void;
+  setCameraSensitivity: (sensitivity: number) => void;
 }
 
 const QUALITY_ORDER = Object.keys(QUALITY_CONFIG) as QualityLevel[];
@@ -49,6 +57,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   colorblindMode: false,
   reduceAberration: false,
   subtitles: true,
+  cameraSensitivity: PLAYER_CAMERA_CONFIG.sensitivity,
 
   setQuality: (quality) => {
     const previous = get().quality;
@@ -118,5 +127,15 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
 
   toggleSubtitles: () => {
     get().setSubtitles(!get().subtitles);
+  },
+
+  setCameraSensitivity: (sensitivity) => {
+    const { min, max } = PLAYER_CAMERA_CONFIG.sensitivityRange;
+    const clamped = Math.min(max, Math.max(min, sensitivity));
+    const previous = get().cameraSensitivity;
+    if (previous === clamped) return;
+    set({ cameraSensitivity: clamped });
+    // No dedicated bus event yet: the camera reads the store per frame and
+    // the save system subscribes to the whole store.
   },
 }));

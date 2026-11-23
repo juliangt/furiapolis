@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { FREQUENCY_CONFIG } from '../config';
+import { FREQUENCY_CONFIG, LEVELS } from '../config';
 import { gameEvents } from '../events';
 import type { SlotState } from '../systems/frequency';
 import { useHarmonyStore } from './harmonyStore';
@@ -13,7 +13,8 @@ import { useToolStore } from './toolStore';
  * The localStorage save (saveStore) persists checkpoints across sessions;
  * THIS store holds the session-scoped snapshot the respawn flow applies:
  * where the player reappears and which tool slots they get back. It is
- * captured on `checkpoint:requested` (CalibrationStation, via
+ * captured on `checkpoint:requested` (CalibrationStation origins or balance
+ * confirmations resolved to the level spawn baseline, via
  * `attachCheckpointCapture` called from the app entry) or
  * explicitly at scene spawn (baseline), and applied by the respawn
  * teleport in `Player`.
@@ -141,16 +142,32 @@ let captureAttached = false;
 
 /**
  * Wire the in-memory capture to `checkpoint:requested` (CalibrationStation
- * completions). Idempotent — safe to call from the app entry even under
- * React StrictMode double-mounts. Called from `main.tsx` next to
- * `attachSavePersistence`; kept in THIS module (not saveStore) so the
+ * completions AND balance confirmations). Idempotent — safe to call from the
+ * app entry even under React StrictMode double-mounts. Called from `main.tsx`
+ * next to `attachSavePersistence`; kept in THIS module (not saveStore) so the
  * dependency stays one-directional (checkpointStore → saveStore).
  */
 export function attachCheckpointCapture(): void {
   if (captureAttached) return;
   captureAttached = true;
   gameEvents.on('checkpoint:requested', ({ stationId, levelId, origin }) => {
-    if (!origin) return; // Non-station sources carry no respawn transform yet.
-    useCheckpointStore.getState().capture({ levelId, stationId, position: origin, yaw: 0 });
+    if (origin) {
+      // Station sources carry the altar origin; the respawn adds the
+      // configured offset on top of it (Player respawn teleport).
+      useCheckpointStore.getState().capture({ levelId, stationId, position: origin, yaw: 0 });
+      return;
+    }
+    // No origin (balance confirmation, SPEC 05 §4.1): resolve the respawn
+    // transform from the level config's spawn baseline (XZ position + yaw,
+    // same shape `LevelSpawn` captures at scene mount). Unknown level ids
+    // (config error) are skipped — there is no sane transform to fall back to.
+    const level = LEVELS.find((entry) => entry.id === levelId);
+    if (!level) return;
+    useCheckpointStore.getState().capture({
+      levelId,
+      stationId,
+      position: { x: level.spawn.position[0], y: 0, z: level.spawn.position[1] },
+      yaw: level.spawn.yaw,
+    });
   });
 }

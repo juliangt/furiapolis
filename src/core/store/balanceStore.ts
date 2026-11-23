@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { BalanceEffectParamId, BalanceEnding, BalanceSide } from '../config';
-import { BALANCE_CONFIG } from '../config';
+import { BALANCE_CONFIG, LEVELS } from '../config';
 import { gameEvents } from '../events';
 import {
   balanceEffectsForLevel,
@@ -25,7 +25,8 @@ export interface BalanceState {
    * Record one decision at the level-end valve. Irreversible (RF-044).
    * Emits `balance:decision-confirmed`, then `balance:effects-applied` for
    * the affected level and `checkpoint:requested` (SPEC 05 §3 write
-   * policy) — `levelId` identifies the level whose valve was used.
+   * policy) — the checkpoint targets the NEXT level's entry station
+   * (SPEC 05 §4.1; `levelId` param is the level whose valve was used).
    */
   confirmDecision: (side: BalanceSide, levelId: string) => void;
   /** Ending for the final screen; `null` before the 8 decisions are in. */
@@ -69,8 +70,19 @@ export const useBalanceStore = create<BalanceState>()((set, get) => ({
       effects: { ...effects },
     });
 
-    // SPEC 05 §3: confirming the balance persists the checkpoint.
-    gameEvents.emit('checkpoint:requested', { stationId: null, levelId });
+    // SPEC 05 §3 + §4.1: confirming the balance persists the checkpoint. The
+    // respawn point is the ENTRY of the NEXT level (decision n shapes level
+    // n+1): `decisions.length` is the 1-based n, so `LEVELS[n]` (0-based) is
+    // the level about to start. While only level-01 exists, there is no next
+    // level to enter (level-02 lands in E08, issue #9) — fall back to the
+    // CURRENT level's first entry station so the persisted `checkpointId` is
+    // never `null` (a null id would make `loadSave` skip restoring the
+    // slots/Stability on the next boot).
+    const targetLevel = LEVELS[decisions.length] ?? LEVELS.find((l) => l.id === levelId);
+    gameEvents.emit('checkpoint:requested', {
+      stationId: targetLevel?.stationIds[0] ?? null,
+      levelId: targetLevel?.id ?? levelId,
+    });
   },
 
   getEnding: () => computeBalanceEnding(get().decisions),

@@ -34,11 +34,22 @@ export interface SavedSlot {
   band: Band;
 }
 
-/** Settings portion of the save (SPEC 02 §4). `subs` = subtitles. */
+/**
+ * Settings portion of the save (SPEC 02 §4). `subs` = subtitles.
+ *
+ * `reduceAberration` / `sensitivity` are OPTIONAL additive extensions
+ * (issue #34): saves written by earlier schemaVersion-1 builds lack them and
+ * load with safe defaults (see `applySettings` in `saveStore`), so the
+ * schemaVersion stays 1.
+ */
 export interface SavedSettings {
   quality: string;
   subs: boolean;
   colorblind: boolean;
+  /** Accessibility (issue #34): halve the harmony chromatic aberration. */
+  reduceAberration?: boolean;
+  /** Camera mouse sensitivity in rad/px (issue #34, SPEC 06 §2). */
+  sensitivity?: number;
   volumes: {
     master: number;
     ambient: number;
@@ -104,12 +115,16 @@ export function buildSaveSettings(settings: {
   quality: string;
   subtitles: boolean;
   colorblindMode: boolean;
+  reduceAberration: boolean;
+  cameraSensitivity: number;
   audioVolumes: Record<'master' | 'ambient' | 'mechanics' | 'ui', number>;
 }): SavedSettings {
   return {
     quality: settings.quality,
     subs: settings.subtitles,
     colorblind: settings.colorblindMode,
+    reduceAberration: settings.reduceAberration,
+    sensitivity: settings.cameraSensitivity,
     // Schema names the bus `mechanic`; the store/audio bus is `mechanics`.
     volumes: {
       master: settings.audioVolumes.master,
@@ -194,7 +209,12 @@ export function parseSave(raw: string): ParseSaveResult {
     !isFiniteNumber(data.slotsUnlocked) ||
     typeof data.settings.quality !== 'string' ||
     typeof data.settings.subs !== 'boolean' ||
-    typeof data.settings.colorblind !== 'boolean'
+    typeof data.settings.colorblind !== 'boolean' ||
+    // Optional additive fields (issue #34): validated ONLY when present so
+    // legacy v1 saves without them still parse.
+    (data.settings.reduceAberration !== undefined &&
+      typeof data.settings.reduceAberration !== 'boolean') ||
+    (data.settings.sensitivity !== undefined && !isFiniteNumber(data.settings.sensitivity))
   ) {
     return { ok: false, reason: 'corrupt' };
   }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FREQUENCY_CONFIG } from '../config';
+import { FREQUENCY_CONFIG, PLAYER_CAMERA_CONFIG } from '../config';
 import {
   parseSave,
   restoreSlots,
@@ -97,6 +97,8 @@ describe('saveStore round-trip', () => {
       quality: 'medium',
       subs: false,
       colorblind: true,
+      reduceAberration: false,
+      sensitivity: PLAYER_CAMERA_CONFIG.sensitivity,
       volumes: { master: 0.8, ambient: 0.7, mechanic: 0.9, ui: 0.8 },
     });
 
@@ -168,6 +170,44 @@ describe('saveStore round-trip', () => {
     useSaveStore.getState().loadSave();
     expect(useSaveStore.getState().discardedReason).toBeNull();
     expect(useSaveStore.getState().puzzlesSolved).toEqual(['puzzle-door-1']);
+  });
+
+  it('persists reduceAberration and sensitivity settings (issue #34 round-trip)', () => {
+    useSettingsStore.getState().setReduceAberration(true);
+    useSettingsStore.getState().setCameraSensitivity(0.2);
+    useSaveStore.getState().saveSettingsPortion();
+
+    const stored = JSON.parse(storage.get(SAVE_STORAGE_KEY)!) as SaveData;
+    expect(stored.settings.reduceAberration).toBe(true);
+    expect(stored.settings.sensitivity).toBe(0.2);
+
+    // Reset stores, then load: both settings come back.
+    useSettingsStore.setState({ reduceAberration: false, cameraSensitivity: PLAYER_CAMERA_CONFIG.sensitivity });
+    useSaveStore.getState().loadSave();
+    expect(useSettingsStore.getState().reduceAberration).toBe(true);
+    expect(useSettingsStore.getState().cameraSensitivity).toBe(0.2);
+  });
+
+  it('loads a legacy save without the new fields using safe defaults (issue #34)', () => {
+    const legacy: SaveData = {
+      ...validSave,
+      settings: {
+        quality: 'high',
+        subs: true,
+        colorblind: false,
+        volumes: { master: 0.5, ambient: 0.5, mechanic: 0.5, ui: 0.5 },
+      },
+    };
+    storage.set(SAVE_STORAGE_KEY, serializeSave(legacy));
+    useSettingsStore.getState().setReduceAberration(true);
+    useSettingsStore.getState().setCameraSensitivity(0.25);
+
+    useSaveStore.getState().loadSave();
+
+    expect(useSaveStore.getState().discardedReason).toBeNull();
+    // Defaults: aberration reduction off, sensitivity back to config value.
+    expect(useSettingsStore.getState().reduceAberration).toBe(false);
+    expect(useSettingsStore.getState().cameraSensitivity).toBe(PLAYER_CAMERA_CONFIG.sensitivity);
   });
 });
 
