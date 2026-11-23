@@ -21,6 +21,8 @@ export interface GameEventMap {
   'interaction:hover-end': { nodeId: string };
   'interaction:activated': { nodeId: string };
   'asset:loaded': { assetId: string };
+  /** Player entered a kill volume (fall to the void, RF-004): respawn, not damage. */
+  'player:fell': { sourceId: string };
   'debug:panel-toggled': { enabled: boolean };
 }
 

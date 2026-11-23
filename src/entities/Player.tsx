@@ -6,12 +6,15 @@ import {
   CONTROLLER_CONFIG,
   JUMP_CONFIG,
   MOVEMENT_CONFIG,
+  RESPAWN_CONFIG,
   SPAWN_CONFIG,
   type Vec3,
 } from '@/core/config';
+import { gameEvents } from '@/core/events';
 import { readInput } from '@/core/input';
 import { BaseActor } from './BaseActor';
 import { getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
+import { createRespawnMachine, notifyFall, tickRespawn } from './respawnController';
 import {
   computeDesiredVelocity,
   consumeJumpIfReady,
@@ -80,11 +83,51 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
 
   useEffect(() => () => setPlayerControllerState(null), []);
 
+  // --- Respawn (SPEC 01 RF-004: falling is respawn, never damage) ------
+  // Pure state machine lives in `respawnController.ts`; this effect only
+  // bridges the bus event to the machine, the frame loop applies the actions.
+  const respawnMachineRef = useRef(createRespawnMachine());
+  useEffect(
+    () =>
+      gameEvents.on('player:fell', () => {
+        if (notifyFall(respawnMachineRef.current) === 'pin-dead') {
+          setPlayerControllerState('dead');
+        }
+      }),
+    [],
+  );
+
+  /**
+   * Teleports the kinematic body to the spawn transform with all motion
+   * zeroed and the controller state restored. The orbital camera re-joins
+   * via its own exponential pivot smoothing (α = 12/s): a fast catch-up
+   * swoop instead of a hard cut; convergence is < 0.5 s, within RF-004's
+   * 2 s respawn budget.
+   */
+  const applyRespawnTeleport = (body: RapierRigidBody) => {
+    body.setTranslation({ x: position[0], y: position[1], z: position[2] }, true);
+    body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    velocityRef.current = { x: 0, z: 0 };
+    verticalVelocityRef.current = 0;
+    groundedRef.current = true;
+    yawRef.current = yaw;
+    timersRef.current = resetJumpTimers();
+    setPlayerControllerState(null);
+  };
+
   const onTick = (body: RapierRigidBody, delta: number) => {
     const controller = controllerRef.current;
     if (!controller) return;
 
     const input = readInput();
+
+    // --- Respawn state machine (RF-004) ---------------------------------
+    // While dead, the `dead` pin below locks movement; when the dead window
+    // elapses, teleport home with zeroed velocity before integrating further.
+    if (tickRespawn(respawnMachineRef.current, delta, RESPAWN_CONFIG.deadDuration) === 'teleport') {
+      applyRespawnTeleport(body);
+    }
 
     // --- State resolution (SPEC 06 §1.2) --------------------------------
     // External pin (interacting/dead) wins; otherwise channeling comes from

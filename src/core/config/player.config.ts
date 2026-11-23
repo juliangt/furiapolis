@@ -115,6 +115,16 @@ export const SPAWN_CONFIG = {
   yaw: 0 as number,
 } as const;
 
+/**
+ * Respawn tunables (SPEC 01 RF-004: fall to the void = respawn, never damage;
+ * respawn completes in < 2 s). No duration is fixed by the spec, so the dead
+ * window is a tuning default.
+ */
+export const RESPAWN_CONFIG = {
+  /** Time the player stays pinned as `dead` before teleporting, in s. */
+  deadDuration: 0.5,
+} as const;
+
 /** Aggregate player config, exported via the config barrel. */
 export const PLAYER_CONFIG = {
   movement: MOVEMENT_CONFIG,
@@ -122,6 +132,7 @@ export const PLAYER_CONFIG = {
   controller: CONTROLLER_CONFIG,
   camera: PLAYER_CAMERA_CONFIG,
   spawn: SPAWN_CONFIG,
+  respawn: RESPAWN_CONFIG,
 } as const;
 
 // Re-export ranges so tuning tools / dev overlays can validate against SPEC 06.
