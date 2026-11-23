@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { FREQUENCY_CONFIG } from '../config';
+import { FREQUENCY_CONFIG, PLAYER_CAMERA_CONFIG } from '../config';
 import { gameEvents } from '../events';
 import { buildSaveBalance, restoreBalanceDecisions } from '../systems/balance';
 import { useBalanceStore } from './balanceStore';
@@ -158,6 +158,10 @@ function applySettings(settings: SavedSettings): void {
   store.setQuality(settings.quality as Parameters<typeof store.setQuality>[0]);
   store.setSubtitles(settings.subs);
   store.setColorblindMode(settings.colorblind);
+  // Optional additive fields (issue #34): legacy schemaVersion-1 saves lack
+  // them — fall back to the config/store defaults.
+  store.setReduceAberration(settings.reduceAberration ?? false);
+  store.setCameraSensitivity(settings.sensitivity ?? PLAYER_CAMERA_CONFIG.sensitivity);
   store.setAudioVolume('master', settings.volumes.master);
   store.setAudioVolume('ambient', settings.volumes.ambient);
   store.setAudioVolume('mechanics', settings.volumes.mechanic);

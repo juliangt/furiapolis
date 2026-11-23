@@ -129,9 +129,12 @@ function OrbitPlayerCamera() {
 
   useFrame((_, delta) => {
     // --- Orbit input: pointer drag (rad/px) + right stick (rad/s) --------
+    // Sensitivity is a persisted setting (issue #34): read via getState()
+    // inside the frame — no React re-render per frame.
+    const sensitivity = useSettingsStore.getState().cameraSensitivity;
     const orbit = readOrbitInput();
-    yawRef.current = integrateAngle(yawRef.current, orbit.pointerDX * cam.sensitivity);
-    pitchRef.current = integrateAngle(pitchRef.current, -orbit.pointerDY * cam.sensitivity);
+    yawRef.current = integrateAngle(yawRef.current, orbit.pointerDX * sensitivity);
+    pitchRef.current = integrateAngle(pitchRef.current, -orbit.pointerDY * sensitivity);
     yawRef.current = integrateAngle(yawRef.current, orbit.stickX * ORBIT_STICK_SPEED * delta);
     pitchRef.current = integrateAngle(pitchRef.current, -orbit.stickY * ORBIT_STICK_SPEED * delta);
     pitchRef.current = clampPitch(pitchRef.current, cam.pitch.min, cam.pitch.max);
