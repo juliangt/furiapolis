@@ -93,6 +93,37 @@ export const MODEL_ASSETS = {
     draco: true,
     source: 'blender-export',
   },
+  // E06 part 4 — mechanisms (KIT-10..14/16), see docs/blender/kit/.
+  'kit.gear-small': {
+    url: '/models/kit/gear-small.glb',
+    draco: true,
+    source: 'blender-export',
+  },
+  'kit.gear-medium': {
+    url: '/models/kit/gear-medium.glb',
+    draco: true,
+    source: 'blender-export',
+  },
+  'kit.gear-large': {
+    url: '/models/kit/gear-large.glb',
+    draco: true,
+    source: 'blender-export',
+  },
+  'kit.pipe-straight': {
+    url: '/models/kit/pipe-straight.glb',
+    draco: true,
+    source: 'blender-export',
+  },
+  'kit.pipe-elbow': {
+    url: '/models/kit/pipe-elbow.glb',
+    draco: true,
+    source: 'blender-export',
+  },
+  'kit.valve-giant': {
+    url: '/models/kit/valve-giant.glb',
+    draco: true,
+    source: 'blender-export',
+  },
 } satisfies Record<string, ModelAssetDefinition>;
 
 export type ModelAssetId = keyof typeof MODEL_ASSETS;
