@@ -1,21 +1,35 @@
 import { useEffect } from 'react';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { SPAWN_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
-import { useSettingsStore } from '@/core/store';
-import { FrequencyNode, Player, setEmitterActive, type FrequencyNodeProps } from '@/entities';
-import type { ReceptorEffect } from '@/core/systems/frequency';
+import { useSettingsStore, useToolStore } from '@/core/store';
+import { classifyBand, type ReceptorEffect } from '@/core/systems/frequency';
+import { TargetingSystem } from '@/scene/TargetingSystem';
+import {
+  FrequencyNode,
+  Player,
+  setEmitterActive,
+  setReceiverBusy,
+  type FrequencyNodeProps,
+} from '@/entities';
 
 /**
- * Dev-only frequency sandbox (E03 part 3 / issue #4).
+ * Dev-only frequency sandbox (E03 parts 3–4 / issue #4).
  *
  * Entered via `?scene=frequency` (see Experience.tsx), dev-gated like the
  * E02 game-feel sandbox. Instantiates emitters and receivers PURELY from the
  * declarative data array below — no per-node JSX. Validates the
  * FrequencyNode entity contract (registry, runtime, placeholder visuals,
- * named anchors) before Parts 4–6 (targeting, absorb, inject) exist.
+ * named anchors) and Part 4 targeting/reticle states (RF-101).
  *
- * No targeting/absorb/inject logic here yet. Emitter active/inactive
- * (SPEC 03 §7 case 1) is toggled from the console via `__toggleEmitter`.
+ * The two `em.overlap.*` emitters sit angularly overlapped from the typical
+ * aim position to demo SPEC 03 §7 case 3 (smallest angular distance wins).
+ *
+ * Dev console bridges (all mount-scoped):
+ * - `__toggleEmitter(id, active)` — emitter inactive → reticle rejects.
+ * - `__fillSlot(hz)` — fake-capture a sample into the active slot.
+ * - `__setReceiverBusy(id, busy)` — §7 case 2 busy rejection.
+ * - `__lockTool()` / `__startCapture(id)` / `__stopCapture()` — Diapasón
+ *   lock and channeling states (`locked-in-range`, `locked-diapason`).
  */
 
 const SPAWN: Vec3 = [SPAWN_CONFIG.position[0], SPAWN_CONFIG.capsuleHeight / 2 + 0.1, 4];
@@ -47,6 +61,10 @@ const TEST_NODES: FrequencyNodeProps[] = [
     effects: { baja: { direction: -1 }, alta: { targetState: 'gate.open' } },
     position: [4, 1.2, 3],
   },
+  // SPEC 03 §7 case 3: two angularly overlapped emitters — from the spawn
+  // view both fall inside the 6° aim cone; the more centered one wins.
+  { id: 'em.overlap.a', kind: 'emitter', bands: ['media'], hz: 50, position: [-8, 1.2, -3] },
+  { id: 'em.overlap.b', kind: 'emitter', bands: ['alta'], hz: 90, position: [-9, 1.2, -3] },
 ];
 
 /** Pedestal so nodes read as physical objects (visual only, no gameplay). */
@@ -60,24 +78,58 @@ function Pedestal({ position }: { position: Vec3 }) {
 }
 
 /**
- * Dev console hook to toggle emitters (`__toggleEmitter(id, active)`),
- * standing in for the future inject/puzzle system. Mount-scoped, never
- * touched per frame.
+ * Dev console bridges standing in for the future inject/puzzle system and
+ * Part 5 mode inputs, so every RF-101 reticle state is observable now.
+ * Mount-scoped, never touched per frame.
  */
-function useEmitterToggleControls(nodes: readonly FrequencyNodeProps[]) {
+function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
   useEffect(() => {
     const bridge = window as unknown as Record<string, unknown>;
+    const tool = useToolStore.getState;
     bridge.__toggleEmitter = (id: string, active: boolean) => {
       console.info(`[frequency-sandbox] emitter ${id} → ${active ? 'active' : 'inactive'}`);
       setEmitterActive(id, active);
     };
+    bridge.__fillSlot = (hz: number) => {
+      const band = classifyBand(hz);
+      if (!band) {
+        console.info(`[frequency-sandbox] ${hz} Hz is out of band; slot untouched`);
+        return;
+      }
+      tool().commitCaptureToActiveSlot({
+        emitterId: 'dev',
+        sample: { hz, phase: 1, band, sourceId: 'dev' },
+      });
+      console.info(`[frequency-sandbox] active slot filled with ${hz} Hz (${band})`);
+    };
+    bridge.__setReceiverBusy = (id: string, busy: boolean) => {
+      console.info(`[frequency-sandbox] receiver ${id} busy=${busy}`);
+      setReceiverBusy(id, busy);
+    };
+    bridge.__lockTool = () => {
+      tool().lockTool(performance.now());
+      console.info('[frequency-sandbox] Diapasón locked (chillido)');
+    };
+    bridge.__startCapture = (id: string) => {
+      tool().startCapture(id);
+      console.info(`[frequency-sandbox] channeling ${id} (reticle → locked-in-range)`);
+    };
+    bridge.__stopCapture = () => {
+      tool().cancelCapture();
+      console.info('[frequency-sandbox] channeling cancelled');
+    };
     console.info(
       '[frequency-sandbox] emitters:',
       nodes.filter((n) => n.kind === 'emitter').map((n) => n.id).join(', '),
-      '— toggle via __toggleEmitter(id, active)',
+      '— bridges: __toggleEmitter, __fillSlot(hz), __setReceiverBusy, __lockTool, __startCapture(id), __stopCapture()',
     );
     return () => {
       delete bridge.__toggleEmitter;
+      delete bridge.__fillSlot;
+      delete bridge.__setReceiverBusy;
+      delete bridge.__lockTool;
+      delete bridge.__startCapture;
+      delete bridge.__stopCapture;
     };
   }, [nodes]);
 }
@@ -90,10 +142,13 @@ export function FrequencyScene() {
     setCameraModeId('orbit-player');
   }, [setCameraModeId]);
 
-  useEmitterToggleControls(TEST_NODES);
+  useSandboxDevBridges(TEST_NODES);
 
   return (
     <>
+      {/* --- Targeting frame system (RF-101): writes the targeting snapshot. */}
+      <TargetingSystem />
+
       {/* --- Floor + perimeter (self-contained like the E02 sandbox). ------ */}
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[16, 0.25, 12]} position={[0, -0.25, 0]} friction={0.9} />

@@ -39,7 +39,7 @@ export interface FrequencyNodeDef {
   id: string;
   role: 'emisor' | 'receptor';
   /** Receptors: accepted bands. A multi-band receiver accepts any of them. */
-  bandsAccepted?: Band[];
+  bandsAccepted?: readonly Band[];
   /** Emitters: emitted frequency in Hz. */
   baseHz?: number;
   /** Per-band effect table for multi-band receptors (SPEC 03 §7 case 6). */
@@ -64,6 +64,8 @@ export interface ReceptorEffect {
 export type RejectionReason =
   /** Capture target is not an emitter (mechanisms / receptors). */
   | 'not-emitter'
+  /** Inject target is not a receptor (emitters / mechanisms). */
+  | 'not-receptor'
   /** Emitter stopped or inactive (SPEC 03 §7 case 1: cancel capture). */
   | 'inactive-emitter'
   /** Inject target receptor is playing an animation (§7 case 2). */
@@ -180,8 +182,8 @@ export interface ReceptorState {
 
 /**
  * Validate injecting the active slot's sample into `receptor`.
- * Validation order follows SPEC 03 §3.2: ① in range → ② active slot filled
- * → ③ band ∈ bandsAccepted. Because this is pure and returns before any
+ * Validation order follows SPEC 03 §3.2: ① target type → ② in range →
+ * ③ active slot filled → ④ band ∈ bandsAccepted. Because this is pure and returns before any
  * effect runs, a `busy` rejection can never break the running animation
  * (§7 case 2). Multi-band receptors accept any listed band (§7 case 6).
  */
@@ -190,6 +192,7 @@ export function validateInject(
   slot: SlotState,
   inRange: boolean,
 ): ValidationResult {
+  if (receptor.def.role !== 'receptor') return { ok: false, reason: 'not-receptor' };
   if (!inRange) return { ok: false, reason: 'out-of-range' };
   if (slot.kind !== 'filled') return { ok: false, reason: 'empty-slot' };
   if (receptor.busy) return { ok: false, reason: 'busy' };

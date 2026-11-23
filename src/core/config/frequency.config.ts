@@ -135,3 +135,22 @@ export const FREQUENCY_SPEC_RANGES = {
   pulseRadius: PULSE_RADIUS_RANGE,
   pulseStun: PULSE_STUN_RANGE,
 } as const;
+
+/**
+ * Spanish labels for rejection feedback (SPEC 03 §3.2 / §5 "Rechazo").
+ * Interim rule (AGENTS.md): player-facing strings are centralized in
+ * `core/config/` until the i18n layer exists.
+ */
+export const REJECTION_REASON_LABELS: Record<string, string> = {
+  'not-emitter': 'No es un emisor',
+  'not-receptor': 'No es un receptor',
+  'inactive-emitter': 'Emisor inactivo',
+  busy: 'Ocupado',
+  'band-mismatch': 'Banda incompatible',
+  'out-of-range': 'Fuera de rango',
+  'empty-slot': 'Ranura vacía',
+  '0hz': '0 Hz',
+  'invalid-frequency': 'Frecuencia inválida',
+  'locked-diapason': 'Diapasón bloqueado',
+  'insufficient-stability': 'Estabilidad insuficiente',
+} as const;
