@@ -135,6 +135,7 @@ export function applyBalanceEffects(
   const result: Partial<Record<BalanceEffectParamId, number>> = {};
   for (const [id, value] of Object.entries(base) as [BalanceEffectParamId, number][]) {
     const entry = BALANCE_CONFIG.effectMatrix[id];
+    if (!entry) continue; // Defensive: unknown param ids are ignored, never crash.
     result[id] = entry.kind === 'add' ? value + effects[id] : value * effects[id];
   }
   return result;

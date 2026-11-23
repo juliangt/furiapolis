@@ -175,10 +175,12 @@ export function parseSave(raw: string): ParseSaveResult {
   }
   if (
     typeof data.levelId !== 'string' ||
+    !(data.checkpointId === null || typeof data.checkpointId === 'string') ||
     !Array.isArray(data.slots) ||
     !Array.isArray(data.balance) ||
     !Array.isArray(data.puzzlesSolved) ||
     !isFiniteNumber(data.harmony) ||
+    !isFiniteNumber(data.slotsUnlocked) ||
     typeof data.settings.quality !== 'string' ||
     typeof data.settings.subs !== 'boolean' ||
     typeof data.settings.colorblind !== 'boolean'

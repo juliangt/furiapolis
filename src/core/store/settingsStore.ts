@@ -9,12 +9,15 @@ export interface SettingsState {
   cameraModeId: CameraModeId;
   /** Per-bus audio volumes, 0..1 (SPEC 12 §1 / RF-113). */
   audioVolumes: Record<AudioBusId | 'master', number>;
-  /** Colorblind band patterns (SPEC 04 §6). Persistence lands in E05/E19. */
+  /**
+   * Colorblind band patterns (SPEC 04 §6). Persisted independently by the
+   * E05 save system (`saveStore`); the UI toggle lands in E19.
+   */
   colorblindMode: boolean;
   /**
    * Accessibility (SPEC 05 §1.2): halve the harmony chromatic aberration
-   * (0/0.15/0.4/0.75 px) while keeping legibility unchanged. Persistence
-   * lands in E19.
+   * (0/0.15/0.4/0.75 px) while keeping legibility unchanged. Persisted
+   * independently by the E05 save system; the UI toggle lands in E19.
    */
   reduceAberration: boolean;
   /** Accessibility subtitles (SPEC 02 §4 `settings.subs`). Default on. */
