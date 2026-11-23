@@ -33,6 +33,24 @@ export function DebugPanel() {
         <dd>{stats.frameMs} ms</dd>
         <dt>Draw calls</dt>
         <dd>{stats.drawCalls}</dd>
+        <dt>Visión</dt>
+        <dd>{stats.visionActive ? 'ACTIVA' : 'off'}</dd>
+        <dt>Frame (visión ON)</dt>
+        <dd>
+          {stats.frameMsVisionOn > 0 ? `${stats.frameMsVisionOn} ms` : '—'} ·{' '}
+          {stats.drawCallsVisionOn > 0 ? `${stats.drawCallsVisionOn} draws` : '—'}
+        </dd>
+        <dt>Frame (visión OFF)</dt>
+        <dd>
+          {stats.frameMsVisionOff > 0 ? `${stats.frameMsVisionOff} ms` : '—'} ·{' '}
+          {stats.drawCallsVisionOff > 0 ? `${stats.drawCallsVisionOff} draws` : '—'}
+        </dd>
+        <dt>Δ coste visión</dt>
+        <dd>
+          {stats.frameMsVisionOn > 0 && stats.frameMsVisionOff > 0
+            ? `${Number((stats.frameMsVisionOn - stats.frameMsVisionOff).toFixed(1))} ms (máx +8)`
+            : '—'}
+        </dd>
         <dt>Entidades</dt>
         <dd>{entityCount}</dd>
         <dt>Assets en caché</dt>
