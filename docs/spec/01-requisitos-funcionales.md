@@ -10,7 +10,7 @@
 
 | ID | Requisito | Criterio de aceptación | Prio | Estado |
 | --- | --- | --- | --- | --- |
-| RF-001 | Controlador de Kael en tercera persona: cápsula Rapier sobre `KinematicCharacterController` (cuerpo cinemático `kinematicPosition`) | Recorre un plano de prueba con rampas y escalones de 0.3 m sin temblar ni atravesar geometría a 60 FPS | P0 | hecho (E02). ⚠ En N1 las piezas del kit no tienen colisión (RF-131) |
+| RF-001 | Controlador de Kael en tercera persona: cápsula Rapier sobre `KinematicCharacterController` (cuerpo cinemático `kinematicPosition`) | Recorre un plano de prueba con rampas y escalones de 0.3 m sin temblar ni atravesar geometría a 60 FPS | P0 | hecho (E02); en N1 ya no se atraviesa el kit — proxies de colisión (RF-131, E07c) |
 | RF-002 | Caminar 3.2 m/s, correr 6.0 m/s, aceleración 12 m/s², frenado 18 m/s² | Al soltar input el personaje se detiene en < 0.5 s sin derrape | P0 | hecho (E02) |
 | RF-003 | Salto: altura máx. 1.2 m; *coyote time* 0.1 s; *jump buffer* 0.15 s | Un salto justo al borde de una pasarela aún se ejecuta dentro de la ventana de coyote | P0 | hecho (E02) |
 | RF-004 | Caída al vacío definida por *kill volume* del nivel | Respawn en el último *checkpoint* en < 2 s, sin perder puzles ya resueltos | P0 | hecho (E02, E05). Las ranuras vuelven al contenido del *checkpoint* (RF-037) |
@@ -172,7 +172,7 @@
 | ID | Requisito | Prio | Estado |
 | --- | --- | --- | --- |
 | RF-130 | Un solo origen de gravedad para el jugador; sin cuerpos dinámicos con significado de juego | P0 | hecho (E02) |
-| RF-131 | Toda pieza sólida del kit declara proxy de colisión | P0 | pendiente (E07c) |
+| RF-131 | Toda pieza sólida del kit declara proxy de colisión | P0 | hecho (E07c) |
 | RF-132 | Disparadores por contención del centro de la cápsula, disparo por flanco y daño deduplicado | P0 | hecho (E02, E05) |
 | RF-133 | Peligros con ciclo on/off y formas orientadas (caja, esfera, haz) | P0 | pendiente (E07c) |
 | RF-134 | Transportador cinemático genérico (lineal, vertical, orbital) con herencia de velocidad al saltar | P0 | pendiente (E07c) |

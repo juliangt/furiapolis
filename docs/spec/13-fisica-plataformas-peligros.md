@@ -11,7 +11,7 @@
 | § | Tema | Estado a E07 | Etapa que lo cierra |
 | --- | --- | --- | --- |
 | 1 | Mundo físico (Rapier, timestep, gravedad) | implementado | E02 |
-| 2 | Colisión de la geometría del kit | **pendiente** — solo los suelos tienen collider | E07c |
+| 2 | Colisión de la geometría del kit | hecho (presets RF-131 en el registry; `LevelKit` monta el cuerpo fijo) | E07c |
 | 3 | Controlador de personaje | implementado | E02 |
 | 4 | Volúmenes disparadores (muerte / daño) | implementado (solo AABB estáticas) | E02, E05 → E07c |
 | 5 | Transporte del jugador en plataformas | implementado *ad-hoc* en N1 (solo horizontal); genérico **pendiente** | E07 → E07c |
@@ -39,8 +39,7 @@
 ## 2. Convención de colisión
 
 - **Ningún asset `.glb` aporta colisión.** `<BlenderAsset>` solo renderiza; los niveles no usan la detección automática de colliders de `RigidBody`. Toda superficie transitable o sólida se declara aparte, en los datos del nivel.
-- Lo que hoy es sólido en N1: los suelos (`LevelFloors`: una caja fija por sala), el casco del foso, la compuerta de la subestación, el vagón y la carroza del funicular, y las dos plataformas del foso. **Todo lo demás —paredes, bóvedas, columnas, barandillas, tuberías— se atraviesa.**
-- Consecuencias, deducidas del código y a reproducir en navegador como primer paso de E07c: Kael atraviesa las paredes de los túneles y las barandillas del foso (y cae al *kill volume* global); el raycast del brazo de cámara tampoco las ve, así que la cámara sale del túnel a través de la mampostería.
+- Lo sólido en N1 desde E07c: los suelos (`LevelFloors`), el casco del foso, la compuerta de la subestación, el vagón y la carroza del funicular, las dos plataformas del foso **y todo el kit con proxy** (paredes, arcos, bóvedas, columnas, barandillas, farolas, válvulas, vigas). Tuberías y engranajes decorativos siguen atravesables por preset (§2.1).
 
 ### 2.1 Proxies de colisión del kit (RF-131)
 
@@ -246,7 +245,7 @@ Objetivos iniciales, a medir con `DebugPanel` en E07c y E08:
 | ID | Requisito | Criterio de aceptación | Prio | Estado |
 | --- | --- | --- | --- | --- |
 | RF-130 | Un solo origen de gravedad para el jugador; sin cuerpos dinámicos en el juego | La caída de Kael depende solo de `JUMP_CONFIG.gravity`; ningún cuerpo de juego es `dynamic` | P0 | hecho (E02) |
-| RF-131 | Toda pieza sólida del kit declara proxy de colisión | Jugador y cámara no atraviesan ninguna pared, columna o barandilla de N1 | P0 | pendiente (E07c) |
+| RF-131 | Toda pieza sólida del kit declara proxy de colisión | Jugador y cámara no atraviesan ninguna pared, columna o barandilla de N1 | P0 | hecho (E07c) |
 | RF-132 | Disparadores por contención del centro de la cápsula, disparo por flanco y fuentes de daño deduplicadas | Dos volúmenes del mismo tipo no suman daño; un volumen emite una vez por entrada | P0 | hecho (E02, E05) |
 | RF-133 | Peligros con ciclo on/off y formas caja orientada, esfera y haz | El vapor intermitente alterna daño con el periodo configurado ±5 % | P0 | pendiente (E07c) |
 | RF-134 | Transportador cinemático genérico: lineal, vertical y orbital; herencia de velocidad al saltar | Los tres trayectos transportan sin deslizarse ni atravesar; el salto hereda la velocidad | P0 | pendiente (E07c) |

@@ -1,6 +1,6 @@
 # ETAPA 07c — Física de niveles: colisión del kit, transportadores y peligros
 
-**Estado:** por empezar · **Issue:** [#38](https://github.com/juliangt/furiapolis/issues/38) · **Tamaño:** L · **Depende de:** E07, E07b · **Hito:** M1 · **Spec:** [13](../spec/13-fisica-plataformas-peligros.md), [09 «Reglas de construcción»](../spec/09-niveles.md)
+**Estado:** en curso (1/7 tareas) · **Issue:** [#38](https://github.com/juliangt/furiapolis/issues/38) · **Tamaño:** L · **Depende de:** E07, E07b · **Hito:** M1 · **Spec:** [13](../spec/13-fisica-plataformas-peligros.md), [09 «Reglas de construcción»](../spec/09-niveles.md)
 **Bugs que cierra esta etapa:** [#30](https://github.com/juliangt/furiapolis/issues/30).
 
 ## Objetivo
@@ -14,7 +14,7 @@ Convertir en sistema lo que E07 resolvió puzle a puzle, y hacer que el mundo se
 
 ## Tareas (una por parte, en orden)
 
-- [ ] **Proxies de colisión del kit.** Presets de la tabla de SPEC 13 §2.1 como metadato del registry; `LevelKit` monta el collider fijo de cada pieza; `assets:verify` comprueba el ajuste con la caja envolvente. Reproducir antes en navegador el atravesamiento de paredes y el corte de cámara en N1, y cerrarlo después.
+- [x] **Proxies de colisión del kit.** Presets de la tabla de SPEC 13 §2.1 como metadato del registry (`collider` en `ModelAssetDefinition`); `LevelKit` monta un `RigidBody fixed` con las formas del preset junto a cada pieza (anulable por colocación); `assets:verify` comprueba el proxy contra la caja envolvente del `.glb` (modos `contains`/`fit`, tolerancia 3 cm). **Notas de ejecución:** presets contrastados con la bbox real de cada `.glb`; el muro recto queda en el núcleo de 0,5 m (el relieve sobresale hasta ~0,25 m sin proxy); bóveda = solo caja de clave (para el brazo de cámara); columnas de fundición = cilindro r 0,3 del fuste; barandilla curva = 3 cajas tangentes; escalera = 6 peldaños + 2 barandas. Verificación en navegador (`?scene=level1`, 216 colliders): raycast al muro sur del túnel (impacto en la cara visible z −1,895), barandilla del foso x 4 (impacto 3,94; hueco de embarque abierto en z 0), pilar y dintel del arco (hueco transitable), clave de bóveda (impacto y 5,97), columna de fundición y válvula; consola sin errores. El raycast del brazo de cámara usa el mismo `world.castRay`, por lo que ve estos proxies. La prueba sintética de caminar no fue automatizable (el juego ignora eventos de teclado no confiables); quedará validada en el playtest de la etapa.
 - [ ] **Transportador genérico (I).** Cinemática pura del ciclo en `core/systems` (lineal A↔B y vertical, espera en extremos, *easing*); entidad `KinematicCarrier` con arrastre horizontal y vertical; herencia de velocidad al saltar; resolución cuando dos transportadores se solapan. Sala de pruebas en `?scene=sandbox`.
 - [ ] **Transportador genérico (II).** Trayectoria orbital y arrastre angular (disco giratorio). Si el coste de angular se dispara, puede diferirse a E14/E16 dejándolo anotado en la issue.
 - [ ] **Peligros v2.** `DamageVolume` con ciclo on/off (periodo y fase en datos) y formas caja orientada, esfera y haz; `TriggerVolume` genérico para eventos de zona.
