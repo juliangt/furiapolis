@@ -56,7 +56,7 @@ Regla de comunicación: lo transversal viaja **solo** por eventos o stores; nunc
 | `core/systems/` | `frequency`, `absorb`, `inject`, `pulse`, `targeting`, `calibration`, `harmony`, `balance`, `save`: reglas puras | hecho |
 | `core/audio/` | `engine` (grafo Web Audio), `tones`, `heartbeat`, `hooks` (suscripción al bus) | hecho (v0) |
 | `core/config/enemies.config.ts` | Parámetros FSM de los 4 enemigos | pendiente (E09) |
-| reloj de juego | Delta único de simulación ([SPEC 13 §11](13-fisica-plataformas-peligros.md)) | pendiente (E07b) |
+| reloj de juego | Delta único de simulación ([SPEC 13 §11](13-fisica-plataformas-peligros.md)) | hecho (E07b) |
 | catálogo de textos | Claves → español ([SPEC 11 §6](11-ui-hud.md)) | pendiente (E07e); hoy las etiquetas conviven en `core/config` |
 | `core/config/story.config.ts` | Beats narrativos | pendiente (E09b) |
 | `core/config/boss.config.ts` + `bossStore` | Fases del jefe | pendiente (E16) |
