@@ -37,34 +37,40 @@ export interface GameEventMap {
   /** FrequencyNode (SPEC 03): receiver busy flag (inject animation) changed. */
   'frequency:receiver-busy-changed': { id: string; busy: boolean };
   /**
-   * Diapasón capture committed into a slot (SPEC 03 §3.1, issue #4 part 7).
-   * SPEC 02 §2.3 names this channel `frequency:absorbed` (and the channeling
-   * start `frequency:absorb-start`); parts 5–7 realized them as the `tool:*`
-   * channels below (`tool:capture-completed`, `tool:inject-success`,
-   * `tool:inject-rejected`) — same semantics, richer payloads.
-   *
-   * Payload is structural (config-level types only): `core/events` must not
-   * import from `core/systems` per the dependency invariant.
+   * Absorb channel STARTED (SPEC 02 §2.3 `frequency:absorb-start` / SPEC 03
+   * §3.1). Emitted once per channel start by `AbsorbSystem`. Payload is
+   * structural (config-level types only): `core/events` must not import from
+   * `core/systems` per the dependency invariant.
    */
-  'tool:capture-completed': {
-    sample: {
-      hz: number;
-      phase: 1 | -1;
-      band: 'baja' | 'media' | 'alta';
-      sourceId: string;
-    };
-    slotIndex: number;
+  'frequency:absorb-start': { nodeId: string; hz: number; band: 'baja' | 'media' | 'alta' };
+  /**
+   * Diapasón capture committed into a slot (SPEC 02 §2.3 `frequency:absorbed`
+   * / SPEC 03 §3.1, issue #4 part 7). Emitted by `AbsorbSystem` at commit
+   * time only. `sourceId` is an extra field beyond the spec payload (kept
+   * for special emitter rules); payloads are structural (config-level types
+   * only) so `core/events` never imports from `core/systems`.
+   */
+  'frequency:absorbed': {
+    slot: number;
+    hz: number;
+    phase: 1 | -1;
+    band: 'baja' | 'media' | 'alta';
+    sourceId: string;
   };
   /**
-   * Diapasón injection accepted by a receiver (SPEC 03 §3.2, issue #4 part
-   * 6). Emitted AFTER `setReceiverCurrentEffect` applies the per-band
-   * effect. Payload is structural (config-level types only): `core/events`
-   * must not import from `core/systems` per the dependency invariant (the
-   * effect mirrors `ReceptorEffect`).
+   * Diapasón injection accepted by a receiver (SPEC 02 §2.3
+   * `frequency:injected { accepted }` / SPEC 03 §3.2, issue #4 part 6).
+   * Emitted AFTER `setReceiverCurrentEffect` applies the per-band effect.
+   * Payload is structural (config-level types only): `core/events` must not
+   * import from `core/systems` per the dependency invariant (the effect
+   * mirrors `ReceptorEffect`).
    */
-  'tool:inject-success': {
-    receiverId: string;
+  'frequency:injected': {
+    nodeId: string;
+    hz: number;
+    phase: 1 | -1;
     band: 'baja' | 'media' | 'alta';
+    accepted: true;
     effect: {
       speedScale?: number;
       direction?: 1 | -1;
@@ -73,11 +79,13 @@ export interface GameEventMap {
     };
   };
   /**
-   * Diapasón injection rejected (SPEC 03 §3.2 / §5 "Rechazo"). `reason`
-   * mirrors the pure system's `RejectionReason` union (kept as a string so
-   * `core/events` stays structural); the reticle shows the same reason.
+   * Diapasón injection rejected (SPEC 02 §2.3 `frequency:rejected` / SPEC 03
+   * §3.2 / §5 "Rechazo"). `reason` mirrors the pure system's
+   * `RejectionReason` union (kept as a string so `core/events` stays
+   * structural); the reticle shows the same reason. `nodeId` is the target
+   * receiver when one was aimed at, `null` otherwise (out of range).
    */
-  'tool:inject-rejected': { receiverId: string | null; reason: string };
+  'frequency:rejected': { nodeId: string | null; reason: string };
   /**
    * Tool mode switched (SPEC 03 §3, issue #4 part 7). Emitted by
    * `toolStore.setMode` only when the mode actually changes.

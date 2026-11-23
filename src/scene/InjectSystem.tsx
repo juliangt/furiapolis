@@ -29,7 +29,7 @@ import type { FrequencyNodeRuntime } from '@/entities/frequencyNodeRuntime';
  * a receiver target → `validateInject` (pure, BEFORE any cast/effect — a
  * rejection can therefore never touch a receiver, §7 case 2) → 0.3 s cast
  * (config) → on completion the receiver's per-band effect is applied via
- * `setReceiverCurrentEffect` and `tool:inject-success` is emitted (§7 case
+ * `setReceiverCurrentEffect` and `frequency:injected` is emitted (§7 case
  * 6: `effectForBand` picks the effect from the multi-band table).
  *
  * Cooldown: 0.5 s between injections (config), injected-time based (dt
@@ -49,6 +49,7 @@ export function InjectSystem() {
     () => (
       node: FrequencyNodeRuntime,
       slotBand: 'baja' | 'media' | 'alta',
+      slotHz: number,
       phase: 1 | -1,
     ) => {
       // §7 case 6: multi-band receivers accept any listed band;
@@ -63,9 +64,13 @@ export function InjectSystem() {
           ? { ...tabled, direction: ((tabled.direction ?? 1) * -1) as 1 | -1 }
           : tabled;
       setReceiverCurrentEffectAndBusy(node.id, effect);
-      gameEvents.emit('tool:inject-success', {
-        receiverId: node.id,
+      // SPEC 02 §2.3 `frequency:injected { nodeId, hz, phase, band, accepted }`.
+      gameEvents.emit('frequency:injected', {
+        nodeId: node.id,
+        hz: slotHz,
+        phase,
         band: slotBand,
+        accepted: true,
         effect,
       });
     },
@@ -110,13 +115,13 @@ export function InjectSystem() {
           ? validateInject({ def: toFrequencyNodeDef(node), busy: node.busy }, slot, true)
           : { ok: false as const, reason: 'not-receptor' as const };
         if (!validation.ok || node === undefined || slot.kind !== 'filled') {
-          gameEvents.emit('tool:inject-rejected', {
-            receiverId: cast.receiverId,
+          gameEvents.emit('frequency:rejected', {
+            nodeId: cast.receiverId,
             reason: validation.ok ? 'empty-slot' : validation.reason,
           });
           return;
         }
-        finishWithEffect(node, slot.sample.band, slot.sample.phase);
+        finishWithEffect(node, slot.sample.band, slot.sample.hz, slot.sample.phase);
         // Cooldown only on success (§3.2: rejection → no full cooldown).
         cooldownRef.current = FREQUENCY_CONFIG.inject.cooldown;
         return;
@@ -135,13 +140,13 @@ export function InjectSystem() {
     if (!isCooldownReady(cooldownRef.current)) return;
     // Diapasón lock check BEFORE validation ordering extras (§3.2 ④).
     if (tool.isLocked(performance.now())) {
-      gameEvents.emit('tool:inject-rejected', { receiverId: targetingRuntime.targetId, reason: 'locked-diapason' });
+      gameEvents.emit('frequency:rejected', { nodeId: targetingRuntime.targetId, reason: 'locked-diapason' });
       return;
     }
     const targetId = targetingRuntime.targetId;
     if (!targetId || targetingRuntime.reason === 'out-of-range') {
-      gameEvents.emit('tool:inject-rejected', {
-        receiverId: targetId,
+      gameEvents.emit('frequency:rejected', {
+        nodeId: targetId,
         reason: 'out-of-range',
       });
       return;
@@ -160,7 +165,7 @@ export function InjectSystem() {
     if (!validation.ok) {
       // Informative rejection: reticle already shows the reason (part 4);
       // the event feeds audio/UI/hooks. Slots untouched, no cooldown.
-      gameEvents.emit('tool:inject-rejected', { receiverId: node.id, reason: validation.reason });
+      gameEvents.emit('frequency:rejected', { nodeId: node.id, reason: validation.reason });
       return;
     }
     castRef.current = startInjectCast(node.id);

@@ -80,6 +80,12 @@ export function AbsorbSystem() {
       channelRef.current = startAbsorbChannel(node.id);
       tickAccumulatorRef.current = 0;
       tool.startCapture(node.id);
+      // SPEC 02 §2.3 `frequency:absorb-start { nodeId, hz, band }`.
+      gameEvents.emit('frequency:absorb-start', {
+        nodeId: node.id,
+        hz: node.hz,
+        band: classifyBand(node.hz) ?? 'media',
+      });
       setPlayerControllerState('channeling');
       ownsPinRef.current = true;
       return;
@@ -122,9 +128,15 @@ export function AbsorbSystem() {
         active: true,
       });
       tool.commitCaptureToActiveSlot(capture);
-      gameEvents.emit('tool:capture-completed', {
-        sample: capture.sample,
-        slotIndex: useToolStore.getState().activeSlotIndex,
+      // SPEC 02 §2.3 `frequency:absorbed { slot, hz, phase, band }`
+      // (`sourceId` is an extra field kept for special emitter rules).
+      const { sample } = capture;
+      gameEvents.emit('frequency:absorbed', {
+        slot: useToolStore.getState().activeSlotIndex,
+        hz: sample.hz,
+        phase: sample.phase,
+        band: sample.band,
+        sourceId: sample.sourceId,
       });
     } else {
       tool.cancelCapture();

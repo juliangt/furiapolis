@@ -312,16 +312,22 @@ describe('attachAudio event routing', () => {
     const engine = recordingEngine();
     const detach = attachAudio(undefined, { engine: engine as never });
     try {
-      gameEvents.emit('tool:capture-completed', {
-        sample: { hz: 15, phase: 1, band: 'baja', sourceId: 'e1' },
-        slotIndex: 0,
+      gameEvents.emit('frequency:absorbed', {
+        slot: 0,
+        hz: 15,
+        phase: 1,
+        band: 'baja',
+        sourceId: 'e1',
       });
-      gameEvents.emit('tool:inject-success', {
-        receiverId: 'r1',
+      gameEvents.emit('frequency:injected', {
+        nodeId: 'r1',
+        hz: 45,
+        phase: 1,
         band: 'media',
+        accepted: true,
         effect: {},
       });
-      gameEvents.emit('tool:inject-rejected', { receiverId: null, reason: 'band-mismatch' });
+      gameEvents.emit('frequency:rejected', { nodeId: null, reason: 'band-mismatch' });
       gameEvents.emit('tool:invert-toggled', { slotIndex: 0, phase: -1 });
       gameEvents.emit('pulse:released', { origin: { x: 0, y: 0, z: 0 }, radius: 10 });
 
@@ -356,7 +362,7 @@ describe('attachAudio event routing', () => {
     const engine = recordingEngine();
     const detach = attachAudio(undefined, { engine: engine as never });
     detach();
-    expect(gameEvents.listenerCount('tool:capture-completed')).toBe(0);
+    expect(gameEvents.listenerCount('frequency:absorbed')).toBe(0);
     expect(gameEvents.listenerCount('pulse:released')).toBe(0);
     gameEvents.emit('pulse:released', { origin: { x: 0, y: 0, z: 0 }, radius: 10 });
     expect(engine.played).toHaveLength(0);

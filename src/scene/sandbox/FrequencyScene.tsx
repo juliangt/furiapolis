@@ -34,7 +34,7 @@ import {
  * - `WASD` move · `Shift` run · `Space` jump
  * - Aim at an emitter → hold `LMB` to ABSORB (0.8 s channel, movement
  *   slowed ×0.4; moving off target cancels) — RF-010/011
- * - `1`/`2`/`3` select the active slot (HUD highlight) — RF-018
+ * - `1`/`2`/`3` or mouse wheel select the active slot (HUD highlight) — RF-018
  * - Aim at a receiver → `RMB` to INJECT (0.3 s cast; band mismatch →
  *   informative rejection, matching band → placeholder mechanism reacts) —
  *   RF-012/015/016
@@ -59,8 +59,8 @@ import {
  * - `__fall()` — death mid-channel → absorb cancels, slots keep checkpoint
  *   content on respawn (§7 case 5).
  * - `__toolState()` — prints slots + capture state (absorb observability).
- * - `__toolEvents()` — dumps the recorded tool event log (capture-completed,
- *   inject-success/rejected, invert, pulse… — verification + audio-hook
+ * - `__toolEvents()` — dumps the recorded tool event log (frequency:absorbed,
+ *   frequency:injected/rejected, invert, pulse… — verification + audio-hook
  *   evidence; part 8's audio subscribes to these same bus events).
  * - `__audioState()` — WebAudio context state ('running' after a gesture).
  *
@@ -245,10 +245,11 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
     // console. Part 8's audio hooks subscribe to these same events.
     const toolEventLog: Array<{ event: string; payload: unknown; t: number }> = [];
     const watchedEvents = [
-      'tool:capture-completed',
+      'frequency:absorb-start',
+      'frequency:absorbed',
       'tool:absorb-tick',
-      'tool:inject-success',
-      'tool:inject-rejected',
+      'frequency:injected',
+      'frequency:rejected',
       'tool:invert-toggled',
       'tool:mode-changed',
       'tool:slot-changed',
@@ -330,7 +331,7 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
     console.info(
       '[frequency-sandbox] emitters:',
       nodes.filter((n) => n.kind === 'emitter').map((n) => n.id).join(', '),
-      '— controls: WASD move · Shift run · Space jump · LMB hold=absorb · RMB=inject · Q=invert · R hold=pulse · 1/2/3=slot',
+      '— controls: WASD move · Shift run · Space jump · LMB hold=absorb · RMB=inject · Q=invert · R hold=pulse · 1/2/3 or wheel=slot',
       '— bridges: __toggleEmitter, __fillSlot(hz), __unlockSlots(n), __setMode(mode), __setReceiverBusy, __lockTool, __startCapture(id), __stopCapture(), __fall(), __toolState(), __toolEvents(), __audioState()',
     );
     return () => {

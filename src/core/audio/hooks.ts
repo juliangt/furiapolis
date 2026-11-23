@@ -5,12 +5,12 @@
  * - Registers the engine's gesture listeners (autoplay policy, SPEC 12 §1).
  * - Applies current settings volumes and keeps them live via the store.
  * - Subscribes the tool hooks on the event bus (no polling):
- *   - `tool:capture-completed` → brief band chord (SPEC 12 §5 "Absorción").
- *   - `tool:absorb-tick`       → progress-pitched channel tick.
- *   - `tool:inject-success`    → rising resolve at the band's tone.
- *   - `tool:inject-rejected`   → dissonant blip (SPEC 12 §5 "Rechazo").
- *   - `tool:invert-toggled`    → phase-flip blip at the slot's tone.
- *   - `pulse:released`         → low boom (pitch drop 120→40 Hz).
+ *   - `frequency:absorbed`   → brief band chord (SPEC 12 §5 "Absorción").
+ *   - `tool:absorb-tick`     → progress-pitched channel tick.
+ *   - `frequency:injected`   → rising resolve at the band's tone.
+ *   - `frequency:rejected`   → dissonant blip (SPEC 12 §5 "Rechazo").
+ *   - `tool:invert-toggled`  → phase-flip blip at the slot's tone.
+ *   - `pulse:released`       → low boom (pitch drop 120→40 Hz).
  *
  * Returns `detachAudio()`; safe to call twice.
  */
@@ -73,16 +73,16 @@ export function attachAudio(
 
   // --- Tool hooks (event bus, no polling) ---------------------------------
   const offs = [
-    gameEvents.on('tool:capture-completed', ({ sample }) => {
-      engine.playTone(captureCompletedSpec(sample.band, sample.hz), 'mechanics');
+    gameEvents.on('frequency:absorbed', ({ band, hz }) => {
+      engine.playTone(captureCompletedSpec(band, hz), 'mechanics');
     }),
     gameEvents.on('tool:absorb-tick', ({ hz, band, progress }) => {
       engine.playTone(channelTickSpec(band, hz, progress), 'mechanics');
     }),
-    gameEvents.on('tool:inject-success', ({ band }) => {
+    gameEvents.on('frequency:injected', ({ band }) => {
       engine.playTone(injectSuccessSpec(band, bandBaseHz(band)), 'mechanics');
     }),
-    gameEvents.on('tool:inject-rejected', () => {
+    gameEvents.on('frequency:rejected', () => {
       engine.playTone(injectRejectedSpec(), 'ui');
     }),
     gameEvents.on('tool:invert-toggled', ({ slotIndex }) => {
