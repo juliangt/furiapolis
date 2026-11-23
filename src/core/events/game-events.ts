@@ -16,6 +16,8 @@ export interface GameEventMap {
   'settings:quality-changed': { previous: QualityLevel; next: QualityLevel };
   /** Bus volume changed (SPEC 12 §1 / RF-113). `bus` excludes the master. */
   'settings:volume-changed': { bus: AudioBusId; previous: number; next: number };
+  /** Colorblind mode toggled (SPEC 04 §6 patterns). Emitted by `settingsStore`. */
+  'settings:colorblind-changed': { previous: boolean; next: boolean };
   /**
    * Absorb channel loop tick (SPEC 03 §3.1, issue #4 part 8 audio hook).
    * Emitted by `AbsorbSystem` at most every `AUDIO_CONFIG.channelTick.intervalS`

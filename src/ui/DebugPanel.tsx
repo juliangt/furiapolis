@@ -18,6 +18,8 @@ export function DebugPanel() {
   const entityCount = useGameStore(selectEntityCount);
   const cameraModeId = useSettingsStore((state) => state.cameraModeId);
   const quality = useSettingsStore((state) => state.quality);
+  const colorblindMode = useSettingsStore((state) => state.colorblindMode);
+  const toggleColorblindMode = useSettingsStore((state) => state.toggleColorblindMode);
 
   if (!visible) return null;
 
@@ -52,6 +54,10 @@ export function DebugPanel() {
         <label>
           <input type="checkbox" checked={gridVisible} onChange={toggleGrid} />
           Grid del suelo
+        </label>
+        <label>
+          <input type="checkbox" checked={colorblindMode} onChange={toggleColorblindMode} />
+          Modo daltónico
         </label>
       </div>
     </aside>

@@ -1,11 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import type { Group, InstancedMesh, Mesh } from 'three';
+import type { Group, InstancedMesh, Mesh, MeshStandardMaterial, Texture } from 'three';
 import { Matrix4 } from 'three';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { SPAWN_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
 import { audioEngine } from '@/core/audio';
 import { gameEvents } from '@/core/events';
+import { bandColor, bandColorAlt, type Band } from '@/core/config';
 import { useSettingsStore, useToolStore, type ToolMode } from '@/core/store';
 import { classifyBand, createSlots, type ReceptorEffect } from '@/core/systems/frequency';
 import { targetingRuntime } from '@/core/systems/targeting';
@@ -20,6 +21,7 @@ import { VISION_CONFIG } from '@/core/config';
 import {
   FrequencyNode,
   Player,
+  bandPatternTexture,
   getFrequencyNode,
   setEmitterActive,
   setReceiverBusy,
@@ -277,6 +279,44 @@ function Pedestal({ position }: { position: Vec3 }) {
 const PLACEHOLDER_EFFECT_DURATION = 2;
 const MECHANISM_Y = 0.5;
 
+/**
+ * Band-colored mechanism material: emissive from the shared band palette
+ * (`bandColor` — single chromatic source for normal AND vision modes) plus
+ * the colorblind pattern overlay (SPEC 04 §6) as a shared alpha map when
+ * `colorblind` is on. `needsUpdate` bumps once per toggle (shader defines
+ * change when a map is added/removed); never per frame.
+ */
+function MechanismMaterial({
+  band,
+  baseColor,
+  emissiveIntensity,
+  colorblind,
+}: {
+  band: Band;
+  baseColor: string;
+  emissiveIntensity: number;
+  colorblind: boolean;
+}) {
+  const patternTexture = useMemo<Texture | null>(
+    () => (colorblind ? bandPatternTexture(band) : null),
+    [colorblind, band],
+  );
+  const materialRef = useRef<MeshStandardMaterial>(null);
+  useEffect(() => {
+    if (materialRef.current) materialRef.current.needsUpdate = true;
+  }, [patternTexture]);
+  return (
+    <meshStandardMaterial
+      ref={materialRef}
+      color={baseColor}
+      emissive={bandColor(band)}
+      emissiveIntensity={emissiveIntensity}
+      alphaMap={patternTexture ?? undefined}
+      transparent={colorblind}
+    />
+  );
+}
+
 type MechanismKind = 'coil' | 'platform' | 'gate';
 
 /** Which placeholder mechanism each test receiver drives. */
@@ -296,6 +336,8 @@ const RECEIVER_MECHANISMS: Record<string, MechanismKind> = {
 function ReceiverMechanism({ id, kind }: { id: string; kind: MechanismKind }) {
   const groupRef = useRef<Group>(null);
   const elapsedRef = useRef(0);
+  // Colorblind band pattern (SPEC 04 §6): store-driven, no per-frame React.
+  const colorblindMode = useSettingsStore((state) => state.colorblindMode);
 
   useFrame((_, delta) => {
     const group = groupRef.current;
@@ -334,24 +376,41 @@ function ReceiverMechanism({ id, kind }: { id: string; kind: MechanismKind }) {
 
   return (
     <group ref={groupRef} position={[0, MECHANISM_Y, 0]}>
-      {/* Mechanism colors follow the SPEC 03 §1.1 band table: coil = alta
-          (carmesí→violeta), platform = media (cian), gate = baja (ámbar). */}
+      {/* Mechanism colors come from the SINGLE band palette (SPEC 03 §1.1
+          via `bandColor`): coil = alta (carmesí→violeta gradient endpoints),
+          platform = media (cian), gate = baja (ámbar). Colorblind mode adds
+          the per-band pattern overlay (SPEC 04 §6) via a shared alpha map. */}
       {kind === 'coil' && (
         <mesh castShadow>
           <torusKnotGeometry args={[0.18, 0.06, 48, 8]} />
-          <meshStandardMaterial color="#d97a86" emissive="#C84B5A" emissiveIntensity={0.8} />
+          <MechanismMaterial
+            band="alta"
+            baseColor={bandColorAlt('alta')}
+            emissiveIntensity={0.8}
+            colorblind={colorblindMode}
+          />
         </mesh>
       )}
       {kind === 'platform' && (
         <mesh castShadow>
           <boxGeometry args={[0.7, 0.12, 0.7]} />
-          <meshStandardMaterial color="#8fd3ff" emissive="#45C8D8" emissiveIntensity={0.5} />
+          <MechanismMaterial
+            band="media"
+            baseColor="#8fd3ff"
+            emissiveIntensity={0.5}
+            colorblind={colorblindMode}
+          />
         </mesh>
       )}
       {kind === 'gate' && (
         <mesh castShadow>
           <boxGeometry args={[0.9, 0.9, 0.12]} />
-          <meshStandardMaterial color="#e8b45a" emissive="#E8A33D" emissiveIntensity={0.5} />
+          <MechanismMaterial
+            band="baja"
+            baseColor="#e8b45a"
+            emissiveIntensity={0.5}
+            colorblind={colorblindMode}
+          />
         </mesh>
       )}
     </group>

@@ -16,17 +16,47 @@ export type Band = 'baja' | 'media' | 'alta';
 /** Phase of a captured sample: 1 = normal, -1 = inverted (SPEC 03 §3.3). */
 export type Phase = 1 | -1;
 
+/**
+ * Colorblind distinguishing pattern per band (SPEC 04 §6: tramas
+ * discontinua / punteada / doble-línea). Pure descriptor — the scene layer
+ * turns it into canvas textures / material overlays:
+ * - `baja`  → dashed      (discontinuous strokes).
+ * - `media` → dotted      (round dots).
+ * - `alta`  → double-line (two parallel strokes).
+ */
+export type BandPattern = 'dashed' | 'dotted' | 'double';
+
 interface BandDef {
   id: Band;
   /** Inclusive lower bound in Hz. */
   minHz: number;
   /** Inclusive upper bound in Hz. */
   maxHz: number;
-  /** HUD / outline color for the band (SPEC 03 §1.1). */
+  /** HUD / outline color for the band (SPEC 03 §1.1). Single chromatic source. */
   color: string;
   /** Secondary color, only used by the `alta` gradient (carmesí→violeta). */
   colorAlt?: string;
+  /** Colorblind-mode distinguishing pattern (SPEC 04 §6). */
+  pattern: BandPattern;
 }
+
+/**
+ * Pure geometry of each pattern (SPEC 04 §6), in pixels on the tile the
+ * scene-side generator rasterizes. One descriptor per `BandPattern`; the
+ * pattern itself (which band uses which) comes from the band table.
+ * - dashed: horizontal stroke `strokePx` long, gap `gapPx`.
+ * - dotted: round dot `dotPxDiameter`, spacing `gapPx`.
+ * - double: two parallel horizontal strokes `strokePx` thick separated
+ *   by `innerGapPx` (single-line `gapPx` on each side of the pair).
+ */
+export const BAND_PATTERN_DESCRIPTORS: Record<
+  BandPattern,
+  { strokePx: number; gapPx: number; dotPxDiameter?: number; innerGapPx?: number }
+> = {
+  dashed: { strokePx: 9, gapPx: 5 },
+  dotted: { strokePx: 3, gapPx: 5, dotPxDiameter: 3 },
+  double: { strokePx: 2, gapPx: 4, innerGapPx: 3 },
+} as const;
 
 const CHANNEL_DURATION_RANGE: TuningRange = { min: 0.5, max: 1.5 };
 const ABSORB_RANGE_RANGE: TuningRange = { min: 8, max: 16 };
@@ -39,15 +69,36 @@ const PULSE_STUN_RANGE: TuningRange = { min: 3, max: 8 };
 
 /** Band table (SPEC 03 §1.1). Out-of-band Hz values classify as `null`. */
 export const FREQUENCY_BANDS: readonly BandDef[] = [
-  { id: 'baja', minHz: 10, maxHz: 25, color: '#E8A33D' },
-  { id: 'media', minHz: 30, maxHz: 60, color: '#45C8D8' },
-  { id: 'alta', minHz: 70, maxHz: 120, color: '#C84B5A', colorAlt: '#8A4BC8' },
+  { id: 'baja', minHz: 10, maxHz: 25, color: '#E8A33D', pattern: 'dashed' },
+  { id: 'media', minHz: 30, maxHz: 60, color: '#45C8D8', pattern: 'dotted' },
+  {
+    id: 'alta',
+    minHz: 70,
+    maxHz: 120,
+    color: '#C84B5A',
+    colorAlt: '#8A4BC8',
+    pattern: 'double',
+  },
 ] as const;
 
 /** HUD / visual color of a band (SPEC 03 §1.1). Fallback: first band color. */
 export function bandColor(band: Band): string {
   const def = FREQUENCY_BANDS.find((entry) => entry.id === band);
   return def?.color ?? FREQUENCY_BANDS[0].color;
+}
+
+/** Secondary color of a band (SPEC 03 §1.1 `alta` gradient). Falls back to `color`. */
+export function bandColorAlt(band: Band): string {
+  const def = FREQUENCY_BANDS.find((entry) => entry.id === band);
+  return def?.colorAlt ?? bandColor(band);
+}
+
+/**
+ * Colorblind pattern of a band (SPEC 04 §6). Fallback: first band's pattern.
+ */
+export function bandPattern(band: Band): BandPattern {
+  const def = FREQUENCY_BANDS.find((entry) => entry.id === band);
+  return def?.pattern ?? FREQUENCY_BANDS[0].pattern;
 }
 
 /**
