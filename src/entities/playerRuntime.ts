@@ -39,3 +39,27 @@ export function setPlayerControllerState(next: PlayerControllerState | null): vo
 export function getPlayerControllerStatePin(): PlayerControllerState | null {
   return forcedState;
 }
+
+/** Pending dev-bridge teleport (`__teleport(x, z)`), applied next frame. */
+interface TeleportRequest {
+  x: number;
+  y: number | null;
+  z: number;
+}
+let pendingTeleport: TeleportRequest | null = null;
+
+/**
+ * Dev/verification aid: requests a player teleport to `(x, z)` consumed by
+ * the Player frame loop (keeps the snapshot read-only). `y` is optional —
+ * omitted keeps the current altitude (ground height included).
+ */
+export function requestTeleport(x: number, z: number, y?: number): void {
+  pendingTeleport = { x, z, y: y ?? null };
+}
+
+/** Consumes the pending teleport (Player frame loop); null when none. */
+export function consumeTeleportRequest(): TeleportRequest | null {
+  const request = pendingTeleport;
+  pendingTeleport = null;
+  return request;
+}

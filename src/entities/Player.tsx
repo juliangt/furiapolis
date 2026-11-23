@@ -15,7 +15,7 @@ import { gameEvents } from '@/core/events';
 import { attachInput, detachInput, readInput } from '@/core/input';
 import { useCheckpointStore, useToolStore, useVisionStore } from '@/core/store';
 import { BaseActor } from './BaseActor';
-import { getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
+import { consumeTeleportRequest, getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
 import { createRespawnMachine, notifyDeath, notifyFall, tickRespawn } from './respawnController';
 import {
   computeDesiredVelocity,
@@ -161,6 +161,21 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
   const onTick = (body: RapierRigidBody, delta: number) => {
     const controller = controllerRef.current;
     if (!controller) return;
+
+    // --- Dev-bridge teleport (`__teleport(x, z)`, verification aid) ------
+    // Applied before movement integration so the frame's motion math starts
+    // from the new transform; horizontal velocity is zeroed to avoid a stale
+    // impulse after the jump.
+    const teleport = consumeTeleportRequest();
+    if (teleport) {
+      const currentY = body.translation().y;
+      body.setTranslation(
+        { x: teleport.x, y: teleport.y ?? currentY, z: teleport.z },
+        true,
+      );
+      body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      velocityRef.current = { x: 0, z: 0 };
+    }
 
     const input = readInput();
 

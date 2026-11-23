@@ -18,6 +18,7 @@ import {
 import { classifyBand, createSlots, type ReceptorEffect } from '@/core/systems/frequency';
 import { SAVE_STORAGE_KEY } from '@/core/systems/save';
 import { describeSnapshot } from '@/core/store/checkpointStore';
+import { requestTeleport } from '@/entities/playerRuntime';
 import { targetingRuntime } from '@/core/systems/targeting';
 import { TargetingSystem } from '@/scene/TargetingSystem';
 import { AbsorbSystem } from '@/scene/AbsorbSystem';
@@ -599,6 +600,13 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       tool().cancelCapture();
       console.info('[frequency-sandbox] channeling cancelled');
     };
+    // Integration-test aid: teleport the player to (x, z) keeping altitude,
+    // so damage volumes / the station can be reached without walking (the
+    // embedded-browser rAF throttling makes synthetic-key navigation coarse).
+    bridge.__teleport = (x: number, z: number) => {
+      requestTeleport(x, z);
+      console.info(`[frequency-sandbox] teleport requested → (${x}, ${z})`);
+    };
     bridge.__fall = () => {
       console.info('[frequency-sandbox] player fell (death path, §7 case 5)');
       gameEvents.emit('player:fell', { sourceId: 'dev' });
@@ -665,6 +673,7 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       delete bridge.__lockTool;
       delete bridge.__startCapture;
       delete bridge.__stopCapture;
+      delete bridge.__teleport;
       delete bridge.__fall;
       delete bridge.__die;
       delete bridge.__saveState;
