@@ -31,6 +31,7 @@ import {
 import { WagonPuzzle, WagonRails } from './WagonPuzzle';
 import { RotatingPitPlatforms } from './RotatingPitPlatforms';
 import { SubstationPuzzle } from './SubstationPuzzle';
+import { FunicularPuzzle } from './FunicularPuzzle';
 
 /**
  * LEVEL 01 entry — "Las Bóvedas del Subte Profundo" (SPEC 09 N1, E07 part 2).
@@ -76,6 +77,11 @@ export function Level01() {
           receiver, RF-087 flags), gauge lamps, dock gate on solve. Mounted
           AFTER the FrequencyNodes so their runtime entries exist first. */}
       <SubstationPuzzle />
+
+      {/* PUZ-01-D: funicular ride + level:completed exit (E07 part 6).
+          Reads rx.n1.funicular's runtime effect per frame; kinematic car
+          carries the player via the shared platform-carry channel. */}
+      <FunicularPuzzle />
 
       {/* Diapasón frame pipeline (targeting/absorb/inject/invert/pulse). */}
       <LevelFrequencySystems />

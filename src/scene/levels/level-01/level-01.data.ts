@@ -278,16 +278,32 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     effects: { alta: { speedScale: 1 } },
     position: [52, 1.2, 2],
   },
+  // PUZ-01-D funicular receiver (E07 part 6) on a pedestal beside the docked
+  // car. MEDIA 40 Hz like every other mechanism in the level (the substation
+  // beat already taught baja/media/alta in free order; the FINAL injection
+  // reuses the level's consistent MEDIA band so no new teaching is needed —
+  // spec 09 N1 just says "inyección final").
+  {
+    id: 'rx.n1.funicular',
+    kind: 'receiver',
+    bands: ['media'],
+    effects: { media: { targetState: 'funicular.depart', speedScale: 1 } },
+    position: [63.5, 1.2, 2.6],
+  },
 ];
 
 /** Placeholder mechanism kind per receiver id (graybox reactions). */
-export const LEVEL_01_MECHANISMS: Record<string, 'gate' | 'platform' | 'coil' | 'wagon'> = {
+export const LEVEL_01_MECHANISMS: Record<
+  string,
+  'gate' | 'platform' | 'coil' | 'wagon' | 'funicular'
+> = {
   'rx.n1.motor': 'wagon',
   'rx.n1.rot-oeste': 'platform',
   'rx.n1.rot-este': 'platform',
   'rx.n1.sub-1': 'coil',
   'rx.n1.sub-2': 'coil',
   'rx.n1.sub-3': 'coil',
+  'rx.n1.funicular': 'funicular',
 };
 
 // ---------------------------------------------------------------------------
@@ -351,6 +367,47 @@ export const LEVEL_01_SUBSTATION = {
     /** Slide speed in m/s. */
     openSpeed: 1.4,
   },
+};
+
+// ---------------------------------------------------------------------------
+// PUZ-01-D — funicular + level exit (SPEC 09 N1 beat ⑥, E07 part 6). The
+// graybox car waits DOCKED on the track stub, west door closed (sealed by a
+// collider). Injecting MEDIA 40 Hz into `rx.n1.funicular` (the FINAL
+// injection — targetState 'funicular.depart') powers the car: lamps light,
+// the door collider drops (open door) and the player can WALK INTO the car.
+// Once aboard (interior AABB check), a short 0.8 s dwell fires and the car
+// DEPARTS AUTOMATICALLY (timer choice: no extra interaction inside the car,
+// the ride reads as a cinematic exit; documented in FunicularPuzzle.tsx).
+// The ride is a kinematic-body shuttle along +X (accel → cruise → brake)
+// carrying the player through the exit arch via the standard
+// `pushPlatformCarry` channel. Reaching end-of-track emits
+// `level:completed {levelId: 'level-01', nextLevelId: null}` — E08/E19 will
+// replace the placeholder overlay with the real valve/balance screen.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_01_FUNICULAR = {
+  /** Save-registry puzzle id (RF-087 family persistence latch). */
+  puzzleId: 'PUZ-01-D',
+  /** Save flag marking the car as POWERED (doors open) before the ride. */
+  poweredFlag: 'PUZ-01-D.powered',
+  /** Receiver that powers the car. */
+  receiverId: 'rx.n1.funicular',
+  /** Kinematic body center at rest (docked on the track stub, z = 0). */
+  position: [68, 0, 0] as Vec3,
+  /** Car interior/deck extents reference (x length, y body height, z width). */
+  size: [3.4, 1.9, 2.4] as Vec3,
+  /** Deck top surface (level with the kit plate floors). */
+  topY: 0.1,
+  /** Final car-center X (past the exit arch; end-of-track trigger). */
+  endX: 86,
+  /** Cruise speed in m/s (slow legible ride). */
+  cruiseSpeed: 2.2,
+  /** Acceleration magnitude in m/s². */
+  accel: 1.2,
+  /** Braking distance in m (ease-out into the end-of-track stop). */
+  brakeDistance: 3,
+  /** Dwell after boarding detection before the car departs, in s. */
+  departDelayS: 0.8,
 };
 
 // ---------------------------------------------------------------------------
@@ -456,6 +513,8 @@ export const LEVEL_01_SIGNS: LevelSignPlacement[] = [
   { text: 'TALLER: FASE INVERTIDA [Q] PARA ENGRANAJES CONTRARIOS', position: [2.2, 1.8, 0], rotationY: Math.PI / 2 },
   // PUZ-01-C hint: free-order injection across the 3 substation bands.
   { text: 'SUBESTACIÓN: INYECTA LAS 3 BANDAS — ORDEN LIBRE', position: [40.6, 1.8, -3], rotationY: Math.PI / 2 },
+  // PUZ-01-D hint: the final injection powers the funicular; board and ride.
+  { text: 'FUNICULAR: INYECTA MEDIA 40 HZ Y SUBE AL VAGÓN', position: [63.2, 1.8, 3.4], rotationY: -Math.PI / 2 },
 ];
 
 // ---------------------------------------------------------------------------
@@ -483,4 +542,5 @@ export const LEVEL_01_LANDMARKS: readonly LevelLandmark[] = [
   { name: 'receivers', position: [51, 0], hint: 'PUZ-01-C row at x 52 (baja/media/alta)' },
   { name: 'dock', position: [66, 0], hint: 'funicular dock' },
   { name: 'funicular-stub', position: [74, 0], hint: 'track stub rails, exit arch east' },
+  { name: 'funicular-board', position: [68, 0], hint: 'PUZ-01-D car interior — inject MEDIA 40 Hz at rx.n1.funicular (63.5, 2.6) first' },
 ];
