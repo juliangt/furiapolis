@@ -16,11 +16,13 @@ import {
   type ToolMode,
 } from '@/core/store';
 import { classifyBand, createSlots, type ReceptorEffect } from '@/core/systems/frequency';
+import { gameNowMs } from '@/core/time';
 import { SAVE_STORAGE_KEY } from '@/core/systems/save';
 import { describeSnapshot } from '@/core/store/checkpointStore';
 import { requestTeleport } from '@/entities/playerRuntime';
 import { targetingRuntime } from '@/core/systems/targeting';
 import { TargetingSystem } from '@/scene/TargetingSystem';
+import { InteractionSystem } from '@/scene/InteractionSystem';
 import { AbsorbSystem } from '@/scene/AbsorbSystem';
 import { InjectSystem } from '@/scene/InjectSystem';
 import { InvertSystem } from '@/scene/InvertSystem';
@@ -589,7 +591,9 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       setReceiverBusy(id, busy);
     };
     bridge.__lockTool = () => {
-      tool().lockTool(performance.now());
+      // Game-time domain (RF-137): the lock expires on gameNowMs(), ticked
+      // per frame by the GameClockDriver (survives pauses).
+      tool().lockTool(gameNowMs());
       console.info('[frequency-sandbox] Diapasón locked (chillido)');
     };
     bridge.__startCapture = (id: string) => {
@@ -709,6 +713,9 @@ export function FrequencyScene() {
     <>
       {/* --- Targeting frame system (RF-101): writes the targeting snapshot. */}
       <TargetingSystem />
+      {/* --- Interaction prompts (RF-007/RF-102): single-owner E edge for the
+           CalibrationStations mounted below. ------------------------------ */}
+      <InteractionSystem />
       {/* --- Absorb mode (part 5): runs after targeting in the frame order. */}
       <AbsorbSystem />
       {/* --- Inject mode (part 6): cast + cooldown + informative rejection. */}

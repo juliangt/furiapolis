@@ -4,6 +4,7 @@ import { PHYSICS_CONFIG, QUALITY_CONFIG, WORLD_PALETTE } from '@/core/config';
 import { useDebugStore, useGameStore, useSettingsStore } from '@/core/store';
 import { BaseActor, InteractiveNode } from '@/entities';
 import { CameraRig } from './CameraRig';
+import { GameClockDriver } from './GameClockDriver';
 import { HarmonyDeathSystem } from './HarmonyDeathSystem';
 import { EnvironmentRig } from './EnvironmentRig';
 import { PostFX } from './PostFX';
@@ -47,6 +48,13 @@ export function Experience() {
 
   return (
     <>
+      {/*
+        Game clock driver (RF-137): mounted BEFORE everything else so its
+        useFrame subscription (mount order = execution order) precedes all
+        gameplay consumers — see the file docstring.
+      */}
+      <GameClockDriver />
+
       <EnvironmentRig />
 
       {/*

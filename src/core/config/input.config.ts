@@ -51,13 +51,14 @@ export const MOUSE_MAP: Partial<Record<InputAction, number>> = {
  * (Xbox layout). Actions absent from this record have no gamepad binding.
  */
 export const GAMEPAD_BUTTON_MAP: Partial<Record<InputAction, readonly number[]>> = {
-  // SPEC lists "L3 or RT" for run, but RT is also Inject and L3 is the
-  // vision toggle; we keep RT (hold) to avoid conflicts.
-  run: [7], // RT (hold)
+  // D-05 (SPEC 06 §3 v1.1): B is the Run hold; RT is Inject-only (the old
+  // `run: [7]` made RT trigger Run and Inject simultaneously), and L3 stays
+  // the Schematic Vision toggle.
+  run: [1], // B (hold)
   jump: [0], // A
   interact: [2], // X
   absorb: [6], // LT (hold, analog)
-  inject: [7], // RT — spec pairs Inject with RT; "pressed" edge still fires
+  inject: [7], // RT (hold) — Inject only per D-05
   invertPhase: [4], // LB
   pulse: [5], // RB (hold)
   vision: [10], // L3 click

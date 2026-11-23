@@ -20,7 +20,7 @@
 | 8 | Persistencia de puzles por *latches* | implementado | E07 |
 | 9 | Peligros ambientales | parcial — sin ciclos ni formas orientadas | E05 → E07c |
 | 10 | Restricciones de diseño de niveles | derivadas de E02 (nuevo en esta versión) | — |
-| 11 | Reloj de juego y pausa | **pendiente** — la pausa solo detiene la física | E07b |
+| 11 | Reloj de juego y pausa | hecho (E07b) | E07b |
 | 12 | Validador de datos de nivel | **pendiente** | E07c |
 
 ---
@@ -190,7 +190,7 @@ Valores calculados con los tunables de [SPEC 06 §1.1](06-personaje-camara-input
 
 ## 11. Reloj de juego y pausa (RF-137)
 
-Estado a E07: `Esc` está en el mapa de input (`pause`) pero ningún sistema lo consume; la pausa solo se activa con el botón del HUD y lo único que hace es pasar `paused` a `<Physics>`. Los sistemas por frame (`useFrame`) siguen corriendo con el delta de render: canalizaciones, casteos, recarga del pulso, el daño (`DamageVolumeCoordinator`) y los mecanismos avanzan igual. Además, el bloqueo del Diapasón se consulta con dos relojes distintos (`clock.elapsedTime` en `TargetingSystem`, `performance.now()` en `InjectSystem`) y `toolStore.tickLock` no se llama nunca, así que el flag `locked` del store no vuelve a `false`.
+Estado a E07b (as-built): el reloj de juego vive en `core/time/gameClock` y su driver (`GameClockDriver`) es el primer sistema de `Experience`: todos los sistemas que simulan beben de su delta antes de que nada avance. El delta de juego es 0 en pausa y cuando la pestaña no tiene foco (con delta 0 no hace falta una auto-pausa explícita: nada acumula) y se recorta a 0,1 s como máximo. `toolStore.tickLock` se invoca cada frame con ese reloj, así que el bloqueo del Diapasón expira a los 5 s y el flag vuelve a `false` (RF-008). El latido del reloj se guía por los eventos de fase del juego (`gameEvents`), sin sondeos por frame; los visuales puramente ambientales (pulso de un emisor, vapor) permanecen en el reloj de render, tal como permite la regla 1. `Esc` pausa y reanuda vía el gesto de *pointer lock* descrito en [SPEC 06 §2.1](06-personaje-camara-input.md).
 
 Reglas:
 

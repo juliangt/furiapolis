@@ -4,6 +4,7 @@ import { FREQUENCY_CONFIG } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { isActionHeld } from '@/core/input';
 import { useHarmonyStore, useToolStore } from '@/core/store';
+import { getGameDelta } from '@/core/time';
 import {
   advancePulseCooldown,
   advancePulseCharge,
@@ -39,11 +40,14 @@ export function PulseSystem() {
   const prevHeldRef = useRef(false);
   const holdTime = FREQUENCY_CONFIG.pulse.holdTime;
 
-  useFrame((_, delta) => {
+  useFrame(() => {
     const tool = useToolStore.getState();
     const held = isActionHeld('pulse');
+    // Simulation delta (RF-137): 0 while paused/hidden, clamped to 0.1 s —
+    // charge and recharge never advance outside of play.
+    const delta = getGameDelta();
 
-    // --- Recharge tick (always, injected time) ------------------------------
+    // --- Recharge tick (always, game time) ------------------------------
     cooldownRef.current = advancePulseCooldown(cooldownRef.current, delta);
     const pressed = held && !prevHeldRef.current;
     prevHeldRef.current = held;

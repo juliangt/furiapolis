@@ -231,4 +231,5 @@ export const REJECTION_REASON_LABELS: Record<string, string> = {
   'invalid-frequency': 'Frecuencia inválida',
   'locked-diapason': 'Diapasón bloqueado',
   'insufficient-stability': 'Estabilidad insuficiente',
+  blocked: 'Sin línea de visión',
 } as const;

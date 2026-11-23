@@ -83,7 +83,9 @@ export type RejectionReason =
   /** Diapasón locked by the Vigía screech (chillido). */
   | 'locked-diapason'
   /** Pulse: Stability below the cost (SPEC 03 §3.4). */
-  | 'insufficient-stability';
+  | 'insufficient-stability'
+  /** Line of sight blocked by scenery — no acting through walls (RF-057). */
+  | 'blocked';
 
 export type ValidationResult = { ok: true } | { ok: false; reason: RejectionReason };
 

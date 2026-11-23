@@ -8,6 +8,7 @@ export * from './input.config';
 export * from './player.config';
 export * from './frequency.config';
 export * from './harmony.config';
+export * from './interaction.config';
 export * from './balance.config';
 export * from './audio.config';
 export * from './vision.config';

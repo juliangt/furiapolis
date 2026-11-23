@@ -4,6 +4,7 @@ import type { Group, MeshStandardMaterial } from 'three';
 import type { Vec3 } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { useHarmonyStore } from '@/core/store';
+import { getGameDelta } from '@/core/time';
 import type { HarmonyDamageSourceId } from '@/core/config';
 import { isInsideBox } from './killVolumeMath';
 import { InteractiveNode } from './InteractiveNode';
@@ -90,7 +91,7 @@ export function DamageVolume({ id, kind, position = [0, 0, 0], size = DEFAULT_SI
     });
   }, [kind]);
 
-  useFrame((state, delta) => {
+  useFrame((state) => {
     // --- Containment: O(1) AABB test, boundary counts as inside. -------
     setDamageVolumeInside(
       id,
@@ -119,7 +120,9 @@ export function DamageVolume({ id, kind, position = [0, 0, 0], size = DEFAULT_SI
     const coil = coilMaterialRef.current;
     if (coil) {
       if (flashRemainingRef.current > 0) {
-        flashRemainingRef.current = Math.max(0, flashRemainingRef.current - delta);
+        // Flash is gameplay feedback (RF-137): freezes with the game clock,
+        // so a pause mid-flash holds the lit coil.
+        flashRemainingRef.current = Math.max(0, flashRemainingRef.current - getGameDelta());
         coil.emissiveIntensity = 3;
       } else {
         coil.emissiveIntensity = 0.4 + 0.2 * Math.sin(t * 2.2);
@@ -185,7 +188,9 @@ export function DamageVolumeCoordinator() {
     [],
   );
 
-  useFrame((_, delta) => {
+  useFrame(() => {
+    // Simulation delta (RF-137): damage timers freeze while paused/hidden.
+    const delta = getGameDelta();
     useHarmonyStore.getState().tickHarmony({
       deltaS: delta,
       sources: collectActiveDamageSources(),

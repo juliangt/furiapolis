@@ -5,6 +5,7 @@ import type { Group } from 'three';
 import type { RapierRigidBody } from '@react-three/rapier';
 import { bandColor } from '@/core/config';
 import { useSaveStore } from '@/core/store';
+import { getGameDelta } from '@/core/time';
 import { gameEvents } from '@/core/events';
 import {
   getFrequencyNode,
@@ -136,7 +137,11 @@ export function RotatingPitPlatforms() {
     };
   }, [platforms, puzzleId, pushSyncFlags]);
 
-  useFrame((_, delta) => {
+  useFrame(() => {
+    // Simulation delta (RF-137): carrier motion, dwell and the wrong-spin
+    // window freeze while paused/hidden. The ring pulse below stays on the
+    // render clock (ambient visual).
+    const delta = getGameDelta();
     let bumped = false;
     platforms.forEach((platform, i) => {
       const carrier = carrierRefs.current[i];

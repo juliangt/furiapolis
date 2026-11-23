@@ -14,17 +14,17 @@
 | RF-002 | Caminar 3.2 m/s, correr 6.0 m/s, aceleración 12 m/s², frenado 18 m/s² | Al soltar input el personaje se detiene en < 0.5 s sin derrape | P0 | hecho (E02) |
 | RF-003 | Salto: altura máx. 1.2 m; *coyote time* 0.1 s; *jump buffer* 0.15 s | Un salto justo al borde de una pasarela aún se ejecuta dentro de la ventana de coyote | P0 | hecho (E02) |
 | RF-004 | Caída al vacío definida por *kill volume* del nivel | Respawn en el último *checkpoint* en < 2 s, sin perder puzles ya resueltos | P0 | hecho (E02, E05). Las ranuras vuelven al contenido del *checkpoint* (RF-037) |
-| RF-005 | Cámara orbital: ratón libre (yaw/pitch), distancia 4.5 m, altura objetivo 1.6 m, colisión con geometría | La cámara nunca atraviesa muros; se acerca suavemente al detectar oclusión | P0 | parcial (E02). Colisión del brazo hecha; la entrada es por arrastre con botón (decisión D-04 pendiente de implementar); sin FOV 55° en Visión |
-| RF-006 | Soporte gamepad (Xbox/PlayStation estándar) con mapeo equivalente al teclado (SPEC 06 §3) | Todas las acciones jugables son completables solo con gamepad | P1 | parcial (E02). Módulo de input con gamepad hecho; el mapeo Correr/Inyectar entra en conflicto (D-05, E07b); menús sin navegación (E19) |
-| RF-007 | Interacción contextual `E`: solo el interactuable más cercano (< 2.5 m) y en cono frontal muestra prompt | El prompt identifica al objeto por nombre y acción («Calibrar», «Operar válvula») | P0 | pendiente (E07b). Hoy la Estación de Calibración responde a `E` por radio, sin prompt ni cono |
-| RF-008 | Bloqueo del Diapasón tras chillido de Autómata Vigía: 5 s sin absorber/inyectar/pulso | Durante el bloqueo, las operaciones responden con feedback de error y no consumen nada | P0 | parcial (E03). Maquinaria de bloqueo hecha; sin Vigía que lo dispare (E09); `tickLock` no se invoca y el flag no se limpia (E07b) |
+| RF-005 | Cámara orbital: ratón libre (yaw/pitch), distancia 4.5 m, altura objetivo 1.6 m, colisión con geometría | La cámara nunca atraviesa muros; se acerca suavemente al detectar oclusión | P0 | hecho (E07b). Ratón libre con *pointer lock* y respaldo de arrastre central (D-04); colisión del brazo de E02; FOV 55° en Visión sigue pendiente (P2) |
+| RF-006 | Soporte gamepad (Xbox/PlayStation estándar) con mapeo equivalente al teclado (SPEC 06 §3) | Todas las acciones jugables son completables solo con gamepad | P1 | parcial (E07b). Mapeo Correr/Inyectar corregido (D-05: Correr en `B`, `RT` solo Inyectar); menús sin navegación (E19) |
+| RF-007 | Interacción contextual `E`: solo el interactuable más cercano (< 2.5 m) y en cono frontal muestra prompt | El prompt identifica al objeto por nombre y acción («Calibrar», «Operar válvula») | P0 | hecho (E07b). Prompt con nombre y acción, radio 2,5 m y cono frontal de 45° con histéresis; la Estación de Calibración migrada al sistema general |
+| RF-008 | Bloqueo del Diapasón tras chillido de Autómata Vigía: 5 s sin absorber/inyectar/pulso | Durante el bloqueo, las operaciones responden con feedback de error y no consumen nada | P0 | parcial (E07b). Maquinaria de bloqueo hecha y `tickLock` invocado cada frame con el reloj de juego (el bloqueo expira a los 5 s); sin Vigía que lo dispare (E09) |
 | RF-009 | Kael riggeado (`char.kael`) con Diapasón montado (`tool.diapason`) y máquina de animación mapeada a los estados del controlador (SPEC 06 §1.3) | Cada estado del controlador reproduce su clip; no hay patinaje de pies a velocidad de marcha o carrera | P0 | pendiente (E07d). El jugador es hoy una cápsula |
 
 ## 2. Diapasón Cronométrico y frecuencias (RF-010…RF-019) — detalle en [SPEC 03](03-sistema-frecuencias-diapason.md)
 
 | ID | Requisito | Criterio de aceptación | Prio | Estado |
 | --- | --- | --- | --- | --- |
-| RF-010 | **Absorber** (`LMB`): apuntado hasta 12 m contra emisores con línea de visión; canalización 0.8 s; captura `(Hz, fase, banda)` en la ranura activa | A 13 m de un emisor la absorción no inicia; al perder el objetivo a mitad de canalización, esta se cancela sin consumo | P0 | hecho (E03). Sin línea de visión y con alcance medido desde la cámara (RF-057, E07b) |
+| RF-010 | **Absorber** (`LMB`): apuntado hasta 12 m contra emisores con línea de visión; canalización 0.8 s; captura `(Hz, fase, banda)` en la ranura activa | A 13 m de un emisor la absorción no inicia; al perder el objetivo a mitad de canalización, esta se cancela sin consumo | P0 | hecho (E03, E07b). Línea de visión vía *raycast* de Rapier y alcance medido desde Kael (RF-057, E07b) |
 | RF-011 | 3 ranuras de frecuencia; absorber sobrescribe la ranura activa | La UI refleja siempre el contenido exacto de Hz y color de banda de cada ranura | P0 | hecho (E03). Sobrescribe la ranura activa siempre, aunque haya ranuras libres |
 | RF-012 | **Inyectar** (`RMB`): entrega la muestra de la ranura activa a un receptor en 12 m; cast 0.3 s. La muestra **no se consume** | El receptor solo cambia de estado si su banda aceptada coincide; si no, feedback de rechazo y sin efecto | P0 | hecho (E03) |
 | RF-013 | **Invertir Fase** (`Q`): alterna la polaridad de la ranura activa | Inyectar con fase invertida produce el efecto inverso documentado del receptor (subir→bajar, atracción→repulsión) | P0 | hecho (E03, E07) |
@@ -73,14 +73,14 @@
 
 | ID | Requisito | Criterio de aceptación | Prio | Estado |
 | --- | --- | --- | --- | --- |
-| RF-050 | Emisores (turbina, péndulo, bobina) emiten su frecuencia de forma continua y visible (pulso geométrico + sonido) | La frecuencia emitida es legible en HUD al apuntar | P0 | parcial (E03). Visual hecho; sin sonido de proximidad (RF-116) ni etiqueta de Hz al apuntar (E07b) |
+| RF-050 | Emisores (turbina, péndulo, bobina) emiten su frecuencia de forma continua y visible (pulso geométrico + sonido) | La frecuencia emitida es legible en HUD al apuntar | P0 | parcial (E03, E07b). Visual y etiqueta de Hz en retícula hechos; sin sonido de proximidad (RF-116) |
 | RF-051 | Receptores cambian de estado según la muestra inyectada: velocidad, sentido, nivel de agua, inclinación | Cada receptor define su tabla de estados y se comporta exactamente según ella | P0 | parcial (E03, E07). `speedScale`, `direction` y `targetState` hechos; nivel de agua (E12) e inclinación (E13) pendientes |
 | RF-052 | Plataformas móviles movidas por frecuencia usan interpolación cinemática (no física caótica) | Una plataforma en movimiento transporta al jugador de forma estable sin túneles de colisión | P0 | parcial (E07). Verificado en lanzadera horizontal en N1; sin sistema genérico ni arrastre vertical/angular (RF-134, E07c) |
 | RF-053 | Puzles de secuencia (Teatro): validar orden de inyecciones antes de que el eco se disipe (timer) | Un orden incorrecto resetea el encadenado con feedback claro, sin daño | P0 | pendiente (E14) |
 | RF-054 | Zonas de gravedad alterada (N7, jefe F3): escala de gravedad 0.3×–2× por estado de bobina | La transición de gravedad es suave (< 0.5 s) y el control sigue siendo funcional | P0 | pendiente (E15) |
 | RF-055 | Compuertas y puentes levadizos con estados cerrado/abriendo/abierto; nunca empujan al jugador | Nada de clipping entre compuerta y jugador durante la animación | P0 | parcial (E07). Compuertas de N1 retiran su collider al abrir; puente levadizo pendiente |
 | RF-056 | Reflectores móviles: su rotación sigue una frecuencia inyectada y proyecta sombras reales | Girar un reflector crea corredores de sombra que los Autómatas no penetran con detección | P0 | pendiente (E13) |
-| RF-057 | La puntería exige línea de visión entre Kael y el nodo; el alcance se mide desde Kael | Un emisor tras un muro no es objetivo válido; a 12 m de Kael el nodo está en el límite | P0 | pendiente (E07b) |
+| RF-057 | La puntería exige línea de visión entre Kael y el nodo; el alcance se mide desde Kael | Un emisor tras un muro no es objetivo válido; a 12 m de Kael el nodo está en el límite | P0 | hecho (E07b) |
 | RF-058 | **Descartar muestra**: acción que vacía la ranura activa (SPEC 03 §2.1) | Tras descartar, la ranura aparece vacía y el Enjambre deja de considerarla | P0 | pendiente (E11) |
 
 ## 7. Enemigos (RF-060…RF-066) — detalle en [SPEC 07](07-enemigos.md)
@@ -136,10 +136,10 @@
 | --- | --- | --- | --- | --- |
 | RF-100 | HUD del Diapasón: 3 ranuras con Hz + color de banda; ranura activa destacada | Legible a 1080p sin mirar al centro de pantalla | P0 | parcial (E03). HUD funcional; arte definitivo en E19 |
 | RF-101 | Retícula con estados: neutra / emisor apuntado / receptor apuntado / fuera de rango | El estado se percibe sin leer texto | P0 | hecho (E03) |
-| RF-102 | Prompts de interacción contextuales (`E`) con nombre y acción | Aparecen/desaparecen sin parpadeo (histéresis 0.2 s) | P0 | pendiente (E07b) |
+| RF-102 | Prompts de interacción contextuales (`E`) con nombre y acción | Aparecen/desaparecen sin parpadeo (histéresis 0.2 s) | P0 | hecho (E07b) |
 | RF-103 | Medidor de Estabilidad no numérico (viñeta + patrón de borde) | Gradiente continuo perceptible en cambios de 10 puntos | P0 | parcial (E05). Viñeta y aberración hechas; patrón de borde pendiente (E19) |
 | RF-104 | Pantalla de Balanza: palanca con dos opciones y consecuencias resumidas | Confirmación en dos pasos; muestra cómputo actual | P0 | pendiente (E08) |
-| RF-105 | Pausa (`Esc`) con: reanudar, ajustes, volver al menú; **toda** la simulación se congela | Ningún sistema avanza en pausa | P0 | pendiente (E07b). Hoy solo hay un botón en el HUD y solo se pausa la física |
+| RF-105 | Pausa (`Esc`) con: reanudar, ajustes, volver al menú; **toda** la simulación se congela | Ningún sistema avanza en pausa | P0 | parcial (E07b). Reloj de juego único y pausa total: `Esc` pausa/reanuda y toda la simulación se congela; ajustes y volver al menú en el menú de pausa quedan para E19 |
 | RF-106 | Ajustes: calidad gráfica, sensibilidad cámara, volúmenes (maestra/ambiente/mecánica/UI), subtítulos ON/OFF, modo daltónico, reducir aberración | Cada ajuste persiste en localStorage y aplica sin recargar | P1 | pendiente (E19). `reduceAberration` existe pero no se persiste |
 | RF-107 | Pantalla de carga Art Déco alimentada por `useProgress` | Muestra progreso real, no fake | P1 | parcial (scaffold). Progreso real; sin rótulo de nivel (E19) |
 | RF-108 | Pantalla de Desincronización (muerte) con carga temática breve (< 2 s) y respawn automático | Sin botones obligatorios; flujo continuo | P1 | parcial (E05). Desarme de 1.2 s y respawn hechos; pantalla pendiente (E19) |
@@ -178,7 +178,7 @@
 | RF-134 | Transportador cinemático genérico (lineal, vertical, orbital) con herencia de velocidad al saltar | P0 | pendiente (E07c) |
 | RF-135 | Ningún mecanismo empuja ni atrapa; altura libre ≥ 2.0 m bajo plataformas | P0 | parcial (E07) |
 | RF-136 | El mecanismo devuelve siempre el receptor a reposo tras consumir el efecto | P0 | hecho (E07) |
-| RF-137 | Reloj de juego único; la pausa congela toda la simulación | P0 | pendiente (E07b) |
+| RF-137 | Reloj de juego único; la pausa congela toda la simulación | P0 | hecho (E07b) |
 | RF-138 | Los latches de puzle nunca retroceden al morir | P0 | hecho (E07) |
 | RF-139 | Validador de datos de nivel en los tests | P1 | pendiente (E07c) |
 

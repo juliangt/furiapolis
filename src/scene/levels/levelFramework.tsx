@@ -15,6 +15,7 @@ import { classifyBand } from '@/core/systems/frequency';
 import { targetingRuntime } from '@/core/systems/targeting';
 import { playerRuntime, requestTeleport } from '@/entities/playerRuntime';
 import { TargetingSystem } from '../TargetingSystem';
+import { InteractionSystem } from '../InteractionSystem';
 import { AbsorbSystem } from '../AbsorbSystem';
 import { InjectSystem } from '../InjectSystem';
 import { InvertSystem } from '../InvertSystem';
@@ -297,6 +298,7 @@ export function LevelFrequencySystems() {
   return (
     <>
       <TargetingSystem />
+      <InteractionSystem />
       <AbsorbSystem />
       <InjectSystem />
       <InvertSystem />

@@ -11,7 +11,7 @@
 | § | Tema | Estado a E07 | Etapa que lo cierra |
 | --- | --- | --- | --- |
 | 2.1–2.5 | Material esquemático, contornos, transición, capas reveladas, patrones | implementado | E04 |
-| 2.6 | Mallas montadas con la Visión ya activa | **pendiente** — no se intercambian hasta el siguiente toggle | E07b |
+| 2.6 | Mallas montadas con la Visión ya activa | hecho (E07b) — re-escaneo cada 0,25 s de delta de juego | E07b |
 | 3 | Tratamiento de Kael (contorno blanco, relleno negro) | pendiente — el jugador es una cápsula | E07d |
 | 4 | Niebla como trama y disipación por Pulso | pendiente | E08 |
 | 5 | Capa `light-volume` (volúmenes de luz para el sigilo) | pendiente | E09 |

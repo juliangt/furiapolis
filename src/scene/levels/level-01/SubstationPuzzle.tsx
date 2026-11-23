@@ -4,6 +4,7 @@ import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import type { Group } from 'three';
 import { bandColor } from '@/core/config';
 import { useSaveStore } from '@/core/store';
+import { getGameDelta } from '@/core/time';
 import { gameEvents } from '@/core/events';
 import { setReceiverBusy, setReceiverCurrentEffect } from '@/entities';
 import { LEVEL_01_SUBSTATION } from './level-01.data';
@@ -95,7 +96,9 @@ export function SubstationPuzzle() {
   // Gate travel: slides up into the wall while solved until fully open.
   // Dev-only telemetry for headless verification is refreshed here too (refs
   // are only read inside the frame callback, never during render).
-  useFrame((_, delta) => {
+  useFrame(() => {
+    // Simulation delta (RF-137): gate travel freezes while paused/hidden.
+    const delta = getGameDelta();
     const group = gateGroupRef.current;
     if (group && solvedRef.current && group.position.y < gate.position[1] + gate.openRise) {
       group.position.y = Math.min(

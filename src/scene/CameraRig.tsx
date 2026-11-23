@@ -12,8 +12,8 @@ import {
   SPAWN_CONFIG,
 } from '@/core/config';
 import type { CameraModeDefinition } from '@/core/config/camera.config';
-import { attachOrbitInput, detachOrbitInput, readOrbitInput } from '@/core/input';
-import { useSettingsStore } from '@/core/store';
+import { attachOrbitInput, attachPointerLock, detachOrbitInput, readOrbitInput } from '@/core/input';
+import { useGameStore, useSettingsStore } from '@/core/store';
 import { playerRuntime } from '@/entities/playerRuntime';
 import {
   boomDistance,
@@ -92,6 +92,7 @@ const ORBIT_COLLISION_MARGIN = 0.2;
 function OrbitPlayerCamera() {
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
   const { world } = useRapier();
+  const gl = useThree((state) => state.gl);
   const cam = PLAYER_CAMERA_CONFIG;
 
   const yawRef = useRef(0);
@@ -110,8 +111,21 @@ function OrbitPlayerCamera() {
 
   useEffect(() => {
     attachOrbitInput(window);
-    return () => detachOrbitInput();
-  }, []);
+    // Pointer lock (D-04): click on the canvas locks while playing; losing
+    // the lock while playing pauses (Esc gesture); clicking while paused
+    // resumes and re-locks. Fallback: middle-button drag.
+    const lock = attachPointerLock(gl.domElement, {
+      getPhase: () => useGameStore.getState().phase,
+      onPause: () => useGameStore.getState().setPhase('paused'),
+      onResume: () => {
+        useGameStore.getState().setPhase('playing');
+      },
+    });
+    return () => {
+      lock.dispose();
+      detachOrbitInput();
+    };
+  }, [gl]);
 
   useFrame((_, delta) => {
     // --- Orbit input: pointer drag (rad/px) + right stick (rad/s) --------

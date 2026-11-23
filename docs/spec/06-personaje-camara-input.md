@@ -11,12 +11,12 @@
 | § | Tema | Estado a E07 | Etapa que lo cierra |
 | --- | --- | --- | --- |
 | 1 | Controlador de Kael | implementado (cápsula sin modelo) | E02 |
-| 1.1 | Parámetros de motor y tope de caída | parcial — sin velocidad terminal | E07b |
+| 1.1 | Parámetros de motor y tope de caída | hecho (E07b) — velocidad terminal de 30 m/s | E07b |
 | 1.3 | Kael riggeado, Diapasón y animación | **pendiente** — ninguna etapa lo cubría hasta v1.1 | E07d |
 | 2 | Cámara orbital: seguimiento y colisión | implementado | E02 |
-| 2.1 | Esquema de entrada de cámara | **pendiente** — hoy orbita arrastrando con un botón | E07b |
-| 3 | Mapa de input | parcial — implementado con el conflicto Correr/Inyectar | E02 → E07b |
-| 4 | Interacción contextual y prompt | **pendiente** | E07b |
+| 2.1 | Esquema de entrada de cámara | hecho (E07b) (D-04: *pointer lock* + respaldo de arrastre central) | E07b |
+| 3 | Mapa de input | hecho (E07b) — conflicto Correr/Inyectar corregido (D-05); *rebinding* en E19 | E02 → E07b |
+| 4 | Interacción contextual y prompt | hecho (E07b) | E07b |
 
 ---
 
@@ -33,11 +33,11 @@
 | Velocidad correr | 6.0 m/s | 5.0–7.0 | hecho |
 | Aceleración en suelo | 12 m/s² | 8–16 | hecho |
 | Frenado | 18 m/s² | 12–24 | hecho |
-| **Control aéreo** | 100 % (misma aceleración que en suelo) | 60–100 % | hecho; fijado aquí por primera vez |
+| **Control aéreo** | 100 % (misma aceleración que en suelo) | 60–100 % | hecho; desde E07b es parámetro de config (`airControlFactor`, 1.0) |
 | Altura de salto | 1.2 m (impulso de 6.93 m/s) | 1.0–1.5 | hecho |
 | Altura variable del salto | no: el impulso es fijo | — | decisión v1 |
 | Gravedad del jugador | 20 m/s² (la integra el controlador) | 18–24 | hecho |
-| **Velocidad terminal de caída** | 30 m/s | 20–40 | **pendiente (E07b)**: hoy la caída no tiene tope |
+| **Velocidad terminal de caída** | 30 m/s | 20–40 | hecho (E07b): `terminalFallSpeedMps` en `player.config.ts` |
 | Coyote time | 0.1 s | fijo | hecho |
 | Jump buffer | 0.15 s | fijo | hecho |
 | Rotación hacia la dirección de movimiento | 12 rad/s | 8–16 | hecho |
@@ -111,13 +111,14 @@
 - La alineación de cámara al apuntar que preveía la v1.0 queda descartada: el jugador es dueño de la cámara.
 - Los modos `cinematic`, `surveillance` y `orbit` del scaffold siguen disponibles; la transición entre modos es un remonte sin fundido (pendiente para cinemáticas, E17).
 
-### 2.1 Esquema de entrada de cámara (D-04, pendiente)
+### 2.1 Esquema de entrada de cámara (D-04, implementado en E07b)
 
-- **Hoy:** la cámara orbita solo mientras se **arrastra con un botón del puntero** pulsado (cualquiera), o con el stick derecho.
-- **Problema:** `LMB` y `RMB` son Absorber e Inyectar. Mantener el botón sobre un objetivo y mover el ratón gira la cámara, saca el nodo del cono de 6° y cancela la canalización o el cast.
-- **Decisión propuesta:** **ratón libre con *pointer lock*.** Un clic en el lienzo captura el puntero; mover el ratón orbita sin botones; `Esc` libera el puntero y pausa (misma tecla, mismo gesto); reanudar recaptura con un clic. El *raycast* de puntería sigue saliendo del centro de la pantalla. El gamepad no cambia.
-- **Respaldo:** donde el navegador rechace el *pointer lock*, la órbita pasa a arrastre con el botón central (rueda pulsada), nunca con los botones del Diapasón.
-- A validar con un playtest rápido en E07b; el resultado se refleja en esta sección.
+- **Problema original:** la cámara orbitaba mientras se **arrastraba con cualquier botón del puntero**; `LMB` y `RMB` son Absorber e Inyectar, así que mantener el botón sobre un objetivo y mover el ratón giraba la cámara, sacaba el nodo del cono de 6° y cancelaba la canalización o el cast.
+- **Esquema implementado (D-04):** **ratón libre con *pointer lock*.** Un clic en el lienzo captura el puntero (solo con la fase `playing`); con el puntero capturado, mover el ratón orbita sin botones (`movementX/Y` × sensibilidad) — Absorber e Inyectar ya no mueven la cámara. `Esc` libera el puntero (lo hace el propio navegador) y esa misma salida, con la fase en `playing`, pausa el juego: misma tecla, mismo gesto. Reanudar es clic sobre el lienzo: fase `playing` + recaptura del puntero.
+- **Respaldo (fallback):** donde el navegador rechace o no soporte el *pointer lock* (Safari puede fallar en silencio; el navegador impone ~1,25 s de espera entre recapturas tras `Esc`), la órbita pasa a **arrastre con el botón central** (rueda pulsada). Los botones del Diapasón (`LMB`/`RMB`) nunca orbitan en este modo, y el menú contextual del lienzo se suprime. Los fallos de recaptura no repiten peticiones dentro de la ventana de espera y el juego sigue jugable desbloqueado.
+- El *raycast* de puntería sigue saliendo del centro de la pantalla. El gamepad no cambia: el stick derecho orbita igual con o sin puntero capturado.
+- Doble vía de `Esc`: con el puntero capturado el navegador consume el `keydown`, así que la pausa la dispara la pérdida del *lock*; si algún navegador entrega igualmente el `keydown`, el toggle del propio jugador lo hace y la deduplicación (Esc aún pulsado ⇒ el gestor no pausa) evita el doble cambio. Sin *lock*, el manejo previo de `Esc` (RF-137) funciona igual que siempre.
+- Validación de D-04: la sesión de juego grabada la realiza el usuario tras E07b; el esquema queda implementado y verificado con pruebas unitarias de la máquina de estados y del acumulador de órbita.
 
 ---
 
@@ -138,20 +139,20 @@
 | Visión Esquemática | `Tab` o `V` | `L3` (clic) |
 | Pausa | `Esc` | `Start` |
 
-- **Cambio respecto a v1.0 (D-05):** Correr pasaba por «`L3` o `RT`», pero `L3` ya era Visión y `RT` es Inyectar. El código heredó el conflicto (`RT` dispara Correr e Inyectar a la vez). `B` queda para Correr y `RT` solo para Inyectar. Corregir en E07b.
+- **Cambio respecto a v1.0 (D-05, corregido en E07b):** Correr pasaba por «`L3` o `RT`», pero `L3` ya era Visión y `RT` es Inyectar. El código heredó el conflicto (`RT` dispara Correr e Inyectar a la vez). `B` queda para Correr y `RT` solo para Inyectar.
 - **Nuevo (RF-058):** Descartar muestra; se implementa en E11.
-- `Esc` está mapeado pero ningún sistema lo consume hoy (RF-105, E07b).
+- `Esc` consume la pausa desde E07b (RF-105, RF-137): con el puntero capturado la dispara la pérdida del *lock*; sin capturar, el toggle del propio jugador (SPEC 06 §2.1 y SPEC 13 §11).
 - Detalles de implementación (`core/input/input.config.ts`): deadzone radial de 0.15 con remapeo suave; los gatillos analógicos cuentan como pulsados por encima de 0.5; la rueda avanza una ranura por notch (abajo = siguiente); al perder el foco la ventana se limpian las teclas. Teclado, ratón y gamepad se fusionan en un único snapshot por frame.
 - Los hints de acción se muestran como **glifos conscientes del dispositivo** (iconos de botón si es gamepad, teclas si es teclado), nunca como nombres de tecla escritos en el mundo ([SPEC 11 §4](11-ui-hud.md)).
 *Rebinding* en ajustes: P2, post-release.
 
 ---
 
-## 4. Interacción contextual (`E`) — pendiente (E07b)
+## 4. Interacción contextual (`E`) — implementado en E07b
 
-Hoy solo existe el caso particular de la Estación de Calibración: `E` a menos de 2.5 m en planta, sin prompt ni cono. Falta el sistema general:
-
-- Candidatos: interactuables en radio 2.5 m y cono frontal de 45°; gana el más cercano al centro de la cámara.
-- Prompt con nombre y acción, con histéresis de 0.2 s (RF-007, RF-102).
+- Candidatos: interactuables en radio 2.5 m (en planta) y cono frontal de 45°; gana el más cercano al centro de la cámara.
+- Prompt con nombre y acción, con histéresis de 0.2 s (RF-007, RF-102): el candidato entra y sale del prompt con retardo, sin parpadeo.
 - Las interacciones largas (Estación, 2 s; Válvula: pantalla propia) bloquean el movimiento. La calibración es un canal comprometido (soltar `E` no cancela: [SPEC 05 §2](05-estabilidad-progreso.md)); el resto se cancela con movimiento.
-- Un único dueño del flanco de `E` por frame, para que dos interactuables en rango no arranquen a la vez.
+- Un único dueño del flanco de `E` por frame: el runtime de interacción decide quién consume el flanco de pulsación, de modo que dos interactuables en rango no arranquen a la vez.
+- El prompt se muestra como **glifo consciente del dispositivo** (tecla o botón de gamepad según el último dispositivo usado; [SPEC 11 §4](11-ui-hud.md)).
+- La Estación de Calibración de N1 está migrada al sistema general (antes respondía a `E` por radio, sin prompt ni cono). Los textos del prompt viven en `core/config/` a la espera de la capa de i18n.

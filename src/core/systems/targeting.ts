@@ -90,33 +90,72 @@ export function isInRange(distanceM: number, rangeM: number): boolean {
 }
 
 /**
+ * Optional inputs injected by the scene layer (RF-057 / RF-057 LOS part):
+ * - `playerPos`: Kael's capsule-center position — the RANGE test measures
+ *   from here, while the aim cone stays camera-relative (aim ray from the
+ *   camera center per D-04). Falls back to `camPos` when omitted.
+ * - `hasLineOfSight`: pure predicate injected by the scene (Rapier raycast
+ *   there, core stays DOM/Rapier-free). When provided, in-cone candidates
+ *   failing it are excluded; defaults to always-visible in tests.
+ */
+export interface TargetingPickOptions {
+  playerPos?: Vec3;
+  hasLineOfSight?: (from: Vec3, to: Vec3) => boolean;
+}
+
+/**
+ * Result of `pickBestTarget`: the winning pick (null when nothing valid)
+ * plus whether in-cone candidates existed but ALL failed the line-of-sight
+ * check — the scene turns that into a 'blocked' rejection instead of a
+ * plain idle reticle.
+ */
+export interface TargetingPickResult {
+  pick: TargetNodePick | null;
+  losBlocked: boolean;
+}
+
+/**
  * Rank candidates and pick the current target: smallest angular distance to
  * the reticle center wins (SPEC 03 §4, §7 case 3 — overlapped emitters).
  * Nodes outside the cone are excluded first; ties fall to the first seen.
+ * Range is measured from the PLAYER position (RF-057: alcance medido desde
+ * Kael), and line of sight (when injected) filters out walled candidates
+ * even when they are angularly best.
  */
 export function pickBestTarget(
   nodes: Iterable<TargetingNode>,
   camPos: Vec3,
   aimDir: Vec3,
   toleranceDeg: number,
-): TargetNodePick | null {
+  options: TargetingPickOptions = {},
+): TargetingPickResult {
+  const rangeOrigin = options.playerPos ?? camPos;
   const candidates: TargetCandidate<TargetingNode>[] = [];
   for (const node of nodes) {
     const distance = angularDistance(camPos, aimDir, node.position);
     if (isInCone(distance, toleranceDeg)) candidates.push({ target: node, angularDistance: distance });
   }
-  const best = selectTarget(candidates);
-  if (!best) return null;
+  const visible = options.hasLineOfSight
+    ? candidates.filter((candidate) => options.hasLineOfSight!(rangeOrigin, candidate.target.position))
+    : candidates;
+  if (visible.length === 0) {
+    return { pick: null, losBlocked: candidates.length > 0 };
+  }
+  const best = selectTarget(visible);
+  if (!best) return { pick: null, losBlocked: false };
   return {
-    node: best,
-    angularDistance: angularDistance(camPos, aimDir, best.position),
-    distanceM: metricDistance(camPos, best.position),
+    pick: {
+      node: best,
+      angularDistance: angularDistance(camPos, aimDir, best.position),
+      distanceM: metricDistance(rangeOrigin, best.position),
+    },
+    losBlocked: false,
   };
 }
 
 /**
- * Result of `pickBestTarget`: the winning node, its angular distance
- * (rad, ranking metric) and its metric distance (m, range test).
+ * Winning node pick: the node, its angular distance (rad, ranking metric)
+ * and its metric distance from the range origin (m, range test).
  */
 export interface TargetNodePick {
   node: TargetingNode;
@@ -181,6 +220,11 @@ export interface TargetingSnapshot {
   reason: RejectionReason | null;
   /** Primary band color of the target (SPEC 03 §4 band outline), `null` when idle. */
   bandColorHex: string | null;
+  /**
+   * Emitter frequency in Hz of the current target (RF-007 reticle readout),
+   * `null` when idle or targeting a non-emitter.
+   */
+  hz: number | null;
 }
 
 /** Module-level snapshot written by the scene frame system each frame. */
@@ -189,6 +233,7 @@ export const targetingRuntime: TargetingSnapshot = {
   state: 'idle',
   reason: null,
   bandColorHex: null,
+  hz: null,
 };
 
 type TargetingListener = (snapshot: TargetingSnapshot) => void;
@@ -207,13 +252,15 @@ export function updateTargetingSnapshot(
   state: ReticleState,
   reason: RejectionReason | null,
   bandColorHex: string | null,
+  hz: number | null,
 ): boolean {
   const current = targetingRuntime;
   if (
     current.targetId === targetId &&
     current.state === state &&
     current.reason === reason &&
-    current.bandColorHex === bandColorHex
+    current.bandColorHex === bandColorHex &&
+    current.hz === hz
   ) {
     return false;
   }
@@ -221,7 +268,8 @@ export function updateTargetingSnapshot(
   current.state = state;
   current.reason = reason;
   current.bandColorHex = bandColorHex;
-  const copy: TargetingSnapshot = { targetId, state, reason, bandColorHex };
+  current.hz = hz;
+  const copy: TargetingSnapshot = { targetId, state, reason, bandColorHex, hz };
   for (const listener of targetingListeners) listener(copy);
   return true;
 }

@@ -5,6 +5,7 @@ import type { RapierRigidBody } from '@react-three/rapier';
 import type { Group, Mesh } from 'three';
 import { bandColor } from '@/core/config';
 import { useSaveStore } from '@/core/store';
+import { getGameDelta } from '@/core/time';
 import { gameEvents } from '@/core/events';
 import { pushPlatformCarry } from '@/entities';
 import { getFrequencyNode } from '@/entities/frequencyNodeRuntime';
@@ -100,9 +101,12 @@ export function FunicularPuzzle() {
   const boardTimerRef = useRef(0);
   const completedRef = useRef(restoredArrived);
 
-  useFrame((_, delta) => {
+  useFrame(() => {
     const body = bodyRef.current;
     if (!body) return;
+    // Simulation delta (RF-137): boarding dwell, ride motion and door slide
+    // freeze while paused/hidden (a paused funicular holds position).
+    const delta = getGameDelta();
 
     const p = playerRuntime.position;
     const aboard =

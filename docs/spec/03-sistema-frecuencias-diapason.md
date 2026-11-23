@@ -18,7 +18,7 @@
 | 3.2 | Inyectar | implementado | E03 |
 | 3.3 | Invertir Fase | implementado | E03 |
 | 3.4 | Pulso de Resonancia | parcial — solo el costo y la inmunidad de zona desincronizada | E08, E09 |
-| 4 | Puntería y legibilidad | parcial — sin línea de visión ni etiqueta de Hz | E07b |
+| 4 | Puntería y legibilidad | hecho (E07b) — línea de visión y etiqueta de Hz en retícula | E07b |
 | 6 | Integración y contrato del receptor | implementado | E03, E07 |
 
 ---
@@ -158,7 +158,7 @@ Estados de la retícula (RF-101): `idle` (punto) · `hovering` (anillo con el co
 
 Complementos de legibilidad:
 
-- Contorno de banda sobre el objetivo y etiqueta flotante con los **Hz** en emisores (RF-050; la etiqueta está pendiente, E07b).
+- Contorno de banda sobre el objetivo y etiqueta flotante con los **Hz** en emisores (RF-050; etiqueta hecha en E07b).
 - Emisor: placa luminosa orientada a la cámara que se encoge al acercarse. Receptor sin alimentar: anillo que pulsa; a partir de su primera inyección aceptada, anillo fijo. Los rechazos no cambian ese estado.
 - En Visión Esquemática los nodos conservan su color de banda (se excluyen del plano B/N).
 

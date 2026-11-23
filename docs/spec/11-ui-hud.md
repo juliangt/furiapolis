@@ -17,7 +17,7 @@
 | `LoadingScreen` | del scaffold: progreso real de `useProgress`, entrada con `Enter` o botón | E19 |
 | `DebugPanel` | FPS, ms de frame, draw calls, coste de la Visión, entidades, assets, física wireframe, modo daltónico | E19 |
 | `LevelCompletedOverlay` | provisional (E07): panel de fin de nivel, una vez por sesión | E08 |
-| Prompts de interacción | **pendiente** | E07b |
+| Prompts de interacción | hecho (E07b) | E07b |
 | Subtítulos | **pendiente** | E09b |
 | Pantalla de Balanza | **pendiente** | E08 (v1), E19 (definitiva) |
 | Pausa con `Esc`, menú principal, ajustes, Desincronización, pantalla de final | **pendiente** | E19 |

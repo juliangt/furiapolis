@@ -1,7 +1,7 @@
 # FURIÁPOLIS — Plan de desarrollo por etapas
 
 > Estado: v1.1 · Fecha: 2026-11-23 · Requisitos: [docs/spec](../spec/README.md) · Assets: [docs/blender](../blender/README.md)
-> **Ejecución:** E01–E07 cerradas (PR #22–#28). Siguiente etapa: **E07b**.
+> **Ejecución:** E01–E07 cerradas (PR #22–#28); **E07b** completada el 23-11 (branch `feat/e07b-gameplay-physics-v1`, PR: (por abrir)). Siguiente etapa: **E07c** / **E07d** / **E07e**.
 
 ## 1. Filosofía
 
@@ -22,7 +22,7 @@
 | E05 | Estabilidad, Calibración y guardado | M | E03 | — | ✅ cerrada (23-11) | [#6](https://github.com/juliangt/furiapolis/issues/6) · [PR #26](https://github.com/juliangt/furiapolis/pull/26) |
 | E06 | Kit modular v1 (20 piezas Blender) | L | E01 | — | ✅ cerrada (23-11) | [#7](https://github.com/juliangt/furiapolis/issues/7) · [PR #27](https://github.com/juliangt/furiapolis/pull/27) |
 | E07 | Nivel 1 graybox jugable | L | E02–E06 | — | ✅ cerrada (23-11), con saldo: playtest externo | [#8](https://github.com/juliangt/furiapolis/issues/8) · [PR #28](https://github.com/juliangt/furiapolis/pull/28) |
-| **E07b** | **Jugabilidad y física v1** (cámara, input, puntería, reloj de juego) | M | E07 | M1 | ⬜ por empezar | [#37](https://github.com/juliangt/furiapolis/issues/37) |
+| **E07b** | **Jugabilidad y física v1** (cámara, input, puntería, reloj de juego) | M | E07 | M1 | ✅ completada (23-11), PR: (por abrir) | [#37](https://github.com/juliangt/furiapolis/issues/37) |
 | **E07c** | **Física de niveles** (colisión del kit, transportadores, peligros) | L | E07, E07b | M1 | ⬜ por empezar | [#38](https://github.com/juliangt/furiapolis/issues/38) |
 | **E07d** | **Personaje jugable** (Kael riggeado, Diapasón, animación) | M | E02, E03, E06 | M1 | ⬜ por empezar | [#39](https://github.com/juliangt/furiapolis/issues/39) |
 | **E07e** | **Arranque de campaña y capa de textos** | S | E07 | M1 | ⬜ por empezar | [#40](https://github.com/juliangt/furiapolis/issues/40) |
