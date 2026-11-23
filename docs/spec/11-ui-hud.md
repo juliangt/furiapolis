@@ -1,47 +1,97 @@
-# SPEC 11 — UI y HUD
+# SPEC 11 — UI, HUD y textos de jugador
 
-> Estado: v1.0 · Fuente: [GDD §5](../gdd_furiapolis.md) · Cubre RF-100…RF-108. Capa HTML superpuesta (`ui/`), solo habla con stores; la escena no importa UI.
+> Estado: v1.1 · Fecha: 2026-11-23 · **Implementación a E07:** ver §0 · Fuente: [GDD §5](../gdd_furiapolis.md) · Cubre RF-100…RF-109. Capa HTML superpuesta (`ui/`): solo habla con stores y runtimes; la escena no importa UI.
+>
+> v1.1 añade la capa de textos de jugador (§6), que la v1.0 daba por hecha y ninguna etapa construía, y los glifos de acción por dispositivo.
+
+---
+
+## 0. Estado de implementación
+
+| Componente | Estado a E07 | Etapa |
+| --- | --- | --- |
+| `Reticle` | hecho (E03): estados `idle`, `hovering`, `locked-in-range`, `rejected` con motivo; destellos de inversión y pulso | arte en E19 |
+| `SlotHUD` | hecho (E03): 3 ranuras, activa destacada, bloqueada con motivo, banda y fase, barra de canal | arte en E19 |
+| Feedback de Estabilidad | hecho (E05) como viñeta y aberración; sin patrón de borde | E19 |
+| `HUD` (marco del scaffold) | marca, fase, botón de pausa, calidad, modos de cámara, botón de Depuración | se sustituye en E19 |
+| `LoadingScreen` | del scaffold: progreso real de `useProgress`, entrada con `Enter` o botón | E19 |
+| `DebugPanel` | FPS, ms de frame, draw calls, coste de la Visión, entidades, assets, física wireframe, modo daltónico | E19 |
+| `LevelCompletedOverlay` | provisional (E07): panel de fin de nivel, una vez por sesión | E08 |
+| Prompts de interacción | **pendiente** | E07b |
+| Subtítulos | **pendiente** | E09b |
+| Pantalla de Balanza | **pendiente** | E08 (v1), E19 (definitiva) |
+| Pausa con `Esc`, menú principal, ajustes, Desincronización, pantalla de final | **pendiente** | E19 |
+| Capa de textos | **pendiente**: las cadenas están repartidas (§6) | E07e |
 
 ---
 
 ## 1. Identidad visual de UI
 
-- Art Déco monumental: tipografía display geométrica para títulos, sans de alto x-height para textos; marcos con escalones y latón; fondo negro tinta con líneas de contorno.
-- Paleta UI: negro `#141414`, blanco hueso `#EDEAE2`, latón `#B08D3C`, ámbar `#E8A33D`, cian `#45C8D8`, carmesí `#C84B5A` (bandas, coherentes con mundo).
+- Art Déco monumental: tipografía display geométrica para títulos, sans de alta altura de x para textos; marcos con escalones y latón; fondo negro tinta con líneas de contorno.
+- Paleta UI: negro `#141414`, blanco hueso `#EDEAE2`, latón `#B08D3C`, ámbar `#E8A33D`, cian `#45C8D8`, carmesí `#C84B5A` (bandas, coherentes con el mundo).
+
+---
 
 ## 2. HUD permanente (mínimo, nunca ruidoso)
 
-| Elemento | Ubicación | Contenido / estados |
-| --- | --- | --- |
-| Ranuras del Diapasón | Superior derecha, 3 medallones | Hz + color de banda; vacía = contorno; bloqueada = candado; activa = marco latón; fase invertida = icono girado |
-| Retícula | Centro | Estados: neutra (punto) / emisor apuntado (anillo + Hz) / receptor apuntado (anillo hueco + banda) / fuera de rango (gris) / canalizando (arco de progreso) |
-| Estabilidad | Borde de pantalla | Viñeta progresiva + patrón de contorno (sin números, RF-103); pulso en rojo < 25 |
-| Prompt de interacción | Centro-bajo | `[E] Calibrar estación` — con histéresis 0.2 s |
-| Marcador de Balanza | Superior izquierda, discreto | Íconos cristal/hierro con conteo (solo tras la primera decisión) |
-| Rótulos de modo | Central-bajo | "VISIÓN ESQUEMÁTICA" / "DIAPASÓN INHABILITADO — RUIDO (4 s)" |
+| Elemento | Ubicación | Contenido y estados | Estado |
+| --- | --- | --- | --- |
+| Ranuras del Diapasón | Superior derecha, 3 medallones | Hz + color de banda; vacía = contorno; bloqueada = candado con motivo; activa = marco latón; fase invertida = icono girado | hecho |
+| Retícula | Centro | Neutra (punto) / emisor apuntado (anillo + Hz) / receptor apuntado (anillo hueco + banda) / fuera de rango (gris) / en curso (arco de progreso) / rechazo con motivo | hecho, sin etiqueta de Hz |
+| Estabilidad | Borde de pantalla | Viñeta progresiva + patrón de contorno (sin números, RF-103) | viñeta hecha |
+| Prompt de interacción | Centro-bajo | `[E] Calibrar estación`, con histéresis de 0.2 s | pendiente |
+| Marcador de Balanza | Superior izquierda, discreto | Iconos cristal/hierro con el recuento (solo tras la primera decisión) | pendiente |
+| Etiquetas de estado | Centro-bajo | «Visión Esquemática» / «Diapasón inhabilitado: ruido (4 s)» | bloqueo hecho («RUIDO») |
+
+- El HUD se atenúa al 40 % tras 5 s sin cambios relevantes y reaparece al cambiar algo.
+- Progreso de canal y de pulso: escrituras directas al DOM a ~10 Hz, sin estado React por frame.
+- El botón de Depuración y el panel son herramientas de desarrollo: en el build de producción quedan tras una combinación de teclas o se excluyen (E20).
+
+---
 
 ## 3. Pantallas
 
-| Pantalla | Contenido | Notas |
-| --- | --- | --- |
-| **Menú principal** | Título Art Déco + Nueva partida / Continuar (si save) / Ajustes | Fondo: ciudad 3D con cámara cinemática lenta |
-| **Carga** (scaffold `LoadingScreen`) | Progreso real de `useProgress` + rótulo del nivel y su cota | RF-107 |
-| **Pausa** | Reanudar / Ajustes / Volver al menú | Congela física y FSM (RF-105) |
-| **Ajustes** | Calidad (low/med/high), sensibilidad, volúmenes (maestra/ambiente/mecánica/UI), subtítulos ON/OFF y tamaño, modo daltónico (off/protan/deutan/tritan), reducir aberración | Persiste al instante (RF-106) |
-| **Balanza** | Overlay diegético: válvula en primer plano + dos palancas con consecuencias + cómputo actual; confirmación en 2 pasos | RF-104 |
-| **Desincronización** | Efecto de desarme armónico + recarga breve (< 2 s) → respawn automático | RF-108 |
-| **Final** | Escena cinemática + rótulo del final + resumen Balanza + créditos | 3 variantes |
-| **Debug** (dev only) | `DebugPanel` del scaffold extendido: FPS, draw calls, Diapasón, Estabilidad, FSM de enemigos | RNF-012 |
+| Pantalla | Contenido | Notas | Estado |
+| --- | --- | --- | --- |
+| **Menú principal** | Título Art Déco + Nueva partida / Continuar (si hay guardado) / Ajustes | Fondo: ciudad 3D con cámara cinemática lenta | pendiente |
+| **Carga** | Progreso real de `useProgress` + rótulo del nivel y su cota | RF-107 | parcial |
+| **Pausa** | Reanudar / Ajustes / Volver al menú | Congela física **y** toda la simulación (RF-105) | pendiente |
+| **Ajustes** | Calidad, sensibilidad, 4 volúmenes, subtítulos y tamaño, modo daltónico, reducir aberración | Persiste al instante (RF-106) | pendiente |
+| **Balanza** | Válvula en primer plano + dos palancas con consecuencias + cómputo; confirmación en dos pasos | RF-104 | pendiente |
+| **Desincronización** | Desarme armónico + recarga breve (< 2 s) → respawn automático | RF-108 | efecto hecho; pantalla pendiente |
+| **Final** | Escena + rótulo + resumen de la Balanza + créditos | 3 variantes | pendiente |
+| **Fin de nivel (provisional)** | Panel que confirma `level:completed` | Sustituido por la Válvula en E08 | provisional |
 
-## 4. Feedback y accesibilidad
+---
 
-- Todo estado crítico del juego tiene **doble canal** (visual + sonoro): bandas, bloqueo del Diapasón, Estabilidad, detección.
-- Modo daltónico: cada banda añade un patrón de línea distinto (discontinua/punteada/doble) además del color (SPEC 04 §3).
-- Subtítulos: caja inferior con nombre del canal ("TUBO ACÚSTICO — CLARA"), tamaño configurable, duración mínima 2 s + 1 s por cada 15 caracteres.
-- El HUD se atenúa (opacidad 40%) tras 5 s sin cambios de estado relevantes; reaparece al cambiar algo.
+## 4. Feedback, accesibilidad y glifos
+
+- Todo estado crítico tiene **doble canal** (visual + sonoro): bandas, bloqueo del Diapasón, Estabilidad, detección.
+- Modo daltónico: cada banda lleva un patrón (discontinua / punteada / doble línea) además del color, en el mundo y en la interfaz. Hoy es un interruptor activado/desactivado.
+- Subtítulos: caja inferior con el nombre del canal, tamaño configurable, duración mínima de 2 s + 1 s por cada 15 caracteres.
+- **Glifos de acción conscientes del dispositivo.** Los hints de acción (absorber, invertir, interactuar…) se pintan como iconos de botón si el último dispositivo fue un gamepad y como teclas si fue teclado o ratón. Ningún texto de mundo ni de HUD lleva un nombre de tecla escrito: los carteles de N1 con `[Q]` son el caso a corregir.
+
+---
 
 ## 5. Reglas de arquitectura (repo)
 
-- `ui/` solo lee stores y emite acciones a stores/eventos; sin three.js ni R3F en esta capa.
-- Componentes propuestos: `HUD.tsx` (compone), `FrequencySlots.tsx`, `Reticle.tsx`, `StabilityEdge.tsx`, `InteractPrompt.tsx`, `BalanceOverlay.tsx`, `SettingsScreen.tsx`, `PauseMenu.tsx`, `EndScreen.tsx`.
-- CSS propio por componente (convención del scaffold); sin frameworks CSS nuevos.
+- `ui/` solo lee stores y runtimes de `core` y emite acciones a stores o eventos. No importa `scene/` ni `entities/` (única excepción: `DebugPanel` lee el caché de assets).
+- Nada de estado React por frame: suscripciones atómicas por selector y escritura directa al DOM para los progresos.
+- Existentes: `HUD.tsx` (compone), `Reticle.tsx`, `SlotHUD.tsx`, `LoadingScreen.tsx`, `DebugPanel.tsx`, `LevelCompletedOverlay.tsx`.
+- Previstos: `InteractPrompt.tsx`, `StabilityEdge.tsx`, `BalanceOverlay.tsx`, `BalanceMarker.tsx`, `PauseMenu.tsx`, `SettingsScreen.tsx`, `MainMenu.tsx`, `DesyncScreen.tsx`, `EndScreen.tsx`, `Subtitles.tsx`.
+- CSS propio por componente (`ui.css`); sin frameworks CSS nuevos.
+
+---
+
+## 6. Capa de textos de jugador (RF-109, E07e)
+
+**Estado:** las cadenas en español están repartidas en tres sitios: componentes del scaffold con el texto escrito (`LoadingScreen`, `HUD`, `DebugPanel`), tablas de etiquetas en `core/config` (`TOOL_HUD_LABELS`, `REJECTION_REASON_LABELS`, `LEVEL_COMPLETE_CONFIG`, etiquetas de cámara) y carteles de nivel escritos en `scene/levels/level-01/level-01.data.ts`. La regla provisional de AGENTS.md es «no añadir cadenas nuevas fuera de `core/config`», y E07 ya la incumple con los carteles.
+
+**Regla:** ningún texto de jugador vive en un componente ni en datos de nivel. Todo sale de **un catálogo de claves**.
+
+- **Ubicación:** `core/i18n/` (módulo hoja: datos y una función de consulta, sin dependencias hacia arriba) con `es-AR.ts` como único diccionario de v1. Mientras no exista, el catálogo provisional son las tablas de `core/config`.
+- **Claves:** estables y en inglés, por dominio: `ui.pause.resume`, `tool.slot.locked`, `level-01.sign.workshop`, `story.n1.clara.tube-1`.
+- **Interfaz:** `t(key, params)`. Los textos no contienen nombres de tecla: usan el token `{action:<nombre>}` y la interfaz lo resuelve al glifo del dispositivo activo (§4).
+- **Migración (E07e):** mover las cadenas existentes al catálogo, incluidos los tres carteles de N1, y eliminar los literales.
+- **Guardería:** un test recorre `ui/` y `scene/` y falla si encuentra una cadena con letras españolas fuera del catálogo; el validador de nivel rechaza textos escritos en los datos (RF-139).
+- La traducción a otros idiomas sigue fuera del alcance ([spec README §3](README.md)): el catálogo existe para tener una sola fuente de texto y para que los glifos no dependan de la lengua.

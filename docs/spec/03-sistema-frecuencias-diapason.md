@@ -1,6 +1,25 @@
 # SPEC 03 — Sistema de frecuencias y Diapasón Cronométrico
 
-> Estado: v1.0 · Fuente: [GDD §5.1, §5.2](../gdd_furiapolis.md) · Cubre RF-010…RF-019, RF-050…RF-051.
+> Estado: v1.1 · Fecha: 2026-11-23 · **Implementación a E07:** ver §0 · Fuente: [GDD §5.1, §5.2](../gdd_furiapolis.md) · Cubre RF-010…RF-019, RF-050…RF-051, RF-057 y RF-058.
+>
+> v1.1 sustituye el modelo de «modos de operación» por el que está en producción (operaciones directas), fija la regla de `0 Hz`, añade la acción de descartar muestra y la línea de visión en la puntería.
+
+---
+
+## 0. Estado de implementación
+
+| § | Tema | Estado a E07 | Etapa que lo cierra |
+| --- | --- | --- | --- |
+| 1 | Modelo de datos y bandas | implementado | E03 |
+| 1.2 | Muestras especiales (`0 Hz`, fuera de banda) | **pendiente** — la regla v1.0 era imposible de aplicar | E11 |
+| 2 | Ranuras | implementado | E03 |
+| 2.1 | Descartar muestra | **pendiente** — no existía la acción | E11 |
+| 3.1 | Absorber | implementado | E03 |
+| 3.2 | Inyectar | implementado | E03 |
+| 3.3 | Invertir Fase | implementado | E03 |
+| 3.4 | Pulso de Resonancia | parcial — solo el costo y la inmunidad de zona desincronizada | E08, E09 |
+| 4 | Puntería y legibilidad | parcial — sin línea de visión ni etiqueta de Hz | E07b |
+| 6 | Integración y contrato del receptor | implementado | E03, E07 |
 
 ---
 
@@ -8,80 +27,107 @@
 
 ```ts
 type Band = 'baja' | 'media' | 'alta';
+type Phase = 1 | -1;
 
 interface FrequencySample {
   hz: number;          // valor exacto capturado, p.ej. 18.5
-  phase: 1 | -1;       // 1 normal, -1 invertida
+  phase: Phase;        // 1 normal, -1 invertida
   band: Band;          // derivado de hz
   sourceId: string;    // nodo emisor de origen (para reglas especiales)
 }
 
-interface FrequencyNodeDef {
-  id: string;
-  role: 'emisor' | 'receptor';
-  bandsAccepted?: Band[];        // receptores: bandas que aceptan
-  baseHz?: number;               // emisores: frecuencia que emiten
-  effect?: ReceptorEffect;       // receptores: qué hacen con la muestra
-  range?: number;                // override de rango de interacción
-}
+type SlotState = { kind: 'locked' } | { kind: 'empty' } | { kind: 'filled'; sample: FrequencySample };
 
 interface ReceptorEffect {
-  // Semántica declarativa; cada receptor mapea estos parámetros a su comportamiento
-  speedScale?: number;           // multiplicador de velocidad de mecanismo
-  direction?: 1 | -1;            // sentido (con fase invertida se niega)
-  targetState?: string;          // estado destino nominal (p.ej. 'open' | 'closed')
-  onInjected?: string;           // id de handler declarado en el receptor
+  speedScale?: number;   // multiplicador de velocidad del mecanismo
+  direction?: 1 | -1;    // sentido (la fase -1 lo niega)
+  targetState?: string;  // estado destino nominal (p.ej. 'wagon.depart', 'funicular.depart')
+  onInjected?: string;   // id de handler declarado (sin uso: ver §6)
+}
+
+// Definición declarativa que registra el nivel
+interface FrequencyNodeDef {
+  id: string;                               // 'em.<nivel>.<nombre>' | 'rx.<nivel>.<nombre>'
+  role: 'emisor' | 'receptor';
+  bandsAccepted?: readonly Band[];          // receptores
+  baseHz?: number;                          // emisores
+  effectByBand?: Partial<Record<Band, ReceptorEffect>>;  // receptores: una tabla por banda
+  range?: number;                           // override del alcance de interacción
 }
 ```
+
+Convención de ids: `em.n1.turbina`, `rx.n1.motor`. El grupo `<FrequencyNode>` se llama `FUR_<id>_anchor` para que un prop de Blender tome su lugar con `useNamedNode`.
 
 ### 1.1 Bandas
 
 | Banda | Rango | Color | Sonido base | Tipos de mecanismo |
 | --- | --- | --- | --- | --- |
-| Baja | 10–25 Hz | Ámbar `#E8A33D` | Golpe grave lento (sub + armónicos) | Puentes levadizos, pistones gigantes, compuertas masivas |
-| Media | 30–60 Hz | Cian `#45C8D8` | Zumbido de precisión (triangular) | Ascensores, motores de tracción, bombas, engranajes de relojería |
-| Alta | 70–120 Hz | Carmesí→Violeta `#C84B5A`→`#8A4BC8` | Chillido eléctrico agudo | Bobinas, campos de fuerza, reflectores estroboscópicos |
+| Baja | 10–25 Hz | Ámbar `#E8A33D` · trama discontinua | Golpe grave lento (sub + armónicos) | Puentes levadizos, pistones gigantes, compuertas masivas |
+| Media | 30–60 Hz | Cian `#45C8D8` · trama punteada | Zumbido de precisión (triangular) | Ascensores, motores de tracción, bombas, engranajes de relojería |
+| Alta | 70–120 Hz | Carmesí→Violeta `#C84B5A`→`#8A4BC8` · doble línea | Chillido eléctrico agudo | Bobinas, campos de fuerza, reflectores estroboscópicos |
 
-- **Fuera de banda** (0 < Hz < 10, 25 < Hz < 30, 60 < Hz < 70, > 120): solo ocurre con muestras especiales (p.ej. el Corazón del jefe). Se muestran en blanco y se tratan como "no válida para receptores estándar".
-- `0 Hz` es una muestra **especial** de frenado (RF-017): se obtiene absorbiendo un mecanismo detenido o invirtiendo una muestra hasta anularla en nodos "nulificadores" (solo Sabueso/tramos de riel la usan).
+- `frequency.config.ts` es la **única fuente cromática** de las bandas, en modo normal y en Visión Esquemática. Las tramas son el modo daltónico (booleano: activado o no).
+- Fuera de banda (0 < Hz < 10, 25 < Hz < 30, 60 < Hz < 70, > 120): solo muestras especiales. Se muestran en blanco y los receptores estándar las rechazan (`invalid-frequency`).
+
+### 1.2 Muestras especiales (D-08)
+
+- **`0 Hz`** es la muestra de frenado (RF-017). Se obtiene absorbiendo un **emisor nulificador**: un nodo emisor **activo** que emite 0 Hz y se muestra en blanco (un freno dinamométrico, una masa de referencia parada). Se absorbe como cualquier otro emisor, con su mismo canal de 0.8 s.
+- Solo los tramos de riel tratables de N3 aceptan `0 Hz` ([SPEC 07 §2](07-enemigos.md)); todo receptor estándar lo rechaza con motivo `0hz`.
+- La regla v1.0 («absorbiendo un mecanismo detenido o invirtiendo una muestra hasta anularla») queda anulada: contradecía §3.1 (no se absorbe de un mecanismo inactivo) y el sistema puro ya rechaza esa captura.
+- **Fuera de banda:** la frecuencia caótica del Corazón del jefe ([SPEC 08 §4](08-jefe-final.md)). Mismo tratamiento visual en blanco.
+
+---
 
 ## 2. Ranuras del Diapasón
 
-- 3 ranuras (`slot 0..2`); la 0 está disponible desde N1; la 1 se desbloquea al completar N2; la 2 al completar N5 (entregadas diegéticamente en la Confitería del Molino Aéreo).
+- 3 ranuras (`slot 0..2`); la 0 está disponible desde N1; la 1 se entrega al completar N2; la 2 al completar N5 (interludio de la Confitería del Molino Aéreo, [SPEC 09](09-niveles.md)).
 - Estado por ranura: `vacía` | `llena(FrequencySample)` | `bloqueada(hasta desbloqueo)`.
-- **Ranura activa**: teclas `1/2/3` o rueda del ratón; marca visual en HUD y en el modelo del Diapasón (indicador físico que gira hacia la ranura activa).
-- Con las 3 llenas, **Absorber** sobrescribe la ranura activa (nunca una inactiva).
+- **Ranura activa**: teclas `1/2/3`, rueda del ratón o botones de gamepad; marco destacado en HUD.
+- Absorber **sobrescribe siempre la ranura activa**, haya o no ranuras libres. Una ranura bloqueada no acepta capturas.
+- **Las muestras no se consumen** al inyectar: una ranura llena lo está hasta que se sobrescribe o se descarta.
 
-## 3. Los 4 modos de operación
+### 2.1 Descartar muestra (RF-058)
 
-### 3.1 Absorber (`LMB`)
+- Acción nueva: vacía la ranura activa con un pulso (`X` en teclado, `D-pad ↑` en gamepad; SPEC 06 §3). Sin costo, sin cooldown.
+- Feedback: la ranura destella y pasa a `vacía`; la retícula parpadea como en la inversión.
+- Motivo de diseño: el Enjambre de Chispa persigue ranuras altas llenas ([SPEC 07 §4](07-enemigos.md)); sin esta acción, la única forma de «vaciar una ranura alta» es pisarla con otra banda.
+
+---
+
+## 3. Las 4 operaciones (sin selección de modo)
+
+Cada operación tiene su botón y se dispara directamente (D-06). No existe un «modo actual» que haya que elegir: `toolStore.mode` y `tool:mode-changed` son solo una etiqueta informativa para HUD y audio.
+
+### 3.1 Absorber (`LMB` / `LT`, mantener)
 
 | Parámetro | Valor inicial | Rango tunable |
 | --- | --- | --- |
-| Alcance de raycast | 12 m | 8–16 |
+| Alcance | 12 m, medido desde Kael | 8–16 |
 | Tiempo de canalización | 0.8 s | 0.5–1.5 |
 | Ángulo de tolerancia de apuntado | 6° | 4–10 |
-| Cancelación por movimiento/rango | sí, instantánea | — |
+| Cancelación | instantánea, sin costo | — |
 
-Flujo: apuntar a emisor activo → mantener `LMB` → canalización con anillo de progreso en retícula + tono ascendente → al completar, la muestra entra en la ranura activa con destello de banda. Interrumpir (soltar/moverse fuera/rango perdido) cancela sin costo. No se puede absorber de receptores ni de mecanismos inactivos.
+Flujo: mantener pulsado sobre un emisor activo apuntado → canalización con anillo de progreso en la retícula y tono ascendente → al completar, la muestra entra en la ranura activa. **Cancelan** (sin costo, sin commit): soltar el botón, perder el objetivo (sale del cono o del alcance), que el emisor se detenga, o morir. Mientras canaliza, Kael va al 40 % de velocidad y **no puede saltar**. No se absorbe de receptores ni de mecanismos inactivos.
 
-### 3.2 Inyectar (`RMB`)
+### 3.2 Inyectar (`RMB` / `RT`, mantener 0.3 s)
 
 | Parámetro | Valor inicial | Rango tunable |
 | --- | --- | --- |
-| Alcance | 12 m | 8–16 |
+| Alcance | 12 m, medido desde Kael | 8–16 |
 | Tiempo de cast | 0.3 s | 0.2–0.6 |
-| Cooldown tras inyección | 0.5 s | 0.3–1.0 |
+| Recarga tras inyección aceptada | 0.5 s | 0.3–1.0 |
 
-Validación en orden: ① ranura activa llena → ② receptor en rango y apuntado → ③ banda ∈ `bandsAccepted` → ④ Diapasón no bloqueado (chillido). Fallo → evento `frequency:rejected` con motivo y feedback (retícula roja + sonido de rechazo), sin consumo ni cooldown completo. Éxito → evento `frequency:injected { accepted: true }`; el receptor aplica su `effect` (con `phase -1` invirtiendo dirección/semántica según su tabla).
+Validación en orden (antes de empezar el cast, y otra vez al terminarlo): ① Diapasón no bloqueado (chillido) → ② el objetivo es un receptor y está en rango → ③ la ranura activa está llena → ④ el receptor no está ocupado (`busy`) → ⑤ la banda está en `bandsAccepted` y la muestra es válida (no `0 Hz`, no fuera de banda). Un fallo emite `frequency:rejected` con motivo (retícula roja + sonido de rechazo) y no aplica recarga. Soltar o perder el objetivo a mitad de cast lo cancela sin costo. Éxito → `frequency:injected`; el mecanismo aplica el efecto (con `phase -1`, `direction` se niega) y la ranura conserva su muestra.
 
-### 3.3 Invertir Fase (`Q`)
+Motivos de rechazo: `not-emitter`, `not-receptor`, `inactive-emitter`, `busy`, `band-mismatch`, `out-of-range`, `empty-slot`, `0hz`, `invalid-frequency`, `locked-diapason`, `insufficient-stability`.
 
-- Alterna `phase` de la ranura activa entre `1` y `-1` (toggle, sin costo).
-- Feedback: el icono de la ranura gira 180° y su color se oscurece + borde discontinuo.
-- Semántica por receptor: se define en su tabla (patrones: elevación↔descenso, atracción↔repulsión, abrir↔cerrar). El receptor decide; el sistema solo entrega la muestra con fase.
+### 3.3 Invertir Fase (`Q` / `LB`)
 
-### 3.4 Pulso de Resonancia (`R` mantener 0.6 s)
+- Alterna `phase` de la ranura activa entre `1` y `-1` (sin costo). Con la ranura vacía o bloqueada no hace nada.
+- Feedback: el icono de la ranura gira 180°, su borde pasa a discontinuo; clic metálico + inversión del tono.
+- El receptor decide qué significa la fase invertida (elevar↔descender, atraer↔repeler, abrir↔cerrar); el sistema solo entrega la muestra.
+
+### 3.4 Pulso de Resonancia (`R` / `RB`, mantener 0.6 s)
 
 | Parámetro | Valor inicial | Rango tunable |
 | --- | --- | --- |
@@ -91,40 +137,68 @@ Validación en orden: ① ranura activa llena → ② receptor en rango y apunta
 | Disipación de niebla densa | 8 s | 5–12 |
 | Recarga interna | 2 s | 1–4 |
 
-- Requiere Estabilidad ≥ costo; si no, feedback de insuficiencia (viñeta pulsa en rojo + sonido seco).
-- Efectos: ① paraliza FSM de autómatas en radio (estado `stunned`); ② disipa niebla densa en radio (render); ③ revela 1.5 s el contorno de mecanismos interactuables (ayuda de lectura).
-- Visual: onda expansiva hemisférica con líneas de contorno (estética expresionista) + golpe sonoro grave.
+- Requiere Estabilidad ≥ costo; si no, `pulse:rejected` (viñeta pulsa en rojo + sonido seco), sin costo ni recarga. Soltar antes de tiempo cancela.
+- Efectos: ① **anula las zonas desincronizadas 8 s** (hecho, E05); ② paraliza autómatas en radio (E09); ③ disipa niebla densa 8 s (E08, RF-024); ④ revela 1.5 s el contorno de mecanismos interactuables (E19).
+- El Pulso **nunca toca las ranuras** (§7, caso 4): es estructural, la función que lo aplica no recibe el estado de las ranuras.
+- Emite `pulse:released {origin, radius}` como evento de área genérico: cada sistema se suscribe por separado.
 
-## 4. Targeting y legibilidad
+---
 
-- Un único "objetivo actual" por frame: raycast central con tolerancia angular; prioriza interactuable > emisor > receptor.
-- La retícula cambia de estado (RF-101) y el objeto apuntado muestra un **contorno de banda** (color de su frecuencia) + etiqueta flotante con `Hz` en emisores.
-- En Visión Esquemática, los nodos fuera del frustum no se evalúan (costo 0).
+## 4. Puntería y legibilidad
 
-## 5. Feedback visual/sonoro obligatorio (resumen normativo)
+Cada frame, `TargetingSystem` resuelve **un único objetivo**:
+
+1. Rayo de apuntado desde el centro de la cámara.
+2. Candidatos: todos los nodos registrados dentro del cono de 6° (distancia angular al centro de la retícula). Gana el de menor distancia angular (§7, caso 3).
+3. Validación según el **tipo de objetivo**: un receptor se valida con las reglas de inyección y un emisor con las de captura. Así la retícula nunca contradice al sistema de acciones.
+4. **Línea de visión (RF-057, pendiente):** un nodo oculto por geometría entre Kael y él no es candidato. *Raycast* de Rapier del centro de la cápsula al nodo, excluyendo al jugador.
+5. **Alcance (RF-057, pendiente):** medido desde Kael. Hoy se mide desde la cámara, lo que suma hasta 4 m de alcance efectivo con la cámara retirada y lo resta cuando se recoge por colisión.
+
+Estados de la retícula (RF-101): `idle` (punto) · `hovering` (anillo con el color de banda del objetivo) · `locked-in-range` (acción en curso: arco de progreso) · `rejected` (con el motivo escrito debajo).
+
+Complementos de legibilidad:
+
+- Contorno de banda sobre el objetivo y etiqueta flotante con los **Hz** en emisores (RF-050; la etiqueta está pendiente, E07b).
+- Emisor: placa luminosa orientada a la cámara que se encoge al acercarse. Receptor sin alimentar: anillo que pulsa; a partir de su primera inyección aceptada, anillo fijo. Los rechazos no cambian ese estado.
+- En Visión Esquemática los nodos conservan su color de banda (se excluyen del plano B/N).
+
+---
+
+## 5. Feedback visual y sonoro obligatorio
 
 | Evento | Visual | Sonido |
 | --- | --- | --- |
-| Absorbiendo | Anillo de progreso en retícula + hilos de partículas del emisor al Diapasón | Tono ascendente con el Hz del emisor |
-| Absorbido | Destello de banda en ranura HUD | Acorde breve de la banda |
-| Inyección OK | Onda de la banda recorre el receptor; mecanismo arranca | Ataque sonoro de la banda + mecánica sonora nueva |
-| Rechazo | Retícula roja breve | Zumbido disonante corto |
-| Invertir | Icono gira; muestra cambia borde | Clic metálico + inversión del tono |
-| Pulso | Onda expansiva + blur radial 0.2 s | Golpe grave + silencio de ambiente 0.5 s |
-| Bloqueo (chillido) | HUD del Diapasón en gris con "RUIDO" | Chillido metálico del Vigía |
+| Absorbiendo | Anillo de progreso en retícula | Ticks que suben de tono con el progreso |
+| Absorbido | Destello de banda en la ranura | Acorde breve de la banda |
+| Inyección aceptada | Onda de la banda recorre el receptor; el mecanismo arranca | Ataque seco + resolución ascendente |
+| Rechazo | Retícula roja con el motivo | Zumbido disonante corto |
+| Invertir | Icono gira; la ranura cambia de borde | Clic metálico al tono de la ranura |
+| Pulso | Destello en retícula | Golpe grave |
+| Pulso insuficiente | Retícula con el motivo | Sonido seco |
+| Bloqueo (chillido) | HUD del Diapasón en gris con «RUIDO» | Chillido metálico del Vigía (E09) |
+
+Los hilos de partículas del emisor al Diapasón y la onda expansiva hemisférica del Pulso son parte del *art pass* (E08).
+
+---
 
 ## 6. Integración
 
 - `toolStore` (estado) ← `core/systems/frequency.ts` (reglas) ← `frequency.config.ts` (tunables).
-- El Diapasón visual (modelo `tool.diapason`) se acopla al antebrazo derecho de Kael; sus nodos nombrados (`IndicatorSlot0..2`) rotan según ranura activa.
-- Emisores/receptores registran sus `FrequencyNodeDef` en el nivel; el sistema consulta un índice construido al cargar el nivel.
-- Audio: ver [SPEC 12](12-audio-procedural.md) — cada acción y cada emisor cercano tienen voz sintética según Hz.
+- Pipeline por frame, en este orden de montaje: `TargetingSystem` → `AbsorbSystem` → `InjectSystem` → `InvertSystem` → `PulseSystem` (`LevelFrequencySystems`).
+- Emisores y receptores se registran en `frequencyNodeRegistry` al montar. El mecanismo que responde a un receptor consume su efecto y **debe devolverlo a reposo** ([SPEC 13 §7](13-fisica-plataformas-peligros.md)); el campo `onInjected` no se usa.
+- El Diapasón visual (`tool.diapason`) se monta en el nodo `ForkMount` del antebrazo derecho de Kael; sus nodos `IndicatorSlot0..2` giran hacia la ranura activa (E07d).
+- Audio: [SPEC 12](12-audio-procedural.md).
+
+---
 
 ## 7. Casos borde normativos
 
-1. Absorber un emisor que se detiene a mitad de canalización → cancelar absorción.
-2. Inyectar en receptor cuya animación está en curso → rechazo con motivo `busy` (no rompe la animación).
-3. Dos emisores solapados en apuntado → gana el de menor distancia angular al centro de retícula.
-4. Pulso con ranuras llenas → no altera ranuras (solo Estabilidad).
-5. Morir con canalización activa → al respawn, ranuras conservan su contenido del checkpoint.
-6. Receptor con bandas múltiples (`['media','alta']`) → acepta cualquiera de ellas; su tabla define el efecto por banda.
+1. Absorber un emisor que se detiene a mitad de canalización → cancelar.
+2. Inyectar en un receptor ocupado → rechazo con motivo `busy`; nunca se toca la animación en curso.
+3. Dos nodos solapados en el apuntado → gana el de menor distancia angular al centro de la retícula.
+4. Pulso con las ranuras llenas → no altera las ranuras.
+5. Morir con una canalización activa → no se confirma la captura; al respawn, las ranuras tienen el contenido del *checkpoint* (RF-037).
+6. Receptor multibanda → acepta cualquiera de sus bandas; su tabla define el efecto de cada una.
+7. Ranura activa bloqueada → absorber no inicia; invertir no hace nada.
+8. Un mecanismo que no libera al receptor lo deja `busy` para siempre → prohibido (RF-136).
+9. Nodo al otro lado de un muro → no es objetivo válido (RF-057, pendiente).

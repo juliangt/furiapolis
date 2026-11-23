@@ -1,57 +1,94 @@
 # SPEC 10 — Narrativa, personajes y finales
 
-> Estado: v1.0 · Fuente: [GDD §1, §4, §9](../gdd_furiapolis.md) · Cubre RF-090…RF-093. El texto final de líneas se escribe en producción; este doc fija estructura, tono y contenido obligatorio.
+> Estado: v1.1 · Fecha: 2026-11-23 · **Implementación:** ninguna · Fuente: [GDD §1, §4, §9](../gdd_furiapolis.md) · Cubre RF-090…RF-094. El texto final de las líneas se escribe en producción; este doc fija estructura, tono y contenido obligatorio.
+>
+> v1.1 añade la producción de los personajes (ninguna etapa cubría a Kael ni los canales de diálogo, y N2 ya los necesita) y define el sistema que reproduce los beats.
 
 ---
 
-## 1. Personajes (fichas de dirección)
+## 0. Estado de implementación
 
-| Personaje | Rol | Canal | Voz/tono |
+| § | Tema | Estado a E07 | Etapa |
 | --- | --- | --- | --- |
-| **Kael** (El Afinador) | Protagonista jugable | — (sin líneas habladas en v1; narración pasiva) | Pragmatismo de artesano |
-| **Clara / La Voz de los Túneles** | Guía y conciencia obrera; nunca aparece físicamente | Tubos acústicos de bronce + radio de mantenimiento | Cálida, directa, con urgencia de quien conoce las máquinas por su respiración |
-| **Aurelio Vance / El Director de la Torre** | Antagonista ambiguo; ofrece orden y accesos | Pantallas monocromáticas gigantes en fachadas | Frio burocrático elevado a liturgia; habla en cifras y promesas |
-| **El Doctor Varga** | Antagonista secundario (N7) | Presencial en su laboratorio + altavoces | Obsesivo, grandilocuente, con arrependimiento filtrado |
-| **MOLOCH-DEL-PLATA** | El Corazón; no habla: **resuena** | Latidos + interferencia en tubos | Sin texto (salvo 3 líneas de "resonancia" en F3, opcionales) |
+| 1.1 | Kael y Diapasón (modelo, rig, animación) | **pendiente** — el jugador es una cápsula | E07d |
+| 2 | Canal de Clara (`prop.voice-tube`) y de Vance (`prop.vance-screen`) | **pendiente** | E09b |
+| 3 | Beats por nivel | **pendiente** — N1 se apoya hoy en carteles | E09b (N1, N2) → cada nivel |
+| 4 | Los 3 finales | lógica de cómputo hecha (E05); escenas pendientes | E17 |
+| 1.1 | Varga (`char.varga`, NPC riggeado) | **pendiente** | E15 |
+| 1.1 | MOLOCH (`boss.moloch`) | **pendiente** | E16 |
+
+---
+
+## 1. Personajes (fichas de dirección y producción)
+
+| Personaje | Rol | Canal | Voz y tono | Producción | Etapa |
+| --- | --- | --- | --- | --- | --- |
+| **Kael** (El Afinador) | Protagonista jugable | — (sin líneas en v1) | Pragmatismo de artesano | `char.kael`: modelo riggeado + 12 animaciones; `tool.diapason` en el antebrazo ([SPEC 06 §1.3](06-personaje-camara-input.md)) | E07d |
+| **Clara** / La Voz de los Túneles | Guía y conciencia obrera; **nunca aparece físicamente** | Tubos acústicos de bronce + radio de mantenimiento | Cálida, directa, con urgencia de quien conoce las máquinas por su respiración | Sin modelo: solo el prop `prop.voice-tube` y subtítulos | E09b |
+| **Aurelio Vance** / El Director de la Torre | Antagonista ambiguo; ofrece orden y accesos | Pantallas monocromáticas gigantes en fachadas | Frío burocrático elevado a liturgia; habla en cifras y promesas | Sin modelo: prop `prop.vance-screen` y subtítulos | E09b |
+| **El Doctor Varga** | Antagonista secundario (N7) | Presencial en su laboratorio + altavoces | Obsesivo, grandilocuente, con arrepentimiento filtrado | `char.varga`: NPC riggeado (25.000 tris), sin combate; pose y `idle` | E15 |
+| **MOLOCH-DEL-PLATA** | El Corazón; no habla: **resuena** | Latidos + interferencia en tubos | Sin texto (salvo 3 líneas de «resonancia» en F3, opcionales) | `boss.moloch` (núcleo + 4 anillos) | E16 |
+
+### 1.1 Reglas de interpretación (D-12)
+
+- **Sin voces grabadas.** Un personaje «habla» mediante subtítulos sobre una firma sonora sintética breve (murmullo grave para Vance, tono cálido para Clara) que marca cuándo suena una línea.
+- Sin cinemáticas de modelos hablando en v1: cada personaje usa su canal, que ya es diegético.
+- Ningún beat bloquea el control más allá de la duración de su línea, y todo beat se puede saltar.
+
+---
 
 ## 2. Canales de diálogo (normativos)
 
-1. **Tubos acústicos** (prop `prop.voice-tube`): audio + subtítulo; punto 3D físico en la escena. Clara solo suena por aquí (o radio en zonas sin tubos).
-2. **Pantallas de Vance** (prop `prop.vance-screen`): texto monocromo grande sobre pantalla + voz sintética grave; reutilizan la misma pantalla en varias fachadas.
-3. **Notas del Gremio** (opcional P2): papeles coleccionables con lore de Afinadores.
+1. **Tubos acústicos** (`prop.voice-tube`): punto físico en la escena; subtítulo + firma sonora. Clara solo suena por aquí (o por radio en zonas sin tubos).
+2. **Pantallas de Vance** (`prop.vance-screen`): texto monocromo sobre la pantalla + subtítulo; misma pantalla en varias fachadas.
+3. **Altavoces del laboratorio** (N7): Varga, con su modelo presente.
 
-Reglas: todo diálogo tiene subtítulo (RF-093); ningún beat bloquea el control > duración de la línea; las líneas se disparan por zona/trigger con cooldown para no repetirse.
+Los dos primeros viven en `public/models/props/` con id `prop.*` ([ASSET-IDS.md](../blender/ASSET-IDS.md)). Las **Notas del Gremio** (papeles coleccionables) son opcionales, P2.
+
+---
 
 ## 3. Beats por nivel (contenido obligatorio mínimo)
 
-| Nivel | Beat obligatorio | Mensaje funcional |
-| --- | --- | --- |
-| N1 | Clara contacta a Kael por tubo del andén; le explica absorber/inyectar | Tutorial diegético |
-| N1 | Vance aparece en pantalla al activar la subestación: "La ciudad agradece el orden" | Presenta antagonista y tema |
-| N2 | Clara advierte de la presión de calderas ("la Usina respira mal") | Da urgencia al timer de válvula maestra |
-| N3 | Los Turnos del Vapor reconocen a Kael como "uno de los que no corta la luz" | Facciones: afinador neutral |
-| N4 | Vance ofrece ascensores expresos si Kael prioriza las torres (siembra la Balanza) | Refuerza decisión |
-| N5 | La Junta despliega reflectores: Vance "protege la belleza" | La vigilancia se vuelve explícita |
-| N6 | Clara: "el Teatro era del pueblo; ahora afina a su dueño" | Peso simbólico del Teatro |
-| N7 | Varga confronta a Kael: "¿Acaso no oyes la disonancia, Afinador?" | Motivación del villano; desconexión del emisor |
-| N8 | Vance último ofrecimiento antes de la arena; Clara da el visto bueno del Gremio | Cierre de arcos antes del jefe |
-| N8 | Secuencia de final según Balanza (SPEC 05 §4.3) | 3 escenas finales + rótulo |
+| Nivel | Beat obligatorio | Disparador | Mensaje funcional |
+| --- | --- | --- | --- |
+| N1 | Clara contacta a Kael por el tubo del andén; le explica absorber e inyectar | zona, al pasar junto al tubo | Tutorial diegético |
+| N1 | Vance aparece en pantalla al activar la subestación: «La ciudad agradece el orden» | evento: `PUZ-01-C` resuelto | Presenta al antagonista y el tema |
+| N2 | Clara advierte la presión de las calderas («la Usina respira mal») | zona, entrada a la sala de calderas | Urgencia del timer |
+| N3 | Los Turnos del Vapor reconocen a Kael como «uno de los que no corta la luz» | zona | Facciones: afinador neutral |
+| N4 | Vance ofrece ascensores expresos si Kael prioriza las torres (siembra la Balanza) | zona | Refuerza la decisión |
+| N5 | La Junta despliega reflectores; Vance «protege la belleza» | zona | La vigilancia se vuelve explícita |
+| N6 | Clara: «el Teatro era del pueblo; ahora afina a su dueño» | zona | Peso simbólico |
+| N7 | Varga confronta a Kael: «¿Acaso no oyes la disonancia, Afinador?» | evento: entrar al laboratorio | Motivación del villano |
+| N8 | Vance hace su último ofrecimiento antes de la arena; Clara da el visto bueno del Gremio | zona, ascenso ceremonial | Cierre de arcos |
+| N8 | Secuencia de final según la Balanza (SPEC 05 §4.3) | evento: Armonía Cero | 3 escenas + rótulo |
+
+Los interludios de mejora de ranura (fin de N2 y N5) llevan una línea de Clara por tubo.
+
+---
 
 ## 4. Los 3 finales (contenido de escena)
 
-1. **Mediador (4/4):** el Reloj recalibra; los puentes entre estratos se abren; luz de las torres ilumina el subsuelo sin sobrecargar calderas; Kael entrega el Diapasón al consejo mixto; amanecer sobre el estuario desde el Obelisco. Composición: Obelisco + horizonte iluminándose + cúpulas verdes.
-2. **Torre de Cristal (≥5 Cristal):** torres brillan y se elevan; los ascensores se cortan; utopía flotante silenciosa; subsuelo en penumbra de vapor frío. Composición: contrapicado de torres despegándose del humo; abajo, farolas de sodio agonizando.
-3. **Subsuelo de Hierro (≥5 Hierro):** energía a fábricas y puerto; torres se apagan como gigantes dormidos; la élite desciende; chimeneas del Riachuelo a máxima potencia bajo cielo de humo. Composición: silueta de la Usina rugiendo; ventanas de torres apagándose una a una.
+1. **Mediador (4/4):** el Reloj recalibra; los puentes entre estratos se abren; la luz de las torres ilumina el subsuelo sin sobrecargar las calderas; Kael entrega el Diapasón al consejo mixto; amanecer sobre el estuario desde el Obelisco.
+2. **Torre de Cristal (≥5 Cristal):** las torres brillan y se elevan; los ascensores se cortan; utopía flotante silenciosa; el subsuelo queda en penumbra de vapor frío.
+3. **Subsuelo de Hierro (≥5 Hierro):** la energía va a fábricas y puerto; las torres se apagan una a una; la élite desciende; las chimeneas del Riachuelo rugen bajo un cielo de humo.
 
-Cada final: 60–90 s, cine de escena con cámara scripted (el scaffold ya tiene modos cinemáticos), rótulo del final + resumen de la Balanza + créditos.
+Cada final dura 60–90 s: cámara scripted, rótulo del final, resumen de la Balanza y créditos. Sin assets nuevos.
+
+---
 
 ## 5. Tono y estilo de textos
 
 - Español rioplatense neutro, sin modismos excesivos; léxico técnico-mecánico (presión, desfase, resonancia, cota, turno).
 - Vance: oraciones largas, promedios y cifras. Clara: oraciones cortas, imperativos protectores. Varga: preguntas retóricas y metalurgia del alma.
-- UI diegética: los textos de la Balanza usan lenguaje de válvulas y turnos, no de menú de juego.
+- Interfaz diegética: los textos de la Balanza usan lenguaje de válvulas y turnos, no de menú de juego.
 
-## 6. Implementación
+---
 
-- Datos de diálogo en `core/config/story.config.ts` (id, canal, nivel, trigger, líneas, subtítulos); disparo por bus de eventos (`level:enter`, `puzzle:solved`, `balance:chosen`).
-- Sin cinemáticas con modelos hablando en v1 (coste de animación facial); los personajes "hablan" por sus canales, que ya son diegéticos.
+## 6. Implementación del sistema (RF-094, E09b)
+
+- **Datos:** `core/config/story.config.ts` (o el catálogo de textos, [SPEC 11 §6](11-ui-hud.md)) declara cada beat: `id`, nivel, canal, disparador, líneas (claves del catálogo) y si es único.
+- **Disparadores:** de zona (`TriggerVolume`, cajas de [SPEC 13 §4](13-fisica-plataformas-peligros.md)) o de evento (`puzzle` resuelto, `level:completed`, `balance:decision-confirmed`). Antirrebote: un beat único no se repite al re-entrar en su zona ni tras morir; los repetibles llevan recarga.
+- **Eventos:** `story:beat-started {beatId, channel}` y `story:beat-completed {beatId}`; la interfaz de subtítulos solo escucha el bus.
+- **Subtítulos:** caja inferior con el nombre del canal («TUBO ACÚSTICO — CLARA»), duración mínima de 2 s + 1 s por cada 15 caracteres, tamaño configurable, activados por defecto (RF-093). Se saltan con la acción de interactuar.
+- **Sin bloqueo:** el control sigue salvo en los interludios y finales scripted.
+- **Idioma:** todas las líneas son claves del catálogo; ninguna cadena escrita en componentes ni en datos de nivel (RF-109).
