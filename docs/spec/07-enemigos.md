@@ -2,7 +2,7 @@
 
 > Estado: v1.1 · Fecha: 2026-11-23 · **Implementación:** ninguna; todo llega en E09–E16 · Fuente: [GDD §7](../gdd_furiapolis.md) · Cubre RF-060…RF-066. Sin combate armado: evadir, cegar o desincronizar.
 >
-> v1.1 fija la regla de `0 Hz`, los conteos base por nivel para que la matriz de La Balanza sea calculable, y los contratos que el código ya ofrece a los enemigos (bloqueo del Diapasón, daño, reset al respawn).
+> v1.1 fija la regla de `0 Hz`, los conteos base por nivel para que la matriz de La Balanza sea calculable, los contratos que el código ya ofrece a los enemigos (bloqueo del Diapasón, daño, reset al respawn) y el modelo de detección del sigilo (§0.1, propuesta a validar en E09).
 
 ---
 
@@ -16,6 +16,22 @@
 - **Chillido del Vigía → bloqueo del Diapasón:** llamar `toolStore.lockTool(now)`; el bloqueo dura 5 s y expira solo si `tickLock` corre cada frame con el reloj de juego ([SPEC 13 §11](13-fisica-plataformas-peligros.md), E07b). Feedback doble obligatorio: HUD en gris con «RUIDO» y chillido.
 - Los enemigos no desplazan a Kael: sus cuerpos no llevan collider que empuje; si bloquean el paso, es con un collider fijo aparte.
 
+### 0.1 Modelo de detección del sigilo (D-17, propuesta a validar en E09)
+
+Un Vigía detecta a Kael cuando se cumplen **las tres** condiciones:
+
+1. **Cono:** Kael está dentro del cono de 60° × 20 m.
+2. **Línea de visión:** ningún collider obstruye el rayo del ojo del Vigía a la cápsula.
+3. **Iluminación:** Kael está iluminado por **algún foco activo de la zona** (reflectores, torretas encendidas, focos fijos de vigilancia) que tenga línea de visión hasta él. Un corredor a oscuras es invisible para el Vigía aunque esté dentro de su cono.
+
+- El cono del Vigía es su **campo de visión** (se dibuja en Visión), no una fuente de luz que lo delate. Por eso girar un reflector crea sombra «frente» a un Vigía.
+- «Estar en sombra» se calcula con la posición real de los focos y de los oclusores (un *raycast* por foco activo y frame, compartido por todos los Vigías), no con el *shadow map*: determinista, barato y fiel al principio de RF-065 (lo que se dibuja es lo que se calcula).
+- En **alerta o persecución** el Vigía ya adquirió al objetivo: sigue dañando mientras haya cono y línea de visión. La sombra solo protege antes de la detección.
+- El vapor y las compuertas cortan la línea de visión (condición 2). Una torreta encendida es a la vez foco (condición 3) y daño.
+- La Visión Esquemática añade la capa revelada `light-volume`, con el volumen iluminado de cada foco activo, para que el jugador lea dónde hay sombra ([SPEC 04 §2](04-vision-esquematica.md)).
+- **Por qué:** la spec v1.0 pedía «sombras reales que rompen la detección» y un N5 de corredores de sombra creados girando reflectores, sin decir cómo entra la luz en la fórmula. Con visión puramente geométrica, girar reflectores no cambia nada.
+- **Validación:** E09 lo prototipa antes de construir el Vigía. Si no convence, la alternativa es la detección puramente geométrica y N5 rediseña sus puzles de sombra antes de E13.
+
 ---
 
 ## 1. Autómata Vigía (Modelo *Maschinenmensch*) — `enemy.watcher`
@@ -23,11 +39,11 @@
 | Aspecto | Definición |
 | --- | --- |
 | Comportamiento | Patrulla ruta fija (waypoints) proyectando cono de luz estroboscópica |
-| Detección | Cono horizontal 60° × 20 m; requiere línea de visión sin oclusión (raycast a la cápsula); las sombras reales la rompen. Histéresis de 0.3 s antes de confirmar |
+| Detección | Cono horizontal 60° × 20 m **y** línea de visión libre **y** Kael iluminado por algún foco de la zona (§0.1). Histéresis de 0.3 s antes de confirmar |
 | Al detectar | Fase `alert` 0.6 s (giro + chillido): bloquea el Diapasón 5 s y alerta a Vigías en 15 m |
 | Persecución | Persigue 8 s dentro de su zona de patrulla (radio 25 m); si pierde visión 3 s → `search` 6 s → vuelve a `patrol` |
 | Daño | 15/s mientras el cono mantiene al jugador en `alert`/`chase` |
-| Neutralización | ① cortar línea de visión (sombras de reflectores, compuertas); ② Pulso de Resonancia (5 s) |
+| Neutralización | ① cortar línea de visión (compuertas, vapor) o quedar en sombra (reflectores, §0.1); ② Pulso de Resonancia (5 s) |
 | No puede | Salir de su zona, abrir compuertas, subir escaleras |
 
 **FSM:** `patrol → alert → chase → search → patrol` · `patrol|alert|chase → stunned (pulso) → patrol`.

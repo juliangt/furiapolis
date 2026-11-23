@@ -87,7 +87,7 @@
 
 | ID | Requisito | Criterio de aceptación | Prio | Estado |
 | --- | --- | --- | --- | --- |
-| RF-060 | Autómata Vigía: patrulla rutas fijas, cono de detección 60°×20 m; al detectar: chillido (bloquea Diapasón 5 s) y alerta a cercanos | La detección requiere línea de visión sin oclusión; las sombras genuinas la rompen | P0 | pendiente (E09) |
+| RF-060 | Autómata Vigía: patrulla rutas fijas, cono de detección 60°×20 m; al detectar: chillido (bloquea Diapasón 5 s) y alerta a cercanos | La detección exige cono, línea de visión libre y Kael iluminado por algún foco de la zona; ocultarse tras geometría o quedar en sombra la evita (SPEC 07 §0.1) | P0 | pendiente (E09); modelo de detección D-17 por validar |
 | RF-061 | Neutralizar Vigía: cortar visión (sombras/compuertas) o aturdir con Pulso (5 s) | El Vigía aturdido vuelve a patrulla tras recuperarse; nunca persigue fuera de su zona | P1 | pendiente (E09) |
 | RF-062 | Sabueso de Riel: circula por rieles electrificados a 8 m/s; frena con `0 Hz` o se desvía con fase invertida en la aguja | Un tramo tratado altera el comportamiento del Sabueso de forma persistente hasta revertirse | P0 | pendiente (E11) |
 | RF-063 | Torreta Reflectora: barrido con haz que drena 25/s de Estabilidad; se detiene absorbiendo la frecuencia de su motor | La torreta detenida mantiene su ángulo hasta nueva inyección | P0 | pendiente (E13) |

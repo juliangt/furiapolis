@@ -1,25 +1,25 @@
 # ETAPA 05 — Estabilidad Armónica, Calibración y guardado
 
-**Tamaño:** M · **Depende de:** E03 · **Spec:** [05](../spec/05-estabilidad-progreso.md)
+**Estado:** ✅ cerrada el 2026-11-23 · [PR #26](https://github.com/juliangt/furiapolis/pull/26), cierra la issue [#6](https://github.com/juliangt/furiapolis/issues/6) · **Tamaño:** M · **Depende de:** E03 · **Spec:** [05](../spec/05-estabilidad-progreso.md)
 
 ## Objetivo
 
-Sistema de "salud" sin barra (feedback audiovisual), Estaciones de Calibración como checkpoints, guardado versionado en localStorage y lógica pura de La Balanza (la UI de Balanza llega en E08).
+Sistema de «salud» sin barra (feedback audiovisual), Estaciones de Calibración como checkpoints, guardado versionado en localStorage y lógica pura de La Balanza (la interfaz de Balanza llega en E08).
 
 ## Alcance
 
-**Incluye:** `core/systems/harmony.ts` + `harmonyStore` + fuentes de daño (volumen vapor, zonas desincronizadas, descargas, haces placeholder) + curvas de feedback (aberración, viñeta, latido con el audio de E03/E18) + Estación de Calibración funcional + esquema de guardado v1 + `balanceStore` y matriz de efectos (aplicación a parámetros de nivel vía config) + eventos del grupo harmony/balance.
-**No incluye:** pantalla de Balanza (E08), daño real de enemigos (E09+), pantalla de Desincronización final (E19; placeholder aquí).
+**Incluye:** `core/systems/harmony.ts` + `harmonyStore` + fuentes de daño (vapor, zona desincronizada, descarga, haz provisional) + curvas de feedback (aberración, viñeta, latido) + Estación de Calibración funcional + esquema de guardado v1 + `balance.ts` y matriz de efectos + eventos.
+**No incluye:** pantalla de Balanza (E08), daño real de enemigos (E09+), pantalla de Desincronización final (E19).
 
 ## Tareas
 
-- [ ] `harmony.config.ts` + sistema puro con tasas/umbrales (SPEC 05 §1.1/§1.2).
-- [ ] Volúmenes de daño reutilizables (vapor, zona desincronizada) como entidades de escena.
-- [ ] Curvas de feedback conectadas a PostFX (aberración) + viñeta + latido (bus Ambiente/Mecánica).
-- [ ] Entidad `CalibrationStation` (interacción E, animación 2 s, restore + checkpoint).
-- [ ] Guardado: schema v1, escritura atómica, carga en arranque, manejo de versión corrupta.
-- [ ] `balance.ts` puro (decisiones, cómputo de final, matriz de efectos como multiplicadores) + eventos.
-- [ ] Respawn coherente (estado de puzles del checkpoint, enemigos placeholder re-inicializados).
+- [x] `harmony.config.ts` + sistema puro con tasas y umbrales.
+- [x] Volúmenes de daño reutilizables (vapor, zona desincronizada) como entidades de escena.
+- [x] Curvas de feedback conectadas a PostFX (aberración) + viñeta + latido.
+- [x] Entidad `CalibrationStation` (interacción E, animación 2 s, restore + checkpoint).
+- [x] Guardado: schema v1, escritura atómica, carga en arranque, manejo de versión corrupta.
+- [x] `balance.ts` puro (decisiones, cómputo de final, matriz de efectos) + eventos.
+- [x] Respawn coherente (estado de puzles, enemigos provisionales re-inicializados).
 
 ## Entregables
 
@@ -32,6 +32,11 @@ Sistema de "salud" sin barra (feedback audiovisual), Estaciones de Calibración 
 3. Curvas de feedback reversibles y legibles.
 4. Typecheck/lint/build OK.
 
-## Riesgos
+## Notas de ejecución
 
-- Feedback de sombras "antinatural" expresionista: puede requerir trick de render; si excede el presupuesto, versionar como sombras alargadas simples (escala de dirección de luz).
+- Se ejecutó en 7 partes más dos correcciones (validación estricta del guardado; puente de verificación `__teleport`).
+- Los nombres de eventos difieren de la spec v1.0 (`harmony:desynced`, `calibration:*`, `checkpoint:requested`, `balance:decision-confirmed`): SPEC 02 v1.1 recoge los reales.
+- **Regla de muerte tal como quedó** (D-09): los puzles resueltos y los latches se conservan; las ranuras vuelven al contenido del *checkpoint*; caer no restaura la Estabilidad; la desincronización sí.
+- **Sin implementar de esta etapa:** las sombras alargadas ligadas a la Estabilidad (E08). El ajuste «reducir aberración» existe pero no se persiste (E19, RF-106).
+- **Por vigilar en E08:** confirmar la Balanza pide un checkpoint con `stationId: null`, lo que pisaría el checkpoint anterior en el guardado.
+- La Estación responde a `E` por radio (2.5 m), sin *prompt* ni cono (E07b), y no tiene collider (E07c).

@@ -63,7 +63,7 @@ Recorrido lineal de oeste a este (x de −37 a 76), sin cambios de cota en la ru
 ## Nivel 4 — El Palacio de las Aguas y los Tanques (cota +25 m) · Mecánica nueva: presión y nivel de agua
 
 - **Ambiente:** interior laberíntico de hierro fundido, columnas ornamentales y depósitos a presión (HITO-04). Estrato Portuario.
-- **Puzles:** `PUZ-04-A` subir y bajar el nivel de una cámara sellada para flotar o descubrir una plataforma · `PUZ-04-B` redirigir el flujo en un cruce de 3 válvulas sin inundar el nivel inferior (fallo: alarma + reset parcial, sin muerte) · `PUZ-04-C` cruzar la sala de columnas evitando 2 Vigías con compuertas y vapor.
+- **Puzles:** `PUZ-04-A` subir y bajar el nivel de una cámara sellada para flotar o descubrir una plataforma · `PUZ-04-B` redirigir el flujo en un cruce de 3 válvulas sin inundar el nivel inferior (fallo: alarma + reset parcial, sin muerte) · `PUZ-04-C` cruzar la sala de columnas evitando 2 Vigías con compuertas y cortinas de vapor (ambos cortan la línea de visión).
 - **Regla del agua:** el agua es una herramienta, **nunca daña**. Kael no nada: los depósitos profundos no son accesibles (rejas y barandillas con colisión) y el nivel del agua mueve plataformas flotantes (transportadores verticales). Una lámina de ≤ 0.5 m es vadeable: velocidad al 60 %, salto permitido, sin daño.
 - **Enemigos:** Vigía ×2 (intro suave), Sabueso ×1 (riel interior, consolida `0 Hz`), Torreta 0–1 según la Balanza.
 - **Estaciones:** `st-n4-01` (atrio) · `st-n4-02` (sala de tanques).
@@ -73,7 +73,7 @@ Recorrido lineal de oeste a este (x de −37 a 76), sin cambios de cota en la ru
 
 - **Ambiente:** avenida monumental (Av. de Mayo, Diagonal Norte), fachadas Art Déco (KIT-19), cúpulas verdes (KIT-07), galerías con vitrales, reflectores antiaéreos. El Obelisco (HITO-05) cierra la perspectiva. Tranvía aéreo como ruta alternativa. Estrato Cívico.
 - **Puzles:** `PUZ-05-A` girar 3 reflectores monumentales para crear corredores de sombra · `PUZ-05-B` absorber el motor de 2 Torretas en el momento seguro · `PUZ-05-C` sincronizar el desembarco del tranvía aéreo para entrar a la estación de comunicaciones por arriba.
-- **Física:** cada reflector es un rotor gobernado por frecuencia con una luz real que proyecta sombras; solo proyectan sombras los reflectores a menos de 40 m de la cámara. El tranvía es un transporte de viaje (como el funicular de N1).
+- **Física y sigilo:** Kael solo es visible para los Vigías donde hay luz ([SPEC 07 §0.1](07-enemigos.md)): cada reflector es un rotor gobernado por frecuencia que ilumina de verdad, y su sombra es la herramienta del nivel. Solo proyectan sombras los reflectores a menos de 40 m de la cámara. El tranvía es un transporte de viaje (como el funicular de N1).
 - **Enemigos:** Vigía ×4, Torreta ×3 (antes de la Balanza).
 - **Estaciones:** `st-n5-01` (boca de calle) · `st-n5-02` (antes de la estación).
 - **Interludio de fin de nivel:** **ranura 3** en la Confitería.

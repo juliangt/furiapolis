@@ -1,83 +1,105 @@
 # FURIÁPOLIS — Plan de desarrollo por etapas
 
-> Estado: v1.0 · Fecha: 2026-11-22 · Requisitos: [docs/spec](../spec/README.md) · Assets: [docs/blender](../blender/README.md)
+> Estado: v1.1 · Fecha: 2026-11-23 · Requisitos: [docs/spec](../spec/README.md) · Assets: [docs/blender](../blender/README.md)
+> **Ejecución:** E01–E07 cerradas (PR #22–#28). Siguiente etapa: **E07b**.
 
 ## 1. Filosofía
 
-- **Slice vertical:** cada etapa entrega algo jugable o verificable; nunca se acumulan sistemas "flotantes" sin uso.
-- **Etapas pequeñas:** cada una cabe en una sesión de trabajo acotada, con Definition of Done explícita.
-- **Assets primero para lo visual:** el kit modular (E06) desbloquea todos los niveles; los prompts de assets se ejecutan en paralelo a las etapas de código si hay dos frentes.
-- **Regla de cierre de etapa:** typecheck + lint + build sin errores, criterios de aceptación de la etapa verificados, y commits descriptivos.
+- **Slice vertical:** cada etapa entrega algo jugable o verificable; nunca se acumulan sistemas «flotantes» sin uso.
+- **Etapas pequeñas:** cada una cabe en una sesión de trabajo acotada, con su *Definition of Done* explícita.
+- **Assets primero para lo visual:** el kit modular (E06) desbloquea los niveles; los prompts de assets se ejecutan en paralelo a las etapas de código si hay dos frentes.
+- **Regla de cierre de etapa:** `typecheck + lint + test + build` sin errores, criterios de aceptación verificados, commits descriptivos **y documentación al día** (RNF-015): estado de los requisitos en [SPEC 01](../spec/01-requisitos-funcionales.md), este plan y los *checklists* de assets.
+- **Numeración estable:** E01–E20 se conservan. Las etapas intermedias añadidas llevan sufijo (`E07b`…) y nada se renumera (decisión D-15).
 
-## 2. Grafo de dependencias
+## 2. Estado de ejecución
+
+| Etapa | Nombre | Tamaño | Depende de | Hito | Estado | Issue · PR |
+| --- | --- | --- | --- | --- | --- | --- |
+| E01 | Convenciones de assets y registro | S | — | — | ✅ cerrada (22-11) | [#2](https://github.com/juliangt/furiapolis/issues/2) · [PR #22](https://github.com/juliangt/furiapolis/pull/22) |
+| E02 | Controlador de personaje y cámara | M | — | — | ✅ cerrada (23-11) | [#3](https://github.com/juliangt/furiapolis/issues/3) · [PR #23](https://github.com/juliangt/furiapolis/pull/23) |
+| E03 | Diapasón y sistema de frecuencias | L | E02 | — | ✅ cerrada (23-11) | [#4](https://github.com/juliangt/furiapolis/issues/4) · [PR #24](https://github.com/juliangt/furiapolis/pull/24) |
+| E04 | Visión Esquemática | M | E03 | — | ✅ cerrada (23-11) | [#5](https://github.com/juliangt/furiapolis/issues/5) · [PR #25](https://github.com/juliangt/furiapolis/pull/25) |
+| E05 | Estabilidad, Calibración y guardado | M | E03 | — | ✅ cerrada (23-11) | [#6](https://github.com/juliangt/furiapolis/issues/6) · [PR #26](https://github.com/juliangt/furiapolis/pull/26) |
+| E06 | Kit modular v1 (20 piezas Blender) | L | E01 | — | ✅ cerrada (23-11) | [#7](https://github.com/juliangt/furiapolis/issues/7) · [PR #27](https://github.com/juliangt/furiapolis/pull/27) |
+| E07 | Nivel 1 graybox jugable | L | E02–E06 | — | ✅ cerrada (23-11), con saldo: playtest externo | [#8](https://github.com/juliangt/furiapolis/issues/8) · [PR #28](https://github.com/juliangt/furiapolis/pull/28) |
+| **E07b** | **Jugabilidad y física v1** (cámara, input, puntería, reloj de juego) | M | E07 | M1 | ⬜ por empezar | ISSUE_E07B |
+| **E07c** | **Física de niveles** (colisión del kit, transportadores, peligros) | L | E07, E07b | M1 | ⬜ por empezar | ISSUE_E07C |
+| **E07d** | **Personaje jugable** (Kael riggeado, Diapasón, animación) | M | E02, E03, E06 | M1 | ⬜ por empezar | ISSUE_E07D |
+| **E07e** | **Arranque de campaña y capa de textos** | S | E07 | M1 | ⬜ por empezar | ISSUE_E07E |
+| E08 | Nivel 1 art pass + Balanza v1 | M | E07b, E07c, E07d, E07e | **M1: slice jugable** | ⬜ por empezar | [#9](https://github.com/juliangt/furiapolis/issues/9) |
+| E09 | Autómata Vigía y sigilo v1 | L | E08 | — | ⬜ por empezar | [#10](https://github.com/juliangt/furiapolis/issues/10) |
+| **E09b** | **Sistema de narrativa** (canales, subtítulos, disparadores) | M | E07e, E08 | — | ⬜ por empezar | ISSUE_E09B |
+| E10 | Nivel 2 Usina (inversión de fase) | L | E07c, E09b, E08 | — | ⬜ por empezar | [#11](https://github.com/juliangt/furiapolis/issues/11) |
+| E11 | Nivel 3 Diques + Sabueso (`0 Hz`, descarte de muestra) | L | E10, E07c | — | ⬜ por empezar | [#12](https://github.com/juliangt/furiapolis/issues/12) |
+| E12 | Nivel 4 Palacio de las Aguas | M | E11, E09 | — | ⬜ por empezar | [#13](https://github.com/juliangt/furiapolis/issues/13) |
+| E13 | Torreta + sombras + Nivel 5 | L | E12, E07c | **M2: slice de sigilo** | ⬜ por empezar | [#14](https://github.com/juliangt/furiapolis/issues/14) |
+| E14 | Nivel 6 Teatro (resonancia en cadena) | M | E13, E07c | — | ⬜ por empezar | [#15](https://github.com/juliangt/furiapolis/issues/15) |
+| E15 | Nivel 7 Barolo (gravedad) + Enjambre | L | E14, E11, E09b | — | ⬜ por empezar | [#16](https://github.com/juliangt/furiapolis/issues/16) |
+| E16 | Jefe MOLOCH-DEL-PLATA (3 fases) | L | E15, E07c | — | ⬜ por empezar | [#17](https://github.com/juliangt/furiapolis/issues/17) |
+| E17 | Nivel 8 + finales múltiples | L | E16, E09b | **M3: campaña completa** | ⬜ por empezar | [#18](https://github.com/juliangt/furiapolis/issues/18) |
+| E18 | Audio procedural completo | M | E03 | — | ◐ parcial (motor v0 hecho) | [#19](https://github.com/juliangt/furiapolis/issues/19) |
+| E19 | HUD/UI completa + accesibilidad | M | E08, E07e, E09b | — | ◐ parcial (HUD funcional) | [#20](https://github.com/juliangt/furiapolis/issues/20) |
+| E20 | Optimización, QA y release | M | E17–E19 | **M4: release 0.9** | ⬜ por empezar | [#21](https://github.com/juliangt/furiapolis/issues/21) |
+
+Las filas en **negrita** son etapas intermedias añadidas en la v1.1 de este plan. Tamaños: S ≈ 1 sesión corta · M ≈ 2–3 sesiones · L ≈ 4–6 sesiones.
+
+## 3. Grafo de dependencias
 
 ```text
-E01 Convenciones assets ─┐
-E02 Personaje/cámara ────┼─► E03 Diapasón/frecuencias ─► E04 Visión ─► E05 Estabilidad/guardado ─┐
-E06 Kit modular v1 ──────┘                                                                       │
-                        ┌────────────────────────────────────────────────────────────────────────┘
-                        ▼
-        E07 Nivel 1 graybox ─► E08 Nivel 1 art + Balanza ─► E09 Vigía/sigilo
-                        │                                              │
-                        ▼                                              ▼
-        E10 Nivel 2 Usina ─► E11 Nivel 3 Diques ─► E12 Nivel 4 Aguas ─► E13 Nivel 5 Sombras
-                                                                              │
-                        E14 Nivel 6 Teatro ◄──────────────────────────────────┘
-                              │
-        E15 Nivel 7 Barolo ─► E16 Jefe MOLOCH ─► E17 Nivel 8 + finales
-                                                       │
-        E18 Audio completo ─► E19 UI/accesibilidad ─► E20 Optimización/QA/release
+BASE (cerradas)
+E01 ─┐
+E02 ─┼─► E03 ─► E04 ─► E05 ─┐
+E06 ─┘                       ▼
+                      E07 Nivel 1 graybox
+
+HITO M1 — slice jugable
+E07 ─┬─► E07b Jugabilidad y física v1 ─► E07c Física de niveles ─┐
+     ├─► E07d Personaje jugable ──────────────────────────────────┼─► E08 N1 art + Balanza
+     └─► E07e Arranque de campaña y textos ───────────────────────┘
+
+RESTO DE LA CAMPAÑA
+E08 ─► E09 Vigía/sigilo ─► E09b Narrativa ─► E10 N2 ─► E11 N3 ─► E12 N4 ─► E13 Torreta + N5
+E13 ─► E14 N6 ─► E15 N7 ─► E16 Jefe ─► E17 N8 + finales
+
+TRANSVERSALES
+E03 ─► E18 Audio        E08 ─► E19 Interfaz        E17 + E18 + E19 ─► E20
 ```
 
-Las etapas E18–E19 pueden ejecutarse en paralelo con E10–E15 si hay más de un frente de trabajo.
-
-## 3. Resumen de etapas
-
-| Etapa | Nombre | Tamaño | Depende de | Hito |
-| --- | --- | --- | --- | --- |
-| E01 | Convenciones de assets y registro | S | — | — |
-| E02 | Controlador de personaje y cámara | M | — | — |
-| E03 | Diapasón y sistema de frecuencias | L | E02 | — |
-| E04 | Visión Esquemática | M | E03 | — |
-| E05 | Estabilidad, Calibración y guardado | M | E03 | — |
-| E06 | Kit modular v1 (20 piezas Blender) | L | E01 | — |
-| E07 | Nivel 1 graybox jugable | L | E02–E06 | — |
-| E08 | Nivel 1 art pass + Balanza v1 | M | E07 | **M1: slice jugable completo** |
-| E09 | Autómata Vigía y sigilo v1 | L | E08 | — |
-| E10 | Nivel 2 Usina (inversión de fase) | L | E09 | — |
-| E11 | Nivel 3 Diques (plataformas) + Sabueso | L | E10 | — |
-| E12 | Nivel 4 Palacio de las Aguas | M | E11 | — |
-| E13 | Torreta + sombras + Nivel 5 | L | E12 | **M2: slice de sigilo** |
-| E14 | Nivel 6 Teatro (resonancia en cadena) | M | E13 | — |
-| E15 | Nivel 7 Barolo (gravedad) + Enjambre | L | E14 | — |
-| E16 | Jefe MOLOCH-DEL-PLATA (3 fases) | L | E15 | — |
-| E17 | Nivel 8 + finales múltiples | L | E16 | **M3: campaña completa** |
-| E18 | Audio procedural completo | M | E03 | — |
-| E19 | HUD/UI completa + accesibilidad | M | E08 | — |
-| E20 | Optimización, QA y release | M | E17–E19 | **M4: release 0.9** |
-
-Tamaños: S ≈ 1 sesión corta · M ≈ 2–3 sesiones · L ≈ 4–6 sesiones (calibrar con la realidad del equipo).
+- E07b, E07d y E07e son independientes entre sí: pueden ejecutarse en paralelo si hay más de un frente. E07c va después de E07b porque necesita el reloj de juego.
+- E10 se ejecuta a continuación de E09 por orden de trabajo, no por dependencia: N2 no tiene enemigos.
+- E18 y E19 pueden avanzar en paralelo con E10–E17.
 
 ## 4. Hitos
 
-- **M1 — Slice jugable:** N1 completo (tutorial, puzles, art pass, primera Balanza). Criterio: un jugador externo termina N1 sin ayuda y entiende el Diapasón.
-- **M2 — Sigilo completo:** las 3 mecánicas enemigas de detección integradas y el ritmo de infiltración probado en N5.
-- **M3 — Campaña:** los 8 niveles, jefe y 3 finales jugables de principio a fin (graybox+art razonable).
-- **M4 — Release:** presupuesto de rendimiento cumplido, accesibilidad mínima, QA sin bloqueantes.
+- **M1 — Slice jugable:** N1 completo con Kael animado, mundo sólido, control cerrado y primera Balanza (E07b, E07c, E07d, E07e y E08). Criterio: un jugador externo, en un build de producción, termina N1 sin ayuda y explica qué hace el Diapasón.
+- **M2 — Sigilo completo:** las mecánicas de detección integradas (modelo de E09, torretas y reflectores de E13) y el ritmo de infiltración probado en N5.
+- **M3 — Campaña:** los 8 niveles, el jefe y los 3 finales jugables de principio a fin (graybox + art razonable).
+- **M4 — Release:** presupuesto de rendimiento cumplido en hardware real, accesibilidad mínima, QA sin bloqueantes.
 
 ## 5. Riesgos globales y mitigaciones
 
 | Riesgo | Mitigación |
 | --- | --- |
-| Assets Blender se retrasan y bloquean niveles | Graybox con kit básico siempre antes del art pass; los prompts de assets son independientes y paralelizables |
-| Rendimiento de post-procesado (Visión + PostFX) | E04 con presupuesto medible desde el día 1; DebugPanel como árbitro |
-| Complejidad del jefe (3 fases) | E16 prototipa fases con placeholders antes de art; separar anillos/núcleo como entidades |
-| Guardado inconsistente entre niveles | Esquema versionado en E05 (antes de construir niveles en masa); tests de schema |
-| Scope creep narrativo | Canales ya diegéticos (tubos/pantallas); texto solo en producción con estructura fija (SPEC 10) |
+| Assets Blender se retrasan y bloquean niveles | Graybox con kit siempre antes del art pass; los prompts son independientes y paralelizables |
+| Rendimiento de post-procesado (Visión + PostFX) | Presupuesto medible con `DebugPanel`; confirmar en hardware real en E08 (deuda abierta de E04) |
+| Complejidad del jefe (3 fases) | Prototipar con placeholders; separar anillos y núcleo; reglas físicas de [SPEC 08 §6](../spec/08-jefe-final.md) |
+| Guardado inconsistente entre niveles | Esquema versionado en E05 y política de evolución ([SPEC 02 §4](../spec/02-requisitos-tecnicos.md)) |
+| Scope creep narrativo | Canales diegéticos; texto solo por nivel con estructura fija ([SPEC 10](../spec/10-narrativa-finales.md)) |
+| Mecánicas de niveles tardíos que dependen de física aún sin construir (anillos del jefe, escenario giratorio, pistones) | El transportador genérico y los peligros con forma se construyen en E07c, antes de cualquier nivel nuevo |
+| Modelo de detección del sigilo ambiguo (la luz no entraba en la fórmula) | Decisión D-17, validada con prototipo al inicio de E09, antes de N4 y N5 |
+| Personajes riggeados sin pipeline probado (Kael, Varga, enemigos) | E07d estrena el pipeline con Kael antes de que ninguna etapa dependa de un rig |
+| Juego inaccesible para jugadores externos (N1 solo existía en desarrollo) | Flujo de campaña en E07e; el playtest externo es criterio de cierre de M1 |
 
-## 6. Índice de etapas
+## 6. Mantener este plan al día
 
-Cada etapa vive en `etapa-NN-nombre.md` con: objetivo, dependencias, alcance, tareas, entregables, DoD, assets vinculados y riesgos.
+1. Al cerrar una etapa: marcar sus tareas, añadir una sección «Notas de ejecución» con los desvíos, actualizar la tabla de §2 y el estado de sus requisitos en [SPEC 01](../spec/01-requisitos-funcionales.md).
+2. Una etapa = un archivo `etapa-NN-nombre.md` = una issue `epic`. Los enlaces viven solo en §2 y en el archivo de la etapa.
+3. Una etapa intermedia nueva usa sufijo y se inserta aquí sin renumerar; se anota en el registro de decisiones de la spec.
+4. Lo que el código hace y la spec no dice se corrige en la spec en el mismo PR, o abre una issue que lo haga (regla de sincronía de [spec README](../spec/README.md)).
+
+## 7. Índice de etapas
+
+Cada etapa vive en `etapa-NN-nombre.md` con: estado, objetivo, dependencias, alcance, tareas, entregables, DoD, riesgos y, si está cerrada, notas de ejecución.
 
 - [Etapa 01 — Convenciones de assets y registro](etapa-01-convenciones-assets.md)
 - [Etapa 02 — Controlador de personaje y cámara](etapa-02-personaje-camara.md)
@@ -86,8 +108,13 @@ Cada etapa vive en `etapa-NN-nombre.md` con: objetivo, dependencias, alcance, ta
 - [Etapa 05 — Estabilidad, Calibración y guardado](etapa-05-estabilidad-guardado.md)
 - [Etapa 06 — Kit modular v1 (Blender)](etapa-06-kit-modular.md)
 - [Etapa 07 — Nivel 1 graybox jugable](etapa-07-nivel1-graybox.md)
+- [Etapa 07b — Jugabilidad y física v1](etapa-07b-jugabilidad-fisica-v1.md) · nueva en v1.1
+- [Etapa 07c — Física de niveles](etapa-07c-fisica-niveles.md) · nueva en v1.1
+- [Etapa 07d — Personaje jugable](etapa-07d-personaje-kael.md) · nueva en v1.1
+- [Etapa 07e — Arranque de campaña y capa de textos](etapa-07e-arranque-campana-textos.md) · nueva en v1.1
 - [Etapa 08 — Nivel 1 art pass + Balanza](etapa-08-nivel1-art-balanza.md)
 - [Etapa 09 — Autómata Vigía y sigilo v1](etapa-09-automata-sigilo.md)
+- [Etapa 09b — Sistema de narrativa](etapa-09b-sistema-narrativa.md) · nueva en v1.1
 - [Etapa 10 — Nivel 2 Usina](etapa-10-nivel2-usina.md)
 - [Etapa 11 — Nivel 3 Diques + Sabueso](etapa-11-nivel3-diques.md)
 - [Etapa 12 — Nivel 4 Palacio de las Aguas](etapa-12-nivel4-aguas.md)

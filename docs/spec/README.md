@@ -108,3 +108,4 @@ Cada entrada es vinculante hasta que una etapa la revise; el motivo está en el 
 | D-14 | Los mecanismos de puzle viven en la escena como composición; las reglas (validaciones, latches, cadena, balanza) viven en `core` | SPEC 02 §6 |
 | D-15 | El plan conserva E01–E20 y añade etapas intermedias con sufijo (E07b, E07c…); no se renumera | plan |
 | D-16 | Ids canónicos de estrato: `abisal`, `portuario`, `civico`, `celeste` | SPEC 12 §3 |
+| D-17 | **Propuesta, a validar en E09.** El Vigía detecta con cono + línea de visión + Kael iluminado por algún foco de la zona. El cono del Vigía es su campo de visión, no una luz | RF-060 |

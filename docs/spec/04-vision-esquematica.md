@@ -14,6 +14,7 @@
 | 2.6 | Mallas montadas con la Visión ya activa | **pendiente** — no se intercambian hasta el siguiente toggle | E07b |
 | 3 | Tratamiento de Kael (contorno blanco, relleno negro) | pendiente — el jugador es una cápsula | E07d |
 | 4 | Niebla como trama y disipación por Pulso | pendiente | E08 |
+| 5 | Capa `light-volume` (volúmenes de luz para el sigilo) | pendiente | E09 |
 | 5 | Presupuesto de +8 ms a 1080p | estimado en 2–4.5 ms; falta medir en hardware real | E08 |
 
 ---
@@ -34,7 +35,7 @@ Al activar el visor (`Tab`/`V`), la escena pasa de render PBR a un **plano arqui
    - Los mecanismos de banda se excluyen igual que los nodos: sus colores deben seguir leyéndose bajo el plano B/N.
 3. **Contornos** (`SchematicOutlineEffect`). Efecto propio de bordes por profundidad + normales: silueta cuando la profundidad relativa salta más de 0.02, pliegue cuando las normales se separan más de 0.25. Líneas negras de ~2 px a 1080p, escalando con la altura de render. El `Outline` de `postprocessing` es por selección y no sirve para siluetas completas.
 4. **Transición** (`uVisionMix`). Un escalar de módulo rampa 0→1 en 0.3 s, mutado en `useFrame` (el store sigue siendo booleano). Se inyecta en el shader del material esquemático (`onBeforeCompile`) y mezcla el blanco con el color original de cada malla, refrescado por dibujo (`onBeforeRender`). Es reversible a mitad de rampa: el estado de intercambio sigue a `mix > 0`, nunca al booleano.
-5. **Capas reveladas** (`RevealLayers`, `RevealCone`). Las mallas con `revealLayer` son invisibles en modo normal y, con la Visión activa, usan un material fantasma compartido por capa. Capas: `cables`, `pipes` y `vision-cone` (30 % de amarillo `#D8B84A`). `RevealCone` recibe parámetros puros `{origin, direction, angle, distance}` — el cono completo, no el semiángulo — listos para recibir los datos del FSM en E09. Los niveles solo marcan `userData`: la API de revelado no importa entidades ni niveles.
+5. **Capas reveladas** (`RevealLayers`, `RevealCone`). Las mallas con `revealLayer` son invisibles en modo normal y, con la Visión activa, usan un material fantasma compartido por capa. Capas: `cables`, `pipes` y `vision-cone` (30 % de amarillo `#D8B84A`). `RevealCone` recibe parámetros puros `{origin, direction, angle, distance}` — el cono completo, no el semiángulo — listos para recibir los datos del FSM en E09. Los niveles solo marcan `userData`: la API de revelado no importa entidades ni niveles. **Pendiente (E09):** capa `light-volume`, con el volumen iluminado de cada foco activo, para que el jugador lea dónde hay sombra ([SPEC 07 §0.1](07-enemigos.md)).
 6. **Patrones daltónicos.** `alphaMap` por banda generada en canvas (discontinua / punteada / doble línea) sobre los materiales de banda, conmutada por `settingsStore.colorblindMode`.
 7. **Coexistencia con la Estabilidad.** Con la Visión activa, la viñeta y la aberración cromática del feedback de Estabilidad se atenúan a 0; solo el pico de desincronización las sobreescribe.
 

@@ -1,38 +1,37 @@
 # ETAPA 18 — Audio procedural completo
 
-**Tamaño:** M · **Depende de:** E03 (motor v0) — puede ejecutarse en paralelo con E10–E15 · **Spec:** [12](../spec/12-audio-procedural.md)
+**Estado:** parcial: el motor v0 existe (E03) y el latido y la calibración (E05) · **Tamaño:** M · **Depende de:** E03 (puede ejecutarse en paralelo con E10–E17) · **Spec:** [12](../spec/12-audio-procedural.md)
 
 ## Objetivo
 
 Motor de audio completo: síntesis por banda con Hz exacto, ambiente por estrato, latido de Estabilidad, stings normativos y mezcla por buses con ajustes.
 
-## Alcance
+## Ya hecho (E03, E05)
 
-**Incluye:** `core/audio` completo (SPEC 12 §1), las técnicas de síntesis por banda (§2), ambientes de los 4 estratos (§3), latido (§4), stings de §5, buses/volúmenes conectados a Ajustes, límite de voces.
-**No incluye:** muestras externas (solo si un sting lo exige, ≤ 200 KB).
+Grafo de buses con compresor y `AudioContext` perezoso; síntesis por banda con el multiplicador exacto de Hz; latido de Estabilidad con su planificador; stings de captura, canalización, inyección aceptada y rechazada, inversión, pulso, calibración y desarme.
 
-## Tareas
+## Tareas (una por parte, en orden)
 
-- [ ] Grafo de buses + compresor + política de autoplay tras primer gesto.
-- [ ] Síntesis por banda (AM/armónicos) con API declarativa; validar que Hz distintos suenan distintos dentro de banda.
-- [ ] Ambientes por estrato (4 presets con eventos procedurales temporizados).
-- [ ] Latido acoplado a `harmonyStore`.
-- [ ] Stings del SPEC 12 §5 (lista completa).
-- [ ] Conectar emisiones del mundo (emisores cercanos audibles con atenuación + paneo).
-- [ ] Volumenes de ajustes persistentes (ya en schema de save).
-- [ ] Test de voces simultáneas (24) sin crackling.
+- [ ] Emisores en el mundo (RF-116): atenuación por distancia y paneo estéreo desde el registro de nodos, con tope de emisores audibles.
+- [ ] Ambientes por estrato (4 presets con eventos procedurales) y *crossfade* de 3 s; renombrar los ids provisionales de estrato a los canónicos (`abisal`, `portuario`, `civico`, `celeste`).
+- [ ] Stings restantes: chillido de Vigía, detención de torreta, Balanza confirmada, Armonía Cero, bloqueo y desbloqueo del Diapasón.
+- [ ] Silencio de ambiente de 0.5 s antes del golpe del Pulso.
+- [ ] Límite de 24 voces; el audio respeta la pausa y el reloj de juego.
+- [ ] Conectar los volúmenes de ajustes (ya persistidos) con la pantalla de E19.
+- [ ] Test de 24 voces sin *crackle*; prueba de oído: un puzle de frecuencia resoluble solo escuchando (RF-110).
 
 ## Entregables
 
-- Audio completo integrado en N1+N5+N7 como muestra de los 4 estratos.
+- Audio completo integrado en N1, N5 y N7 como muestra de los 4 estratos.
 
 ## DoD
 
-1. Un puzle de frecuencia resolvible solo de oído (RF-110).
-2. Cambiar de estrato cambia el paisaje sonoro (crossfade 3 s).
-3. Latido escala con Estabilidad (RF-112).
-4. Sin crackling con 24 voces; typecheck/lint/build OK.
+1. Un puzle de frecuencia resoluble solo de oído (RF-110).
+2. Cambiar de estrato cambia el paisaje sonoro (*crossfade* de 3 s).
+3. El latido escala con la Estabilidad (RF-112).
+4. Sin *crackle* con 24 voces; `npm run typecheck && npm run lint && npm run test && npm run build` en verde; documentación actualizada.
 
 ## Riesgos
 
-- Autoplay policies: iniciar el AudioContext en el primer input (menú) y verificar en Safari.
+- **Política de *autoplay*:** iniciar el `AudioContext` con el primer input (menú) y verificar en Safari.
+- **Orden de ejecución:** E09 (chillido) y E14 (cadena de resonancia) necesitan sus firmas; si E18 aún no llegó, usan tonos provisionales por banda.
