@@ -17,6 +17,7 @@ import {
   KEYBOARD_MOVE_MAP,
   KEYBOARD_SLOT_KEYS,
   MOUSE_MAP,
+  WHEEL_SLOT_THRESHOLD,
   clampAnalogAxis,
   type InputAction,
 } from '../config';
@@ -96,6 +97,12 @@ const prevKbSlot = new Set<string>();
 const prevGpSlot = { prev: false, next: false, cycle: false };
 /** Last selected slot (0-based); gamepad cycling is relative to it. */
 let lastSlot: 0 | 1 | 2 = 0;
+/**
+ * Accumulated wheel steps toward the next slot (positive = scroll down =
+ * next, negative = scroll up = previous). Written by the `wheel` listener,
+ * consumed one step per `readInput()` frame (SPEC 03 §2 / RF-018).
+ */
+let pendingWheelSteps = 0;
 
 /**
  * Structural subset of the DOM `Gamepad` interface. A real `Gamepad`
@@ -324,6 +331,15 @@ export function readInput(): InputState {
   prevGpSlot.next = slotGpRaw.next;
   prevGpSlot.cycle = slotGpRaw.cycle;
 
+  // Wheel cycling (SPEC 03 §2 / RF-018): one accumulated notch per frame —
+  // scroll down = next slot, scroll up = previous slot (wraps mod 3).
+  if (pendingWheelSteps !== 0) {
+    slotPressed = true;
+    const step = Math.sign(pendingWheelSteps);
+    slotIndex = (((lastSlot + step) % 3 + 3) % 3) as 0 | 1 | 2;
+    pendingWheelSteps -= step;
+  }
+
   if (slotIndex !== null) lastSlot = slotIndex;
   state.slot = { pressed: slotPressed, index: slotIndex };
 
@@ -350,6 +366,7 @@ export function resetInput(): void {
   prevGpSlot.next = false;
   prevGpSlot.cycle = false;
   lastSlot = 0;
+  pendingWheelSteps = 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -380,6 +397,13 @@ function onBlur(): void {
   mouseDown.clear();
 }
 
+function onWheel(event: Event): void {
+  const wheel = event as WheelEvent;
+  if (wheel.deltaMode !== 0) return; // only pixel-mode notches count
+  if (wheel.deltaY >= WHEEL_SLOT_THRESHOLD) pendingWheelSteps += 1;
+  else if (wheel.deltaY <= -WHEEL_SLOT_THRESHOLD) pendingWheelSteps -= 1;
+}
+
 /** Starts listening on `target` (typically `window`). Idempotent per target. */
 export function attachInput(target: InputEventTarget): void {
   if (attachedTarget === target) return;
@@ -388,6 +412,7 @@ export function attachInput(target: InputEventTarget): void {
   target.addEventListener('keyup', onKeyUp);
   target.addEventListener('mousedown', onMouseDown);
   target.addEventListener('mouseup', onMouseUp);
+  target.addEventListener('wheel', onWheel, { passive: true });
   target.addEventListener('blur', onBlur);
   attachedTarget = target;
 }
@@ -399,6 +424,7 @@ export function detachInput(): void {
   attachedTarget.removeEventListener('keyup', onKeyUp);
   attachedTarget.removeEventListener('mousedown', onMouseDown);
   attachedTarget.removeEventListener('mouseup', onMouseUp);
+  attachedTarget.removeEventListener('wheel', onWheel);
   attachedTarget.removeEventListener('blur', onBlur);
   attachedTarget = null;
   resetInput();

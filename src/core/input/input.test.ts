@@ -200,3 +200,58 @@ describe('keyboard and gamepad equivalence', () => {
     expect(snapshot.move).toEqual({ x: 0, y: 0 });
   });
 });
+
+/** Dispatches a synthetic wheel event on a plain EventTarget. */
+function dispatchWheel(target: InputEventTarget, deltaY: number, deltaMode = 0): void {
+  const event = new Event('wheel');
+  (event as unknown as { deltaY: number; deltaMode: number }).deltaY = deltaY;
+  (event as unknown as { deltaY: number; deltaMode: number }).deltaMode = deltaMode;
+  target.dispatchEvent(event);
+}
+
+describe('wheel slot cycling (SPEC 03 §2 / RF-018)', () => {
+  let target: InputEventTarget;
+  beforeEach(() => {
+    target = new EventTarget();
+    attachInput(target);
+  });
+  afterEach(() => {
+    detachInput();
+    resetInput();
+    setGamepadSource(null);
+  });
+
+  it('scroll down advances the active slot (wraps mod 3)', () => {
+    dispatchWheel(target, 120);
+    expect(readInput().slot).toEqual({ pressed: true, index: 1 });
+    dispatchWheel(target, 120);
+    expect(readInput().slot).toEqual({ pressed: true, index: 2 });
+    dispatchWheel(target, 120);
+    expect(readInput().slot).toEqual({ pressed: true, index: 0 });
+  });
+
+  it('scroll up goes to the previous slot (wraps to 2 from 0)', () => {
+    dispatchWheel(target, -120);
+    expect(readInput().slot).toEqual({ pressed: true, index: 2 });
+  });
+
+  it('one notch per frame: two wheel events cycle one step per frame', () => {
+    // Real browsers fire one `wheel` event per notch, even for fast scrolls.
+    dispatchWheel(target, 120);
+    dispatchWheel(target, 120);
+    expect(readInput().slot.index).toBe(1);
+    // The second accumulated notch fires on the next poll.
+    expect(readInput().slot.index).toBe(2);
+    expect(readInput().slot.pressed).toBe(false);
+  });
+
+  it('sub-threshold wheel deltas do not cycle', () => {
+    dispatchWheel(target, 0);
+    expect(readInput().slot).toEqual({ pressed: false, index: null });
+  });
+
+  it('non-pixel deltaMode wheel events are ignored', () => {
+    dispatchWheel(target, 120, 1);
+    expect(readInput().slot).toEqual({ pressed: false, index: null });
+  });
+});
