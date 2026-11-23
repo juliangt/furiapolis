@@ -31,6 +31,7 @@ import { useHarmonyStore, useSettingsStore, useToolStore } from '../store';
 import { audioEngine, type AudioEventTarget } from './engine';
 import { HeartbeatScheduler, heartbeatIntensity } from './heartbeat';
 import {
+  calibrationBellSpec,
   captureCompletedSpec,
   channelTickSpec,
   harmonicDisarmStingSpec,
@@ -121,6 +122,12 @@ export function attachAudio(
     }),
     gameEvents.on('pulse:released', () => {
       engine.playTone(pulseBoomSpec(), 'mechanics');
+    }),
+    // Calibration Station completed (SPEC 05 §2, issue #6 part 4): the low
+    // bell is the station's single audio signature, on the mechanics bus
+    // (world signal, not UI).
+    gameEvents.on('calibration:completed', () => {
+      engine.playTone(calibrationBellSpec(), 'mechanics');
     }),
   ];
 

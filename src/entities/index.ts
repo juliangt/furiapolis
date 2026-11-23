@@ -2,6 +2,15 @@ export { BaseActor } from './BaseActor';
 export type { BaseActorProps, ActorShape } from './BaseActor';
 export { InteractiveNode } from './InteractiveNode';
 export type { InteractiveNodeProps } from './InteractiveNode';
+export { CalibrationStation } from './CalibrationStation';
+export type { CalibrationStationProps } from './CalibrationStation';
+export {
+  getCalibrationStation,
+  getCalibrationStations,
+  registerCalibrationStation,
+  unregisterCalibrationStation,
+} from './calibrationStationRuntime';
+export type { CalibrationStationRuntime } from './calibrationStationRuntime';
 export { KillVolume } from './KillVolume';
 export type { KillVolumeProps } from './KillVolume';
 export { DamageVolume, DamageVolumeCoordinator } from './DamageVolume';

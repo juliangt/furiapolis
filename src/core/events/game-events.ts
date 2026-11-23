@@ -146,6 +146,28 @@ export interface GameEventMap {
    * restores materials from this signal (store remains the source of truth).
    */
   'vision:toggled': { previous: boolean; next: boolean };
+  /**
+   * Calibration Station channel STARTED (SPEC 05 §2, issue #6 part 4).
+   * Emitted once per channel start by `CalibrationStation`; the player
+   * movement is already locked at this point (controller pin `interacting`).
+   */
+  'calibration:started': { stationId: string };
+  /**
+   * Calibration Station channel COMPLETED (SPEC 05 §2). Emitted AFTER
+   * `harmonyStore.restore()` applied — `restored` reports whether the
+   * Stability value actually changed (a re-calibration at full Stability
+   * still re-requests the checkpoint but reports `restored: false`).
+   */
+  'calibration:completed': { stationId: string; restored: boolean };
+  /**
+   * Checkpoint save requested (SPEC 05 §3 / SPEC 02 §4 `furiapolis.save.v1`).
+   * Part 5 (save system) consumes this; until then it is observable on the
+   * bus only. Emitted at calibration completion AND at the initial spawn
+   * checkpoint points later. Payload identifies the level and the station
+   * that produced it (`stationId` may be `null` for non-station sources
+   * such as the future Balance confirmation).
+   */
+  'checkpoint:requested': { stationId: string | null; levelId: string };
   'debug:panel-toggled': { enabled: boolean };
 }
 

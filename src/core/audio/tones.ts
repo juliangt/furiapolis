@@ -221,3 +221,30 @@ export function harmonicDisarmStingSpec(): ToneSpec {
     gain,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Calibration Station (SPEC 05 §2, issue #6 part 4)
+// ---------------------------------------------------------------------------
+
+/**
+ * Calibration bell ("campana grave", SPEC 05 §2): low fundamental plus three
+ * stretched, inharmonic partials with fast decay per partial (higher
+ * partials decay quicker), struck once when the station completes.
+ */
+export function calibrationBellSpec(): ToneSpec {
+  const { durationS, baseHz, partialRatios, gain } = STING_CONFIG.calibrationBell;
+  const partialGains = [1, 0.55, 0.3, 0.18];
+  return {
+    voices: partialRatios.map((ratio, index) => ({
+      type: 'sine' as const,
+      freqHz: baseHz * ratio,
+      gain: partialGains[index] ?? 0.15,
+    })),
+    durationS,
+    attackS: 0.005,
+    releaseS: durationS - 0.01,
+    // Dark lowpass keeps the "grave" read and tames the top partial.
+    filterHz: 900,
+    gain,
+  };
+}

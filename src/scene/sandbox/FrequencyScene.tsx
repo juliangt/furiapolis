@@ -19,11 +19,13 @@ import { RevealLayers } from '@/scene/vision/RevealLayers';
 import { RevealCone } from '@/scene/vision/RevealCone';
 import { VISION_CONFIG } from '@/core/config';
 import {
+  CalibrationStation,
   FrequencyNode,
   Player,
   bandPatternTexture,
   DamageVolume,
   DamageVolumeCoordinator,
+  getCalibrationStations,
   getFrequencyNode,
   getDamageVolumes,
   setEmitterActive,
@@ -289,6 +291,20 @@ const TEST_DAMAGE_VOLUMES: Array<{
   { id: 'dv.turret.1', kind: 'turret-beam', position: [12, 1, -4], size: [1, 2.5, 1] },
 ];
 
+// ---------------------------------------------------------------------------
+// E05 part 4 (issue #6 / SPEC 05 §2) — Calibration Station, declared as plain
+// level data like everything else. Placed on the spawn axis so the full E05
+// loop is playable: take damage in a volume → walk back → press E → 2 s
+// channel (movement locked) → Stability restores to 100, low bell +
+// emissive pulse, and `checkpoint:requested {stationId, levelId}` fires on
+// the bus (part 5's save system will consume it).
+// ---------------------------------------------------------------------------
+const TEST_CALIBRATION_STATIONS: Array<{
+  id: string;
+  levelId: string;
+  position: Vec3;
+}> = [{ id: 'st-n1-01', levelId: 'frequency-sandbox', position: [0, 0, 8.5] }];
+
 /** Pedestal so nodes read as physical objects (visual only, no gameplay). */
 function Pedestal({ position }: { position: Vec3 }) {
   return (
@@ -506,6 +522,10 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
         `${harmony.electricContactElapsedS.toFixed(2)}s`,
         '— volumes:',
         getDamageVolumes().map((v) => `${v.id}${v.inside ? '(player-in)' : ''}`).join(', '),
+        '— stations:',
+        getCalibrationStations()
+          .map((s) => `${s.id}${s.channeling ? `(channeling ${(s.progress * 100).toFixed(0)}%)` : ''}(x${s.completionCount})`)
+          .join(', '),
       );
       return {
         stability: harmony.stability,
@@ -514,6 +534,7 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
         electricContactElapsedS: harmony.electricContactElapsedS,
         desynced: harmony.desynced,
         volumes: getDamageVolumes(),
+        stations: getCalibrationStations(),
       };
     };
     // E05 part 3: force a Stability value to verify feedback legibility and
@@ -589,6 +610,7 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       nodes.filter((n) => n.kind === 'emitter').map((n) => n.id).join(', '),
       '— controls: WASD move · Shift run · Space jump · LMB hold=absorb · RMB=inject · Q=invert · R hold=pulse · 1/2/3 or wheel=slot',
       '— bridges: __toggleEmitter, __fillSlot(hz), __unlockSlots(n), __setMode(mode), __setReceiverBusy, __lockTool, __startCapture(id), __stopCapture(), __fall(), __toolState(), __toolEvents(), __audioState(), __harmonyState(), __setStability(v)',
+      '— E05: damage volumes along the south/east walls · calibration station `st-n1-01` at (0, 8.5): press E nearby to restore Stability (2 s channel)',
     );
     return () => {
       for (const off of offEvents) off();
@@ -689,6 +711,11 @@ export function FrequencyScene() {
         <DamageVolume key={volume.id} {...volume} />
       ))}
       <DamageVolumeCoordinator />
+
+      {/* --- E05 part 4: Calibration Stations, purely from data. ---------- */}
+      {TEST_CALIBRATION_STATIONS.map((station) => (
+        <CalibrationStation key={station.id} {...station} />
+      ))}
 
       {/* --- Player ---------------------------------------------------------- */}
       <Player position={SPAWN} />

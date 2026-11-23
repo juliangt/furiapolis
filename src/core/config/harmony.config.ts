@@ -162,6 +162,20 @@ export const HARMONY_FEEDBACK_TIERS: readonly HarmonyFeedbackTier[] = [
   },
 ] as const;
 
+/**
+ * Calibration Station tunables (SPEC 05 §2): E interaction starts a 2 s
+ * channel (Kael rests the Diapasón on the altar), then Stability restores
+ * to 100 and the checkpoint save is requested. During the channel the player
+ * movement is locked (controller pin `interacting`); damage keeps ticking —
+ * the restore happens at the END of the channel.
+ */
+export const HARMONY_CALIBRATION_CONFIG = {
+  /** Channel duration in s ("2 s de animación", SPEC 05 §2). */
+  channelDurationS: 2,
+  /** Max distance (m) player ↔ station for the E interaction to register. */
+  interactRadiusM: 2.5,
+} as const;
+
 /** Aggregate harmony config, exported via the config barrel. */
 export const HARMONY_CONFIG = {
   /** Internal Stability range is 0–100 (SPEC 05 §1). */
@@ -171,6 +185,7 @@ export const HARMONY_CONFIG = {
   pulseImmunityS: HARMONY_PULSE_IMMUNITY_S,
   deathEffectS: HARMONY_DEATH_EFFECT_S,
   feedbackTiers: HARMONY_FEEDBACK_TIERS,
+  calibration: HARMONY_CALIBRATION_CONFIG,
 } as const;
 
 /** Tuning ranges so dev overlays / tuning tools can validate against SPEC 05 §1.1. */

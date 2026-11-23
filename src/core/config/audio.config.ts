@@ -162,6 +162,19 @@ export const STING_CONFIG = {
    * screen sound lands in E19; this stays the disarm-effect audio mark.
    */
   harmonicDisarm: { durationS: 0.6, startHz: 220, endHz: 90, detuneHz: 9, gain: 0.8 } as const,
+  /**
+   * Calibration Station "señal única de audio (campana grave)" (SPEC 05 §2,
+   * issue #6 part 4): a low bell struck when the station restores Stability.
+   * Inharmonic partials (bell-ish ratios above the fundamental) with a long
+   * decay, played on the mechanics bus.
+   */
+  calibrationBell: {
+    durationS: 1.4,
+    baseHz: 110,
+    /** Inharmonic partial ratios (near 2.0 / 2.7 / 4.1 — stretched, bell-like). */
+    partialRatios: [1, 2.02, 2.71, 4.09],
+    gain: 0.7,
+  } as const,
 } as const;
 
 /** Aggregate audio config, exported via the config barrel. */
