@@ -153,9 +153,10 @@ export function KinematicCarrier({
     if (!active) return;
     // Simulation delta (RF-137): carrier motion freezes while paused/hidden.
     const delta = getGameDelta();
-    const topY = origin[1] + size[1] / 2;
 
     if (isOrbit) {
+      // Orbit deck never translates: its top is fixed at the mount height.
+      const topY = origin[1] + size[1] / 2;
       tickOrbit(body, {
         id,
         state: orbitRef.current!,
@@ -185,7 +186,6 @@ export function KinematicCarrier({
       accel,
       dwellS,
       delta,
-      topY,
       rideMarginXZ,
       rideBandAbove,
       onArrive,
@@ -247,7 +247,6 @@ interface LinearTickArgs {
   accel: number;
   dwellS: number;
   delta: number;
-  topY: number;
   rideMarginXZ: [number, number];
   rideBandAbove: number;
   onArrive?: (extreme: 'origin' | 'target') => void;
@@ -290,13 +289,17 @@ function tickLinear(body: RapierRigidBody, a: LinearTickArgs): void {
   // Carry offer (SPEC 13 §5): delta + velocity while the capsule center is
   // in the band over the deck. Overlap resolution (highest deck wins)
   // happens in the runtime at consume time — never here.
+  // The deck top is the CURRENT body top: on a vertical carrier the deck
+  // translates, so the carry band must track it (a topY frozen at the mount
+  // height drops the offer once the piston rises past the band).
   const deltaAxis = a.state.position - prev;
+  const topY = center[1] + a.size[1] / 2;
   const riding = isRidingCarrier(
     playerRuntime.position,
     {
       centerX: center[0],
       centerZ: center[2],
-      topY: a.topY,
+      topY,
       halfX: a.size[0] / 2,
       halfZ: a.size[2] / 2,
       marginX: a.rideMarginXZ[0],
@@ -307,7 +310,7 @@ function tickLinear(body: RapierRigidBody, a: LinearTickArgs): void {
   if (riding && (deltaAxis !== 0 || a.state.velocity !== 0)) {
     offerCarrierRide({
       carrierId: a.id,
-      deckY: a.topY,
+      deckY: topY,
       delta: {
         x: a.axisIdx === 0 ? deltaAxis : 0,
         y: a.axisIdx === 1 ? deltaAxis : 0,
