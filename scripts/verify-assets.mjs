@@ -18,6 +18,80 @@ import { dirname, join, relative, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+const { DRACOLoader } = await import('three/examples/jsm/loaders/DRACOLoader.js');
+const { Worker: ThreadWorker } = await import('node:worker_threads');
+
+// Draco support: kit pieces are Draco-compressed (Blender export, level 7).
+// The game resolves the decoder via ASSETS_CONFIG.dracoDecoderPath; in Node
+// we shim fetch so decoder requests resolve to the local three.js copies,
+// and stub ProgressEvent (not defined in Node, used by FileLoader).
+if (typeof globalThis.ProgressEvent === 'undefined') {
+  globalThis.ProgressEvent = class ProgressEvent {
+    constructor(type, init = {}) {
+      this.type = type;
+      Object.assign(this, init);
+    }
+  };
+}
+
+// Minimal Worker shim: DRACOLoader builds its decoder worker from a blob URL;
+// in Node we record the blob source and run it on a worker_threads worker.
+const blobSources = new Map();
+if (typeof globalThis.Worker === 'undefined') {
+  const OrigBlob = globalThis.Blob;
+  globalThis.Blob = class extends OrigBlob {
+    constructor(parts, opts) {
+      super(parts, opts);
+      blobSources.set(this, (parts ?? []).map(String).join('\n'));
+    }
+  };
+  const origCreateObjectURL = URL.createObjectURL.bind(URL);
+  const urlToSource = new Map();
+  URL.createObjectURL = (blob) => {
+    const url = origCreateObjectURL(blob);
+    urlToSource.set(url, blobSources.get(blob) ?? '');
+    return url;
+  };
+  const PREAMBLE = `
+    import { parentPort } from 'node:worker_threads';
+    const self = globalThis;
+    const process = undefined; // emscripten takes its browser path (wasmBinary provided)
+    self.postMessage = (m) => parentPort.postMessage(m);
+    parentPort.on('message', (m) => globalThis.onmessage && globalThis.onmessage({ data: m }));
+  `;
+  globalThis.Worker = class Worker {
+    constructor(url) {
+      // ESM eval'd workers are strict: qualify the decoder body's bare
+      // `onmessage = ...` assignment so it lands on globalThis.
+      const src = PREAMBLE + (urlToSource.get(url) ?? '').replace(
+        /\bonmessage\s*=/g,
+        'globalThis.onmessage =',
+      );
+      this._w = new ThreadWorker(src, { eval: true });
+      this._w.on('message', (m) => this.onmessage?.({ data: m }));
+      this._w.on('error', (e) => this.onerror?.(e));
+    }
+    postMessage(msg) {
+      this._w.postMessage(msg);
+    }
+    terminate() {
+      return this._w.terminate();
+    }
+    addEventListener() {}
+  };
+}
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+const origFetch = globalThis.fetch.bind(globalThis);
+globalThis.fetch = async (input, init) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  if (url.includes('gstatic.com/draco')) {
+    const file = url.split('/').pop();
+    const local = join(ROOT, 'node_modules', 'three', 'examples', 'jsm', 'libs', 'draco', file);
+    if (existsSync(local)) return new Response(readFileSync(local));
+  }
+  return origFetch(input, init);
+};
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MODELS_DIR = join(ROOT, 'public', 'models');
@@ -213,6 +287,7 @@ function parseRegistry() {
 // Verification
 // ---------------------------------------------------------------------------
 const loader = new GLTFLoader();
+loader.setDRACOLoader(dracoLoader);
 const rows = [];
 const errors = [];
 const warnings = [];
@@ -331,3 +406,6 @@ if (errors.length > 0) {
 } else {
   console.log('\nVERIFY_OK');
 }
+// Release the DRACO worker pool (worker_threads would keep Node alive).
+dracoLoader.dispose();
+process.exit(process.exitCode || 0);
