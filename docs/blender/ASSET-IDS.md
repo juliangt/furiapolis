@@ -1,6 +1,6 @@
 # Normative asset-id table (E01 part 2)
 
-This table freezes the registry asset ids for all 75 assets defined in the Blender prompt files (see [README.md](README.md)). Registry ids are taken 1:1 from the `Asset id` line of each prompt file — they are normative. Status is `pending` until the model is exported and registered in `src/assets-pipeline/registry.ts`.
+This table freezes the registry asset ids for all 75 assets defined in the Blender prompt files (see [README.md](README.md)). Registry ids are taken 1:1 from the `Asset id` line of each prompt file — they are normative. Status is `pending` until the model is exported and registered in `src/assets-pipeline/registry.ts`, then `registered`.
 
 Budget classes are normative per SPEC 02 §3:
 
@@ -20,26 +20,26 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 
 | Prompt id | Registry id | Source prompt file | Budget class | Status |
 | --- | --- | --- | --- | --- |
-| KIT-01 | `kit.wall-brick-straight` | kit/KIT-01-muro-ladrillo.md | Modular kit piece | pending |
-| KIT-02 | `kit.wall-brick-arch` | kit/KIT-02-muro-arco.md | Modular kit piece | pending |
-| KIT-03 | `kit.vault-tunnel` | kit/KIT-03-boveda-tunel.md | Modular kit piece | pending |
-| KIT-04 | `kit.beam-riveted` | kit/KIT-04-viga-acero.md | Modular kit piece | pending |
-| KIT-05 | `kit.column-artdeco` | kit/KIT-05-columna-artdeco.md | Modular kit piece | pending |
-| KIT-06 | `kit.column-foundry` | kit/KIT-06-columna-fundicion.md | Modular kit piece | pending |
-| KIT-07 | `kit.dome-copper` | kit/KIT-07-cupula-cobre.md | Modular kit piece | pending |
-| KIT-08 | `kit.railing-straight` | kit/KIT-08-barandilla-recta.md | Modular kit piece | pending |
-| KIT-09 | `kit.railing-curve` | kit/KIT-09-barandilla-curva.md | Modular kit piece | pending |
-| KIT-10 | `kit.gear-small` | kit/KIT-10-engranaje-s.md | Modular kit piece | pending |
-| KIT-11 | `kit.gear-medium` | kit/KIT-11-engranaje-m.md | Modular kit piece | pending |
-| KIT-12 | `kit.gear-large` | kit/KIT-12-engranaje-l.md | Modular kit piece | pending |
-| KIT-13 | `kit.pipe-straight` | kit/KIT-13-tuberia-recta.md | Modular kit piece | pending |
-| KIT-14 | `kit.pipe-elbow` | kit/KIT-14-tuberia-codo.md | Modular kit piece | pending |
-| KIT-15 | `kit.lamp-monumental` | kit/KIT-15-farola.md | Modular kit piece | pending |
-| KIT-16 | `kit.valve-giant` | kit/KIT-16-valvula-gigante.md | Modular kit piece | pending |
-| KIT-17 | `kit.plate-floor` | kit/KIT-17-placa-suelo.md | Modular kit piece | pending |
-| KIT-18 | `kit.walkway-stairs` | kit/KIT-18-pasarela-escalones.md | Modular kit piece | pending |
-| KIT-19 | `kit.facade-artdeco` | kit/KIT-19-fachada-artdeco.md | Modular kit piece | pending |
-| KIT-20 | `kit.mansard-roof` | kit/KIT-20-mansarda.md | Modular kit piece | pending |
+| KIT-01 | `kit.wall-brick-straight` | kit/KIT-01-muro-ladrillo.md | Modular kit piece | registered |
+| KIT-02 | `kit.wall-brick-arch` | kit/KIT-02-muro-arco.md | Modular kit piece | registered |
+| KIT-03 | `kit.vault-tunnel` | kit/KIT-03-boveda-tunel.md | Modular kit piece | registered |
+| KIT-04 | `kit.beam-riveted` | kit/KIT-04-viga-acero.md | Modular kit piece | registered |
+| KIT-05 | `kit.column-artdeco` | kit/KIT-05-columna-artdeco.md | Modular kit piece | registered |
+| KIT-06 | `kit.column-foundry` | kit/KIT-06-columna-fundicion.md | Modular kit piece | registered |
+| KIT-07 | `kit.dome-copper` | kit/KIT-07-cupula-cobre.md | Modular kit piece | registered |
+| KIT-08 | `kit.railing-straight` | kit/KIT-08-barandilla-recta.md | Modular kit piece | registered |
+| KIT-09 | `kit.railing-curve` | kit/KIT-09-barandilla-curva.md | Modular kit piece | registered |
+| KIT-10 | `kit.gear-small` | kit/KIT-10-engranaje-s.md | Modular kit piece | registered |
+| KIT-11 | `kit.gear-medium` | kit/KIT-11-engranaje-m.md | Modular kit piece | registered |
+| KIT-12 | `kit.gear-large` | kit/KIT-12-engranaje-l.md | Modular kit piece | registered |
+| KIT-13 | `kit.pipe-straight` | kit/KIT-13-tuberia-recta.md | Modular kit piece | registered |
+| KIT-14 | `kit.pipe-elbow` | kit/KIT-14-tuberia-codo.md | Modular kit piece | registered |
+| KIT-15 | `kit.lamp-monumental` | kit/KIT-15-farola.md | Modular kit piece | registered |
+| KIT-16 | `kit.valve-giant` | kit/KIT-16-valvula-gigante.md | Modular kit piece | registered |
+| KIT-17 | `kit.plate-floor` | kit/KIT-17-placa-suelo.md | Modular kit piece | registered |
+| KIT-18 | `kit.walkway-stairs` | kit/KIT-18-pasarela-escalones.md | Modular kit piece | registered |
+| KIT-19 | `kit.facade-artdeco` | kit/KIT-19-fachada-artdeco.md | Modular kit piece | registered |
+| KIT-20 | `kit.mansard-roof` | kit/KIT-20-mansarda.md | Modular kit piece | registered |
 
 ## Characters (5) → `char.*` (see prefix notes)
 
@@ -126,12 +126,15 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 | GAME-05 | `game.floodgate` | sistemas/GAME-05-compuerta.md | Level prop | pending |
 | GAME-06 | `game.lift-platform` | sistemas/GAME-06-plataforma-ascensor.md | Level prop | pending |
 
-## Already registered (dev fixtures)
+## Already registered
 
 | Registry id | Source | Status |
 | --- | --- | --- |
+| `kit.*` (20 ids, table above) | Blender export via `scripts/blender/kitNN_*.py` (E06, PR #27) | registered |
 | `test.monolith` | Dev fixture (`public/models/test/`) | registered |
 | `test.crate` | Dev fixture (`public/models/test/`) | registered |
+
+22 of 75 assets are registered. `npm run assets:verify` cross-checks this table against the registry and the disk.
 
 ## Count
 

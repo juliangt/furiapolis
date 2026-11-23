@@ -1,6 +1,8 @@
 # FURIAPOLIS
 
-**Base scaffolding for a 3D browser game** with an industrial expressionist / Art Déco aesthetic (à la _Metropolis_). This repository is purely **technical infrastructure**: render loop, decoupled state management, Blender asset pipeline, and an extensible architecture. **No game mechanics or final assets** — those are built on top.
+**Furiápolis** is a 3D browser game: an adventure of architectural puzzles, vertical exploration and mechanical stealth with an industrial expressionist / Art Déco aesthetic (à la _Metropolis_). This repository holds the game and its architecture: render loop, decoupled state management, Blender asset pipeline and the gameplay systems built on them.
+
+Design lives in [`docs/`](./docs): the [GDD](./docs/gdd_furiapolis.md), the [specification](./docs/spec/README.md) and the [stage plan](./docs/plan/README.md). **Stages E01–E07 are implemented**: asset pipeline, character controller and orbital camera, the Diapasón frequency system, Schematic Vision, Harmony / Calibration / save, the 20-piece modular kit and Level 1 in graybox. What exists and what is missing, per requirement, is tracked in [SPEC 01](./docs/spec/01-requisitos-funcionales.md).
 
 If you are working on this repository with AI agents, read [`AGENTS.md`](./AGENTS.md) — it defines the mandatory system rules.
 
@@ -8,15 +10,17 @@ If you are working on this repository with AI agents, read [`AGENTS.md`](./AGENT
 
 ## Stack
 
-| Layer          | Technology                                                       |
-| -------------- | ---------------------------------------------------------------- |
-| Bundler        | Vite 8 (+Rolldown), `@/` alias → `src/`                          |
-| UI             | React 19, TypeScript 6 (`strict: true`)                          |
-| 3D engine      | `three` + `@react-three/fiber` + `@react-three/drei`             |
-| Physics        | `@react-three/rapier` (active world, minimal test bodies)        |
-| Post-processing| `@react-three/postprocessing` (Bloom + Vignette + ACES)          |
-| State          | `zustand` (stores outside React)                                 |
-| Quality        | ESLint (flat) + Prettier + `tsc -b`                              |
+| Layer          | Technology                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| Bundler        | Vite 8 (+Rolldown), `@/` alias → `src/`                                                                 |
+| UI             | React 19, TypeScript 6 (`strict: true`)                                                                 |
+| 3D engine      | `three` + `@react-three/fiber` + `@react-three/drei`                                                     |
+| Physics        | `@react-three/rapier` (Rapier 0.19): kinematic character controller, fixed level colliders, kinematic carriers. No dynamic bodies in gameplay |
+| Post-processing| `@react-three/postprocessing` (Bloom + Vignette + Chromatic Aberration + ACES)                            |
+| State          | `zustand` (stores outside React) + module-level runtimes for per-frame data                             |
+| Audio          | Web Audio API, fully procedural (no samples)                                                            |
+| Tests          | Vitest (pure rules and pure math)                                                                       |
+| Quality        | ESLint (flat) + Prettier + `tsc -b`                                                                      |
 
 ## Getting started
 
@@ -25,43 +29,62 @@ npm install
 npm run dev          # http://localhost:5173
 ```
 
-Additional scripts:
+The default scene is still the scaffold demo. Level 1 and the test rooms are **dev-only scenes**, selected with a URL parameter in `npm run dev`:
+
+| URL                    | Scene                                                                                  |
+| ---------------------- | -------------------------------------------------------------------------------------- |
+| `?scene=level1`        | Level 1 graybox, start to finish (the campaign boot flow arrives with stage E07e)      |
+| `?scene=sandbox`       | Game-feel sandbox: ramps, stairs, jump gaps, thin-wall corridor, kill pit              |
+| `?scene=frequency`     | Diapasón / Harmony / Calibration test room                                             |
+| `?scene=kit`           | Modular kit showcase (20 pieces + assembly demos)                                      |
+
+Each dev scene exposes `window.__*` verification bridges (teleport, slot fill, state dumps); they are stripped from production builds.
 
 | Script                                  | What it does                                                          |
-| --------------------------------------- | --------------------------------------------------------------------- |
-| `npm run build`                         | Typecheck (`tsc -b`) + production build                               |
-| `npm run typecheck` / `lint` / `format` | Verification and formatting                                           |
-| `npm run assets`                        | Regenerates the test `.glb` fixtures in `public/models/test/`         |
-| `npm run assets:verify`                 | Validates the `.glb` files with the same GLTFLoader the game uses     |
+| --------------------------------------- | ---------------------------------------------------------------------- |
+| `npm run build`                         | Typecheck (`tsc -b`) + production build                                |
+| `npm run typecheck` / `lint` / `test`   | Verification and unit tests                                            |
+| `npm run format`                        | Prettier                                                               |
+| `npm run assets:verify`                 | Loads every `.glb` with the game's GLTFLoader (Draco included), checks budgets and registry ↔ disk consistency |
+| `npm run assets`                        | ⚠ Regenerates the test fixtures **and overwrites `public/models/kit/wall-brick-straight.glb`** (the real KIT-01 piece) with a 12-triangle placeholder. Do not run it on a tree with real assets until [#36](https://github.com/juliangt/furiapolis/issues/36) is fixed |
 
 ## Architecture
 
 ```text
 src/
-├── core/                  # Pure logic: ZERO Three.js/React dependencies (runtime)
-│   ├── store/             # Zustand: gameStore, settingsStore, debugStore
-│   ├── events/            # Typed event bus (TypedEventBus + GameEventMap)
-│   └── config/            # Everything tunable: camera, physics, quality, lights, assets
-├── assets-pipeline/       # Blender asset infrastructure
-│   ├── loaders/           # useBlenderModel (Draco+cache), AssetCache, preload
-│   ├── registry.ts        # Central manifest: ids → .glb / texture paths
-│   ├── named-nodes-context.ts  # Context + hooks for named nodes
-│   └── BlenderAsset.tsx   # Generic .glb instancing component
-├── scene/                 # R3F layer (render)
-│   ├── Experience.tsx     # Main composition (no logic)
-│   ├── EnvironmentRig.tsx # Expressionist lighting + fog + shadows
-│   ├── CameraRig.tsx      # Declarative camera modes (orbit/cinematic/surveillance)
-│   ├── WorldBounds.tsx    # Visual floor + fixed perimeter colliders
-│   ├── PostFX.tsx         # Post-processing pipeline per quality preset
-│   └── StatsSampler.tsx   # Stats sampling inside the Canvas → debugStore
-├── entities/              # Generic base entities (genre-free)
-│   ├── BaseActor.tsx      # Physics body + placeholder visual + onTick hook
-│   └── InteractiveNode.tsx# Hover/activation via event bus
-├── ui/                    # Overlay HTML layer
-│   ├── HUD.tsx            # Phase, pause, quality, camera modes
-│   ├── LoadingScreen.tsx  # Art Déco loading screen powered by useProgress
-│   └── DebugPanel.tsx     # Diagnostics: FPS, draw calls, entities, toggles
-└── App.tsx                # Canvas + Suspense + UI
+├── core/                      # Pure logic: no Three.js / React / Rapier
+│   ├── config/                # Every tunable: player, input, camera, physics, frequency, harmony,
+│   │                          #   balance, audio, vision, levels, environment, quality, assets, game
+│   ├── events/                # Typed event bus (TypedEventBus + GameEventMap)
+│   ├── input/                 # Semantic input snapshot (keyboard + mouse + gamepad), camera orbit deltas
+│   ├── store/                 # Zustand stores (9): game, tool, harmony, balance, save, checkpoint,
+│   │                          #   settings, vision, debug
+│   ├── systems/               # Pure rules + tests: frequency, absorb, inject, pulse, targeting,
+│   │                          #   calibration, harmony, balance, save
+│   └── audio/                 # Web Audio engine, band tones, heartbeat, event-bus hooks
+├── assets-pipeline/           # Blender asset infrastructure
+│   ├── loaders/               # useBlenderModel (Draco + cache), AssetCache, preload
+│   ├── registry.ts            # Central manifest: ids → .glb paths
+│   ├── named-nodes-context.ts # Context + hooks for named nodes
+│   └── BlenderAsset.tsx       # Generic .glb instancing component (render only: no colliders)
+├── entities/                  # Gameplay entities (composed from the two base ones)
+│   ├── BaseActor.tsx          # Physics body + placeholder visual + onTick hook
+│   ├── InteractiveNode.tsx    # Hover/activation via event bus
+│   ├── Player.tsx             # Kael: kinematic character controller (+ pure playerMovement, respawnController)
+│   ├── FrequencyNode.tsx      # Declarative emitter / receiver
+│   ├── CalibrationStation.tsx # Checkpoint + Stability restore
+│   ├── KillVolume.tsx         # Fall → respawn
+│   └── DamageVolume.tsx       # Harmful AABBs + single per-frame tick owner
+├── scene/                     # R3F layer: render + composition
+│   ├── Experience.tsx         # Main composition + `?scene=` dev switch
+│   ├── CameraRig.tsx          # Declarative camera modes; orbital third-person with boom collision
+│   ├── EnvironmentRig.tsx     # Global lighting + fog   ·   PostFX.tsx   ·   WorldBounds.tsx
+│   ├── *System.tsx            # Frame systems: Targeting, Absorb, Inject, Invert, Pulse, HarmonyDeath
+│   ├── levels/                # levelFramework.tsx + level-01/ (entry, data file, 4 puzzle mechanisms)
+│   ├── vision/                # Schematic Vision: material swap, outline effect, reveal layers
+│   └── sandbox/               # Dev scenes: game-feel sandbox, frequency test room, kit showcase
+├── ui/                        # Overlay HTML layer: HUD, Reticle, SlotHUD, LoadingScreen, DebugPanel
+└── App.tsx                    # Canvas + Suspense + UI
 ```
 
 ### Dependency rules (prevent coupling)
@@ -71,62 +94,70 @@ core/config ← core/events ← core/store ← { assets-pipeline, entities, scen
 ```
 
 - **core** never imports from upper layers. It is pure and testable without DOM/WebGL.
-- **scene** composes; it does not decide. Parameters live in `core/config`.
-- **ui** only talks to stores and its own CSS; the scene does not import UI and vice versa.
+- **scene** composes; it does not decide. Rules live in `core`; parameters in `core/config`.
+- **ui** only talks to stores and runtimes; the scene does not import UI and vice versa.
 - Cross-cutting communication travels through the **event bus** or **stores**, never through direct references between subsystems.
+- **Per-frame data lives in module-level runtimes** (`playerRuntime`, `targetingRuntime`, the node and volume registries), never in a store or in React state (AGENTS.md rule 1).
+
+### Frame pipeline
+
+The Diapasón systems mount in a fixed order, and order matters: `TargetingSystem → AbsorbSystem → InjectSystem → InvertSystem → PulseSystem`. The damage coordinator mounts after its volumes; kinematic carriers mount before `<Player>`. `readInput()` is consumed exactly once per frame, in the player tick.
 
 ### Typed data flow
 
 ```text
-HUD "Pause" ──► gameStore.setPhase('paused') ──► <Physics paused>  (scene)
-                    │
-                    └─► gameEvents.emit('game:phase-changed') ──► any subscribed system
+RMB over a receiver
+  ──► InjectSystem: validateInject (pure) ──► 0.3 s cast
+  ──► setReceiverBusy + setReceiverCurrentEffect ──► gameEvents.emit('frequency:injected')
+  ──► the puzzle mechanism consumes the effect ──► audio hook and reticle react on the bus
 ```
 
 ## Blender asset pipeline
 
-The full end-to-end flow (export checklist → folder/id assignment → Draco → registry entry template → `assets:verify`) is documented in [docs/blender/README.md](docs/blender/README.md).
+The end-to-end flow (headless script or prompt → export checklist → Draco → registry entry → `assets:verify`) is documented in [docs/blender/README.md](docs/blender/README.md); asset ids are frozen in [docs/blender/ASSET-IDS.md](docs/blender/ASSET-IDS.md).
 
-1. Export from Blender as **glTF 2.0 (.glb)**, with **Apply Transforms** and objects/nodes **named** (names arrive in `nodes`).
-2. Place the file in `public/models/…`.
-3. Register it in `src/assets-pipeline/registry.ts`:
+1. Produce the model. The modular kit is generated by reproducible Python scripts run in headless Blender (`scripts/blender/kitNN_*.py`).
+2. Export as **glTF 2.0 (.glb)** with named objects (names arrive in `nodes`).
+3. Place it in `public/models/<category>/` and register it in `src/assets-pipeline/registry.ts`:
 
 ```ts
 export const MODEL_ASSETS = {
-  'city.monolith': { url: '/models/city/monolith.glb', draco: true, source: 'blender-export' },
+  'kit.wall-brick-straight': { url: '/models/kit/wall-brick-straight.glb', draco: true, source: 'blender-export' },
 };
 ```
 
-4. Use it: `<BlenderAsset asset="city.monolith" position={[0, 0, 0]} />`.
-5. For **Draco** compression: `gltf-pipeline -i in.glb -o out.glb --draco.compressionLevel 7` and set `draco: true` (the decoder path is in `core/config/assets.config.ts`; for production, self-host the binaries).
+4. Use it: `<BlenderAsset asset="kit.wall-brick-straight" position={[0, 0, 0]} />` or `useBlenderModel(id)` (exposes `animations` too). Never a loose path or a direct `useGLTF`.
+5. **Models carry no collision.** Walkable and solid geometry is declared separately in the level data ([SPEC 13 §2](./docs/spec/13-fisica-plataformas-peligros.md)).
+
+For **Draco** compression: `gltf-pipeline -i in.glb -o out.glb --draco.compressionLevel 7` and set `draco: true` (the decoder path is in `core/config/assets.config.ts`; self-hosting arrives with stage E20).
 
 ### Consuming named nodes
 
 ```tsx
-<BlenderAsset asset="city.monolith">
-  <Anchor toNode="Spire" /> {/* or inside the subtree: */}
+<BlenderAsset asset="kit.valve-giant">
+  <Anchor toNode="Handwheel_Spin" /> {/* or inside the subtree: */}
 </BlenderAsset>;
 
 // In any child of the asset:
-const spire = useNamedNode('Spire');
+const wheel = useNamedNode('Handwheel_Spin');
 ```
 
-Also available: `useNamedNodes()` (full map), `nodeName="Spire"` (renders only that subtree) and `onNodesReady={(nodes) => …}` (callback).
+Also available: `useNamedNodes()` (full map), `nodeName="…"` (renders only that subtree) and `onNodesReady={(nodes) => …}`.
 
 ## How to extend
 
-- **New camera mode**: add an entry to `CAMERA_CONFIG.modes` (`core/config/camera.config.ts`). Scripted modes accept `drift` (automatic orbit) or stay fixed. `CameraRig` does not change.
-- **New event**: add the entry to `GameEventMap` (`core/events/game-events.ts`); emit and subscribe with full typing.
-- **New entity**: extend `BaseActor` and use `onTick(body, delta)` for per-frame behavior without touching the base.
-- **Visual tweak**: light intensities, palette, fog, and bloom live in `core/config/environment.config.ts` and `quality.config.ts`.
+- **New level:** three pieces — a `LevelDefinition` in `core/config/levels.config.ts`, a data file `scene/levels/level-NN/level-NN.data.ts` (transforms, ids, mechanism constants) and a thin `LevelNN.tsx` that maps the data onto the shared pieces of `levelFramework.tsx` ([SPEC 02 §2.6](./docs/spec/02-requisitos-tecnicos.md)).
+- **New entity:** compose `BaseActor` or `InteractiveNode` (AGENTS.md rule 2); use `onTick(body, delta)` for per-frame behavior.
+- **New camera mode / new event / new tunable:** add an entry to `CAMERA_CONFIG.modes`, to `GameEventMap`, or to the matching `core/config/*.ts` module. The rigs and systems do not change.
+- **Visual tweak:** global light and palette in `core/config/environment.config.ts`, per-level fog and accents in `core/config/levels.config.ts`, post-processing in `quality.config.ts`.
 
 ## Conventions
 
-- **Language**: all code, comments, and documentation in English. Player-facing game content (UI strings, narrative) is in **Spanish**, served through the translation layer (i18n) — see `AGENTS.md` rule 4. That layer is pending; meanwhile, do not hardcode new player-facing strings in components.
+- **Language:** code, comments, commits and issues in English. Player-facing content (UI, signs, dialogue) is Spanish through the text catalog (AGENTS.md rule 4). That layer is pending (stage E07e); meanwhile new player-facing strings are centralized in `core/config/`, never written in components ([SPEC 11 §6](./docs/spec/11-ui-hud.md)).
 - Imports with the `@/` alias; barrel files (`index.ts`) per module.
 - Imperative mutation of three.js objects only inside R3F hooks (documented with lint exceptions where applicable).
-- The `.glb` fixtures are generated (`npm run assets`) — real Blender assets will replace them via `registry.ts` without touching any other code.
+- The `.glb` files under `public/models/kit/` are real Blender exports; only `public/models/test/` holds generated fixtures.
 
-## Roadmap (not included in this phase)
+## Roadmap
 
-Combat/puzzles/narrative · character controller on `BaseActor.onTick` · audio · save system (store sync) · i18n translation layer (Spanish game content) · code-splitting per level · self-hosted Draco decoders · local HDR environment.
+The staged plan, with execution status and per-stage issues, is [docs/plan/README.md](./docs/plan/README.md). Next up: gameplay and physics fixes (camera input, game clock and pause, line-of-sight targeting), level physics (kit collision, generic kinematic carriers), the rigged player character, the campaign boot flow and the text catalog — then the Level 1 art pass that closes milestone M1.

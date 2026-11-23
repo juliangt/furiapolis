@@ -1,0 +1,257 @@
+# SPEC 13 — Física, plataformas, mecanismos y peligros
+
+> Estado: v1.0 (nuevo en la spec v1.1) · **Implementación a E07:** ver §0 · Fuente: [GDD §5, §6, §10](../gdd_furiapolis.md) · Cubre RF-130…RF-139 y da base física a RF-001…RF-005, RF-052, RF-055 y RF-087.
+>
+> Este documento nace del contraste entre el código entregado en E02–E07 y las specs v1.0. Recoge **lo que ya es norma por estar en producción** (marcado «implementado») y fija **lo que falta antes de construir N2–N8** (marcado «pendiente»). Rutas y valores corresponden a `main` tras el PR #28.
+
+---
+
+## 0. Estado de implementación
+
+| § | Tema | Estado a E07 | Etapa que lo cierra |
+| --- | --- | --- | --- |
+| 1 | Mundo físico (Rapier, timestep, gravedad) | implementado | E02 |
+| 2 | Colisión de la geometría del kit | **pendiente** — solo los suelos tienen collider | E07c |
+| 3 | Controlador de personaje | implementado | E02 |
+| 4 | Volúmenes disparadores (muerte / daño) | implementado (solo AABB estáticas) | E02, E05 → E07c |
+| 5 | Transporte del jugador en plataformas | implementado *ad-hoc* en N1 (solo horizontal); genérico **pendiente** | E07 → E07c |
+| 6 | Regla de no-empuje | aplicada por convención en N1 | E07 |
+| 7 | Contrato de ciclo de vida del receptor | aplicado por convención en N1 | E03, E07 |
+| 8 | Persistencia de puzles por *latches* | implementado | E07 |
+| 9 | Peligros ambientales | parcial — sin ciclos ni formas orientadas | E05 → E07c |
+| 10 | Restricciones de diseño de niveles | derivadas de E02 (nuevo en esta versión) | — |
+| 11 | Reloj de juego y pausa | **pendiente** — la pausa solo detiene la física | E07b |
+| 12 | Validador de datos de nivel | **pendiente** | E07c |
+
+---
+
+## 1. Mundo físico
+
+- Motor: Rapier 0.19 (`@dimforge/rapier3d-compat` a través de `@react-three/rapier` 2.2). Hay un único `<Physics>` en `scene/Experience.tsx`, configurado solo con `gravity`, `debug` y `paused`; el resto usa los valores por defecto de la librería: **timestep fijo de 1/60 s**, interpolación de render activa, bucle `follow` (la física sigue al frame de render), 4 iteraciones del solver y 1 subpaso de CCD.
+- Gravedad del mundo: `(0, −9.81, 0)` (`PHYSICS_CONFIG.gravity`).
+- **El jugador no usa la gravedad del mundo**: su caída la integra el controlador con `JUMP_CONFIG.gravity = 20 m/s²` ([SPEC 06 §1.1](06-personaje-camara-input.md)). Las dos difieren a propósito: la del mundo solo actúa sobre cuerpos dinámicos, y la campaña no tiene ninguno (los cubos de la demo del scaffold son la única excepción).
+- **Regla (RF-130): ningún elemento de juego usa cuerpos dinámicos en v1.** Todo lo que se mueve es `fixed` o `kinematicPosition`. Si una mecánica futura necesitara un cuerpo dinámico (p. ej. un objeto empujable), en ese mismo cambio la gravedad del mundo se iguala a la del jugador y se documenta aquí.
+- Escala: 1 unidad = 1 m. N1 se desarrolla en x ∈ [−37, 76] con la cara superior del suelo a y = 0.1.
+- Depuración: vista *wireframe* de los colliders desde `DebugPanel` (`debugStore.physicsDebugVisible`).
+
+---
+
+## 2. Convención de colisión
+
+- **Ningún asset `.glb` aporta colisión.** `<BlenderAsset>` solo renderiza; los niveles no usan la detección automática de colliders de `RigidBody`. Toda superficie transitable o sólida se declara aparte, en los datos del nivel.
+- Lo que hoy es sólido en N1: los suelos (`LevelFloors`: una caja fija por sala), el casco del foso, la compuerta de la subestación, el vagón y la carroza del funicular, y las dos plataformas del foso. **Todo lo demás —paredes, bóvedas, columnas, barandillas, tuberías— se atraviesa.**
+- Consecuencias, deducidas del código y a reproducir en navegador como primer paso de E07c: Kael atraviesa las paredes de los túneles y las barandillas del foso (y cae al *kill volume* global); el raycast del brazo de cámara tampoco las ve, así que la cámara sale del túnel a través de la mampostería.
+
+### 2.1 Proxies de colisión del kit (RF-131)
+
+Toda pieza de kit colocada en un nivel declara su **proxy de colisión**: una forma simple (caja, cilindro o conjunto de cajas), nunca la malla. Presets normativos, derivados de las dimensiones de cada prompt:
+
+| Kit | Pieza | Dimensiones del prompt | Proxy | Notas |
+| --- | --- | --- | --- | --- |
+| KIT-01 | Muro recto | 4.0 largo × 0.5 grosor × 4.0 alto | Caja 4 × 4 × 0.5, origen en el centro de la base | Sólido |
+| KIT-02 | Muro con arco | 4.0 × 0.5 × 4.0; hueco de 1.6 × 2.4 + semicírculo r 0.8 | Dos cajas laterales + dintel | El hueco es transitable (1.6 m ≥ mínimo de 1.2 m) |
+| KIT-03 | Bóveda | Segmento de 4 m; luz 4 m; espesor 0.4; clave a +2.6 m sobre el muro | Caja de techo opcional | Fuera del alcance del salto; sirve solo para que el brazo de cámara no salga al exterior |
+| KIT-04 | Viga remachada | 4.0 × 0.45 alto × 0.25 | Caja (origen centrado) | Transitable por encima si está a ras |
+| KIT-05 | Columna Art Déco | Base 0.9 × 0.9 × 5.0 alto | Caja 0.9 × 5.0 × 0.9 | |
+| KIT-06 | Columna de fundición | Ø0.6 × 4.0 alto | Cilindro r 0.3 × 4.0 | |
+| KIT-07 | Cúpula de cobre | 6 × 6 × 6.5 | Ninguno | Fondo / *skyline* |
+| KIT-08 | Barandilla recta | 2.0 × 0.12 × 1.05 alto | Caja 2.0 × 1.05 × 0.12 | Bloquea el paso; se puede saltar por encima (salto 1.2 m) |
+| KIT-09 | Barandilla curva | Arco de 90°, R 1.5, alto 1.05 | Tres cajas que segmentan el arco | |
+| KIT-10/11/12 | Engranajes S / M / L | Ø0.8 / Ø2.0 / Ø5.0 | Ninguno; cilindro si el puzle lo usa de plataforma | |
+| KIT-13/14 | Tubería recta / codo | 4 m Ø0.4 / codo R 0.6 | Ninguno por encima de 2.2 m; cilindro si está a ras de suelo | |
+| KIT-15 | Farola monumental | 4.5 alto; fuste Ø0.14 → 0.10 | Caja 0.3 × 4.5 × 0.3 (opcional) | |
+| KIT-16 | Válvula gigante | Cuerpo Ø0.8, volante Ø1.2, alto ~1.6 | Caja 1.2 × 1.6 × 1.2 | |
+| KIT-17 | Placa de suelo | 2 × 2 × 0.1 (cara superior a 0.1) | Ninguno | La colisión la da el *slab* de la sala |
+| KIT-18 | Pasarela con escalones | 2.0 de avance × 1.4 ancho; sube 1.5; 6 peldaños de 0.25 | Seis cajas escalonadas + descanso | **Nunca como rampa**: la pendiente resultante (~47°) supera el máximo de 45°; el autostep (0.35 m) sube los peldaños de 0.25 m |
+| KIT-19 | Fachada Art Déco | 4.0 × 0.6 × 8.0 alto | Caja 4 × 8 × 0.6 | Las ventanas no son huecos |
+| KIT-20 | Mansarda | 4 × 4 × 2.2 | Ninguno | |
+
+- Dónde vive: el preset es **metadato del asset** (`ModelAssetDefinition.collider` en `src/assets-pipeline/registry.ts`: forma, semiejes y offset local). `LevelKit` monta el collider fijo junto a cada pieza. Una colocación concreta puede anularlo o cambiarlo desde el archivo de datos del nivel (p. ej. un engranaje-plataforma).
+- El jugador y el brazo de cámara comparten colliders: toda pared que deba bloquear la cámara necesita proxy.
+- `npm run assets:verify` comprueba que el proxy declarado contiene la caja envolvente del `.glb` (o queda deliberadamente por debajo, si el preset lo indica).
+
+---
+
+## 3. Controlador de personaje
+
+Resumen; el detalle normativo está en [SPEC 06](06-personaje-camara-input.md).
+
+- Cápsula de r 0.35 m × 1.8 m sobre un cuerpo `kinematicPosition`, movida por el `KinematicCharacterController` de Rapier (offset de colisión 0.02, autostep 0.35 m, *snap-to-ground* 0.25 m, pendiente máxima 45°).
+- La velocidad se integra en funciones puras (`playerMovement.ts`) y se aplica como traslación corregida por el controlador. Sin fricción, sin impulsos: **el jugador no hereda movimiento de nada** (ver §5).
+- Estados: `grounded`, `airborne`, `channeling`, `interacting`, `dead`. Un pin externo (`playerRuntime`) permite a otros sistemas forzar `channeling`, `interacting` o `dead`.
+
+---
+
+## 4. Volúmenes disparadores
+
+Modelo común a `KillVolume` y `DamageVolume`:
+
+- Caja alineada a ejes (AABB) definida por centro y tamaño en los datos del nivel.
+- Prueba de contención O(1) por frame del **punto central de la cápsula** (`playerRuntime.position`). No se usan sensores Rapier: el jugador es cinemático y la prueba de punto es más barata y determinista. Consecuencia: los bordes de la cápsula no disparan; un hitbox debe dimensionarse ~0.3 m más grande que el peligro visible para que el contacto se sienta justo.
+- **Muerte** (`KillVolume`): emite `player:fell` una sola vez por entrada (rearmado al salir). Todo foso lleva el suyo, más un *catcher* global bajo el nivel completo.
+- **Daño** (`DamageVolume`): cada volumen escribe su resultado en un registro; un único `DamageVolumeCoordinator` por escena lee el registro y aplica `harmonyStore.tickHarmony` **una vez por frame**. Debe montarse **después** de los volúmenes (el orden de suscripción sigue al de montaje).
+- Las fuentes de daño se **deduplican**: dos chorros de vapor simultáneos no suman su tasa. Regla de diseño: el daño máximo simultáneo es el de la fuente más grave presente.
+- Kinds implementados: `steam-jet`, `desync-zone`, `electric-coil`, `turret-beam` (este último solo como marcador).
+- Limitaciones (RF-132 y RF-133): solo AABB estáticas. N2 necesita ciclos on/off; N3, N5 y N8 necesitan formas orientadas (haz, anillo); N7, esferas.
+
+---
+
+## 5. Plataformas y transportadores cinemáticos
+
+Implementado en N1 (PUZ-01-B y PUZ-01-D); generalización pendiente (RF-134).
+
+- **Cuerpo**: `RigidBody type="kinematicPosition"` movido con `setNextKinematicTranslation` cada frame. Nunca `dynamic`.
+- **El jugador no hereda el movimiento por fricción.** Contrato de arrastre (*carry*): mientras el centro de la cápsula está dentro de una banda vertical sobre la cubierta (`topY − 0.25 … topY + 1.2`, o `+ 1.4` en el funicular) y solapa en XZ con la plataforma (semiejes + margen de 0.45 / 0.35), el transportador entrega un delta por frame (`pushPlatformCarry`) que el controlador suma a su desplazamiento. El controlador resuelve ese delta con colisión, así que el viaje no atraviesa nada.
+- Dos modos en uso: **delta** (plataformas del foso: el desplazamiento del frame) y **pegado** (funicular: la corrección completa hasta la posición objetivo, que impide cualquier deriva).
+- El flag `grounded` **no** forma parte del contrato: en la inversión de marcha puede perderse un frame y bastaría para caer al foso.
+- Restricciones actuales, a eliminar en el sistema genérico:
+  - un solo *carry* por frame (se sobrescribe) → dos transportadores no pueden tener al jugador a la vez;
+  - los transportadores se montan **antes** que `<Player>`, para que su delta llegue en el mismo frame;
+  - sin componente vertical (el *carry* nunca toca Y);
+  - sin rotación (no hay arrastre angular);
+  - al saltar no se hereda la velocidad de la plataforma.
+
+### 5.1 Sistema genérico (RF-134)
+
+`KinematicCarrier`, entidad reutilizable con trayectoria declarada en datos (`linear` A↔B, `vertical`, `orbital`), ciclo gobernado por el receptor de frecuencia (`speedScale`, `direction`, parada por `targetState`), espera en extremos y easing de arranque/frenado. Requisitos:
+
+1. Arrastre horizontal, vertical y angular verificados en sala de pruebas.
+2. Al saltar desde un transportador se hereda su velocidad (tope 2.5 m/s).
+3. Un solo transportador responsable por jugador: si dos lo solapan, gana el de cubierta más alta bajo la cápsula.
+4. Módulo puro en `core/systems` para la cinemática del ciclo (testable); la escena solo compone.
+
+---
+
+## 6. Regla de no-empuje y anti-aplastamiento (RF-135)
+
+- **Ningún mecanismo empuja ni atrapa a Kael.** Cuando el volumen de un mecanismo se desplaza cerca del recorrido del jugador, su collider se retira en el primer frame de movimiento (vagón de PUZ-01-A, compuerta de PUZ-01-C, puerta del funicular) y el tránsito es solo visual.
+- Las compuertas se abren alejándose del jugador y nunca vuelven a cerrarse sobre él en v1.
+- Excepción intencional: una plataforma que **eleva** al jugador no empuja, transporta (§5).
+- Regla de altura libre: ninguna plataforma o pistón desciende dejando menos de 2.0 m sobre una superficie transitable.
+
+---
+
+## 7. Contrato de ciclo de vida del receptor (RF-136)
+
+Un receptor pasa por `idle → (cast de 0.3 s) → busy + currentEffect → idle`. El mecanismo que responde a la inyección es el responsable de cerrar el ciclo:
+
+- Lee el efecto (`getFrequencyNode(id).currentEffect` cada frame, o el evento `frequency:injected`) y, tras consumirlo, **debe** devolver el receptor a reposo: `setReceiverCurrentEffect(id, null)` y `setReceiverBusy(id, false)`. Si no lo hace, el receptor queda `busy` para siempre y toda inyección posterior se rechaza.
+- Efectos declarativos disponibles: `targetState` (disparo único), `direction` (sentido; la fase invertida lo niega), `speedScale`.
+- Visual: un receptor sin alimentar hace pulsar su anillo; a partir de la primera inyección aceptada el anillo queda fijo. Los rechazos no alteran ese estado.
+- Las constantes de cada mecanismo (velocidades, recorridos, esperas) viven en el archivo de datos del nivel, no en el componente. Los puzles de N1 aún tienen alguna constante en el componente (p. ej. la ventana de giro en falso de PUZ-01-B): son deuda a saldar en E07c.
+
+---
+
+## 8. Persistencia y reinicio de puzles (RF-138)
+
+- Registro único: `saveStore.puzzlesSolved` (también en el guardado). Contiene los ids de los puzles resueltos (`PUZ-01-A`) **y** sub-flags con espacio de nombres para pasos intermedios que deben sobrevivir a la muerte (`PUZ-01-C.rx.n1.sub-1`, `PUZ-01-D.powered`). Se persisten en el acto (`markPuzzleSolved`, `markPuzzleFlag`).
+- **Regla de muerte: lo ya enganchado (*latch*) nunca retrocede.** Solo se reinicia el estado transitorio de un puzle no resuelto (las plataformas del foso vuelven a reposo si PUZ-01-B no está resuelto). Esto sustituye la redacción «puzles del segmento en su estado del checkpoint» de la SPEC 05 v1.0.
+- Al montar, cada mecanismo restaura su estado desde el registro. Morir no desmonta la escena.
+- `level:completed` no se re-emite al recargar un nivel ya completado (comportamiento provisional hasta el flujo de campaña, E07e).
+
+---
+
+## 9. Peligros ambientales
+
+| Peligro | Daño ([SPEC 05 §1.1](05-estabilidad-progreso.md)) | Forma hoy | Forma / comportamiento necesario | Nivel |
+| --- | --- | --- | --- | --- |
+| Chorro de vapor | 20/s | AABB | AABB + ciclo on/off (periodo y fase en datos) | N1, N2 |
+| Zona desincronizada | 5/s (anulada 8 s por Pulso) | AABB | — | N1 |
+| Descarga eléctrica | 30 por contacto, recarga 1 s | AABB | AABB a ras de riel; esfera para bobinas | N3, N7 |
+| Haz de torreta | 25/s | marcador | Haz orientado (segmento + radio) con oclusión | N5, N6, N8 |
+| Cono de Vigía | 15/s | — | Cono con línea de visión ([SPEC 07](07-enemigos.md)) | N4+ |
+| Onda de calor | 30 por contacto | — | Anillo expansivo a ras de suelo | N8 |
+| Caída al vacío | respawn | AABB | — | todos |
+
+Reglas: el primer tramo de cada nivel (hasta la primera Estación) no tiene peligros; ningún peligro a menos de 5 m de un punto de respawn; todo peligro es visible y audible antes de hacer daño.
+
+---
+
+## 10. Restricciones derivadas para el diseño de niveles
+
+Valores calculados con los tunables de [SPEC 06 §1.1](06-personaje-camara-input.md); los niveles se validan contra ellos (§12).
+
+| Restricción | Valor | Origen |
+| --- | --- | --- |
+| Altura de salto | 1.2 m (velocidad inicial 6.93 m/s; 0.69 s en el aire) | `jumpHeight`, `gravity` |
+| Alcance del salto | 2.2 m caminando · 4.16 m corriendo (llano, sin coyote) | `walkSpeed`, `runSpeed` |
+| **Hueco máximo de diseño** | **3.5 m** (margen para el error de *timing* y de cámara) | derivado |
+| Hueco infranqueable | ≥ 5.0 m (las plataformas del foso de N1 quedan a 7.5 m mientras el puzle no está resuelto) | derivado |
+| Escalón máximo | 0.35 m (KIT-18: 0.25 m) | `stepOffset` |
+| Pendiente máxima | 45° (diseño ≤ 35°) | `maxSlopeClimbAngle` |
+| Altura libre mínima | 2.0 m (cápsula 1.8 m) | `capsuleHeight` |
+| Pasillo mínimo | 1.2 m de ancho libre (cápsula Ø0.7) | `capsuleRadius` |
+| Velocidad canalizando | 40 % (1.28 / 2.4 m/s); no se puede saltar | `channelingSpeedMultiplier` |
+| Altura libre recomendable | ≥ 2.5 m: por debajo, el brazo de cámara se recoge hasta el mínimo | `collisionFloor` |
+| Coste de una muerte | ≤ 60–90 s de repetición entre estaciones | RF-083 |
+| Muestras tras un tramo de riesgo | al morir, las ranuras vuelven al contenido del *checkpoint* (RF-037): todo emisor necesario después de un peligro debe tener repetidor cercano | SPEC 05 |
+
+---
+
+## 11. Reloj de juego y pausa (RF-137)
+
+Estado a E07: `Esc` está en el mapa de input (`pause`) pero ningún sistema lo consume; la pausa solo se activa con el botón del HUD y lo único que hace es pasar `paused` a `<Physics>`. Los sistemas por frame (`useFrame`) siguen corriendo con el delta de render: canalizaciones, casteos, recarga del pulso, el daño (`DamageVolumeCoordinator`) y los mecanismos avanzan igual. Además, el bloqueo del Diapasón se consulta con dos relojes distintos (`clock.elapsedTime` en `TargetingSystem`, `performance.now()` en `InjectSystem`) y `toolStore.tickLock` no se llama nunca, así que el flag `locked` del store no vuelve a `false`.
+
+Reglas:
+
+1. Existe **un único reloj de juego** en `core` (delta de juego) del que bebe todo sistema que simula: jugador, Diapasón, daño, mecanismos, enemigos y jefe. Las animaciones puramente ambientales (pulso de un emisor, vapor) pueden usar el delta de render.
+2. El delta de juego es 0 en pausa, mientras una cinemática tiene cedido el control y cuando la pestaña no tiene foco; se recorta a 0.1 s como máximo (evita saltos al volver de una pestaña oculta).
+3. Los flancos de input que llegan con delta 0 se descartan; no se acumulan.
+4. Todas las duraciones por frame (bloqueo del Diapasón, cooldowns) usan ese reloj. `tickLock` se invoca cada frame.
+
+---
+
+## 12. Validador de datos de nivel (RF-139)
+
+Comprobaciones puras sobre los datos de nivel y el registry, ejecutadas en Vitest para cada nivel:
+
+1. Ids únicos de nodos, estaciones, volúmenes y puzles; cada puzle del manifiesto tiene mecanismo.
+2. Al menos 2 Estaciones de Calibración.
+3. Cada receptor está consumido por algún mecanismo y cada emisor tiene banda coherente con su Hz.
+4. Toda pieza de kit sólida tiene proxy de colisión; toda superficie transitable tiene *slab*.
+5. *Kill volume* bajo cada foso y *catcher* global presente.
+6. Huecos, escalones y anchos declarados dentro de los límites de §10.
+7. Ningún texto de jugador escrito directamente en los datos: solo claves del catálogo ([SPEC 11](11-ui-hud.md)).
+
+---
+
+## 13. Presupuesto de física
+
+Objetivos iniciales, a medir con `DebugPanel` en E07c y E08:
+
+| Métrica | Objetivo |
+| --- | --- |
+| Colliders fijos por nivel | ≤ 600 (los proxies del kit son cajas) |
+| Cuerpos cinemáticos simultáneos | ≤ 40 |
+| *Raycasts* por frame | cámara 1 + puntería (≤ 1 por nodo dentro del cono) + enemigos (1 cada uno) + mecanismos ≤ 40 |
+| Tiempo de física por frame | ≤ 2 ms en GPU media |
+
+---
+
+## 14. Casos borde normativos
+
+1. Plataforma que invierte la marcha con el jugador a bordo → sigue a bordo (verificado en N1).
+2. Salto desde plataforma en movimiento → hereda la velocidad del transportador (tope 2.5 m/s); hoy no la hereda (RF-134).
+3. Plataforma que desciende sobre el jugador → nunca deja menos de 2.0 m de altura libre (§6).
+4. Muerte a bordo → respawn en el *checkpoint*; el transportador sigue su ciclo o vuelve a reposo si su puzle no está resuelto.
+5. Pausa a bordo → el reloj de juego se congela (RF-137).
+6. Dos transportadores solapados bajo la cápsula → gana el de cubierta más alta (RF-134).
+7. Receptor con efecto consumido → vuelve a `idle` siempre (RF-136).
+8. Volver de una pestaña oculta → el delta se recorta a 0.1 s; nadie atraviesa nada.
+
+---
+
+## 15. Requisitos de este documento
+
+| ID | Requisito | Criterio de aceptación | Prio | Estado |
+| --- | --- | --- | --- | --- |
+| RF-130 | Un solo origen de gravedad para el jugador; sin cuerpos dinámicos en el juego | La caída de Kael depende solo de `JUMP_CONFIG.gravity`; ningún cuerpo de juego es `dynamic` | P0 | hecho (E02) |
+| RF-131 | Toda pieza sólida del kit declara proxy de colisión | Jugador y cámara no atraviesan ninguna pared, columna o barandilla de N1 | P0 | pendiente (E07c) |
+| RF-132 | Disparadores por contención del centro de la cápsula, disparo por flanco y fuentes de daño deduplicadas | Dos volúmenes del mismo tipo no suman daño; un volumen emite una vez por entrada | P0 | hecho (E02, E05) |
+| RF-133 | Peligros con ciclo on/off y formas caja orientada, esfera y haz | El vapor intermitente alterna daño con el periodo configurado ±5 % | P0 | pendiente (E07c) |
+| RF-134 | Transportador cinemático genérico: lineal, vertical y orbital; herencia de velocidad al saltar | Los tres trayectos transportan sin deslizarse ni atravesar; el salto hereda la velocidad | P0 | pendiente (E07c) |
+| RF-135 | Ningún mecanismo empuja ni atrapa; altura libre ≥ 2.0 m bajo plataformas | No existe ninguna secuencia de juego en la que un mecanismo desplace a la cápsula | P0 | parcial (E07, E07c) |
+| RF-136 | El mecanismo devuelve siempre el receptor a `idle` tras consumir el efecto | Tras cualquier inyección aceptada, el receptor acepta otra inyección cuando el mecanismo termina | P0 | hecho (E07) |
+| RF-137 | Reloj de juego único; la pausa congela toda la simulación | En pausa, ningún temporizador de juego avanza; `Esc` pausa y reanuda | P0 | pendiente (E07b) |
+| RF-138 | Los *latches* de puzle nunca retroceden al morir | Morir con 2 de 3 pasos de PUZ-01-C enganchados conserva los 2 | P0 | hecho (E07) |
+| RF-139 | Validador de datos de nivel en los tests | Los tests fallan si un nivel incumple alguna regla de §12 | P1 | pendiente (E07c) |

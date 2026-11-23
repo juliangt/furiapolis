@@ -1,6 +1,6 @@
-# ETAPA 13 — Torreta + manipulación de sombras + Nivel 5
+# ETAPA 13 — Torreta Reflectora + manipulación de sombras + Nivel 5
 
-**Tamaño:** L · **Depende de:** E12 · **Spec:** [09 §N5](../spec/09-niveles.md), [07 §3](../spec/07-enemigos.md)
+**Estado:** por empezar · **Issue:** [#14](https://github.com/juliangt/furiapolis/issues/14) · **Tamaño:** L · **Depende de:** E12, E07c · **Hito:** cierra **M2 (slice de sigilo)** · **Spec:** [09 §N5](../spec/09-niveles.md), [07 §3](../spec/07-enemigos.md), [13 §9](../spec/13-fisica-plataformas-peligros.md)
 
 ## Objetivo
 
@@ -8,20 +8,21 @@ El nivel de sigilo: avenida monumental vigilada donde la sombra es herramienta (
 
 ## Alcance
 
-**Incluye:** módulo `level-05` exterior cívico con kit Art Déco + hitos de fondo, sistema de reflectores móviles (rotación por frecuencia que proyecta sombras reales), Torreta completa (barrido, haz que drena, absorción de motor → frozen), puzles PUZ-05-A..C, tranvía aéreo como ruta alternativa, desbloqueo de ranura 3, válvula #5.
+**Incluye:** módulo `level-05` exterior cívico con kit Art Déco y hitos de fondo, sistema de reflectores móviles (rotación por frecuencia que ilumina de verdad), Torreta completa (barrido, haz que drena, absorción de motor → congelada), puzles PUZ-05-A..C, tranvía aéreo como ruta alternativa, interludio de ranura 3, válvula #5, torreta de N4.
 **No incluye:** N6+.
 
-## Tareas
+## Tareas (una por parte, en orden)
 
-- [ ] Torreta: prompt ENM-03 (base+rotor), FSM sweep/lock/frozen, haz como raycast volumétrico visible, drenaje 25/s.
-- [ ] `ShadowCaster` genérico: reflector con luz real (spotlight con sombras) rotado por frecuencia; verificación de que la sombra rompe detección de Vigías.
-- [ ] Layout de avenida con 3 zonas de vigilancia y corredores de sombra diseñados.
+- [ ] Torreta (ENM-03, `enemy.searchlight-turret`): FSM `sweep`, `lock`, `frozen`; haz como volumen orientado con oclusión; drenaje de 25/s; su motor es un emisor apuntable.
+- [ ] **Integrar la torreta en N4** (el soporte quedó colocado en E12).
+- [ ] Reflectores: rotor gobernado por frecuencia que actúa como foco de detección según el modelo de E09 (D-17); su volumen de luz se dibuja en Visión Esquemática.
+- [ ] Layout de la avenida con 3 zonas de vigilancia y corredores de sombra diseñados; el Obelisco (HITO-05) cierra la perspectiva.
 - [ ] `PUZ-05-A` girar 3 reflectores para cruzar la avenida (orden libre, estados visibles).
-- [ ] `PUZ-05-B` absorber motores de 2 Torretas en el momento seguro (ventana de barrido).
-- [ ] `PUZ-05-C` tranvía aéreo: sincronizar ciclo para desembarco trasero de la estación.
-- [ ] Densidad enemiga según Balanza (SPEC 07 §6).
-- [ ] Válvula #5 + desbloqueo ranura 3 + estaciones st-n5-01/02.
-- [ ] Pase de rendimiento de sombras (una luz con sombra por reflector activo cercano; presupuesto medido).
+- [ ] `PUZ-05-B` absorber el motor de 2 torretas en el momento seguro.
+- [ ] `PUZ-05-C` tranvía aéreo (`KinematicCarrier` de viaje): sincronizar el ciclo para desembarcar por atrás en la estación.
+- [ ] Guarnición según la Balanza (conteos base de SPEC 07 §5) + interludio de ranura 3 (E09b) + estaciones st-n5-01/02 + válvula #5.
+- [ ] Pase de rendimiento de sombras: solo proyectan sombras los reflectores a menos de 40 m de la cámara; presupuesto medido.
+- [ ] Playtest M2.
 
 ## Entregables
 
@@ -29,10 +30,11 @@ El nivel de sigilo: avenida monumental vigilada donde la sombra es herramienta (
 
 ## DoD
 
-1. Un jugador de prueba cruza la avenida por sombras sin ser detectado (ruta pretendida) Y puede ser detectado si la ignora (juego real).
-2. Torretas: absorción de motor las congela en ángulo y mantiene (RF-063).
-3. 60 FPS con 4 Vigías + 3 Torretas; typecheck/lint/build OK.
+1. Un jugador de prueba cruza la avenida por las sombras sin ser detectado (ruta prevista) **y** es detectado si la ignora.
+2. Torretas: absorber el motor las congela en su ángulo y lo mantienen (RF-063).
+3. 60 FPS con 4 Vigías y 3 torretas; `npm run typecheck && npm run lint && npm run test && npm run build` y `assets:verify` en verde; documentación actualizada.
 
 ## Riesgos
 
-- Coste de sombras dinámicas múltiples: limitar luces con sombra por proximidad de cámara (activar solo reflectores en radio 40 m).
+- **Coste de varias luces con sombra:** limitar a los reflectores cercanos a la cámara.
+- **Legibilidad de la sombra:** si el jugador no distingue «iluminado» de «en sombra» sin abrir la Visión, el nivel es injugable. Probarlo en el playtest y reforzar el contraste antes de cerrar M2.

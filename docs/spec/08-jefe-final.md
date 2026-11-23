@@ -1,6 +1,8 @@
 # SPEC 08 — Jefe final: MOLOCH-DEL-PLATA
 
-> Estado: v1.0 · Fuente: [GDD §8](../gdd_furiapolis.md) · Cubre RF-070…RF-074.
+> Estado: v1.1 · Fecha: 2026-11-23 · **Implementación:** ninguna; llega en E16, con la arena dentro de E17 · Fuente: [GDD §8](../gdd_furiapolis.md) · Cubre RF-070…RF-074.
+>
+> v1.1 añade los requisitos físicos de la arena (§7), que dependen de dos sistemas anteriores: el transportador cinemático genérico (RF-134, E07c) y las zonas de gravedad (RF-054, E15).
 
 ---
 
@@ -24,7 +26,7 @@
 
 | Elemento | Definición |
 | --- | --- |
-| Enemigos | 3 Autómatas Vigía desplegados sobre las pasarelas medias (comportamiento estándar, conejos visibles en Visión) |
+| Enemigos | 3 Autómatas Vigía desplegados sobre las pasarelas medias (comportamiento estándar, conos visibles en Visión) |
 | Ataque: láseres del núcleo | 2 haces rotativos desde el centro, altura 1.2 m, 10°/s; daño 25/s; **bloqueables** por la geometría inclinada (raycast real) |
 | Plataformas | Los anillos se **inclinan** hasta 12° con oscilación de 8 s de periodo |
 | Estrategia | Usar la inclinación como cobertura; cegar Vigías manipulando reflectores de la cúpula (inyectar en 2 reflectores `prop.n5.searchlight` reutilizados); canalizar energía de las 2 bobinas laterales (alta) hacia los 2 reguladores secundarios del anillo medio |
@@ -45,12 +47,32 @@
 ## 5. Estado, derrota y reintento
 
 - Derrota (Estabilidad 0 o caída al vacío de la arena) → respawn en la Estación de la arena conservando la fase alcanzada (RF-074): F1 con reguladores limpios; F2 igual; F3 igual.
-- El estado del jefe vive en `bossStore` (fase, reguladores, timers) y en el checkpoint de las estaciones de la arena.
+- El estado del jefe vive en `bossStore` (fase, reguladores, timers) y, dentro de la sesión, en los checkpoints de las estaciones de la arena. **Al recargar la partida se vuelve a la última Estación de la arena alcanzada** (entrada → F1; central → F3): la fase alcanzada se conserva entre intentos, no entre sesiones.
 - Todas las constantes de fase en `core/config/boss.config.ts`.
 
-## 6. Criterios de aceptación
+## 6. Requisitos físicos de la arena
+
+La arena es, en la práctica, un nivel de transportadores y peligros en movimiento. Depende de:
+
+| Dependencia | Por qué | Etapa |
+| --- | --- | --- |
+| Arrastre angular del transportador (RF-134) | El jugador de pie en un anillo que gira debe viajar con él | E07c |
+| Anillo de calor y chorros con ciclo (RF-133) | Onda expansiva a ras de suelo; válvulas perimetrales que alternan | E07c |
+| Zonas de gravedad (RF-054) | Latidos de F3 | E15 |
+
+Reglas derivadas de [SPEC 13](13-fisica-plataformas-peligros.md):
+
+1. **Anillos-pasarela:** diámetros 18 / 26 / 34 / 42 m, es decir 4 m de separación entre bordes. Están en el límite del alcance del salto corriendo (4.16 m), así que **nunca son el camino**: siempre hay puentes radiales abiertos.
+2. **Velocidad de los anillos:** ≤ 0.12 rad/s (≤ 2.5 m/s en el borde exterior), que es el tope de herencia de velocidad del transportador. La rotación errática de la Fase 1 (0.3–1.2 rad/s) es la del **núcleo**, que es visual y no transitable.
+3. **Inclinación de F2:** hasta 12°, muy por debajo de la pendiente máxima del controlador (45°): el jugador no resbala. Inclinarse con el jugador a bordo es un caso de prueba obligatorio.
+4. **Caída entre anillos:** *kill volume* anular bajo toda la arena → respawn en la Estación de la arena, fase conservada.
+5. **Ondas de calor:** anillo expansivo de 0.4 m de alto. Para respetar la ventana de salto de 0.25 s, su anchura debe ser ≥ 0.25 × velocidad de expansión (p. ej. 0.6 m a 2.4 m/s). Daño de 30 por contacto con recarga propia.
+6. **Gravedad de F3:** cada latido reduce la gravedad a 0.3× y aplica un impulso ascendente equivalente a −0.5× durante 3 s. No requiere caminar por el techo: si E15 entrega su *fallback* de «gravedad baja fuerte», F3 no se bloquea.
+
+## 7. Criterios de aceptación
 
 1. Las 3 fases son completables usando solo mecánicas enseñadas en la campaña (sin mecánica nueva).
 2. Los láseres de F2 respetan oclusión real; la cobertura por inclinación funciona de forma reproducible.
 3. La secuencia de F3 es legible: el juego marca visualmente absorber → invertir → proyectar (sin tutorial textual).
 4. Derrota en cualquier fase reintentará esa fase, nunca desde F1 (RF-074).
+5. Ningún anillo, puente u onda empuja o atrapa a Kael (RF-135), y viajar en un anillo no produce deslizamiento ni corte de cámara.

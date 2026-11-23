@@ -1,61 +1,99 @@
 # SPEC 12 — Audio procedural (Web Audio API)
 
-> Estado: v1.0 · Fuente: [GDD §10](../gdd_furiapolis.md) · Cubre RF-110…RF-115. Cero bancos de audio grandes: síntesis en tiempo real que responde al valor exacto en Hz.
+> Estado: v1.1 · Fecha: 2026-11-23 · **Implementación:** motor v0 (E03) + latido y stings de calibración (E05); el resto llega en E18 · Fuente: [GDD §10](../gdd_furiapolis.md) · Cubre RF-110…RF-116. Cero bancos de audio grandes: síntesis en tiempo real que responde al valor exacto en Hz.
+>
+> v1.1 registra lo que el motor v0 ya hace, unifica los nombres de los estratos (D-16) y añade el audio espacial de los emisores como requisito propio (RF-116).
+
+---
+
+## 0. Estado de implementación
+
+| § | Tema | Estado a E07 | Etapa |
+| --- | --- | --- | --- |
+| 1 | Arquitectura (buses, compresor, *autoplay*) | implementado | E03 |
+| 2 | Síntesis por banda con Hz exacto | implementado | E03 |
+| 2 | Emisores en el mundo (atenuación + paneo) | **pendiente** | E18 |
+| 3 | Ambiente por estrato y transiciones | **pendiente** | E18 |
+| 4 | Latido de Estabilidad | implementado | E05 |
+| 5 | Stings | 7 de la lista; faltan los de Vigía, torreta, Balanza y Armonía Cero | E18 |
+| 6 | Límite de voces y mezcla | **pendiente** | E18 |
 
 ---
 
 ## 1. Arquitectura
 
-- Módulo `core/audio` (motor propio sobre Web Audio), iniciado tras el primer gesto del usuario (política de autoplay).
-- Grafo: `fuentes → buses (Ambiente / Mecánica / UI) → bus maestro → compresor → salida`. Volúmenes por bus en ajustes (RF-113).
-- El motor expone una API declarativa: `playBand(band, hz, opts)`, `startAmbient(stratum)`, `heartbeat(rate)`, `sting(id)`; los sistemas de juego no tocan nodos de Web Audio directamente.
+- Módulo `core/audio`: `engine` (grafo Web Audio), `tones` (especificaciones declarativas), `heartbeat` (planificador), `hooks` (suscripción al bus de eventos y al store de ajustes).
+- `AudioContext` perezoso: se crea con el primer gesto del usuario (política de *autoplay*) y reintenta `resume()` en cada gesto mientras esté suspendido. Sin Web Audio, todo se degrada a operaciones vacías.
+- Grafo: `voces → buses (ambient / mechanics / ui) → master → compresor → salida`. Volúmenes por bus en ajustes (RF-113), leídos de `settingsStore`.
+- Los sistemas de juego no tocan nodos de Web Audio: solo emiten eventos; `hooks` los convierte en `ToneSpec`.
+- El audio **no** se pausa todavía con el juego ([SPEC 13 §11](13-fisica-plataformas-peligros.md), E07b): nada consulta la fase del juego, así que el latido sigue programándose en pausa.
+
+Nomenclatura: el bus del código es `mechanics`, el del guardado `mechanic` y el de la interfaz «Mecánica». Es el mismo bus.
+
+---
 
 ## 2. Síntesis de frecuencias (regla central)
 
-Las frecuencias del juego son graves/infra-sonoras (10–25 Hz) o no musicales; para que sean **audibles y diferenciables** se sintetiza con armónicos y modulación:
+Las frecuencias del juego son graves o infrasónicas (10–120 Hz); para que sean **audibles y diferenciables** se sintetiza con armónicos y modulación, preservando el valor exacto de Hz en la relación:
 
 | Banda | Técnica | Resultado |
 | --- | --- | --- |
-| Baja 10–25 Hz | Seno en `f×8` (80–200 Hz) con **AM** a la frecuencia real `f` (temblor lento) + sub en `f×2` | Golpe grave y lento, palpable |
-| Media 30–60 Hz | Triangular en `f×4` (120–240 Hz) con leve detune | Zumbido de precisión |
+| Baja 10–25 Hz | Seno en `f×8` (80–200 Hz) con **AM** a la frecuencia real `f` + sub en `f×2` | Golpe grave y lento, palpable |
+| Media 30–60 Hz | Triangular en `f×4` (120–240 Hz) con leve *detune* (8 cents) | Zumbido de precisión |
 | Alta 70–120 Hz | Seno `f×8` (560–960 Hz) + armónico `f×16` bajo en volumen | Chillido eléctrico agudo |
 
-- El **valor exacto de Hz** se preserva en la relación de armónicos: dos muestras de la misma banda con Hz distintos suenan como notas distintas (resolución de puzles por oído, RF-110).
-- Volumen de un emisor: atenuación por distancia (logarítmica, alcance audible 25 m) + paneo estéreo por posición relativa a cámara.
-- La fase invertida suena como la misma nota con inversión de envolvente (ataque→caída) + color más oscuro (filtro lowpass −200 Hz): distinguible pero emparentada.
+- Dos muestras de la misma banda con Hz distintos suenan como notas distintas (RF-110). Todos los parámetros están en `audio.config.ts`.
+- La fase invertida suena como la misma nota con la envolvente invertida y un color más oscuro (*lowpass* −200 Hz).
+- **Emisores en el mundo (RF-116, pendiente):** cada emisor cercano suena de forma continua con atenuación logarítmica por distancia (alcance audible 25 m) y paneo estéreo según su posición relativa a la cámara. Hoy los emisores solo suenan al capturarse.
 
-## 3. Ambiente por estrato
+---
 
-| Estrato | Capa continua | Eventos procedurales |
-| --- | --- | --- |
-| Abisal (N1–N2) | Drone grave (ruido marrón filtrado 60–120 Hz) + rumble de turbinas | Soplos de vapor (ruido blanco + envolvente), goteo metálico, campanas de turno lejanas |
-| Portuario (N3–N4) | Ruido rosa húmedo + sirenas de niebla (seno 110 Hz con LFO) | Lluvia fina (ruido filtrado), cuernos, cadenas de grúas, chasquido de rieles |
-| Cívico (N5–N6) | Drone medio + murmullo eléctrico (50 Hz + armónicos) | Farolas zumbando, tranvías, ecos de galería, reflectores barriendo |
-| Celeste (N7–N8) | Viento (ruido con filtro variable) + silencio eléctrico tenso | Truenos (ruido con envolvente larga), chispas de bobinas, latido del Corazón |
+## 3. Ambiente por estrato (D-16)
 
-- Transición entre estratos: crossfade 3 s del bus Ambiente.
-- El Pulso de Resonancia silencia el ambiente 0.5 s (succión) antes del golpe grave (RF-114).
+Ids canónicos de estrato: `abisal`, `portuario`, `civico`, `celeste`. El código usa hoy dos ids provisionales (`colosal`, `altisferico`) que ningún nivel utiliza: se renombran al añadir el segundo nivel.
+
+| Estrato | Niveles | Capa continua | Eventos procedurales |
+| --- | --- | --- | --- |
+| `abisal` | N1, N2 | Drone grave (ruido marrón filtrado 60–120 Hz) + rumor de turbinas | Soplos de vapor, goteo metálico, campanas de turno lejanas |
+| `portuario` | N3, N4 | Ruido rosa húmedo + sirenas de niebla (seno 110 Hz con LFO) | Lluvia fina, cuernos, cadenas de grúas, chasquido de rieles |
+| `civico` | N5, N6 | Drone medio + murmullo eléctrico (50 Hz + armónicos) | Farolas, tranvías, ecos de galería, reflectores barriendo |
+| `celeste` | N7, N8 | Viento (ruido con filtro variable) + silencio eléctrico tenso | Truenos, chispas de bobinas, latido del Corazón |
+
+- Transición entre estratos: *crossfade* de 3 s del bus Ambiente.
+- El Pulso de Resonancia silencia el ambiente 0.5 s (succión) antes del golpe grave (RF-114). **Pendiente.**
+
+---
 
 ## 4. Latido de Estabilidad (RF-112)
 
-- Kick sintetizado (seno con pitch-drop 120→40 Hz) a cadencia: `bpm = 60 + (100 − estabilidad) × 1.1`, irregular bajo 25 (intervalos ±15% aleatorios).
-- Volumen del latido crece a medida que baja la Estabilidad (a 100 es inaudible, a 25 es protagonista).
+- Doble golpe sintetizado (*lub-dub*) en el bus Ambiente: seno con caída de tono (68→48 Hz y 60→42 Hz), programado con un planificador que corrige la deriva.
+- Cadencia según la curva de [SPEC 05 §1.2](05-estabilidad-progreso.md): 60 → 90 → 130 → 170 bpm; en el último tramo, intervalos irregulares (±10 % el periodo, ±25 % la separación entre golpes).
+- Volumen proporcional a la intensidad de viñeta: apenas audible con la Estabilidad llena, protagonista cerca de 0. Se detiene limpiamente al desincronizarse.
 
-## 5. Firmas de sonido (stings) — mínimo normativo
+---
 
-| Sting | Síntesis |
-| --- | --- |
-| Absorción completada | Acorde breve de la banda (raíz + quinta de sus armónicos) |
-| Inyección OK | Ataque seco de banda + "engranaje" (ruido corto con resonancia) |
-| Rechazo | Disonancia de dos senos desafinados, 0.3 s |
-| Chillido de Vigía | Barrido descendente 2→0.8 kHz sawtooth + ruido metálico |
-| Calibración | Campana grave (senos parcialmente inarmónicos) + coro de armónicos |
-| Balanza confirmada | Válvula: aire a presión + clac metálico doble |
-| Detención de torreta | Motor que decae (triangular con pitch-drop) |
-| Armonía Cero | Silencio total 1 s → acorde mayor puro en 220 Hz |
+## 5. Firmas de sonido (stings)
+
+| Sting | Síntesis | Estado |
+| --- | --- | --- |
+| Absorción completada | Acorde breve de la banda (raíz + quinta) | hecho |
+| Canalización | Ticks que suben de tono con el progreso | hecho |
+| Inyección aceptada | Ataque seco de banda + resolución ascendente | hecho |
+| Rechazo | Disonancia de dos senos desafinados, 0.3 s | hecho |
+| Invertir fase | Clic corto al tono de la ranura | hecho |
+| Pulso de Resonancia | Golpe grave con caída 120→40 Hz | hecho |
+| Calibración | Campana grave (parciales inarmónicos) | hecho |
+| Desarme armónico | Par desafinado que desciende | hecho (provisional) |
+| Chillido de Vigía | Barrido descendente 2→0.8 kHz + ruido metálico | pendiente (E09, E18) |
+| Detención de torreta | Motor que decae | pendiente (E18) |
+| Balanza confirmada | Aire a presión + doble clac metálico | pendiente (E08, E18) |
+| Armonía Cero | Silencio de 1 s → acorde mayor puro en 220 Hz | pendiente (E18) |
+| Bloqueo y desbloqueo del Diapasón | Ruido metálico / clic de liberación | pendiente (E09) |
+
+---
 
 ## 6. Reglas de mezcla y rendimiento
 
-- Límite de voces simultáneas: 24; los emisores lejanos se degradan a "silencio con pulso visual".
-- Todo parámetro (ganancias, filtros, alcance) en `audio.config.ts`.
-- Sin muestras en v1; si un sting requiere textura irreproducible, se admite muestra ≤ 200 KB (presupuesto global audio < 2 MB, RF-115).
+- Límite de 24 voces simultáneas; los emisores lejanos se degradan a silencio con pulso visual. **Pendiente:** hoy no hay límite ni gestión de voces.
+- Todo parámetro (ganancias, filtros, alcances) en `audio.config.ts`.
+- Sin muestras en v1; si un sting requiere una textura irreproducible, se admite una muestra ≤ 200 KB (presupuesto global de audio < 2 MB, RF-115).

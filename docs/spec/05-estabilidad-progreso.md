@@ -1,75 +1,123 @@
 # SPEC 05 — Estabilidad Armónica, Calibración, Guardado y La Balanza
 
-> Estado: v1.0 · Fuente: [GDD §5.3, §5.4, §9](../gdd_furiapolis.md) · Cubre RF-030…RF-036, RF-040…RF-044.
+> Estado: v1.1 · Fecha: 2026-11-23 · **Implementación a E07:** ver §0 · Fuente: [GDD §5.3, §5.4, §9](../gdd_furiapolis.md) · Cubre RF-030…RF-037, RF-040…RF-044.
+>
+> v1.1 incorpora las reglas de muerte tal como funcionan (D-09), la semántica real de los volúmenes de daño y el detalle de la Estación de Calibración.
+
+---
+
+## 0. Estado de implementación
+
+| § | Tema | Estado a E07 | Etapa que lo cierra |
+| --- | --- | --- | --- |
+| 1.1 | Fuentes de daño | implementado (vapor, zona desincronizada, descarga) | E05 |
+| 1.2 | Curvas de feedback | parcial — sin sombras alargadas | E08 |
+| 1.3 | Muerte y respawn | implementado | E02, E05 |
+| 2 | Estación de Calibración | implementado; visual *placeholder*, sin prompt | E05 → E07b, E08 |
+| 3 | Guardado | implementado | E05 |
+| 4.1–4.2 | Válvula, pantalla de Balanza y aplicación de la matriz | **pendiente** — solo existe la lógica pura | E08 |
+| 4.3 | Finales | lógica pura implementada | E05 → E17 |
 
 ---
 
 ## 1. Estabilidad Armónica (salud)
 
-- Rango interno 0–100. **Sin números en pantalla**: el estado se comunica con feedback audiovisual (viñeta + aberración + sombras + latido).
-- Inicia y restaura a 100 en cada Estación de Calibración y en cada respawn.
+- Rango interno 0–100. **Sin números en pantalla**: el estado se comunica con feedback audiovisual (viñeta + aberración + latido).
+- Inicia en 100. Solo se restaura en una Estación de Calibración y tras una desincronización. **No hay regeneración pasiva.**
 
 ### 1.1 Fuentes de daño (tasas por segundo salvo indicación)
 
-| Fuente | Tasa inicial | Tunable | Notas |
-| --- | --- | --- | --- |
-| Zona desincronizada (volumen) | 5/s | 3–10 | Anulada 8 s por Pulso |
-| Chorro de vapor a presión | 20/s | 15–30 | Hitbox volumétrica visible |
-| Descarga eléctrica (bobina/riel) | 30 por contacto | 20–40 | Cooldown de re-aplicación 1 s |
-| Haz de Torreta Reflectora | 25/s | 15–35 | Drenaje rápido mientras el haz toca |
-| Cono de detección sostenido (Vigía) | 15/s tras alerta | 10–25 | Solo mientras el cono mantiene al jugador |
-| Caída al vacío | respawn (no daño) | — | Ver RF-004 |
+| Fuente | Tasa inicial | Tunable | Notas | Estado |
+| --- | --- | --- | --- | --- |
+| Zona desincronizada (volumen) | 5/s | 3–10 | Anulada 8 s por Pulso | hecho |
+| Chorro de vapor a presión | 20/s | 15–30 | Hitbox volumétrico visible | hecho (sin ciclo on/off: RF-133) |
+| Descarga eléctrica (bobina/riel) | 30 por contacto | 20–40 | Recarga de 1 s entre aplicaciones | hecho |
+| Haz de Torreta Reflectora | 25/s | 15–35 | Drenaje mientras el haz toca | solo configuración (E13) |
+| Cono de detección sostenido (Vigía) | 15/s tras alerta | 10–25 | Solo mientras el cono mantiene al jugador | solo configuración (E09) |
+| Caída al vacío | respawn (no daño) | — | Ver §1.3 | hecho |
 
-- No existe regeneración pasiva. La única recuperación es la Estación de Calibración (100%) y el respawn tras Desincronización.
+- Las tasas viven en `harmony.config.ts` y las aplica la función pura `tickHarmony`; los relojes (inmunidad del Pulso, contacto eléctrico) son del *store*, que los avanza cada frame.
+- **Un mismo tipo de fuente no se acumula**: dos chorros de vapor simultáneos hacen el daño de uno ([SPEC 13 §4](13-fisica-plataformas-peligros.md)).
 
 ### 1.2 Umbrales y curvas de feedback (RF-030, RF-035)
 
 | Estabilidad | Viñeta | Aberración cromática | Sombras | Latido |
 | --- | --- | --- | --- | --- |
-| 100–75 | ninguna | ninguna | normales | base 60 bpm |
-| 74–50 | leve en bordes | baja (0.3 px) | +10% longitud | 60→90 bpm lineal |
-| 49–25 | media | media (0.8 px) | +25% y torsión leve | 90→130 bpm |
-| 24–0 | fuerte pulsante | alta (1.5 px) | +40%, ángulos antinaturales | 130→170 bpm, irregular |
+| 100–75 | ninguna | ninguna | normales | 60 bpm |
+| 74–50 | sube linealmente hasta leve | 0.3 px | +10 % de longitud | 60→90 bpm lineal |
+| 49–25 | sube linealmente hasta media | 0.8 px | +25 % y torsión leve | 90→130 bpm lineal |
+| 24–0 | fuerte, pulsando al ritmo del latido | 1.5 px | +40 %, ángulos antinaturales | 130→170 bpm, irregular |
 
-- Todas las curvas son monótonas y reversibles (RF-035); parámetros en `harmony.config.ts`.
-- Opción de accesibilidad "reducir aberración" (RNF-011) baja la intensidad 50% sin cambiar la legibilidad del estado.
+- La intensidad de viñeta es continua (0 → 1/3 → 2/3 → 1, con rampa lineal dentro de cada umbral); la aberración y los bpm van por tramos o rampas lineales según la tabla. Todo es una **función pura del valor actual**: monótona y reversible, sin histéresis.
+- Con la Visión Esquemática activa, la viñeta y la aberración se atenúan a 0.
+- **Sombras alargadas:** sin implementar. Versión objetivo en E08: inclinar la luz clave según la Estabilidad; si el coste de sombras no encaja en el presupuesto, se versiona como escala simple de la dirección de luz.
+- «Reducir aberración» baja la intensidad al 50 % sin tocar la legibilidad. Hoy no se persiste (RF-106, E19).
 
-### 1.3 Desincronización (muerte)
+### 1.3 Muerte y respawn (D-09)
 
-1. Estabilidad llega a 0 → input se desactiva, efecto de "desarme armónico" (1.2 s), pantalla breve de Desincronización (RF-108).
-2. Respawn en la última Estación: Estabilidad 100, ranuras = estado del checkpoint, puzles del segmento en su estado del checkpoint, enemigos a patrulla inicial.
-3. El progreso de la Balanza y desbloqueos nunca se pierden.
+Hay dos causas y un único cauce (la misma máquina de respawn):
+
+| Causa | Ventana sin control | Estabilidad tras respawn | Ranuras |
+| --- | --- | --- | --- |
+| **Caída al vacío** (`player:fell`) | 0.5 s | **no se restaura**: caer no es daño | contenido del *checkpoint* |
+| **Desincronización** (`harmony:desynced` → `player:died`) | 1.2 s de «desarme armónico» | 100 | contenido del *checkpoint* |
+
+Reglas comunes:
+
+1. Respawn en el último *checkpoint* (Estación, o el spawn del nivel si aún no hay), con velocidad cero y la cámara reuniéndose por su propio suavizado (< 0.5 s).
+2. **Los puzles ya resueltos y los latches de paso se conservan.** Solo se reinicia el estado transitorio de un puzle no resuelto (RF-138).
+3. Las ranuras vuelven al contenido del *checkpoint* (RF-037). Las capturas a medio canalizar nunca se confirman.
+4. La Balanza y los desbloqueos nunca retroceden.
+5. Los enemigos vuelven a su patrulla inicial (E09); el punto de enganche está en `HarmonyDeathSystem`.
+6. Una segunda muerte durante la ventana no reinicia la ventana.
+
+Consecuencia para el diseño de niveles: una muestra absorbida después de la última calibración se pierde al morir, así que todo emisor necesario tras un tramo de riesgo debe tener un repetidor cercano ([SPEC 13 §10](13-fisica-plataformas-peligros.md)).
+
+---
 
 ## 2. Estaciones de Calibración
 
-- Prop `game.calibration-station` (altar de bronce con diapasón maestro). Interacción `E`, 2 s de animación (Kael apoya el Diapasón), restaura a 100 y guarda checkpoint.
-- Al menos 2 por nivel: inicio del nivel y pre-clímax (antes del puzle final/válvula). En la arena del jefe: 1 en la entrada + 1 central (usada en la Fase 3).
-- Visuales: latón emisivo tenue visible a distancia y señal única de audio (campana grave); en Visión Esquemática se marcan con icono de contorno propio.
+- Prop `game.calibration-station` (altar de bronce con diapasón maestro; hoy es una primitiva *placeholder*, sin collider).
+- **Interacción:** pulsar `E` a menos de 2.5 m (en planta) arranca un canal **comprometido de 2 s**: soltar `E` no lo cancela; la única cancelación es morir. Mientras dura, el movimiento está bloqueado (`interacting`) y no se puede saltar. **El daño sigue corriendo** durante el canal: la restauración ocurre al final.
+- Al completar: Estabilidad a 100, campana grave, y `checkpoint:requested {stationId, levelId, origin}` — de ahí salen el guardado persistente y el *snapshot* de sesión que fija el punto de respawn.
+- Calibrar con la Estabilidad llena está permitido: vuelve a fijar el checkpoint.
+- Cantidad: al menos 2 por nivel (inicio y pre-clímax); en la arena del jefe, 1 en la entrada y 1 central (nodo de la Fase 3).
+- Visuales: latón emisivo tenue, señal de audio única, excluida del plano B/N de la Visión.
+- **Pendiente:** prompt de interacción y cono frontal (RF-007), asset `game.calibration-station` (E08).
+
+---
 
 ## 3. Guardado (checkpoint)
 
-- Esquema JSON en [SPEC 02 §4](02-requisitos-tecnicos.md); clave `furiapolis.save.v1`; escritura solo en: calibrar en Estación, confirmar Balanza, completar nivel, cambiar settings.
-- Contenido del checkpoint: nivel, estación, estabilidad=100, ranuras, desbloqueos, puzles resueltos, Balanza. **No** guarda posición libre ni estado de enemigos.
+- Esquema, política de escritura y evolución: [SPEC 02 §4](02-requisitos-tecnicos.md). Clave `furiapolis.save.v1`.
+- Se escribe al completar una calibración, al fijar un latch de puzle y al cambiar cada ajuste. Cuando existan, también al confirmar la Balanza y al completar un nivel.
+- Contenido del checkpoint: nivel, estación, estabilidad, ranuras, desbloqueos, puzles, Balanza. **No** guarda posición libre ni estado de enemigos.
+- El *snapshot* de sesión (`checkpointStore`) añade posición y yaw para el respawn, y nunca se persiste.
+
+---
 
 ## 4. La Balanza de Furiápolis
 
-### 4.1 Mecánica
+### 4.1 Mecánica (pendiente de interfaz, E08)
 
-- Al final de cada nivel, la **Válvula de Distribución Principal** (`game.balance-valve`) abre pantalla de decisión (RF-104): dos palancas con las consecuencias resumidas del siguiente nivel. Confirmación en dos pasos (`E` sobre la opción + confirmar). Irreversible (RF-044).
-- Registro: `balance[n] = 'cristal' | 'hierro'` para n = 1..8.
+- Al final de cada nivel, la **Válvula de Distribución Principal** (`game.balance-valve`) abre la pantalla de decisión (RF-104): dos palancas con las consecuencias resumidas del nivel siguiente y el cómputo actual. Confirmación en dos pasos. Irreversible (RF-044): el store no expone ninguna forma de revertir una decisión.
+- Registro: `balance[n] = 'cristal' | 'hierro'`, n = 1..8. La decisión n moldea el nivel n+1; el nivel 1 es neutro.
+- Al confirmar se emiten `balance:decision-confirmed` y `balance:effects-applied`, y se pide un nuevo checkpoint. **E08 debe hacer que ese checkpoint apunte a la entrada del nivel siguiente** (hoy saldría con `stationId: null` y pisaría el anterior).
 
-### 4.2 Matriz de efectos en el nivel siguiente (tunables en `balance.ts`)
+### 4.2 Matriz de efectos en el nivel siguiente (tunables en `balance.config.ts`)
 
 | Parámetro del siguiente nivel | Desviar a las Torres (+1 Cristal) | Desviar al Subsuelo (+1 Hierro) |
 | --- | --- | --- |
-| Autómatas Vigía (cantidad de patrullas) | −25% | +25% |
+| Autómatas Vigía (cantidad de patrullas) | ×0.75 | ×1.25 |
 | Torretas Reflectoras | −1 unidad | +1 unidad |
-| Fugas de vapor (zonas de daño) | +25% en cantidad | −25% |
-| Plataformas móviles (velocidad de ciclo) | +15% más rápidas (más exigente) | −15% más lentas |
-| Puzles con timer (ventana de tiempo) | −10% tiempo | +10% tiempo |
+| Fugas de vapor (zonas de daño) | ×1.25 | ×0.75 |
+| Plataformas móviles (velocidad de ciclo) | ×1.15 | ×0.85 |
+| Puzles con timer (ventana de tiempo) | ×0.9 | ×1.1 |
 
-- Sin decisión previa (inicio de campaña): parámetros neutros.
-- La matriz se aplica como multiplicadores sobre los parámetros del nivel; nunca rompe completabilidad (los timers mínimos garantizan solución).
+- Sin decisión previa: parámetros neutros (identidad).
+- Redondeo: Vigías y fugas de vapor redondean hacia abajo con Cristal y hacia arriba con Hierro, nunca por debajo de 1; las torretas no bajan de 0. Ejemplo en N4 con base 2 Vigías y 0 torretas: Cristal → 1 Vigía y 0 torretas; Hierro → 3 Vigías y 1 torreta.
+- Los spawns definidos por nivel son el máximo: la Balanza activa o desactiva unidades de la lista, nunca crea otras ([SPEC 07 §6](07-enemigos.md)).
+- La matriz se aplica como multiplicadores o incrementos sobre los parámetros base del nivel y nunca rompe la completabilidad (los timers mínimos garantizan la solución). La aplicación efectiva está pendiente (E08).
 
 ### 4.3 Finales (resolución al derrotar al jefe)
 
@@ -79,11 +127,13 @@
 | ≥ 5 Cristal | **Final de la Torre de Cristal** — las torres brillan y se elevan, cortan los ascensores: utopía flotante silenciosa; el subsuelo queda en penumbra de vapor frío |
 | ≥ 5 Hierro | **Final del Subsuelo de Hierro** — la energía va a fábricas y puerto; las torres se apagan una a una; nueva era industrial bajo cielo de humo |
 
-- La escena final se compone con el kit + hitos existentes (sin assets nuevos exclusivos) más un rótulo de final y resumen del cómputo.
-- Detalle completo de beats narrativos: [SPEC 10](10-narrativa-finales.md).
+- La tabla de verdad está implementada y probada de forma exhaustiva (las 256 secuencias posibles) en `core/systems/balance.ts`.
+- La escena final se compone con el kit y los hitos existentes, más un rótulo de final y el resumen del cómputo (E17).
+
+---
 
 ## 5. Reglas normativas adicionales
 
-- El cómputo de la Balanza se muestra siempre en la pantalla de decisión ("2 Cristal · 1 Hierro") y en el resumen final (RF-042).
-- Morir tras confirmar la Balanza NO revierte la decisión (el checkpoint posterior la contiene).
-- Las consecuencias del siguiente nivel se anuncian en texto de la válvula con lenguaje diegético ("las máquinas del fondo fatigarán"), sin jerga de UI.
+- El cómputo se muestra siempre en la pantalla de decisión («2 Cristal · 1 Hierro») y en el resumen final (RF-042).
+- Morir tras confirmar la Balanza no revierte la decisión: el checkpoint posterior la contiene.
+- Las consecuencias se anuncian con lenguaje diegético («las máquinas del fondo fatigarán»), sin jerga de interfaz.
