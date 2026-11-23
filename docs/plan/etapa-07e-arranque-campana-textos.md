@@ -13,7 +13,7 @@ Dos cosas que el hito M1 necesita y nadie había puesto en el plan: que el build
 
 ## Tareas (una por parte, en orden)
 
-- [ ] **Catálogo de textos.** `core/i18n` (módulo hoja) con `t(key, params)` y el diccionario `es-AR`. Migrar las cadenas de `LoadingScreen`, `HUD`, `DebugPanel`, las tablas de etiquetas de `core/config` y los tres carteles de N1. Test de guardería que falla si aparece una cadena en español fuera del catálogo.
+- [ ] **Catálogo de textos.** `core/i18n` (módulo hoja) con `t(key, params)` y el diccionario `es-AR`. Migrar las cadenas de `LoadingScreen`, `HUD`, `DebugPanel`, las tablas de etiquetas de `core/config` y los cinco carteles de N1. Test de guardería que falla si aparece una cadena en español fuera del catálogo.
 - [ ] **Glifos de acción.** `core/input` expone el último dispositivo usado; la interfaz resuelve el token `{action:<nombre>}` a tecla o botón. Los carteles de N1 dejan de contener `[Q]`.
 - [ ] **Flujo de campaña v0.** `Experience` carga por defecto el nivel del guardado (o N1 en partida nueva); `level:completed` avanza al siguiente nivel cuando exista y hoy muestra el panel de fin de demo. Las escenas `?scene=` quedan solo en desarrollo y la demo del scaffold deja de ser la escena por defecto.
 - [ ] **Precarga por nivel.** Precargar los assets del nivel actual (y no todo el registry) durante la pantalla de carga.

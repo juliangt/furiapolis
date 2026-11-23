@@ -92,6 +92,6 @@
 - **Ubicación:** `core/i18n/` (módulo hoja: datos y una función de consulta, sin dependencias hacia arriba) con `es-AR.ts` como único diccionario de v1. Mientras no exista, el catálogo provisional son las tablas de `core/config`.
 - **Claves:** estables y en inglés, por dominio: `ui.pause.resume`, `tool.slot.locked`, `level-01.sign.workshop`, `story.n1.clara.tube-1`.
 - **Interfaz:** `t(key, params)`. Los textos no contienen nombres de tecla: usan el token `{action:<nombre>}` y la interfaz lo resuelve al glifo del dispositivo activo (§4).
-- **Migración (E07e):** mover las cadenas existentes al catálogo, incluidos los tres carteles de N1, y eliminar los literales.
+- **Migración (E07e):** mover las cadenas existentes al catálogo, incluidos los cinco carteles de N1, y eliminar los literales.
 - **Guardería:** un test recorre `ui/` y `scene/` y falla si encuentra una cadena con letras españolas fuera del catálogo; el validador de nivel rechaza textos escritos en los datos (RF-139).
 - La traducción a otros idiomas sigue fuera del alcance ([spec README §3](README.md)): el catálogo existe para tener una sola fuente de texto y para que los glifos no dependan de la lengua.

@@ -36,7 +36,7 @@ Recorrido lineal de oeste a este (x de −37 a 76), sin cambios de cota en la ru
 - **Peligros:** dos chorros de vapor y una zona desincronizada, los tres en la subestación (tramo ⑤). Los tramos ①–④ no tienen peligro: son el tutorial.
 - **Enemigos:** ninguno. La «siembra del Sabueso» es hoy solo vestuario (engranajes y válvula en el andén).
 - **Estaciones:** `st-n1-01` (andén inicial) · `st-n1-02` (entrada de la subestación).
-- **Carteles:** placa de cota y tres pistas diegéticas. Su texto está escrito en los datos y dos contienen la tecla `[Q]`: pendiente de migrar al catálogo y a glifos (RF-109, E07e).
+- **Carteles:** cinco — la placa de cota, un cartel de dirección («FUNICULAR → PUERTO») y tres pistas de puzle. Todo su texto está escrito en los datos y una pista contiene la tecla `[Q]`: pendiente de migrar al catálogo y a glifos (RF-109, E07e).
 - **Salida:** funicular → Válvula de Balanza #1 (E08).
 - **Saldo de N1 antes del hito M1:** colisión de las piezas del kit (RF-131), playtest externo (RF-081), Kael riggeado (RF-009), narrativa de N1 (beats de Clara y Vance, E09b), art pass (E08). El prop `prop.n1.turntable` (vía giratoria) no se usa en el graybox: E08 decide si viste las plataformas del foso o sale del alcance de N1.
 
