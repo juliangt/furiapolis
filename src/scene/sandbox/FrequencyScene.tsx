@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import type { Group } from 'three';
+import type { Group, InstancedMesh } from 'three';
+import { Matrix4 } from 'three';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { SPAWN_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
 import { audioEngine } from '@/core/audio';
@@ -73,6 +74,41 @@ import {
  */
 
 const SPAWN: Vec3 = [SPAWN_CONFIG.position[0], SPAWN_CONFIG.capsuleHeight / 2 + 0.1, 4];
+
+// ---------------------------------------------------------------------------
+// E04 phase-1 validation fixture (issue #5 / SPEC 04) — InstancedMesh +
+// schematic-vision material swap. A decorative row of instanced pillars with
+// NO physics bodies (visual only). If this renders correctly under the
+// schematic material swap, `InstancedMesh` needs no fallback in the vision
+// system (see SchematicVision.tsx implementation note).
+// ---------------------------------------------------------------------------
+
+/** Pillar count for the instanced validation row. */
+const VISION_VALIDATION_PILLARS = 6;
+
+function InstancedPillars() {
+  const ref = useRef<InstancedMesh>(null);
+
+  // One-shot instance matrix setup: a straight row along +x (no per-frame
+  // work, no React state).
+  useEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const matrix = new Matrix4();
+    for (let i = 0; i < VISION_VALIDATION_PILLARS; i += 1) {
+      mesh.setMatrixAt(i, matrix.makeTranslation(-7.5 + i * 3, 1, 8.5));
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }, []);
+
+  return (
+    // Not a RigidBody on purpose: pure visual fixture for the vision pass.
+    <instancedMesh ref={ref} args={[undefined, undefined, VISION_VALIDATION_PILLARS]} castShadow>
+      <boxGeometry args={[0.6, 2, 0.6]} />
+      <meshStandardMaterial color={COLOR_PEDESTAL} roughness={0.6} metalness={0.15} />
+    </instancedMesh>
+  );
+}
 
 const COLOR_GROUND = '#1c2135';
 const COLOR_PEDESTAL = '#3d4a70';
@@ -414,6 +450,9 @@ export function FrequencyScene() {
           </group>
         );
       })}
+
+      {/* --- E04 phase-1 validation: InstancedMesh under the vision swap. -- */}
+      <InstancedPillars />
 
       {/* --- Player ---------------------------------------------------------- */}
       <Player position={SPAWN} />

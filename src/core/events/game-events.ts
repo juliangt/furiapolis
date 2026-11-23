@@ -119,6 +119,12 @@ export interface GameEventMap {
    * minimal `harmonyStore` slice; `source` is a free-form origin tag.
    */
   'harmony:changed': { value: number; delta: number; source: string };
+  /**
+   * Schematic vision toggled (SPEC 04 / issue #5). Emitted by
+   * `visionStore.setVisionActive`; the scene's vision system applies or
+   * restores materials from this signal (store remains the source of truth).
+   */
+  'vision:toggled': { previous: boolean; next: boolean };
   'debug:panel-toggled': { enabled: boolean };
 }
 

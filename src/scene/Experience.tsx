@@ -9,6 +9,7 @@ import { PostFX } from './PostFX';
 import { WorldBounds } from './WorldBounds';
 import { SandboxScene } from './sandbox/SandboxScene';
 import { FrequencyScene } from './sandbox/FrequencyScene';
+import { SchematicVision } from './vision/SchematicVision';
 
 /**
  * Dev-only scene switch: `?scene=sandbox` loads the game-feel graybox
@@ -36,6 +37,13 @@ export function Experience() {
   return (
     <>
       <EnvironmentRig />
+
+      {/*
+        Schematic vision system (SPEC 04, E04 phase 1): mounted once for every
+        scene. Renders nothing; while `visionActive` it flattens eligible
+        meshes into the shared B/W schematic material (see file docstring).
+      */}
+      <SchematicVision />
 
       {/*
         Mundo físico siempre activo (base preparada). La pausa del HUD

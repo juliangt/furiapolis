@@ -12,7 +12,7 @@ import {
 } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { attachInput, detachInput, readInput } from '@/core/input';
-import { useToolStore } from '@/core/store';
+import { useToolStore, useVisionStore } from '@/core/store';
 import { BaseActor } from './BaseActor';
 import { getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
 import { createRespawnMachine, notifyFall, tickRespawn } from './respawnController';
@@ -138,6 +138,13 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     // once per press; the store itself rejects locked/invalid slots.
     if (input.slot.pressed && input.slot.index !== null) {
       useToolStore.getState().setActiveSlot(input.slot.index);
+    }
+
+    // --- Schematic vision toggle (SPEC 04, Tab/V / gamepad L3, E04 p1) ----
+    // Edge-detected in the same snapshot; the vision system (scene/vision)
+    // mirrors `visionActive` and applies/restores the schematic look.
+    if (input.vision.pressed) {
+      useVisionStore.getState().toggleVision();
     }
 
     // --- Respawn state machine (RF-004) ---------------------------------
