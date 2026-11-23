@@ -29,6 +29,11 @@ export interface GameEventMap {
   'frequency:receiver-busy-changed': { id: string; busy: boolean };
   /**
    * Diapasón capture committed into a slot (SPEC 03 §3.1, issue #4 part 7).
+   * SPEC 02 §2.3 names this channel `frequency:absorbed` (and the channeling
+   * start `frequency:absorb-start`); parts 5–7 realized them as the `tool:*`
+   * channels below (`tool:capture-completed`, `tool:inject-success`,
+   * `tool:inject-rejected`) — same semantics, richer payloads.
+   *
    * Payload is structural (config-level types only): `core/events` must not
    * import from `core/systems` per the dependency invariant.
    */
@@ -64,6 +69,39 @@ export interface GameEventMap {
    * `core/events` stays structural); the reticle shows the same reason.
    */
   'tool:inject-rejected': { receiverId: string | null; reason: string };
+  /**
+   * Tool mode switched (SPEC 03 §3, issue #4 part 7). Emitted by
+   * `toolStore.setMode` only when the mode actually changes.
+   */
+  'tool:mode-changed': { mode: 'absorb' | 'inject' | 'invert' | 'pulse' };
+  /** Active slot changed via keys 1/2/3 or wheel (SPEC 03 §2). */
+  'tool:slot-changed': { slot: number };
+  /**
+   * Vigía screech locked the Diapasón (SPEC 03 §3.2 `locked-diapason` / §5
+   * "Bloqueo"). Emitted by `toolStore.lockTool`; expiry emits `tool:unlocked`.
+   */
+  'tool:locked': { durationMs: number; reason: string };
+  /** Lock expired (checked per frame with injected time in `tickLock`). */
+  'tool:unlocked': Record<string, never>;
+  /**
+   * Active slot's sample phase toggled (SPEC 03 §3.3 / RF-017…RF-018). The
+   * HUD slot icon mirrors `phase` from the store; this event feeds audio/hooks.
+   */
+  'tool:invert-toggled': { slotIndex: number; phase: 1 | -1 };
+  /**
+   * Resonance Pulse released (SPEC 03 §3.4 / RF-019, issue #4 part 7).
+   * Generic area event: concrete effects (watcher stun E09, desync zones E05)
+   * subscribe to this later. `origin` is structural xyz — `core/events`
+   * must not import three.js or entities.
+   */
+  'pulse:released': { origin: { x: number; y: number; z: number }; radius: number };
+  /** Pulse rejected: Stability below the cost (SPEC 03 §3.4). */
+  'pulse:rejected': { reason: string };
+  /**
+   * Stability changed (SPEC 02 §2.3 `harmony:changed`). Emitted by the
+   * minimal `harmonyStore` slice; `source` is a free-form origin tag.
+   */
+  'harmony:changed': { value: number; delta: number; source: string };
   'debug:panel-toggled': { enabled: boolean };
 }
 

@@ -339,3 +339,22 @@
   color: #d5453c;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
+
+/* Part 7 (issue #4): transient flashes for invert phase (RF-018) and the
+   resonance pulse (RF-019). Event-driven classes set by `Reticle`. */
+.reticle--invert .reticle__ring {
+  transform: scale(1.3) rotate(180deg);
+  border-style: dashed;
+  border-color: rgba(220, 224, 235, 0.9);
+}
+
+.reticle--pulse .reticle__ring {
+  transform: scale(1.8);
+  border-color: rgba(69, 200, 216, 0.9);
+  box-shadow: 0 0 12px 2px rgba(69, 200, 216, 0.5);
+}
+
+.reticle--pulse-failed .reticle__ring {
+  border-color: #d5453c;
+  box-shadow: 0 0 10px 0 rgba(213, 69, 60, 0.8);
+}

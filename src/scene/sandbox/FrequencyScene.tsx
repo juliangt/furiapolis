@@ -4,12 +4,14 @@ import type { Group } from 'three';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { SPAWN_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
 import { gameEvents } from '@/core/events';
-import { useSettingsStore, useToolStore } from '@/core/store';
+import { useSettingsStore, useToolStore, type ToolMode } from '@/core/store';
 import { classifyBand, type ReceptorEffect } from '@/core/systems/frequency';
 import { targetingRuntime } from '@/core/systems/targeting';
 import { TargetingSystem } from '@/scene/TargetingSystem';
 import { AbsorbSystem } from '@/scene/AbsorbSystem';
 import { InjectSystem } from '@/scene/InjectSystem';
+import { InvertSystem } from '@/scene/InvertSystem';
+import { PulseSystem } from '@/scene/PulseSystem';
 import {
   FrequencyNode,
   Player,
@@ -36,7 +38,7 @@ import {
  * - `__toggleEmitter(id, active)` — emitter inactive → reticle rejects; also
  *   cancels an in-flight absorb channel (§7 case 1).
  * - `__fillSlot(hz)` — fake-capture a sample into the active slot.
- * - `__setMode(mode)` — switch the tool mode ('absorb' | 'inject'; part 6).
+ * - `__setMode(mode)` — switch the tool mode ('absorb' | 'inject' | 'invert' | 'pulse'; parts 6–7).
  * - `__setReceiverBusy(id, busy)` — §7 case 2 busy rejection.
  * - `__lockTool()` / `__startCapture(id)` / `__stopCapture()` — Diapasón
  *   lock and channeling states (`locked-in-range`, `locked-diapason`).
@@ -207,7 +209,7 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       });
       console.info(`[frequency-sandbox] active slot filled with ${hz} Hz (${band})`);
     };
-    bridge.__setMode = (mode: 'absorb' | 'inject') => {
+    bridge.__setMode = (mode: ToolMode) => {
       tool().setMode(mode);
       console.info(`[frequency-sandbox] tool mode → ${mode}`);
     };
@@ -289,6 +291,10 @@ export function FrequencyScene() {
       <AbsorbSystem />
       {/* --- Inject mode (part 6): cast + cooldown + informative rejection. */}
       <InjectSystem />
+      {/* --- Invert mode (part 7): pressed-edge phase toggle on the slot. --- */}
+      <InvertSystem />
+      {/* --- Pulse mode (part 7): 0.6 s hold -> area event + Stability cost. */}
+      <PulseSystem />
 
       {/* --- Floor + perimeter (self-contained like the E02 sandbox). ------ */}
       <RigidBody type="fixed" colliders={false}>

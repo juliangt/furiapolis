@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { FREQUENCY_CONFIG } from '../config';
+import { gameEvents } from '../events';
 import {
   commitCapture,
   createSlots,
@@ -55,6 +56,12 @@ export interface ToolState {
   /** Vigía screech lock (5 s per `FREQUENCY_CONFIG.lock.duration`). */
   lock: ToolLock;
   capture: CaptureState;
+  /**
+   * Pulse hold-in-progress (SPEC 03 §3.4). Data-only, mutated per frame via
+   * `updatePulseProgress` — subscribers are opt-in selectors, so per-frame
+   * writes cause no React churn (same pattern as `capture`).
+   */
+  pulseCharge: CaptureState;
   /** Last saved checkpoint; `null` until the first `saveCheckpoint`. */
   checkpoint: ToolCheckpoint | null;
 
@@ -74,6 +81,12 @@ export interface ToolState {
   // -- Slot content ---------------------------------------------------------
   /** Toggle the phase of the active slot's sample (SPEC 03 §3.3). */
   invertActivePhase: () => void;
+
+  // -- Pulse charge (SPEC 03 §3.4 hold) ------------------------------------
+  startPulseCharge: () => void;
+  /** Per-frame progress write (0..1). No-op when no charge is active. */
+  updatePulseProgress: (progress: number) => void;
+  cancelPulseCharge: () => void;
 
   // -- Shriek lock (injectable time; no real timers) -----------------------
   lockTool: (now: number) => void;
@@ -113,11 +126,18 @@ export const useToolStore = create<ToolState>()((set, get) => ({
   mode: 'absorb',
   lock: { locked: false, lockedAt: null },
   capture: { active: false, progress: 0, sourceId: null },
+  pulseCharge: { active: false, progress: 0, sourceId: null },
   checkpoint: null,
 
   // -- Mode / slot selection ----------------------------------------------
 
-  setMode: (mode) => set({ mode }),
+  setMode: (mode) => {
+    if (get().mode === mode) return;
+    set({ mode });
+    // SPEC 02 §2.3: mode switches travel on the bus so UI/audio react
+    // without importing the store's consumers.
+    gameEvents.emit('tool:mode-changed', { mode });
+  },
 
   setActiveSlot: (index) => {
     const { slots, activeSlotIndex } = get();
@@ -125,6 +145,7 @@ export const useToolStore = create<ToolState>()((set, get) => ({
     if (slots[index].kind === 'locked') return false;
     if (index === activeSlotIndex) return true;
     set({ activeSlotIndex: index });
+    gameEvents.emit('tool:slot-changed', { slot: index });
     return true;
   },
 
@@ -156,14 +177,39 @@ export const useToolStore = create<ToolState>()((set, get) => ({
     const { slots, activeSlotIndex } = get();
     const slot = slots[activeSlotIndex];
     if (slot.kind !== 'filled') return;
+    const sample = invertPhase(slot.sample);
     const next = [...slots];
-    next[activeSlotIndex] = { kind: 'filled', sample: invertPhase(slot.sample) };
+    next[activeSlotIndex] = { kind: 'filled', sample };
     set({ slots: next });
+    // RF-018: the HUD slot icon mirrors `phase` from the store; the event
+    // feeds audio (metallic click + tone inversion) and future hooks.
+    gameEvents.emit('tool:invert-toggled', { slotIndex: activeSlotIndex, phase: sample.phase });
   },
+
+  // -- Pulse charge ------------------------------------------------------------
+
+  startPulseCharge: () =>
+    set({ pulseCharge: { active: true, progress: 0, sourceId: null } }),
+
+  updatePulseProgress: (progress) => {
+    if (!get().pulseCharge.active) return;
+    set({ pulseCharge: { ...get().pulseCharge, progress } });
+  },
+
+  cancelPulseCharge: () =>
+    set({ pulseCharge: { active: false, progress: 0, sourceId: null } }),
 
   // -- Shriek lock -----------------------------------------------------------
 
-  lockTool: (now) => set({ lock: { locked: true, lockedAt: now } }),
+  lockTool: (now) => {
+    if (get().lock.locked) return;
+    set({ lock: { locked: true, lockedAt: now } });
+    // SPEC 02 §2.3: `tool:locked { durationMs, reason: 'watcher-shriek' }`.
+    gameEvents.emit('tool:locked', {
+      durationMs: FREQUENCY_CONFIG.lock.duration * 1000,
+      reason: 'watcher-shriek',
+    });
+  },
 
   tickLock: (now) => {
     const { lock } = get();
@@ -171,6 +217,7 @@ export const useToolStore = create<ToolState>()((set, get) => ({
     const elapsed = (now - lock.lockedAt) / 1000;
     if (elapsed >= FREQUENCY_CONFIG.lock.duration) {
       set({ lock: { locked: false, lockedAt: null } });
+      gameEvents.emit('tool:unlocked', {});
     }
   },
 
@@ -198,6 +245,7 @@ export const useToolStore = create<ToolState>()((set, get) => ({
       slots: [...checkpoint.slots],
       activeSlotIndex: checkpoint.activeSlotIndex,
       capture: { active: false, progress: 0, sourceId: null },
+      pulseCharge: { active: false, progress: 0, sourceId: null },
     });
   },
 }));

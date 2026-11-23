@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { REJECTION_REASON_LABELS } from '@/core/config';
+import { gameEvents } from '@/core/events';
 import { subscribeTargeting, type TargetingSnapshot } from '@/core/systems/targeting';
 import './ui.css';
+
+/** Duration of the transient invert/pulse reticle flashes, in ms. */
+const FLASH_MS = 250;
 
 /**
  * Frequency reticle — RF-101 (issue #4 part 4). States: `idle` /
@@ -10,6 +14,10 @@ import './ui.css';
  * Subscribes to the targeting snapshot CHANGES only (event rate, never
  * frame rate); the frame path lives in `scene/TargetingSystem`. Minimal
  * placeholder art — definitive art lands in E19.
+ *
+ * Part 7: transient flashes on the typed tool events — invert phase
+ * (RF-018, metallic click feedback) and resonance pulse (RF-019 success /
+ * insufficient-stability rejection). Event-driven, never frame-driven.
  */
 export function Reticle() {
   // Updated only on snapshot CHANGE (subscribeTargeting fires on change).
@@ -19,6 +27,26 @@ export function Reticle() {
     reason: null,
     bandColorHex: null,
   });
+  // Transient flash signal; a timeout ref clears it without leaking timers.
+  const [flash, setFlash] = useState<'invert' | 'pulse' | 'pulse-failed' | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const showFlash = (value: 'invert' | 'pulse' | 'pulse-failed') => {
+      if (flashTimer.current !== null) clearTimeout(flashTimer.current);
+      setFlash(value);
+      flashTimer.current = setTimeout(() => setFlash(null), FLASH_MS);
+    };
+    const offInvert = gameEvents.on('tool:invert-toggled', () => showFlash('invert'));
+    const offPulse = gameEvents.on('pulse:released', () => showFlash('pulse'));
+    const offRejected = gameEvents.on('pulse:rejected', () => showFlash('pulse-failed'));
+    return () => {
+      offInvert();
+      offPulse();
+      offRejected();
+      if (flashTimer.current !== null) clearTimeout(flashTimer.current);
+    };
+  }, []);
 
   useEffect(() => subscribeTargeting(setSnapshot), []);
 
@@ -29,9 +57,17 @@ export function Reticle() {
       : state === 'rejected'
         ? 'reticle--rejected'
         : 'reticle--engaged';
+  const flashClass =
+    flash === 'invert'
+      ? 'reticle--invert'
+      : flash === 'pulse'
+        ? 'reticle--pulse'
+        : flash === 'pulse-failed'
+          ? 'reticle--pulse-failed'
+          : '';
 
   return (
-    <div className={`reticle ${bandClass}`} aria-hidden>
+    <div className={`reticle ${bandClass} ${flashClass}`} aria-hidden>
       <span
         className="reticle__ring"
         style={state === 'idle' ? undefined : { borderColor: snapshot.bandColorHex ?? undefined }}
@@ -39,6 +75,11 @@ export function Reticle() {
       <span className="reticle__dot" />
       {state === 'rejected' && reason && (
         <span className="reticle__reason">{REJECTION_REASON_LABELS[reason] ?? reason}</span>
+      )}
+      {flash === 'pulse-failed' && (
+        <span className="reticle__reason">
+          {REJECTION_REASON_LABELS['insufficient-stability']}
+        </span>
       )}
     </div>
   );
