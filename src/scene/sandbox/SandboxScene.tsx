@@ -8,7 +8,17 @@ import {
   type Vec3,
 } from '@/core/config';
 import { useSettingsStore } from '@/core/store';
-import { KillVolume, KinematicCarrier, Player, playerRuntime, requestTeleport } from '@/entities';
+import { gameEvents } from '@/core/events';
+import {
+  DamageVolume,
+  DamageVolumeCoordinator,
+  KillVolume,
+  KinematicCarrier,
+  Player,
+  TriggerVolume,
+  playerRuntime,
+  requestTeleport,
+} from '@/entities';
 
 /**
  * Dev-only game-feel sandbox (E02 part 6 / issue #3).
@@ -115,15 +125,24 @@ export function SandboxScene() {
   // Dev-only verification bridge (same pattern as the frequency sandbox):
   // `__teleport(x, z, y?)` reaches the carriers room without walking (the
   // embedded-browser rAF throttling makes synthetic-key navigation coarse);
-  // `__player()` reads the player snapshot for carry assertions.
+  // `__player()` reads the player snapshot for carry assertions;
+  // `__triggers` records TriggerVolume edge events with wall-clock times.
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     const bridge = globalThis as unknown as Record<string, unknown>;
     bridge.__teleport = (x: number, z: number, y?: number) => requestTeleport(x, z, y);
     bridge.__player = () => ({ ...playerRuntime.position, yaw: playerRuntime.yaw });
+    const log: Array<{ id: string; entered: boolean; t: number }> = [];
+    bridge.__triggers = log;
+    const off = [
+      gameEvents.on('trigger:entered', ({ id }) => log.push({ id, entered: true, t: Math.round(performance.now() / 100) / 10 })),
+      gameEvents.on('trigger:exited', ({ id }) => log.push({ id, entered: false, t: Math.round(performance.now() / 100) / 10 })),
+    ];
     return () => {
       delete bridge.__teleport;
       delete bridge.__player;
+      delete bridge.__triggers;
+      off.forEach((dispose) => dispose());
     };
   }, []);
 
@@ -244,6 +263,58 @@ export function SandboxScene() {
         size={[3.2, 0.3, 0]}
         orbitAngularSpeed={1.1}
       />
+
+      {/* --- Hazards + triggers test room (RF-133, issue #38 part 4). -------
+          All volumes are visible placeholders around z = 0 (teleport to
+          [18, 0, 0] via `__teleport`); each shape of SPEC 13 §9 is laid out
+          along +X so they can be walked through one after another.
+          Steam jet: the cyclic acceptance case — 2 s ON / 2 s OFF, period
+          4 s (±5 % bound verified by unit tests + `__hazards` telemetry). */}
+      <DamageVolume
+        id="volume.sandbox.steam-cyclic"
+        kind="steam-jet"
+        position={[18, 1.5, 0]}
+        size={[1.2, 3, 1.2]}
+        cycle={{ periodS: 4, onDurationS: 2 }}
+      />
+      {/* Oriented box (yaw 45°): the rotated desync zone. */}
+      <DamageVolume
+        id="volume.sandbox.desync-oriented"
+        kind="desync-zone"
+        position={[22, 1.2, 0]}
+        size={[3, 2.4, 1.5]}
+        yawRad={Math.PI / 4}
+      />
+      {/* Beam: vertical turret-beam segment the player crosses on foot. */}
+      <DamageVolume
+        id="volume.sandbox.beam"
+        kind="turret-beam"
+        position={[26, 1.5, -2]}
+        shape="beam"
+        direction={[0, 0, 1]}
+        beamLength={5}
+        radius={0.5}
+        size={[1, 3, 1]}
+      />
+      {/* Sphere: electric coil contact zone. */}
+      <DamageVolume
+        id="volume.sandbox.coil-sphere"
+        kind="electric-coil"
+        position={[26, 1.2, 5]}
+        shape="sphere"
+        radius={1}
+        size={[2, 2, 2]}
+      />
+      {/* Generic TriggerVolume: crossing the green floor plate fires
+          trigger:entered / trigger:exited once each (visible wireframe). */}
+      <mesh position={[21, 0.05, 8]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[3, 3]} />
+        <meshBasicMaterial color="#3fa34d" transparent opacity={0.3} />
+      </mesh>
+      <TriggerVolume id="trigger.sandbox.gate" position={[21, 1.5, 8]} size={[3, 3, 3]} />
+
+      {/* One coordinator for the whole sandbox (mounted after the volumes). */}
+      <DamageVolumeCoordinator />
 
       {/* --- Player ---------------------------------------------------------- */}
       <Player position={SPAWN} />

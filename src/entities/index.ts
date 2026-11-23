@@ -2,6 +2,10 @@ export { BaseActor } from './BaseActor';
 export type { BaseActorProps, ActorShape } from './BaseActor';
 export { InteractiveNode } from './InteractiveNode';
 export type { InteractiveNodeProps } from './InteractiveNode';
+export { TriggerVolume } from './TriggerVolume';
+export type { TriggerVolumeProps } from './TriggerVolume';
+export { volumeContains } from './volumeShape';
+export type { VolumeShape, VolumeShapeProps } from './volumeShape';
 export { CalibrationStation } from './CalibrationStation';
 export type { CalibrationStationProps } from './CalibrationStation';
 export {

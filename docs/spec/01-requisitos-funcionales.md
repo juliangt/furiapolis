@@ -174,7 +174,7 @@
 | RF-130 | Un solo origen de gravedad para el jugador; sin cuerpos dinámicos con significado de juego | P0 | hecho (E02) |
 | RF-131 | Toda pieza sólida del kit declara proxy de colisión | P0 | hecho (E07c) |
 | RF-132 | Disparadores por contención del centro de la cápsula, disparo por flanco y daño deduplicado | P0 | hecho (E02, E05) |
-| RF-133 | Peligros con ciclo on/off y formas orientadas (caja, esfera, haz) | P0 | pendiente (E07c) |
+| RF-133 | Peligros con ciclo on/off y formas orientadas (caja, esfera, haz) | P0 | hecho (E07c): ciclo on/off puro en `core/systems/hazardCycle.ts` (periodo/fase en datos; vapor de prueba verificado en navegador con alternancia exacta de su periodo, ±5 %) y formas caja orientada / esfera / haz en `core/systems/volumeShapes.ts` |
 | RF-134 | Transportador cinemático genérico (lineal, vertical, orbital) con herencia de velocidad al saltar | P0 | casi completo (E07c): los tres trayectos verificados en sala de pruebas (orbital = disco giratorio con arrastre angular, velocidad tangente ω×r al saltar y yaw arrastrado); pendiente el gobierno del ciclo por el receptor de frecuencia y la migración de N1 |
 | RF-135 | Ningún mecanismo empuja ni atrapa; altura libre ≥ 2.0 m bajo plataformas | P0 | parcial (E07) |
 | RF-136 | El mecanismo devuelve siempre el receptor a reposo tras consumir el efecto | P0 | hecho (E07) |

@@ -4,5 +4,7 @@ export * from './carrier';
 export * from './calibration';
 export * from './frequency';
 export * from './harmony';
+export * from './hazardCycle';
 export * from './inject';
 export * from './targeting';
+export * from './volumeShapes';

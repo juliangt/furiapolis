@@ -41,6 +41,14 @@ export interface GameEventMap {
   'asset:loaded': { assetId: string };
   /** Player entered a kill volume (fall to the void, RF-004): respawn, not damage. */
   'player:fell': { sourceId: string };
+  /**
+   * Player's capsule center entered a generic `TriggerVolume` region (E07c,
+   * RF-132 edge-trigger: once per entry, re-armed on exit). Payload is
+   * structural (volume id only) — consumers give the zone its semantics.
+   */
+  'trigger:entered': { id: string };
+  /** Player's capsule center exited a `TriggerVolume` region (E07c). */
+  'trigger:exited': { id: string };
   /** FrequencyNode (SPEC 03): emitter toggled active/inactive. */
   'frequency:emitter-changed': { id: string; active: boolean };
   /** FrequencyNode (SPEC 03): receiver busy flag (inject animation) changed. */
