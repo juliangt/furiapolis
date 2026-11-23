@@ -41,7 +41,6 @@ const validSave: SaveData = {
   slotsUnlocked: 3,
   balance: [],
   puzzlesSolved: ['puzzle-door-1'],
-  puzzleFlags: [],
   settings: {
     quality: 'medium',
     subs: false,
@@ -127,19 +126,48 @@ describe('saveStore round-trip', () => {
     expect(useSettingsStore.getState().colorblindMode).toBe(true);
   });
 
-  it('persists per-step puzzle flags immediately (RF-087 mid-puzzle latches)', () => {
-    useSaveStore.setState({ lastCheckpoint: null, puzzlesSolved: [], puzzleFlags: [] });
-    useSaveStore.getState().markPuzzleFlag('rx.n1.sub-1');
-    useSaveStore.getState().markPuzzleFlag('rx.n1.sub-2');
+  it('persists per-step puzzle latches into puzzlesSolved (RF-087, schema-pure)', () => {
+    useSaveStore.setState({ lastCheckpoint: null, puzzlesSolved: [] });
+    useSaveStore.getState().markPuzzleFlag('PUZ-01-C.rx.n1.sub-1');
+    useSaveStore.getState().markPuzzleFlag('PUZ-01-C.rx.n1.sub-2');
     // Idempotent.
-    useSaveStore.getState().markPuzzleFlag('rx.n1.sub-1');
-    expect(useSaveStore.getState().puzzleFlags).toEqual(['rx.n1.sub-1', 'rx.n1.sub-2']);
+    useSaveStore.getState().markPuzzleFlag('PUZ-01-C.rx.n1.sub-1');
+    expect(useSaveStore.getState().puzzlesSolved).toEqual([
+      'PUZ-01-C.rx.n1.sub-1',
+      'PUZ-01-C.rx.n1.sub-2',
+    ]);
     const stored = JSON.parse(storage.get(SAVE_STORAGE_KEY)!) as SaveData;
-    expect(stored.puzzleFlags).toEqual(['rx.n1.sub-1', 'rx.n1.sub-2']);
-    // Reload restores the flags.
-    useSaveStore.setState({ puzzleFlags: [] });
+    // The saved shape is EXACTLY the SPEC 02 §4 v1 schema (no extra fields).
+    expect(Object.keys(stored).sort()).toEqual(
+      [
+        'schemaVersion',
+        'levelId',
+        'checkpointId',
+        'harmony',
+        'slots',
+        'slotsUnlocked',
+        'balance',
+        'puzzlesSolved',
+        'settings',
+      ].sort(),
+    );
+    expect(stored.puzzlesSolved).toEqual(['PUZ-01-C.rx.n1.sub-1', 'PUZ-01-C.rx.n1.sub-2']);
+    // Reload restores the latches.
+    useSaveStore.setState({ puzzlesSolved: [] });
     useSaveStore.getState().loadSave();
-    expect(useSaveStore.getState().puzzleFlags).toEqual(['rx.n1.sub-1', 'rx.n1.sub-2']);
+    expect(useSaveStore.getState().puzzlesSolved).toEqual([
+      'PUZ-01-C.rx.n1.sub-1',
+      'PUZ-01-C.rx.n1.sub-2',
+    ]);
+  });
+
+  it('accepts a legacy v1 save without per-step latches (backward compatible)', () => {
+    // Saves written before E07 carry the exact §4 shape — they must load.
+    const legacy = serializeSave(validSave);
+    storage.set(SAVE_STORAGE_KEY, legacy);
+    useSaveStore.getState().loadSave();
+    expect(useSaveStore.getState().discardedReason).toBeNull();
+    expect(useSaveStore.getState().puzzlesSolved).toEqual(['puzzle-door-1']);
   });
 });
 

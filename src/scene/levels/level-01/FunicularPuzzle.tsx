@@ -84,7 +84,7 @@ export function FunicularPuzzle() {
   // One-shot mirrors (render only on power/arrive/restore — never per frame).
   const restoredArrived = useSaveStore.getState().puzzlesSolved.includes(puzzleId);
   const [powered, setPowered] = useState(() =>
-    useSaveStore.getState().puzzleFlags.includes(poweredFlag),
+    useSaveStore.getState().puzzlesSolved.includes(poweredFlag),
   );
   const poweredRef = useRef(powered);
 
@@ -210,7 +210,6 @@ export function FunicularPuzzle() {
           z: +p.z.toFixed(2),
           grounded: playerRuntime.grounded,
         },
-        puzzleFlags: useSaveStore.getState().puzzleFlags,
         puzzlesSolved: useSaveStore.getState().puzzlesSolved,
       });
     }

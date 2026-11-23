@@ -59,14 +59,18 @@ export interface SaveData {
   slotsUnlocked: number;
   /** Confirmed Balanza decisions in order (SPEC 05 §4.1, max 8). */
   balance: string[];
-  puzzlesSolved: string[];
   /**
-   * Per-step puzzle flags (E07 part 5): ids of intermediate latches (e.g.
-   * `rx.n1.sub-1`) that persist across death/respawn (RF-087) even while the
-   * owning puzzle is still unsolved. Flat string list, same shape as
-   * `puzzlesSolved`.
+   * Solved puzzle ids AND per-step puzzle latches (E07 review): intermediate
+   * steps that must persist across death/respawn (RF-087) while the owning
+   * puzzle is still unsolved are stored HERE as namespaced sub-flag ids
+   * (`PUZ-01-C.rx.n1.sub-1`, `PUZ-01-D.powered`) — the SPEC 02 §4 schema v1
+   * shape stays EXACT (no extra fields), so saves written by earlier builds
+   * of the same schemaVersion remain loadable. Consumers treat any entry as a
+   * persistent latch; full puzzle solves additionally register the bare id
+   * (`PUZ-01-C`), which is the only id the future puzzle system counts as
+   * "solved".
    */
-  puzzleFlags: string[];
+  puzzlesSolved: string[];
   settings: SavedSettings;
 }
 
@@ -186,7 +190,6 @@ export function parseSave(raw: string): ParseSaveResult {
     !Array.isArray(data.slots) ||
     !Array.isArray(data.balance) ||
     !Array.isArray(data.puzzlesSolved) ||
-    !Array.isArray(data.puzzleFlags) ||
     !isFiniteNumber(data.harmony) ||
     !isFiniteNumber(data.slotsUnlocked) ||
     typeof data.settings.quality !== 'string' ||

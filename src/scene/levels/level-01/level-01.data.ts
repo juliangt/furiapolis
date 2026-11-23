@@ -336,8 +336,9 @@ export const LEVEL_01_WAGON = {
 // receivers (rx.n1.sub-1..3, bands baja/media/alta) each latch on ONE accepted
 // injection, in FREE ORDER; all 3 latched → the substation gauges light and a
 // graybox gate sealing the exit arch to the funicular dock (x = 60) slides
-// open. Per-receiver latches are puzzle FLAGS in the save store (RF-087):
-// they survive death/respawn and reload even before the puzzle is solved.
+// open. Per-receiver latches are namespaced sub-flags in `puzzlesSolved`
+// (`PUZ-01-C.<receiverId>` — schema-pure, RF-087): they survive death/
+// respawn and reload even before the puzzle is solved.
 // ---------------------------------------------------------------------------
 
 export const LEVEL_01_SUBSTATION = {
@@ -388,7 +389,8 @@ export const LEVEL_01_SUBSTATION = {
 export const LEVEL_01_FUNICULAR = {
   /** Save-registry puzzle id (RF-087 family persistence latch). */
   puzzleId: 'PUZ-01-D',
-  /** Save flag marking the car as POWERED (doors open) before the ride. */
+  /** Save latch marking the car as POWERED (doors open) before the ride
+      (namespaced sub-flag inside `puzzlesSolved` — schema-pure). */
   poweredFlag: 'PUZ-01-D.powered',
   /** Receiver that powers the car. */
   receiverId: 'rx.n1.funicular',

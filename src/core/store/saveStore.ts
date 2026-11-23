@@ -51,7 +51,14 @@ export interface SaveStoreState {
    * 'version-mismatch'). Cleared on acknowledge; the on-screen notice is E19.
    */
   discardedReason: SaveDiscardReason | null;
-  /** Placeholder puzzle registry (puzzle system lands in a later episode). */
+  /**
+   * Puzzle registry: solved puzzle ids (`PUZ-01-A`) PLUS namespaced per-step
+   * latches (`PUZ-01-C.rx.n1.sub-1`) — one flat list, exactly the SPEC 02 §4
+   * `puzzlesSolved: string[]` field. The puzzle system (later episode) counts
+   * only bare puzzle ids as "solved"; sub-flag ids carry intermediate RF-087
+   * state. (E07 review: no `puzzleFlags` extension — schema v1 stays frozen
+   * and saves written before E07 remain loadable.)
+   */
   puzzlesSolved: string[];
   /**
    * Register a solved puzzle id in the registry and persist it immediately
@@ -59,13 +66,13 @@ export interface SaveStoreState {
    * solved state must survive death/respawn (RF-087 family) and sessions.
    */
   markPuzzleSolved: (puzzleId: string) => void;
-  /** Intermediate per-step latches (e.g. PUZ-01-C receiver ids), RF-087. */
-  puzzleFlags: string[];
   /**
-   * Register a per-step puzzle flag and persist it immediately (idempotent).
-   * First consumer: PUZ-01-C substation receiver latches (E07 part 5) — a
-   * latched receiver must survive death/respawn even before the whole puzzle
-   * is solved (RF-087 family).
+   * Register a per-step puzzle latch under its namespaced id (e.g.
+   * `PUZ-01-C.rx.n1.sub-1`) and persist it immediately (idempotent). Stored
+   * in `puzzlesSolved` (schema-pure sub-flag, see above). First consumer:
+   * PUZ-01-C substation receiver latches (E07 part 5) — a latched receiver
+   * must survive death/respawn even before the whole puzzle is solved
+   * (RF-087 family).
    */
   markPuzzleFlag: (flagId: string) => void;
 
@@ -87,7 +94,6 @@ export interface SaveStoreState {
 function buildSnapshot(
   checkpoint: SaveCheckpointRef | null,
   puzzlesSolved: string[],
-  puzzleFlags: string[],
 ): SaveData {
   const settings = useSettingsStore.getState();
   return {
@@ -99,7 +105,6 @@ function buildSnapshot(
     slotsUnlocked: countUnlockedSlots(useToolStore.getState().slots),
     balance: buildSaveBalance(useBalanceStore.getState().decisions),
     puzzlesSolved: [...puzzlesSolved],
-    puzzleFlags: [...puzzleFlags],
     settings: buildSaveSettings(settings),
   };
 }
@@ -163,28 +168,27 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
   lastCheckpoint: null,
   discardedReason: null,
   puzzlesSolved: [],
-  puzzleFlags: [],
 
   markPuzzleSolved: (puzzleId) => {
     const puzzles = get().puzzlesSolved;
     if (puzzles.includes(puzzleId)) return;
     set({ puzzlesSolved: [...puzzles, puzzleId] });
     // Persist right away so the latch survives death/respawn and sessions.
-    atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved, get().puzzleFlags));
+    atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved));
   },
 
   markPuzzleFlag: (flagId) => {
-    const flags = get().puzzleFlags;
-    if (flags.includes(flagId)) return;
-    set({ puzzleFlags: [...flags, flagId] });
+    const puzzles = get().puzzlesSolved;
+    if (puzzles.includes(flagId)) return;
+    set({ puzzlesSolved: [...puzzles, flagId] });
     // Persist right away: a mid-puzzle death must keep the step latches.
-    atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved, get().puzzleFlags));
+    atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved));
   },
 
   requestCheckpoint: (levelId, checkpointId) => {
     const checkpoint = { levelId, checkpointId };
     set({ lastCheckpoint: checkpoint });
-    atomicWrite(buildSnapshot(checkpoint, get().puzzlesSolved, get().puzzleFlags));
+    atomicWrite(buildSnapshot(checkpoint, get().puzzlesSolved));
   },
 
   saveSettingsPortion: () => {
@@ -194,7 +198,7 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
     if (!data) {
       // No checkpoint yet: write a minimal save carrying settings only
       // (empty level/station). A later checkpoint overwrites levelId.
-      atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved, get().puzzleFlags));
+      atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved));
       return;
     }
     const settings = buildSaveSettings(useSettingsStore.getState());
@@ -211,7 +215,7 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
       return;
     }
     if (!data) return; // No save: fresh start.
-    set({ puzzlesSolved: [...data.puzzlesSolved], puzzleFlags: [...data.puzzleFlags] });
+    set({ puzzlesSolved: [...data.puzzlesSolved] });
     // Balance decisions are checkpoint content (SPEC 05 §3): RF-044 keeps
     // them across death — restoring the save restores them verbatim.
     const balance = restoreBalanceDecisions(data.balance);
@@ -241,7 +245,7 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
     } catch {
       // Storage unavailable: nothing to clean.
     }
-    set({ lastCheckpoint: null, puzzlesSolved: [], puzzleFlags: [] });
+    set({ lastCheckpoint: null, puzzlesSolved: [] });
     useBalanceStore.getState().reset();
   },
 }));

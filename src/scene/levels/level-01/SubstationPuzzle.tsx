@@ -8,6 +8,11 @@ import { gameEvents } from '@/core/events';
 import { setReceiverBusy, setReceiverCurrentEffect } from '@/entities';
 import { LEVEL_01_SUBSTATION } from './level-01.data';
 
+/** Namespaced save key for a receiver latch (lives in `puzzlesSolved`). */
+function flagId(puzzleId: string, receiverId: string): string {
+  return `${puzzleId}.${receiverId}`;
+}
+
 /**
  * PUZ-01-C mechanism — substation reactivation (SPEC 09 N1 beat ③, E07 part
  * 5). Composed by `Level01.tsx`; all constants live in `LEVEL_01_SUBSTATION`
@@ -26,10 +31,11 @@ import { LEVEL_01_SUBSTATION } from './level-01.data';
  *   dock (x = 60) slides UP into the wall (visual-only transit — the player
  *   approaches from the west, the panel moves away from them; the collider
  *   drops at the first frame of travel so it can never push or crush).
- * - PERSISTENCE (RF-087): each receiver latch is stored as a puzzle FLAG
- *   (`saveStore.markPuzzleFlag`, persisted immediately) so latches survive
-   death/respawn mid-puzzle AND sessions; a solved PUZ-01-C reloads with all
- *   lamps lit and the gate already open.
+ * - PERSISTENCE (RF-087): each receiver latch is stored as a NAMESPACED
+ *   sub-flag in `puzzlesSolved` (`PUZ-01-C.<receiverId>` — the schema-pure
+ *   E07-review representation; `saveStore.markPuzzleFlag` persists it
+ *   immediately) so latches survive death/respawn mid-puzzle AND sessions;
+ *   a solved PUZ-01-C reloads with all lamps lit and the gate already open.
  *
  * No per-frame React state: latch/solve flips are one-shot (`useState`
  * mirrors), the gate travel mutates the group transform in `useFrame`.
@@ -39,7 +45,9 @@ export function SubstationPuzzle() {
   const gateGroupRef = useRef<Group>(null);
   // One-shot latch mirror for the gauge lamps (flips only on latch/restore).
   const [latchedFlags, setLatchedFlags] = useState<boolean[]>(() =>
-    receivers.map((r) => useSaveStore.getState().puzzleFlags.includes(r.receiverId)),
+    receivers.map((r) =>
+      useSaveStore.getState().puzzlesSolved.includes(flagId(puzzleId, r.receiverId)),
+    ),
   );
   // One-shot solved mirror for the gauges + gate start state.
   const [solved, setSolved] = useState(() =>
@@ -69,7 +77,7 @@ export function SubstationPuzzle() {
       const index = receivers.findIndex((r) => r.receiverId === nodeId);
       if (index < 0 || latchedRef.current[index]) return;
       latchedRef.current[index] = true;
-      useSaveStore.getState().markPuzzleFlag(receivers[index].receiverId);
+      useSaveStore.getState().markPuzzleFlag(flagId(puzzleId, receivers[index].receiverId));
       setReceiverCurrentEffect(receivers[index].receiverId, null);
       setReceiverBusy(receivers[index].receiverId, false);
       setLatchedFlags([...latchedRef.current]);
@@ -103,7 +111,6 @@ export function SubstationPuzzle() {
         gateOpen: group
           ? group.position.y >= gate.position[1] + gate.openRise - 0.01
           : solvedRef.current,
-        puzzleFlags: useSaveStore.getState().puzzleFlags,
         puzzlesSolved: useSaveStore.getState().puzzlesSolved,
       });
     }
