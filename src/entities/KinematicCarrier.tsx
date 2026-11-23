@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { CuboidCollider, CylinderCollider } from '@react-three/rapier';
 import type { RapierRigidBody } from '@react-three/rapier';
 import { Quaternion, Vector3 } from 'three';
@@ -69,6 +69,30 @@ export interface KinematicCarrierProps {
   rideBandAbove?: number;
   /** Deck color (graybox visual). */
   color?: string;
+  /**
+   * Gate (default true): when false the carrier is PARKED — the cycle does
+   * not advance, no ride is offered and the body holds its mount transform.
+   * Puzzle logic (receiver gating, boarding dwells) flips this; the entity
+   * stays gameplay-agnostic.
+   */
+  active?: boolean;
+  /**
+   * Replaces the default deck visual (box + gold strip) while the deck's
+   * CuboidCollider (sized from `size`) is still mounted by the entity —
+   * puzzle dressing (car shells, accent strips) rides INSIDE the moving body.
+   */
+  children?: ReactNode;
+  /**
+   * Fired once when the cycle SNAPS to an extreme (before the dwell at that
+   * extreme, if any). `extreme` names which end was reached. Level logic
+   * uses it for one-way rides (deactivate on arrival at `target`).
+   */
+  onArrive?: (extreme: 'origin' | 'target') => void;
+  /**
+   * Per-frame cycle mirror for dressing (crank wheels, telemetry): invoked
+   * each tick with the pure cycle state. Read-only — mutate nothing.
+   */
+  onCycleTick?: (state: Readonly<CarrierCycleState>) => void;
 }
 
 /** +Y unit axis for the spin quaternion (module constant, no allocation). */
@@ -89,6 +113,10 @@ export function KinematicCarrier({
   rideMarginXZ = [0.45, 0.35],
   rideBandAbove = 1.2,
   color = '#4a5568',
+  active = true,
+  children,
+  onArrive,
+  onCycleTick,
 }: KinematicCarrierProps) {
   const isOrbit = axis === 'orbit';
 
@@ -120,6 +148,9 @@ export function KinematicCarrier({
   const spinQuatRef = useRef(new Quaternion());
 
   const onTick = (body: RapierRigidBody, _rawDelta: number) => {
+    // Parked gate (puzzle-driven): the cycle, the body transform and the ride
+    // offer all freeze while inactive — a gated carrier holds its mount pose.
+    if (!active) return;
     // Simulation delta (RF-137): carrier motion freezes while paused/hidden.
     const delta = getGameDelta();
     const topY = origin[1] + size[1] / 2;
@@ -157,6 +188,8 @@ export function KinematicCarrier({
       topY,
       rideMarginXZ,
       rideBandAbove,
+      onArrive,
+      onCycleTick,
     });
   };
 
@@ -164,15 +197,19 @@ export function KinematicCarrier({
     return (
       <BaseActor id={id} kind="actor" bodyType="kinematicPosition" position={origin} onTick={onTick}>
         <CylinderCollider args={[size[1] / 2, size[0] / 2]} />
-        <mesh castShadow receiveShadow>
-          <cylinderGeometry args={[size[0] / 2, size[0] / 2, size[1], 32]} />
-          <meshStandardMaterial color={color} roughness={0.6} metalness={0.4} />
-        </mesh>
-        {/* Off-center gold marker so the spin reads visually. */}
-        <mesh position={[size[0] * 0.28, size[1] / 2 + 0.01, 0]} rotation-x={-Math.PI / 2}>
-          <planeGeometry args={[size[0] * 0.3, size[0] * 0.3]} />
-          <meshBasicMaterial color={WORLD_PALETTE.accentGold} />
-        </mesh>
+        {children ?? (
+          <>
+            <mesh castShadow receiveShadow>
+              <cylinderGeometry args={[size[0] / 2, size[0] / 2, size[1], 32]} />
+              <meshStandardMaterial color={color} roughness={0.6} metalness={0.4} />
+            </mesh>
+            {/* Off-center gold marker so the spin reads visually. */}
+            <mesh position={[size[0] * 0.28, size[1] / 2 + 0.01, 0]} rotation-x={-Math.PI / 2}>
+              <planeGeometry args={[size[0] * 0.3, size[0] * 0.3]} />
+              <meshBasicMaterial color={WORLD_PALETTE.accentGold} />
+            </mesh>
+          </>
+        )}
       </BaseActor>
     );
   }
@@ -180,15 +217,19 @@ export function KinematicCarrier({
   return (
     <BaseActor id={id} kind="actor" bodyType="kinematicPosition" position={origin} onTick={onTick}>
       <CuboidCollider args={[size[0] / 2, size[1] / 2, size[2] / 2]} />
-      <mesh castShadow receiveShadow>
-        <boxGeometry args={size} />
-        <meshStandardMaterial color={color} roughness={0.6} metalness={0.4} />
-      </mesh>
-      {/* Gold walk-surface strip so the rideable deck reads as such. */}
-      <mesh position={[0, size[1] / 2 + 0.01, 0]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[size[0] * 0.9, size[2] * 0.9]} />
-        <meshBasicMaterial color={WORLD_PALETTE.accentGold} />
-      </mesh>
+      {children ?? (
+        <>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={size} />
+            <meshStandardMaterial color={color} roughness={0.6} metalness={0.4} />
+          </mesh>
+          {/* Gold walk-surface strip so the rideable deck reads as such. */}
+          <mesh position={[0, size[1] / 2 + 0.01, 0]} rotation-x={-Math.PI / 2}>
+            <planeGeometry args={[size[0] * 0.9, size[2] * 0.9]} />
+            <meshBasicMaterial color={WORLD_PALETTE.accentGold} />
+          </mesh>
+        </>
+      )}
     </BaseActor>
   );
 }
@@ -209,6 +250,8 @@ interface LinearTickArgs {
   topY: number;
   rideMarginXZ: [number, number];
   rideBandAbove: number;
+  onArrive?: (extreme: 'origin' | 'target') => void;
+  onCycleTick?: (state: Readonly<CarrierCycleState>) => void;
 }
 
 /** Linear/vertical mode: advance the ping-pong cycle and translate on one axis. */
@@ -225,6 +268,18 @@ function tickLinear(body: RapierRigidBody, a: LinearTickArgs): void {
     },
     a.delta,
   );
+
+  // Arrival edges (snap-to-extreme frames only): the pure cycle sets the
+  // position EXACTLY to the extreme it reached, so an equality hit that was
+  // not there last frame is an arrival (level logic hooks one-way rides here).
+  if (a.onArrive) {
+    if (a.state.position === a.target[a.axisIdx] && prev !== a.target[a.axisIdx]) {
+      a.onArrive('target');
+    } else if (a.state.position === a.origin[a.axisIdx] && prev !== a.origin[a.axisIdx]) {
+      a.onArrive('origin');
+    }
+  }
+  a.onCycleTick?.(a.state);
 
   // World-space transform: translate ONLY along the drive axis.
   const offset = a.state.position - a.origin[a.axisIdx];

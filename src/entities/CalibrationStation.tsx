@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { CylinderCollider, RigidBody } from '@react-three/rapier';
 import type { Group, MeshStandardMaterial } from 'three';
 import {
   HARMONY_CONFIG,
@@ -226,6 +227,15 @@ export function CalibrationStation({ id, levelId, position = [0, 0, 0] }: Calibr
 
   return (
     <group position={position} name={`calibration-station-${id}`}>
+      {/* Solid body (E07c part 5): fixed cylinder proxy over the pedestal so
+          Kael and the camera cannot walk through the station (RF-131 spirit —
+          station geometry is level furniture, not kit, so the proxy lives in
+          the entity rather than the asset registry). r 0.75 splits the
+          pedestal's 0.65/0.8 taper; the interaction radius (2.5 m) reaches
+          well past it. */}
+      <RigidBody type="fixed" colliders={false}>
+        <CylinderCollider args={[0.5, 0.75]} position={[0, 0.5, 0]} />
+      </RigidBody>
       {/* Brass pedestal (placeholder primitive; asset comes via registry). */}
       <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.65, 0.8, 1, 12]} />

@@ -28,7 +28,7 @@ import {
   LEVEL_01_STATIONS,
   SPAWN,
 } from './level-01.data';
-import { WagonPuzzle, WagonRails } from './WagonPuzzle';
+import { WagonPuzzle } from './WagonPuzzle';
 import { RotatingPitPlatforms } from './RotatingPitPlatforms';
 import { SubstationPuzzle } from './SubstationPuzzle';
 import { FunicularPuzzle } from './FunicularPuzzle';
@@ -62,9 +62,8 @@ export function Level01() {
       ))}
 
       {/* PUZ-01-A: wagon + traction motor (media 40 Hz absorb → inject).
-          Rails dress the track strip the car departs along (−z siding). */}
-      <WagonRails from={-16} to={-13} z={0} />
-      <WagonRails from={-16} to={-13} z={-4.2} />
+          Rails dress the track strip the car departs along (−z siding);
+          all constants from LEVEL_01_WAGON in the data file. */}
       <WagonPuzzle />
 
       {/* PUZ-01-B: rotating carrier platforms over the vías pit (media 40 Hz
