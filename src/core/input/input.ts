@@ -330,6 +330,16 @@ export function readInput(): InputState {
   return state;
 }
 
+/**
+ * Poll the current held state of one action WITHOUT touching the edge
+ * history: safe to call any number of times per frame (the `readInput()`
+ * snapshot stays the single owner of `pressed` edges). Used by frame systems
+ * that must not consume `readInput()` edges another system already read.
+ */
+export function isActionHeld(action: InputAction): boolean {
+  return readKeyboardActionHeld(action) || readMouseActionHeld(action) || readGamepadActionHeld(action);
+}
+
 /** Clears all device state and edge history (tests, scene teardown). */
 export function resetInput(): void {
   keysDown.clear();

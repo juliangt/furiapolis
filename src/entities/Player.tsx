@@ -12,6 +12,7 @@ import {
 } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { attachInput, detachInput, readInput } from '@/core/input';
+import { useToolStore } from '@/core/store';
 import { BaseActor } from './BaseActor';
 import { getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
 import { createRespawnMachine, notifyFall, tickRespawn } from './respawnController';
@@ -120,6 +121,9 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     groundedRef.current = true;
     yawRef.current = yaw;
     timersRef.current = resetJumpTimers();
+    // SPEC 03 §7 case 5: slots keep their checkpoint content after death
+    // (captures are disposable sessions and were never committed).
+    useToolStore.getState().restoreCheckpoint();
     setPlayerControllerState(null);
   };
 
@@ -137,11 +141,12 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     }
 
     // --- State resolution (SPEC 06 §1.2) --------------------------------
-    // External pin (interacting/dead) wins; otherwise channeling comes from
-    // the held absorb action, and grounded/airborne from the controller.
+    // External pin (interacting/dead/channeling, set by the absorb system)
+    // wins; otherwise channeling comes from the held absorb action, and
+    // grounded/airborne from the controller.
     const pinned = getPlayerControllerStatePin();
     const movementLocked = pinned === 'interacting' || pinned === 'dead';
-    const channeling = !pinned && input.absorb.held;
+    const channeling = pinned === 'channeling' || (!pinned && input.absorb.held);
 
     // --- Jump timers (coyote 0.1 s, buffer 0.15 s) -----------------------
     updateJumpTimers(timersRef.current, {

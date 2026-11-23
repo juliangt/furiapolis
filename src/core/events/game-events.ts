@@ -27,6 +27,20 @@ export interface GameEventMap {
   'frequency:emitter-changed': { id: string; active: boolean };
   /** FrequencyNode (SPEC 03): receiver busy flag (inject animation) changed. */
   'frequency:receiver-busy-changed': { id: string; busy: boolean };
+  /**
+   * Diapasón capture committed into a slot (SPEC 03 §3.1, issue #4 part 7).
+   * Payload is structural (config-level types only): `core/events` must not
+   * import from `core/systems` per the dependency invariant.
+   */
+  'tool:capture-completed': {
+    sample: {
+      hz: number;
+      phase: 1 | -1;
+      band: 'baja' | 'media' | 'alta';
+      sourceId: string;
+    };
+    slotIndex: number;
+  };
   'debug:panel-toggled': { enabled: boolean };
 }
 

@@ -1,9 +1,12 @@
 import { useEffect } from 'react';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { SPAWN_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
+import { gameEvents } from '@/core/events';
 import { useSettingsStore, useToolStore } from '@/core/store';
 import { classifyBand, type ReceptorEffect } from '@/core/systems/frequency';
+import { targetingRuntime } from '@/core/systems/targeting';
 import { TargetingSystem } from '@/scene/TargetingSystem';
+import { AbsorbSystem } from '@/scene/AbsorbSystem';
 import {
   FrequencyNode,
   Player,
@@ -25,11 +28,15 @@ import {
  * aim position to demo SPEC 03 §7 case 3 (smallest angular distance wins).
  *
  * Dev console bridges (all mount-scoped):
- * - `__toggleEmitter(id, active)` — emitter inactive → reticle rejects.
+ * - `__toggleEmitter(id, active)` — emitter inactive → reticle rejects; also
+ *   cancels an in-flight absorb channel (§7 case 1).
  * - `__fillSlot(hz)` — fake-capture a sample into the active slot.
  * - `__setReceiverBusy(id, busy)` — §7 case 2 busy rejection.
  * - `__lockTool()` / `__startCapture(id)` / `__stopCapture()` — Diapasón
  *   lock and channeling states (`locked-in-range`, `locked-diapason`).
+ * - `__fall()` — death mid-channel → absorb cancels, slots keep checkpoint
+ *   content on respawn (§7 case 5).
+ * - `__toolState()` — prints slots + capture state (absorb observability).
  */
 
 const SPAWN: Vec3 = [SPAWN_CONFIG.position[0], SPAWN_CONFIG.capsuleHeight / 2 + 0.1, 4];
@@ -118,10 +125,29 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       tool().cancelCapture();
       console.info('[frequency-sandbox] channeling cancelled');
     };
+    bridge.__fall = () => {
+      console.info('[frequency-sandbox] player fell (death path, §7 case 5)');
+      gameEvents.emit('player:fell', { sourceId: 'dev' });
+    };
+    bridge.__toolState = () => {
+      const { slots, activeSlotIndex, capture } = tool();
+      console.info(
+        '[frequency-sandbox] slots:',
+        slots.map((s, i) => {
+          const mark = i === activeSlotIndex ? '*' : '';
+          return s.kind === 'filled' ? `${mark}${s.sample.hz}Hz(${s.sample.band})` : `${mark}${s.kind}`;
+        }).join(' | '),
+        '— capture:',
+        capture.active ? `${capture.sourceId} @ ${(capture.progress * 100).toFixed(0)}%` : 'idle',
+        '— target:',
+        targetingRuntime.targetId ?? 'none',
+        targetingRuntime.state,
+      );
+    };
     console.info(
       '[frequency-sandbox] emitters:',
       nodes.filter((n) => n.kind === 'emitter').map((n) => n.id).join(', '),
-      '— bridges: __toggleEmitter, __fillSlot(hz), __setReceiverBusy, __lockTool, __startCapture(id), __stopCapture()',
+      '— bridges: __toggleEmitter, __fillSlot(hz), __setReceiverBusy, __lockTool, __startCapture(id), __stopCapture(), __fall(), __toolState()',
     );
     return () => {
       delete bridge.__toggleEmitter;
@@ -130,6 +156,8 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       delete bridge.__lockTool;
       delete bridge.__startCapture;
       delete bridge.__stopCapture;
+      delete bridge.__fall;
+      delete bridge.__toolState;
     };
   }, [nodes]);
 }
@@ -142,12 +170,20 @@ export function FrequencyScene() {
     setCameraModeId('orbit-player');
   }, [setCameraModeId]);
 
+  // SPEC 03 §7 case 5: save the initial checkpoint at spawn so a death
+  // mid-channel restores the slots as they were at spawn time.
+  useEffect(() => {
+    useToolStore.getState().saveCheckpoint();
+  }, []);
+
   useSandboxDevBridges(TEST_NODES);
 
   return (
     <>
       {/* --- Targeting frame system (RF-101): writes the targeting snapshot. */}
       <TargetingSystem />
+      {/* --- Absorb mode (part 5): runs after targeting in the frame order. */}
+      <AbsorbSystem />
 
       {/* --- Floor + perimeter (self-contained like the E02 sandbox). ------ */}
       <RigidBody type="fixed" colliders={false}>
