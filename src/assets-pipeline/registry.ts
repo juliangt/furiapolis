@@ -124,6 +124,22 @@ export const MODEL_ASSETS = {
     draco: true,
     source: 'blender-export',
   },
+  // E06 part 5 — urban (KIT-08/09/15), see docs/blender/kit/.
+  'kit.railing-straight': {
+    url: '/models/kit/railing-straight.glb',
+    draco: true,
+    source: 'blender-export',
+  },
+  'kit.railing-curve': {
+    url: '/models/kit/railing-curve.glb',
+    draco: true,
+    source: 'blender-export',
+  },
+  'kit.lamp-monumental': {
+    url: '/models/kit/lamp-monumental.glb',
+    draco: true,
+    source: 'blender-export',
+  },
 } satisfies Record<string, ModelAssetDefinition>;
 
 export type ModelAssetId = keyof typeof MODEL_ASSETS;
