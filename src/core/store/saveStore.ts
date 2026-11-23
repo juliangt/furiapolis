@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { FREQUENCY_CONFIG } from '../config';
 import { gameEvents } from '../events';
+import { buildSaveBalance, restoreBalanceDecisions } from '../systems/balance';
+import { useBalanceStore } from './balanceStore';
 import { useHarmonyStore } from './harmonyStore';
 import { useSettingsStore } from './settingsStore';
 import { useToolStore } from './toolStore';
@@ -76,7 +78,7 @@ function buildSnapshot(checkpoint: SaveCheckpointRef | null, puzzlesSolved: stri
     harmony: useHarmonyStore.getState().stability,
     slots: buildSavedSlots(useToolStore.getState().slots),
     slotsUnlocked: countUnlockedSlots(useToolStore.getState().slots),
-    balance: [], // Balance confirmations land in E05 part 6.
+    balance: buildSaveBalance(useBalanceStore.getState().decisions),
     puzzlesSolved: [...puzzlesSolved],
     settings: buildSaveSettings(settings),
   };
@@ -173,6 +175,12 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
     }
     if (!data) return; // No save: fresh start.
     set({ puzzlesSolved: [...data.puzzlesSolved] });
+    // Balance decisions are checkpoint content (SPEC 05 §3): RF-044 keeps
+    // them across death — restoring the save restores them verbatim.
+    const balance = restoreBalanceDecisions(data.balance);
+    if (balance !== null) {
+      useBalanceStore.getState().restore(balance);
+    }
     if (data.checkpointId !== null) {
       set({ lastCheckpoint: { levelId: data.levelId, checkpointId: data.checkpointId } });
       applyCheckpoint(data);
@@ -197,6 +205,7 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
       // Storage unavailable: nothing to clean.
     }
     set({ lastCheckpoint: null, puzzlesSolved: [] });
+    useBalanceStore.getState().reset();
   },
 }));
 

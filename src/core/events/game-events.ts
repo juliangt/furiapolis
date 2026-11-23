@@ -176,6 +176,30 @@ export interface GameEventMap {
    * E19 — consumers react to the state flag + this event for now.
    */
   'save:discarded': { reason: string };
+  /**
+   * Balanza decision confirmed at the level-end valve (SPEC 05 §4.1 /
+   * RF-044 irreversible). Emitted by `balanceStore.confirmDecision` after
+   * the registry updated. `index` is the 1-based decision n; `cristal` /
+   * `hierro` are the running totals for the decision screen (SPEC 05 §5).
+   */
+  'balance:decision-confirmed': {
+    index: number;
+    side: 'cristal' | 'hierro';
+    cristal: number;
+    hierro: number;
+  };
+  /**
+   * Balanza effect matrix resolved for the NEXT level's parameters (SPEC 05
+   * §4.2). Emitted by `balanceStore.confirmDecision` right after the
+   * decision event. `effects` mirrors the config matrix values (multipliers
+   * or additive deltas keyed by param id, kept structural so `core/events`
+   * never imports from `core/systems`).
+   */
+  'balance:effects-applied': {
+    levelIndex: number;
+    levelId: string;
+    effects: Record<string, number>;
+  };
   'debug:panel-toggled': { enabled: boolean };
 }
 

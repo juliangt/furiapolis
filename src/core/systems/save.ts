@@ -17,6 +17,7 @@
 
 import type { Band, Phase } from '../config';
 import type { SlotState } from './frequency';
+import { restoreBalanceDecisions } from './balance';
 
 /** localStorage key for the versioned save (SPEC 02 §4). */
 export const SAVE_STORAGE_KEY = 'furiapolis.save.v1';
@@ -56,7 +57,7 @@ export interface SaveData {
   harmony: number;
   slots: (SavedSlot | null)[];
   slotsUnlocked: number;
-  /** Confirmed balance statement ids (E05 part 6 — empty for now). */
+  /** Confirmed Balanza decisions in order (SPEC 05 §4.1, max 8). */
   balance: string[];
   puzzlesSolved: string[];
   settings: SavedSettings;
@@ -196,6 +197,10 @@ export function parseSave(raw: string): ParseSaveResult {
       !VALID_BANDS.includes(slot.band as Band)) {
       return { ok: false, reason: 'corrupt' };
     }
+  }
+  // Balanza registry: sides must be 'cristal' | 'hierro', max 8 (SPEC 05 §4.1).
+  if (restoreBalanceDecisions(data.balance) === null) {
+    return { ok: false, reason: 'corrupt' };
   }
   return { ok: true, data: parsed as unknown as SaveData };
 }
