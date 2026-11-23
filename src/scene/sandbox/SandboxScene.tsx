@@ -8,7 +8,7 @@ import {
   type Vec3,
 } from '@/core/config';
 import { useSettingsStore } from '@/core/store';
-import { KillVolume, Player } from '@/entities';
+import { KillVolume, KinematicCarrier, Player } from '@/entities';
 
 /**
  * Dev-only game-feel sandbox (E02 part 6 / issue #3).
@@ -182,6 +182,39 @@ export function SandboxScene() {
       {[-25, -20, -15, -10, -5, 0, 5, 10, 15, 20, 25].map((x) => (
         <MarkerBar key={`marker.${x}`} position={[x, 0.25, 16]} />
       ))}
+
+      {/* --- Kinematic carriers test room (RF-134, issue #38 part 2). -------
+          Shuttle: horizontal linear A↔B carry — riding it must not slide,
+          and a run-jump off it must inherit its speed (capped 2.5 m/s).
+          Piston: vertical carry with dwell at both extremes.
+          Boarding steps (0.3 m, autostep) lead onto both decks. */}
+      <GrayBox position={[-18.9, 0.2, 10]} size={[1.6, 0.4, 2.6]} color={COLOR_STEP} />
+      <KinematicCarrier
+        id="carrier.sandbox.shuttle"
+        axis="x"
+        origin={[-15.5, 0.3, 10]}
+        target={[-8.5, 0.3, 10]}
+        size={[3, 0.4, 2.4]}
+        cruiseSpeed={2.2}
+        accel={1.5}
+        dwellS={1}
+      />
+      {/* Landing platform at the shuttle's far end (ride to the end and hop). */}
+      <GrayBox position={[-6.4, 0.3, 10]} size={[1.6, 0.6, 2.6]} color={COLOR_PLATFORM} />
+
+      <GrayBox position={[-3, 0.2, 10]} size={[1.6, 0.4, 2.6]} color={COLOR_STEP} />
+      <KinematicCarrier
+        id="carrier.sandbox.piston"
+        axis="y"
+        origin={[-0.5, 0.3, 10]}
+        target={[-0.5, 3.1, 10]}
+        size={[2.4, 0.4, 2.4]}
+        cruiseSpeed={1.4}
+        accel={2}
+        dwellS={1.2}
+      />
+      {/* Elevated landing platform level with the piston's top extreme. */}
+      <GrayBox position={[2.8, 1.5, 10]} size={[2, 3, 2.6]} color={COLOR_PLATFORM} />
 
       {/* --- Player ---------------------------------------------------------- */}
       <Player position={SPAWN} />

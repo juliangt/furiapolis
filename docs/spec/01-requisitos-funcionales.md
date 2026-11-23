@@ -75,7 +75,7 @@
 | --- | --- | --- | --- | --- |
 | RF-050 | Emisores (turbina, péndulo, bobina) emiten su frecuencia de forma continua y visible (pulso geométrico + sonido) | La frecuencia emitida es legible en HUD al apuntar | P0 | parcial (E03, E07b). Visual y etiqueta de Hz en retícula hechos; sin sonido de proximidad (RF-116) |
 | RF-051 | Receptores cambian de estado según la muestra inyectada: velocidad, sentido, nivel de agua, inclinación | Cada receptor define su tabla de estados y se comporta exactamente según ella | P0 | parcial (E03, E07). `speedScale`, `direction` y `targetState` hechos; nivel de agua (E12) e inclinación (E13) pendientes |
-| RF-052 | Plataformas móviles movidas por frecuencia usan interpolación cinemática (no física caótica) | Una plataforma en movimiento transporta al jugador de forma estable sin túneles de colisión | P0 | parcial (E07). Verificado en lanzadera horizontal en N1; sin sistema genérico ni arrastre vertical/angular (RF-134, E07c) |
+| RF-052 | Plataformas móviles movidas por frecuencia usan interpolación cinemática (no física caótica) | Una plataforma en movimiento transporta al jugador de forma estable sin túneles de colisión | P0 | parcial (E07/E07c). Verificado en lanzadera horizontal en N1; el sistema genérico (RF-134) cubre lineal y vertical con herencia de velocidad; falta arrastre angular y la migración de N1 |
 | RF-053 | Puzles de secuencia (Teatro): validar orden de inyecciones antes de que el eco se disipe (timer) | Un orden incorrecto resetea el encadenado con feedback claro, sin daño | P0 | pendiente (E14) |
 | RF-054 | Zonas de gravedad alterada (N7, jefe F3): escala de gravedad 0.3×–2× por estado de bobina | La transición de gravedad es suave (< 0.5 s) y el control sigue siendo funcional | P0 | pendiente (E15) |
 | RF-055 | Compuertas y puentes levadizos con estados cerrado/abriendo/abierto; nunca empujan al jugador | Nada de clipping entre compuerta y jugador durante la animación | P0 | parcial (E07). Compuertas de N1 retiran su collider al abrir; puente levadizo pendiente |
@@ -175,7 +175,7 @@
 | RF-131 | Toda pieza sólida del kit declara proxy de colisión | P0 | hecho (E07c) |
 | RF-132 | Disparadores por contención del centro de la cápsula, disparo por flanco y daño deduplicado | P0 | hecho (E02, E05) |
 | RF-133 | Peligros con ciclo on/off y formas orientadas (caja, esfera, haz) | P0 | pendiente (E07c) |
-| RF-134 | Transportador cinemático genérico (lineal, vertical, orbital) con herencia de velocidad al saltar | P0 | pendiente (E07c) |
+| RF-134 | Transportador cinemático genérico (lineal, vertical, orbital) con herencia de velocidad al saltar | P0 | parcial (E07c): lineal y vertical verificados en sala de pruebas, herencia de velocidad (tope 2.5 m/s) y resolución de solapamiento hechos; orbital pendiente |
 | RF-135 | Ningún mecanismo empuja ni atrapa; altura libre ≥ 2.0 m bajo plataformas | P0 | parcial (E07) |
 | RF-136 | El mecanismo devuelve siempre el receptor a reposo tras consumir el efecto | P0 | hecho (E07) |
 | RF-137 | Reloj de juego único; la pausa congela toda la simulación | P0 | hecho (E07b) |

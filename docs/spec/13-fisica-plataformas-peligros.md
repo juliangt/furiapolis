@@ -14,7 +14,7 @@
 | 2 | Colisión de la geometría del kit | hecho (presets RF-131 en el registry; `LevelKit` monta el cuerpo fijo) | E07c |
 | 3 | Controlador de personaje | implementado | E02 |
 | 4 | Volúmenes disparadores (muerte / daño) | implementado (solo AABB estáticas) | E02, E05 → E07c |
-| 5 | Transporte del jugador en plataformas | implementado *ad-hoc* en N1 (solo horizontal); genérico **pendiente** | E07 → E07c |
+| 5 | Transporte del jugador en plataformas | genérico **parcial** (E07c: lineal y vertical, herencia de velocidad y resolución de solapamiento; N1 sigue *ad-hoc*, orbital pendiente) | E07 → E07c |
 | 6 | Regla de no-empuje | aplicada por convención en N1 | E07 |
 | 7 | Contrato de ciclo de vida del receptor | aplicado por convención en N1 | E03, E07 |
 | 8 | Persistencia de puzles por *latches* | implementado | E07 |
@@ -118,6 +118,8 @@ Implementado en N1 (PUZ-01-B y PUZ-01-D); generalización pendiente (RF-134).
 2. Al saltar desde un transportador se hereda su velocidad (tope 2.5 m/s).
 3. Un solo transportador responsable por jugador: si dos lo solapan, gana el de cubierta más alta bajo la cápsula.
 4. Módulo puro en `core/systems` para la cinemática del ciclo (testable); la escena solo compone.
+
+**Implementación a E07c (parcial, primera mitad de RF-134):** la cinemática del ciclo vive en `core/systems/carrier.ts` (ping-pong escalar con aceleración-limitada: crucero, frenada `v = √(2·a·d)`, espera en extremos; testeado en Vitest: lineal, vertical, dwell, easing, banda de arrastre, resolución de solapamiento y herencia de velocidad). La entidad `KinematicCarrier` (`src/entities/KinematicCarrier.tsx`, sobre `BaseActor`) mapea ese ciclo a un eje (`x`/`y`/`z`: lineal A↔B o vertical) y ofrece el viaje por frame (`offerCarrierRide`: delta + velocidad instantánea) cuando la cápsula está en la banda de arrastre (§5). El controlador consume UN viaje resuelto por frame — el de cubierta más alta (`resolveCarrierRide`) — y al saltar hereda la velocidad del transportador con tope `JUMP_CONFIG.carrierVelocityInheritMps` = 2.5 m/s (`inheritCarrierVelocity`). Sala de pruebas: `?scene=sandbox` (lanzadera horizontal y pistón vertical). **Pendiente:** trayectoria orbital y arrastre angular; gobernar el ciclo por el receptor de frecuencia; migrar los puzles de N1 (última tarea de la etapa).
 
 ---
 
@@ -230,11 +232,11 @@ Objetivos iniciales, a medir con `DebugPanel` en E07c y E08:
 ## 14. Casos borde normativos
 
 1. Plataforma que invierte la marcha con el jugador a bordo → sigue a bordo (verificado en N1).
-2. Salto desde plataforma en movimiento → hereda la velocidad del transportador (tope 2.5 m/s); hoy no la hereda (RF-134).
+2. Salto desde plataforma en movimiento → hereda la velocidad del transportador (tope 2.5 m/s); implementado en `KinematicCarrier` (RF-134, E07c; los transportadores *ad-hoc* de N1 aún no lo hacen).
 3. Plataforma que desciende sobre el jugador → nunca deja menos de 2.0 m de altura libre (§6).
 4. Muerte a bordo → respawn en el *checkpoint*; el transportador sigue su ciclo o vuelve a reposo si su puzle no está resuelto.
 5. Pausa a bordo → el reloj de juego se congela (RF-137).
-6. Dos transportadores solapados bajo la cápsula → gana el de cubierta más alta (RF-134).
+6. Dos transportadores solapados bajo la cápsula → gana el de cubierta más alta (RF-134; implementado en `resolveCarrierRide`, E07c).
 7. Receptor con efecto consumido → vuelve a `idle` siempre (RF-136).
 8. Volver de una pestaña oculta → el delta se recorta a 0.1 s; nadie atraviesa nada.
 

@@ -83,6 +83,12 @@ export const JUMP_CONFIG = {
   jumpBuffer: 0.15,
   /** Max downward fall speed: 30 m/s (range 20–40). Bounds long falls. */
   terminalFallSpeedMps: 30,
+  /**
+   * Max speed inherited from a kinematic carrier when jumping off it
+   * (RF-134, SPEC 13 §5.1 req 2): the carrier's instantaneous velocity is
+   * added to the jump velocity, capped at this magnitude.
+   */
+  carrierVelocityInheritMps: 2.5,
 } as const;
 
 /**

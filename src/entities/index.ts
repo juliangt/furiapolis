@@ -23,6 +23,8 @@ export {
   unregisterDamageVolume,
 } from './damageVolumeRuntime';
 export { FrequencyNode } from './FrequencyNode';
+export { KinematicCarrier } from './KinematicCarrier';
+export type { KinematicCarrierProps } from './KinematicCarrier';
 export { bandPatternTexture } from './bandPatternTexture';
 export type { FrequencyNodeProps } from './FrequencyNode';
 export type { FrequencyNodeRuntime } from './frequencyNodeRuntime';
@@ -48,6 +50,7 @@ export { Player } from './Player';
 export type { PlayerProps } from './Player';
 export { playerRuntime, setPlayerControllerState } from './playerRuntime';
 export { pushPlatformCarry, consumePlatformCarry } from './playerRuntime';
+export { offerCarrierRide, consumeCarrierRide } from './playerRuntime';
 export {
   computeDesiredVelocity,
   consumeJumpIfReady,
