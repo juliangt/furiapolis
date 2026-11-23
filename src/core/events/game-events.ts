@@ -23,6 +23,8 @@ export interface GameEventMap {
    * `settingsStore`; the PostFX harmony driver scales the aberration ×0.5.
    */
   'settings:reduce-aberration-changed': { previous: boolean; next: boolean };
+  /** Accessibility subtitles toggled (SPEC 02 §4 `settings.subs`). */
+  'settings:subtitles-changed': { previous: boolean; next: boolean };
   /**
    * Absorb channel loop tick (SPEC 03 §3.1, issue #4 part 8 audio hook).
    * Emitted by `AbsorbSystem` at most every `AUDIO_CONFIG.channelTick.intervalS`
@@ -168,6 +170,12 @@ export interface GameEventMap {
    * such as the future Balance confirmation).
    */
   'checkpoint:requested': { stationId: string | null; levelId: string };
+  /**
+   * A loaded save was discarded (corrupt payload or `schemaVersion`
+   * mismatch, SPEC 02 §4). The game starts clean; the on-screen notice is
+   * E19 — consumers react to the state flag + this event for now.
+   */
+  'save:discarded': { reason: string };
   'debug:panel-toggled': { enabled: boolean };
 }
 

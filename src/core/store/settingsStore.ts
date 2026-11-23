@@ -17,6 +17,8 @@ export interface SettingsState {
    * lands in E19.
    */
   reduceAberration: boolean;
+  /** Accessibility subtitles (SPEC 02 §4 `settings.subs`). Default on. */
+  subtitles: boolean;
   setQuality: (quality: QualityLevel) => void;
   cycleQuality: () => void;
   setCameraModeId: (modeId: CameraModeId) => void;
@@ -26,6 +28,8 @@ export interface SettingsState {
   toggleColorblindMode: () => void;
   setReduceAberration: (enabled: boolean) => void;
   toggleReduceAberration: () => void;
+  setSubtitles: (enabled: boolean) => void;
+  toggleSubtitles: () => void;
 }
 
 const QUALITY_ORDER = Object.keys(QUALITY_CONFIG) as QualityLevel[];
@@ -41,6 +45,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   audioVolumes: { ...AUDIO_CONFIG.defaultVolumes },
   colorblindMode: false,
   reduceAberration: false,
+  subtitles: true,
 
   setQuality: (quality) => {
     const previous = get().quality;
@@ -99,5 +104,16 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
 
   toggleReduceAberration: () => {
     get().setReduceAberration(!get().reduceAberration);
+  },
+
+  setSubtitles: (enabled) => {
+    const previous = get().subtitles;
+    if (previous === enabled) return;
+    set({ subtitles: enabled });
+    gameEvents.emit('settings:subtitles-changed', { previous, next: enabled });
+  },
+
+  toggleSubtitles: () => {
+    get().setSubtitles(!get().subtitles);
   },
 }));

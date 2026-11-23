@@ -1,0 +1,209 @@
+/**
+ * Pure save system — SPEC 02 §4 / SPEC 05 §3 (versioned save v1).
+ *
+ * Serialization, parsing and validation ONLY: zero store, DOM or localStorage
+ * imports so every function is pure and unit-testable. The store
+ * (`core/store/saveStore.ts`) owns the actual localStorage I/O and applies
+ * parsed data back into the game stores.
+ *
+ * Storage key `furiapolis.save.v1`; schema version gate: a mismatch or a
+ * corrupt payload is DISCARDED (start clean) and surfaced as a "discarded"
+ * notice flag — the on-screen notice itself is E19.
+ *
+ * Checkpoint content per SPEC 05 §3: level, station, harmony (100 after
+ * calibration), Diapasón slots, unlocks, solved puzzles, confirmed balance —
+ * NEVER free player position or enemy state.
+ */
+
+import type { Band, Phase } from '../config';
+import type { SlotState } from './frequency';
+
+/** localStorage key for the versioned save (SPEC 02 §4). */
+export const SAVE_STORAGE_KEY = 'furiapolis.save.v1';
+
+/** Current schema version. Bump on any incompatible change. */
+export const SAVE_SCHEMA_VERSION = 1;
+
+const VALID_BANDS: readonly Band[] = ['baja', 'media', 'alta'];
+
+/** Serialized tool slot: `null` = empty or locked (unlocks are counted apart). */
+export interface SavedSlot {
+  hz: number;
+  phase: Phase;
+  band: Band;
+}
+
+/** Settings portion of the save (SPEC 02 §4). `subs` = subtitles. */
+export interface SavedSettings {
+  quality: string;
+  subs: boolean;
+  colorblind: boolean;
+  volumes: {
+    master: number;
+    ambient: number;
+    mechanic: number;
+    ui: number;
+  };
+}
+
+/** Full save schema v1. Field order/naming is the canonical SPEC 02 §4 shape. */
+export interface SaveData {
+  schemaVersion: number;
+  levelId: string;
+  /** Station that produced the checkpoint; `null` = no checkpoint yet. */
+  checkpointId: string | null;
+  /** Stability at save time (100 after calibration, SPEC 05 §3). */
+  harmony: number;
+  slots: (SavedSlot | null)[];
+  slotsUnlocked: number;
+  /** Confirmed balance statement ids (E05 part 6 — empty for now). */
+  balance: string[];
+  puzzlesSolved: string[];
+  settings: SavedSettings;
+}
+
+/** Why a loaded save was discarded (notice flag for the future E19 toast). */
+export type SaveDiscardReason = 'corrupt' | 'version-mismatch';
+
+export type ParseSaveResult =
+  | { ok: true; data: SaveData }
+  | { ok: false; reason: SaveDiscardReason };
+
+// ---------------------------------------------------------------------------
+// Build (stores → SaveData)
+// ---------------------------------------------------------------------------
+
+/** Map runtime Diapasón slots into the save shape. Locked/empty → `null`. */
+export function buildSavedSlots(slots: readonly SlotState[]): (SavedSlot | null)[] {
+  return slots.map((slot) =>
+    slot.kind === 'filled'
+      ? { hz: slot.sample.hz, phase: slot.sample.phase, band: slot.sample.band }
+      : null,
+  );
+}
+
+/** Count of unlocked (non-locked) slots. */
+export function countUnlockedSlots(slots: readonly SlotState[]): number {
+  return slots.filter((slot) => slot.kind !== 'locked').length;
+}
+
+/** Narrow a store-side quality string to the serialized shape. */
+export function buildSaveSettings(settings: {
+  quality: string;
+  subtitles: boolean;
+  colorblindMode: boolean;
+  audioVolumes: Record<'master' | 'ambient' | 'mechanics' | 'ui', number>;
+}): SavedSettings {
+  return {
+    quality: settings.quality,
+    subs: settings.subtitles,
+    colorblind: settings.colorblindMode,
+    // Schema names the bus `mechanic`; the store/audio bus is `mechanics`.
+    volumes: {
+      master: settings.audioVolumes.master,
+      ambient: settings.audioVolumes.ambient,
+      mechanic: settings.audioVolumes.mechanics,
+      ui: settings.audioVolumes.ui,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Restore (SaveData → stores)
+// ---------------------------------------------------------------------------
+
+/**
+ * Rebuild runtime slot states from the save: `slotsUnlocked` empty slots
+ * first, the rest locked, then fill the saved samples back in.
+ */
+export function restoreSlots(
+  data: Pick<SaveData, 'slots' | 'slotsUnlocked'>,
+  totalSlots: number,
+): SlotState[] {
+  const unlocked = Math.max(0, Math.min(totalSlots, Math.floor(data.slotsUnlocked)));
+  return Array.from({ length: totalSlots }, (_, i) => {
+    const saved = i < unlocked ? data.slots[i] : undefined;
+    if (
+      saved &&
+      typeof saved.hz === 'number' &&
+      Number.isFinite(saved.hz) &&
+      (saved.phase === 1 || saved.phase === -1)
+    ) {
+      return {
+        kind: 'filled',
+        sample: {
+          hz: saved.hz,
+          phase: saved.phase,
+          band: VALID_BANDS.includes(saved.band) ? saved.band : 'baja',
+          sourceId: 'save',
+        },
+      } as SlotState;
+    }
+    return i < unlocked ? ({ kind: 'empty' } as SlotState) : ({ kind: 'locked' } as SlotState);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Serialize / parse
+// ---------------------------------------------------------------------------
+
+/** Serialize to a JSON string (may throw on cyclic input — caller wraps). */
+export function serializeSave(data: SaveData): string {
+  return JSON.stringify(data);
+}
+
+/**
+ * Parse and validate a raw save string. Any structural problem, invalid
+ * field, or `schemaVersion` mismatch discards the whole save (SPEC 02 §4:
+ * incompatible versions must never be applied).
+ */
+export function parseSave(raw: string): ParseSaveResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ok: false, reason: 'corrupt' };
+  }
+  const data = parsed as Partial<SaveData> | null;
+  if (!isRecord(parsed) || data === null) return { ok: false, reason: 'corrupt' };
+  if (data.schemaVersion !== SAVE_SCHEMA_VERSION) {
+    return { ok: false, reason: 'version-mismatch' };
+  }
+  if (!isRecord(data.settings) || !isRecord(data.settings.volumes)) {
+    return { ok: false, reason: 'corrupt' };
+  }
+  if (
+    typeof data.levelId !== 'string' ||
+    !Array.isArray(data.slots) ||
+    !Array.isArray(data.balance) ||
+    !Array.isArray(data.puzzlesSolved) ||
+    !isFiniteNumber(data.harmony) ||
+    typeof data.settings.quality !== 'string' ||
+    typeof data.settings.subs !== 'boolean' ||
+    typeof data.settings.colorblind !== 'boolean'
+  ) {
+    return { ok: false, reason: 'corrupt' };
+  }
+  for (const key of ['master', 'ambient', 'mechanic', 'ui'] as const) {
+    const value = data.settings.volumes[key];
+    if (!isFiniteNumber(value) || value < 0 || value > 1) {
+      return { ok: false, reason: 'corrupt' };
+    }
+  }
+  for (const slot of data.slots) {
+    if (slot === null) continue;
+    if (!isRecord(slot) || !isFiniteNumber(slot.hz) || (slot.phase !== 1 && slot.phase !== -1) ||
+      !VALID_BANDS.includes(slot.band as Band)) {
+      return { ok: false, reason: 'corrupt' };
+    }
+  }
+  return { ok: true, data: parsed as unknown as SaveData };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}

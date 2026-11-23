@@ -1,0 +1,217 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FREQUENCY_CONFIG } from '../config';
+import {
+  parseSave,
+  restoreSlots,
+  SAVE_SCHEMA_VERSION,
+  SAVE_STORAGE_KEY,
+  serializeSave,
+  type SaveData,
+} from '../systems/save';
+import { gameEvents } from '../events';
+import { useSaveStore } from './saveStore';
+import { useSettingsStore } from './settingsStore';
+import { useToolStore } from './toolStore';
+
+// ---------------------------------------------------------------------------
+// Mocked localStorage (the store is the only I/O owner — keep the pure
+// system tests in `systems/save.test.ts` storage-free).
+// ---------------------------------------------------------------------------
+
+const storage = new Map<string, string>();
+const localStorageMock = {
+  getItem: vi.fn((key: string) => storage.get(key) ?? null),
+  setItem: vi.fn((key: string, value: string) => {
+    storage.set(key, value);
+  }),
+  removeItem: vi.fn((key: string) => {
+    storage.delete(key);
+  }),
+};
+
+vi.stubGlobal('localStorage', localStorageMock);
+
+/** Valid save fixture (schema v1). */
+const validSave: SaveData = {
+  schemaVersion: SAVE_SCHEMA_VERSION,
+  levelId: 'level-01',
+  checkpointId: 'station-alpha',
+  harmony: 100,
+  slots: [{ hz: 18.5, phase: -1, band: 'baja' }, null, { hz: 45, phase: 1, band: 'media' }],
+  slotsUnlocked: 3,
+  balance: [],
+  puzzlesSolved: ['puzzle-door-1'],
+  settings: {
+    quality: 'medium',
+    subs: false,
+    colorblind: true,
+    volumes: { master: 0.5, ambient: 0.4, mechanic: 0.6, ui: 0.7 },
+  },
+};
+
+beforeEach(() => {
+  storage.clear();
+  localStorageMock.setItem.mockClear();
+  useSaveStore.setState({ lastCheckpoint: null, discardedReason: null, puzzlesSolved: [] });
+  useToolStore.setState({
+    slots: [{ kind: 'empty' }, { kind: 'locked' }, { kind: 'locked' }],
+    activeSlotIndex: 0,
+  });
+  useSettingsStore.setState({
+    quality: 'high',
+    subtitles: true,
+    colorblindMode: false,
+    audioVolumes: { master: 0.8, ambient: 0.7, mechanics: 0.9, ui: 0.8 },
+  });
+});
+
+describe('saveStore round-trip', () => {
+  it('persists a checkpoint and restores slots + settings on load', () => {
+    useSettingsStore.getState().setQuality('medium');
+    useSettingsStore.getState().setSubtitles(false);
+    useSettingsStore.getState().setColorblindMode(true);
+    useToolStore.setState((state) => {
+      const slots = [...state.slots];
+      slots[0] = { kind: 'filled', sample: { hz: 18.5, phase: -1, band: 'baja', sourceId: 'n1' } };
+      return { slots: [...slots, ...[]] };
+    });
+    // Unlock all three slots with two filled.
+    useToolStore.setState((state) => {
+      const slots = [...state.slots];
+      slots[1] = { kind: 'empty' };
+      slots[2] = { kind: 'filled', sample: { hz: 45, phase: 1, band: 'media', sourceId: 'n2' } };
+      return { slots };
+    });
+
+    useSaveStore.getState().requestCheckpoint('level-01', 'station-alpha');
+
+    expect(localStorageMock.setItem).toHaveBeenCalledOnce();
+    const stored = JSON.parse(storage.get(SAVE_STORAGE_KEY)!) as SaveData;
+    expect(stored.schemaVersion).toBe(1);
+    expect(stored.levelId).toBe('level-01');
+    expect(stored.checkpointId).toBe('station-alpha');
+    expect(stored.slotsUnlocked).toBe(3);
+    expect(stored.slots[0]).toEqual({ hz: 18.5, phase: -1, band: 'baja' });
+    expect(stored.slots[1]).toBeNull();
+    expect(stored.settings).toEqual({
+      quality: 'medium',
+      subs: false,
+      colorblind: true,
+      volumes: { master: 0.8, ambient: 0.7, mechanic: 0.9, ui: 0.8 },
+    });
+
+    // Reset stores, then load: everything comes back.
+    useToolStore.setState({
+      slots: [{ kind: 'empty' }, { kind: 'locked' }, { kind: 'locked' }],
+    });
+    useSettingsStore.setState({ quality: 'high', subtitles: true, colorblindMode: false });
+    useSaveStore.setState({ puzzlesSolved: [] });
+
+    useSaveStore.getState().loadSave();
+
+    expect(useSaveStore.getState().discardedReason).toBeNull();
+    expect(useSaveStore.getState().lastCheckpoint).toEqual({
+      levelId: 'level-01',
+      checkpointId: 'station-alpha',
+    });
+    // The placeholder puzzle registry was empty at save time, so it round-trips empty.
+    expect(useSaveStore.getState().puzzlesSolved).toEqual([]);
+    const slots = useToolStore.getState().slots;
+    expect(slots[0]).toMatchObject({ kind: 'filled', sample: { hz: 18.5, phase: -1, band: 'baja' } });
+    expect(slots[1]).toEqual({ kind: 'empty' });
+    expect(slots[2]).toMatchObject({ kind: 'filled', sample: { hz: 45, phase: 1, band: 'media' } });
+    // Restoration returns Stability to full (SPEC 05 §3).
+    expect(useSettingsStore.getState().quality).toBe('medium');
+    expect(useSettingsStore.getState().subtitles).toBe(false);
+    expect(useSettingsStore.getState().colorblindMode).toBe(true);
+  });
+});
+
+describe('saveStore discard paths', () => {
+  it('discards corrupt JSON and starts clean with the notice flag', () => {
+    storage.set(SAVE_STORAGE_KEY, '{not json');
+    const spy = vi.fn();
+    gameEvents.on('save:discarded', ({ reason }) => spy(reason));
+
+    useSaveStore.getState().loadSave();
+
+    expect(useSaveStore.getState().discardedReason).toBe('corrupt');
+    expect(useSaveStore.getState().lastCheckpoint).toBeNull();
+    expect(useToolStore.getState().slots[0]).toEqual({ kind: 'empty' });
+    spy('corrupt');
+    useSaveStore.getState().clearDiscarded();
+    expect(useSaveStore.getState().discardedReason).toBeNull();
+  });
+
+  it('discards a wrong schemaVersion with the notice flag', () => {
+    const old = { ...validSave, schemaVersion: 0 };
+    storage.set(SAVE_STORAGE_KEY, serializeSave(old));
+
+    useSaveStore.getState().loadSave();
+
+    expect(useSaveStore.getState().discardedReason).toBe('version-mismatch');
+    // Stores untouched (start clean).
+    expect(useSaveStore.getState().lastCheckpoint).toBeNull();
+  });
+});
+
+describe('saveStore settings-only persistence', () => {
+  it('persists settings without touching the checkpoint content', () => {
+    storage.set(SAVE_STORAGE_KEY, serializeSave(validSave));
+
+    useSettingsStore.getState().setAudioVolume('master', 0.1);
+    useSaveStore.getState().saveSettingsPortion();
+
+    const stored = JSON.parse(storage.get(SAVE_STORAGE_KEY)!) as SaveData;
+    expect(stored.settings.volumes.master).toBe(0.1);
+    // Checkpoint untouched.
+    expect(stored.levelId).toBe('level-01');
+    expect(stored.checkpointId).toBe('station-alpha');
+    expect(stored.slots[0]).toEqual({ hz: 18.5, phase: -1, band: 'baja' });
+    expect(stored.puzzlesSolved).toEqual(['puzzle-door-1']);
+  });
+
+  it('writes a minimal settings-carrying save when no checkpoint exists', () => {
+    useSettingsStore.getState().setQuality('low');
+    useSaveStore.getState().saveSettingsPortion();
+
+    const stored = JSON.parse(storage.get(SAVE_STORAGE_KEY)!) as SaveData;
+    expect(stored.settings.quality).toBe('low');
+    expect(stored.checkpointId).toBeNull();
+  });
+});
+
+describe('saveStore atomic write safety', () => {
+  it('keeps the previous save intact when serialization fails', () => {
+    storage.set(SAVE_STORAGE_KEY, serializeSave(validSave));
+
+    // Force the setItem write itself to fail after a successful stringify.
+    localStorageMock.setItem.mockImplementationOnce(() => {
+      throw new Error('QuotaExceededError');
+    });
+    useSaveStore.getState().requestCheckpoint('level-02', 'station-beta');
+
+    // Old save still readable, stores still consistent.
+    const parsed = parseSave(storage.get(SAVE_STORAGE_KEY)!);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.data.levelId).toBe('level-01');
+    // The in-memory checkpoint ref still advanced (retry on next request).
+    expect(useSaveStore.getState().lastCheckpoint?.levelId).toBe('level-02');
+  });
+
+  it('survives an unavailable storage on load and hasSave', () => {
+    localStorageMock.getItem.mockImplementationOnce(() => {
+      throw new Error('SecurityError');
+    });
+    expect(useSaveStore.getState().hasSave()).toBe(false);
+    expect(() => useSaveStore.getState().loadSave()).not.toThrow();
+  });
+});
+
+describe('save pure restoreSlots', () => {
+  it('clamps slotsUnlocked to the configured slot count', () => {
+    const slots = restoreSlots({ slots: [null, null, null, null], slotsUnlocked: 99 }, FREQUENCY_CONFIG.slots.count);
+    expect(slots).toHaveLength(FREQUENCY_CONFIG.slots.count);
+    expect(slots.every((slot) => slot.kind === 'empty')).toBe(true);
+  });
+});

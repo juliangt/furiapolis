@@ -1,0 +1,219 @@
+import { create } from 'zustand';
+import { FREQUENCY_CONFIG } from '../config';
+import { gameEvents } from '../events';
+import { useHarmonyStore } from './harmonyStore';
+import { useSettingsStore } from './settingsStore';
+import { useToolStore } from './toolStore';
+import {
+  buildSaveSettings,
+  buildSavedSlots,
+  countUnlockedSlots,
+  parseSave,
+  restoreSlots,
+  SAVE_SCHEMA_VERSION,
+  SAVE_STORAGE_KEY,
+  serializeSave,
+  type SaveData,
+  type SaveDiscardReason,
+  type SavedSettings,
+} from '../systems/save';
+
+/**
+ * Versioned save system v1 (SPEC 02 §4 / SPEC 05 §3, issue #6 part 5).
+ *
+ * The store owns the ONLY localStorage I/O in the game and the application
+ * of parsed saves back into the game stores. All serialization / parsing /
+ * validation lives in the pure `core/systems/save.ts`.
+ *
+ * Write policy (SPEC 05 §3): the full checkpoint snapshot is persisted ONLY
+ * on `checkpoint:requested` (calibration; balance confirm / level complete
+ * later). Settings changes persist the settings portion independently by
+ * merging into the existing save — never touching checkpoint data. There is
+ * NO autosave of free position/enemy state.
+ *
+ * Atomic write: the payload is stringified in a try/catch first; a single
+ * `localStorage.setItem` then replaces the key, so a failure mid-write can
+ * never leave a truncated save behind.
+ */
+
+export interface SaveCheckpointRef {
+  levelId: string;
+  checkpointId: string | null;
+}
+
+export interface SaveStoreState {
+  /** Level + station of the last requested checkpoint (`null` before one). */
+  lastCheckpoint: SaveCheckpointRef | null;
+  /**
+   * Notice flag: why the last boot load was discarded ('corrupt' or
+   * 'version-mismatch'). Cleared on acknowledge; the on-screen notice is E19.
+   */
+  discardedReason: SaveDiscardReason | null;
+  /** Placeholder puzzle registry (puzzle system lands in a later episode). */
+  puzzlesSolved: string[];
+
+  /** Persist the full checkpoint snapshot under the given level/station ids. */
+  requestCheckpoint: (levelId: string, checkpointId: string | null) => void;
+  /** Persist the settings portion only, merging into the existing save. */
+  saveSettingsPortion: () => void;
+  /** Read + validate the save from localStorage; apply it or discard clean. */
+  loadSave: () => void;
+  /** Clear the discarded-notice flag (E19 will call this after showing it). */
+  clearDiscarded: () => void;
+  /** True when a valid save exists in localStorage. */
+  hasSave: () => boolean;
+  /** Remove the save from localStorage (new-game / reset paths). */
+  clearSave: () => void;
+}
+
+/** Build the full snapshot from the current game stores. */
+function buildSnapshot(checkpoint: SaveCheckpointRef | null, puzzlesSolved: string[]): SaveData {
+  const settings = useSettingsStore.getState();
+  return {
+    schemaVersion: SAVE_SCHEMA_VERSION,
+    levelId: checkpoint?.levelId ?? '',
+    checkpointId: checkpoint?.checkpointId ?? null,
+    harmony: useHarmonyStore.getState().stability,
+    slots: buildSavedSlots(useToolStore.getState().slots),
+    slotsUnlocked: countUnlockedSlots(useToolStore.getState().slots),
+    balance: [], // Balance confirmations land in E05 part 6.
+    puzzlesSolved: [...puzzlesSolved],
+    settings: buildSaveSettings(settings),
+  };
+}
+
+/**
+ * Atomic write: stringify first (throws stay here, storage untouched), then
+ * a single setItem replaces the key.
+ */
+function atomicWrite(data: SaveData): boolean {
+  try {
+    const raw = serializeSave(data);
+    localStorage.setItem(SAVE_STORAGE_KEY, raw);
+    return true;
+  } catch {
+    // Quota errors, cyclic payloads, unavailable storage: keep the previous
+    // save intact (nothing was written) and fail soft.
+    return false;
+  }
+}
+
+/** Read + parse the stored save. Returns `null` when absent or discarded. */
+function readSave(): { data: SaveData | null; discard: SaveDiscardReason | null } {
+  let raw: string | null;
+  try {
+    raw = localStorage.getItem(SAVE_STORAGE_KEY);
+  } catch {
+    return { data: null, discard: null };
+  }
+  if (raw === null) return { data: null, discard: null };
+  const result = parseSave(raw);
+  if (result.ok) return { data: result.data, discard: null };
+  return { data: null, discard: result.reason };
+}
+
+/** Apply a validated save's checkpoint content back into the game stores. */
+function applyCheckpoint(data: SaveData): void {
+  useToolStore.setState((state) => ({
+    slots: restoreSlots(data, FREQUENCY_CONFIG.slots.count),
+    // Keep the mode; the checkpoint does not encode it (SPEC 05 §3).
+    activeSlotIndex: state.activeSlotIndex,
+    capture: { active: false, progress: 0, sourceId: null },
+    pulseCharge: { active: false, progress: 0, sourceId: null },
+  }));
+  // Calibration checkpoints always carry full Stability (SPEC 05 §3).
+  useHarmonyStore.getState().restore();
+}
+
+/** Apply a validated save's settings portion into the settings store. */
+function applySettings(settings: SavedSettings): void {
+  const store = useSettingsStore.getState();
+  store.setQuality(settings.quality as Parameters<typeof store.setQuality>[0]);
+  store.setSubtitles(settings.subs);
+  store.setColorblindMode(settings.colorblind);
+  store.setAudioVolume('master', settings.volumes.master);
+  store.setAudioVolume('ambient', settings.volumes.ambient);
+  store.setAudioVolume('mechanics', settings.volumes.mechanic);
+  store.setAudioVolume('ui', settings.volumes.ui);
+}
+
+export const useSaveStore = create<SaveStoreState>()((set, get) => ({
+  lastCheckpoint: null,
+  discardedReason: null,
+  puzzlesSolved: [],
+
+  requestCheckpoint: (levelId, checkpointId) => {
+    const checkpoint = { levelId, checkpointId };
+    set({ lastCheckpoint: checkpoint });
+    atomicWrite(buildSnapshot(checkpoint, get().puzzlesSolved));
+  },
+
+  saveSettingsPortion: () => {
+    // Merge the new settings into whatever is already persisted so the
+    // checkpoint content is untouched by a settings-only change.
+    const { data } = readSave();
+    if (!data) {
+      // No checkpoint yet: write a minimal save carrying settings only
+      // (empty level/station). A later checkpoint overwrites levelId.
+      atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved));
+      return;
+    }
+    const settings = buildSaveSettings(useSettingsStore.getState());
+    atomicWrite({ ...data, settings });
+  },
+
+  loadSave: () => {
+    const { data, discard } = readSave();
+    if (discard) {
+      // Corrupt or version-mismatched: discard and start clean (SPEC 02 §4),
+      // exposing the notice flag + bus event (on-screen notice is E19).
+      set({ discardedReason: discard });
+      gameEvents.emit('save:discarded', { reason: discard });
+      return;
+    }
+    if (!data) return; // No save: fresh start.
+    set({ puzzlesSolved: [...data.puzzlesSolved] });
+    if (data.checkpointId !== null) {
+      set({ lastCheckpoint: { levelId: data.levelId, checkpointId: data.checkpointId } });
+      applyCheckpoint(data);
+    }
+    applySettings(data.settings);
+  },
+
+  clearDiscarded: () => set({ discardedReason: null }),
+
+  hasSave: () => {
+    try {
+      return localStorage.getItem(SAVE_STORAGE_KEY) !== null;
+    } catch {
+      return false;
+    }
+  },
+
+  clearSave: () => {
+    try {
+      localStorage.removeItem(SAVE_STORAGE_KEY);
+    } catch {
+      // Storage unavailable: nothing to clean.
+    }
+    set({ lastCheckpoint: null, puzzlesSolved: [] });
+  },
+}));
+
+let persistenceAttached = false;
+
+/**
+ * Wire the write policy: checkpoints on `checkpoint:requested`, settings
+ * portion on any settings change. Idempotent — safe to call from the app
+ * entry even under React StrictMode double-mounts.
+ */
+export function attachSavePersistence(): void {
+  if (persistenceAttached) return;
+  persistenceAttached = true;
+  gameEvents.on('checkpoint:requested', ({ stationId, levelId }) => {
+    useSaveStore.getState().requestCheckpoint(levelId, stationId);
+  });
+  useSettingsStore.subscribe(() => {
+    useSaveStore.getState().saveSettingsPortion();
+  });
+}
