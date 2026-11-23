@@ -41,6 +41,29 @@ export interface GameEventMap {
     };
     slotIndex: number;
   };
+  /**
+   * Diapasón injection accepted by a receiver (SPEC 03 §3.2, issue #4 part
+   * 6). Emitted AFTER `setReceiverCurrentEffect` applies the per-band
+   * effect. Payload is structural (config-level types only): `core/events`
+   * must not import from `core/systems` per the dependency invariant (the
+   * effect mirrors `ReceptorEffect`).
+   */
+  'tool:inject-success': {
+    receiverId: string;
+    band: 'baja' | 'media' | 'alta';
+    effect: {
+      speedScale?: number;
+      direction?: 1 | -1;
+      targetState?: string;
+      onInjected?: string;
+    };
+  };
+  /**
+   * Diapasón injection rejected (SPEC 03 §3.2 / §5 "Rechazo"). `reason`
+   * mirrors the pure system's `RejectionReason` union (kept as a string so
+   * `core/events` stays structural); the reticle shows the same reason.
+   */
+  'tool:inject-rejected': { receiverId: string | null; reason: string };
   'debug:panel-toggled': { enabled: boolean };
 }
 

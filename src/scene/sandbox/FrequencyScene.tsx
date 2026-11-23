@@ -1,4 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import type { Group } from 'three';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { SPAWN_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
 import { gameEvents } from '@/core/events';
@@ -7,11 +9,14 @@ import { classifyBand, type ReceptorEffect } from '@/core/systems/frequency';
 import { targetingRuntime } from '@/core/systems/targeting';
 import { TargetingSystem } from '@/scene/TargetingSystem';
 import { AbsorbSystem } from '@/scene/AbsorbSystem';
+import { InjectSystem } from '@/scene/InjectSystem';
 import {
   FrequencyNode,
   Player,
+  getFrequencyNode,
   setEmitterActive,
   setReceiverBusy,
+  setReceiverCurrentEffect,
   type FrequencyNodeProps,
 } from '@/entities';
 
@@ -31,12 +36,19 @@ import {
  * - `__toggleEmitter(id, active)` — emitter inactive → reticle rejects; also
  *   cancels an in-flight absorb channel (§7 case 1).
  * - `__fillSlot(hz)` — fake-capture a sample into the active slot.
+ * - `__setMode(mode)` — switch the tool mode ('absorb' | 'inject'; part 6).
  * - `__setReceiverBusy(id, busy)` — §7 case 2 busy rejection.
  * - `__lockTool()` / `__startCapture(id)` / `__stopCapture()` — Diapasón
  *   lock and channeling states (`locked-in-range`, `locked-diapason`).
  * - `__fall()` — death mid-channel → absorb cancels, slots keep checkpoint
  *   content on respawn (§7 case 5).
  * - `__toolState()` — prints slots + capture state (absorb observability).
+ *
+ * Part 6 (inject mode): `InjectSystem` runs the 0.3 s cast / 0.5 s cooldown
+ * pipeline; each receiver has a placeholder mechanism (coil / platform /
+ * gate) animated in `useFrame` from the runtime's `currentEffect` — spin
+ * (`direction`/`speedScale`) or slide/rise (`targetState`), then it clears
+ * `busy` after the placeholder duration so the next injection can proceed.
  */
 
 const SPAWN: Vec3 = [SPAWN_CONFIG.position[0], SPAWN_CONFIG.capsuleHeight / 2 + 0.1, 4];
@@ -84,6 +96,92 @@ function Pedestal({ position }: { position: Vec3 }) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Placeholder receiver mechanisms (part 6) — simple reactions hooked to the
+// runtime's `currentEffect`. R3F refs animated in useFrame: no per-frame
+// React state. The scene clears `busy` + `currentEffect` after the
+// placeholder duration so §7 case 2's busy window is observable and the
+// next injection can proceed.
+// ---------------------------------------------------------------------------
+
+/** Placeholder effect duration in s (sandbox-only; real effects live in puzzle data). */
+const PLACEHOLDER_EFFECT_DURATION = 2;
+const MECHANISM_Y = 0.5;
+
+type MechanismKind = 'coil' | 'platform' | 'gate';
+
+/** Which placeholder mechanism each test receiver drives. */
+const RECEIVER_MECHANISMS: Record<string, MechanismKind> = {
+  'rx.baja.1': 'platform',
+  'rx.media.1': 'coil',
+  'rx.multi.1': 'gate',
+};
+
+/**
+ * Placeholder mechanism actor: reads the receiver runtime's `currentEffect`
+ * each frame and animates accordingly. `targetState` → rises (gate opens);
+ * otherwise spins with `speedScale` × `direction` (§7 case 6: per-band
+ * effect from the table). Idles back to its base transform when cleared.
+ */
+function ReceiverMechanism({ id, kind }: { id: string; kind: MechanismKind }) {
+  const groupRef = useRef<Group>(null);
+  const elapsedRef = useRef(0);
+
+  useFrame((_, delta) => {
+    const group = groupRef.current;
+    if (!group) return;
+    const effect = getFrequencyNode(id)?.currentEffect ?? null;
+
+    if (!effect) {
+      // Ease back to the base pose (cheap lerp; no React state).
+      group.position.y += (MECHANISM_Y - group.position.y) * Math.min(1, delta * 4);
+      group.position.x += (0 - group.position.x) * Math.min(1, delta * 4);
+      return;
+    }
+
+    elapsedRef.current += delta;
+    const speed = effect.speedScale ?? 1;
+    const direction = effect.direction ?? 1;
+    if (effect.targetState) {
+      // Gate opens: rise up to +1.2 m from the base pose.
+      group.position.y = Math.min(MECHANISM_Y + 1.2, group.position.y + delta * 2 * speed);
+    } else {
+      // Spin / slide with the effect's speed and direction.
+      group.rotation.y += delta * 3 * speed * direction;
+      group.position.x = Math.max(-1, Math.min(1, group.position.x + delta * direction * speed));
+    }
+
+    if (elapsedRef.current >= PLACEHOLDER_EFFECT_DURATION) {
+      elapsedRef.current = 0;
+      setReceiverCurrentEffect(id, null);
+      setReceiverBusy(id, false);
+    }
+  });
+
+  return (
+    <group ref={groupRef} position={[0, MECHANISM_Y, 0]}>
+      {kind === 'coil' && (
+        <mesh castShadow>
+          <torusKnotGeometry args={[0.18, 0.06, 48, 8]} />
+          <meshStandardMaterial color="#8fd3ff" emissive="#45C8D8" emissiveIntensity={0.8} />
+        </mesh>
+      )}
+      {kind === 'platform' && (
+        <mesh castShadow>
+          <boxGeometry args={[0.7, 0.12, 0.7]} />
+          <meshStandardMaterial color="#e8b45a" emissive="#E8A33D" emissiveIntensity={0.5} />
+        </mesh>
+      )}
+      {kind === 'gate' && (
+        <mesh castShadow>
+          <boxGeometry args={[0.9, 0.9, 0.12]} />
+          <meshStandardMaterial color="#c86adf" emissive="#8A4BC8" emissiveIntensity={0.5} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
 /**
  * Dev console bridges standing in for the future inject/puzzle system and
  * Part 5 mode inputs, so every RF-101 reticle state is observable now.
@@ -108,6 +206,10 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
         sample: { hz, phase: 1, band, sourceId: 'dev' },
       });
       console.info(`[frequency-sandbox] active slot filled with ${hz} Hz (${band})`);
+    };
+    bridge.__setMode = (mode: 'absorb' | 'inject') => {
+      tool().setMode(mode);
+      console.info(`[frequency-sandbox] tool mode → ${mode}`);
     };
     bridge.__setReceiverBusy = (id: string, busy: boolean) => {
       console.info(`[frequency-sandbox] receiver ${id} busy=${busy}`);
@@ -147,11 +249,12 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
     console.info(
       '[frequency-sandbox] emitters:',
       nodes.filter((n) => n.kind === 'emitter').map((n) => n.id).join(', '),
-      '— bridges: __toggleEmitter, __fillSlot(hz), __setReceiverBusy, __lockTool, __startCapture(id), __stopCapture(), __fall(), __toolState()',
+      '— bridges: __toggleEmitter, __fillSlot(hz), __setMode(mode), __setReceiverBusy, __lockTool, __startCapture(id), __stopCapture(), __fall(), __toolState()',
     );
     return () => {
       delete bridge.__toggleEmitter;
       delete bridge.__fillSlot;
+      delete bridge.__setMode;
       delete bridge.__setReceiverBusy;
       delete bridge.__lockTool;
       delete bridge.__startCapture;
@@ -184,6 +287,8 @@ export function FrequencyScene() {
       <TargetingSystem />
       {/* --- Absorb mode (part 5): runs after targeting in the frame order. */}
       <AbsorbSystem />
+      {/* --- Inject mode (part 6): cast + cooldown + informative rejection. */}
+      <InjectSystem />
 
       {/* --- Floor + perimeter (self-contained like the E02 sandbox). ------ */}
       <RigidBody type="fixed" colliders={false}>
@@ -199,20 +304,25 @@ export function FrequencyScene() {
       </mesh>
 
       {/* --- Nodes purely from data: pedestal + FrequencyNode per entry. --- */}
-      {TEST_NODES.map((node) => (
-        <group key={node.id}>
-          <Pedestal position={[node.position?.[0] ?? 0, 0.5, node.position?.[2] ?? 0]} />
-          <FrequencyNode {...node} />
-          {/* Gold marker tile so receiver vs emitter rows read at a glance. */}
-          <mesh
-            position={[node.position?.[0] ?? 0, 0.01, (node.position?.[2] ?? 0) + 1.2]}
-            rotation-x={-Math.PI / 2}
-          >
-            <planeGeometry args={[0.5, 0.5]} />
-            <meshBasicMaterial color={WORLD_PALETTE.accentGold} />
-          </mesh>
-        </group>
-      ))}
+      {TEST_NODES.map((node) => {
+        const mechanism = node.kind === 'receiver' ? RECEIVER_MECHANISMS[node.id] : undefined;
+        return (
+          <group key={node.id}>
+            <Pedestal position={[node.position?.[0] ?? 0, 0.5, node.position?.[2] ?? 0]} />
+            <FrequencyNode {...node} />
+            {/* Placeholder mechanism driven by the runtime's currentEffect. */}
+            {mechanism && <ReceiverMechanism id={node.id} kind={mechanism} />}
+            {/* Gold marker tile so receiver vs emitter rows read at a glance. */}
+            <mesh
+              position={[node.position?.[0] ?? 0, 0.01, (node.position?.[2] ?? 0) + 1.2]}
+              rotation-x={-Math.PI / 2}
+            >
+              <planeGeometry args={[0.5, 0.5]} />
+              <meshBasicMaterial color={WORLD_PALETTE.accentGold} />
+            </mesh>
+          </group>
+        );
+      })}
 
       {/* --- Player ---------------------------------------------------------- */}
       <Player position={SPAWN} />
