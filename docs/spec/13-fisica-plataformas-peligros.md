@@ -226,6 +226,8 @@ Objetivos iniciales, a medir con `DebugPanel` en E07c y E08:
 | *Raycasts* por frame | cámara 1 + puntería (≤ 1 por nodo dentro del cono) + enemigos (1 cada uno) + mecanismos ≤ 40 |
 | Tiempo de física por frame | ≤ 2 ms en GPU media |
 
+**Medición E07c (as-built, tarea 7 de [#38](https://github.com/juliangt/furiapolis/issues/38)):** el `DebugPanel` muestra colliders (desglose fijo/cinemático/dinámico), cuerpos cinemáticos, *raycasts*/frame y tiempo medio de paso de Rapier (ventana ~1 s; muestreado a ~2 Hz por `scene/PhysicsStatsSampler` con envoltorios de medición sobre `world.step`/`world.castRay` en `scene/physicsBudget.ts`; sondeo DEV `__physicsStats()` ampliado). Recorrido representativo de N1 (`?scene=level1`, spawn → foso → subestación → funicular): **213 colliders (205 fijos + 8 cinemáticos + 0 dinámicos)**, **4 cuerpos cinemáticos**, **1–2 raycasts/frame** (cámara 1; la puntería añade el suyo con un nodo dentro del cono), **0,02–0,06 ms de física por frame**. Los cuatro objetivos se cumplen con margen amplio (×2,8 en colliders, ×10 en cinemáticos, ×20 en raycasts, ×33 en tiempo). El FPS del entorno virtualizado de medición no es representativo de hardware real; la verificación de 60 FPS queda para el playtest de E08.
+
 ---
 
 ## 14. Casos borde normativos

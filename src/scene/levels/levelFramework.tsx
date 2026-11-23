@@ -14,6 +14,7 @@ import {
 } from '@/core/store';
 import { classifyBand } from '@/core/systems/frequency';
 import { targetingRuntime } from '@/core/systems/targeting';
+import { countPhysicsWorld, physicsBudgetSample } from '../physicsBudget';
 import { playerRuntime, requestTeleport } from '@/entities/playerRuntime';
 import { TargetingSystem } from '../TargetingSystem';
 import { InteractionSystem } from '../InteractionSystem';
@@ -231,9 +232,12 @@ export function LevelDevBridge({ landmarks }: { landmarks: readonly LevelLandmar
     if (!import.meta.env.DEV) return;
     const bridge = window as unknown as Record<string, unknown>;
     bridge.__physicsStats = () => ({
-      colliders: world.colliders.len(),
-      bodies: world.bodies.len(),
+      ...countPhysicsWorld(world),
+      physicsMs: physicsBudgetSample.physicsMs,
+      raycastsPerFrame: physicsBudgetSample.raycastsPerFrame,
     });
+    // Raw world handle for ad-hoc DEV inspection (e.g. budget debugging).
+    bridge.__world = world;
     bridge.__ray = (
       ox: number,
       oy: number,
@@ -256,6 +260,7 @@ export function LevelDevBridge({ landmarks }: { landmarks: readonly LevelLandmar
     };
     return () => {
       delete bridge.__physicsStats;
+      delete bridge.__world;
       delete bridge.__ray;
     };
   }, [world, rapier]);
