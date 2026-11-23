@@ -36,8 +36,14 @@ export {
 } from './frequencyNodeRuntime';
 export { isInsideBox, fallTriggerShouldEmit } from './killVolumeMath';
 export type { BoxExtents, Vec3Like } from './killVolumeMath';
-export { createRespawnMachine, notifyFall, tickRespawn } from './respawnController';
-export type { RespawnMachine, RespawnPhase, RespawnAction, RespawnSpawn } from './respawnController';
+export { createRespawnMachine, notifyDeath, notifyFall, tickRespawn } from './respawnController';
+export type {
+  RespawnMachine,
+  RespawnPhase,
+  RespawnAction,
+  RespawnCause,
+  RespawnSpawn,
+} from './respawnController';
 export { Player } from './Player';
 export type { PlayerProps } from './Player';
 export { playerRuntime, setPlayerControllerState } from './playerRuntime';

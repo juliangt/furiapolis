@@ -167,9 +167,23 @@ export interface GameEventMap {
    * bus only. Emitted at calibration completion AND at the initial spawn
    * checkpoint points later. Payload identifies the level and the station
    * that produced it (`stationId` may be `null` for non-station sources
-   * such as the future Balance confirmation).
+   * such as the future Balance confirmation). `origin` is the station/spawn
+   * position the in-memory respawn checkpoint (part 7) stores as the respawn
+   * transform — the persistent save never carries free position (SPEC 05 §3),
+   * this field is session-only.
    */
-  'checkpoint:requested': { stationId: string | null; levelId: string };
+  'checkpoint:requested': {
+    stationId: string | null;
+    levelId: string;
+    origin?: { x: number; y: number; z: number } | null;
+  };
+  /**
+   * Player death routed to the respawn flow (issue #6 part 7): desynchronization
+   * (harmony 0) uses the SAME respawn pipeline as falling (RF-004) — the
+   * `Player` respawn state machine pins `dead` and teleports to the last
+   * checkpoint. Not emitted by kill volumes (they keep `player:fell`).
+   */
+  'player:died': { sourceId: string };
   /**
    * A loaded save was discarded (corrupt payload or `schemaVersion`
    * mismatch, SPEC 02 §4). The game starts clean; the on-screen notice is

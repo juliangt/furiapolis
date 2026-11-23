@@ -129,6 +129,17 @@ export const SPAWN_CONFIG = {
 export const RESPAWN_CONFIG = {
   /** Time the player stays pinned as `dead` before teleporting, in s. */
   deadDuration: 0.5,
+  /**
+   * Offset added to a checkpoint snapshot's position at respawn (E05 part 7):
+   * keeps the player just in front of / above the station origin so they
+   * never materialize inside the altar collider. `y` places the capsule
+   * center at ground level (capsuleHeight / 2 + clearance).
+   */
+  checkpointSpawnOffset: {
+    x: 0,
+    y: SPAWN_CONFIG.capsuleHeight / 2 + 0.1,
+    z: 0.9,
+  },
 } as const;
 
 /** Aggregate player config, exported via the config barrel. */

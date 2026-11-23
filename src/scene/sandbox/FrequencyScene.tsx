@@ -7,8 +7,17 @@ import { SPAWN_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
 import { audioEngine } from '@/core/audio';
 import { gameEvents } from '@/core/events';
 import { bandColor, bandColorAlt, type Band } from '@/core/config';
-import { useHarmonyStore, useSettingsStore, useToolStore, type ToolMode } from '@/core/store';
+import {
+  useCheckpointStore,
+  useHarmonyStore,
+  useSaveStore,
+  useSettingsStore,
+  useToolStore,
+  type ToolMode,
+} from '@/core/store';
 import { classifyBand, createSlots, type ReceptorEffect } from '@/core/systems/frequency';
+import { SAVE_STORAGE_KEY } from '@/core/systems/save';
+import { describeSnapshot } from '@/core/store/checkpointStore';
 import { targetingRuntime } from '@/core/systems/targeting';
 import { TargetingSystem } from '@/scene/TargetingSystem';
 import { AbsorbSystem } from '@/scene/AbsorbSystem';
@@ -70,6 +79,10 @@ import {
  *   lock and channeling states (`locked-in-range`, `locked-diapason`).
  * - `__fall()` — death mid-channel → absorb cancels, slots keep checkpoint
  *   content on respawn (§7 case 5).
+ * - `__die()` — desync death through the SAME respawn pipeline (`player:died`,
+ *   RF-004): 1.2 s disarm → respawn at the last checkpoint snapshot.
+ * - `__saveState()` — dumps the localStorage save + the in-memory respawn
+ *   checkpoint snapshot; `__loadSave()` — re-applies the persistent save.
  * - `__toolState()` — prints slots + capture state (absorb observability).
  * - `__toolEvents()` — dumps the recorded tool event log (frequency:absorbed,
  *   frequency:injected/rejected, invert, pulse… — verification + audio-hook
@@ -590,6 +603,32 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       console.info('[frequency-sandbox] player fell (death path, §7 case 5)');
       gameEvents.emit('player:fell', { sourceId: 'dev' });
     };
+    // E05 part 7: desync death through the SAME respawn pipeline (RF-004).
+    bridge.__die = () => {
+      console.info('[frequency-sandbox] desync death (player:died → checkpoint respawn)');
+      gameEvents.emit('player:died', { sourceId: 'dev' });
+    };
+    // E05 part 7: dump the persistent save (localStorage) + the in-memory
+    // respawn checkpoint snapshot (save/reload round-trip evidence).
+    bridge.__saveState = () => {
+      let persisted: unknown;
+      try {
+        persisted = JSON.parse(localStorage.getItem(SAVE_STORAGE_KEY) ?? 'null');
+      } catch {
+        persisted = 'unreadable';
+      }
+      const snapshot = useCheckpointStore.getState().snapshot;
+      const out = { persisted, checkpoint: snapshot };
+      console.info('[frequency-sandbox] save state:', JSON.stringify(out, null, 2));
+      if (snapshot) console.info('[frequency-sandbox] checkpoint:', describeSnapshot(snapshot));
+      return out;
+    };
+    // Optional reload path: re-read + apply the localStorage save (boot
+    // semantics) without restarting the page.
+    bridge.__loadSave = () => {
+      useSaveStore.getState().loadSave();
+      console.info('[frequency-sandbox] save loaded from localStorage (see __saveState)');
+    };
     bridge.__toolState = () => {
       const { slots, activeSlotIndex, capture } = tool();
       console.info(
@@ -609,8 +648,8 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       '[frequency-sandbox] emitters:',
       nodes.filter((n) => n.kind === 'emitter').map((n) => n.id).join(', '),
       '— controls: WASD move · Shift run · Space jump · LMB hold=absorb · RMB=inject · Q=invert · R hold=pulse · 1/2/3 or wheel=slot',
-      '— bridges: __toggleEmitter, __fillSlot(hz), __unlockSlots(n), __setMode(mode), __setReceiverBusy, __lockTool, __startCapture(id), __stopCapture(), __fall(), __toolState(), __toolEvents(), __audioState(), __harmonyState(), __setStability(v)',
-      '— E05: damage volumes along the south/east walls · calibration station `st-n1-01` at (0, 8.5): press E nearby to restore Stability (2 s channel)',
+      '— bridges: __toggleEmitter, __fillSlot(hz), __unlockSlots(n), __setMode(mode), __setReceiverBusy, __lockTool, __startCapture(id), __stopCapture(), __fall(), __die(), __saveState(), __loadSave(), __toolState(), __toolEvents(), __audioState(), __harmonyState(), __setStability(v)',
+      '— E05: damage volumes along the south/east walls · calibration station `st-n1-01` at (0, 8.5): press E nearby to restore Stability (2 s channel) — calibrating sets the respawn checkpoint (death → respawn at the station, slots/stability restored; balance decisions survive death, RF-044)',
     );
     return () => {
       for (const off of offEvents) off();
@@ -627,6 +666,9 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       delete bridge.__startCapture;
       delete bridge.__stopCapture;
       delete bridge.__fall;
+      delete bridge.__die;
+      delete bridge.__saveState;
+      delete bridge.__loadSave;
       delete bridge.__toolState;
     };
   }, [nodes]);
@@ -640,10 +682,16 @@ export function FrequencyScene() {
     setCameraModeId('orbit-player');
   }, [setCameraModeId]);
 
-  // SPEC 03 §7 case 5: save the initial checkpoint at spawn so a death
-  // mid-channel restores the slots as they were at spawn time.
+  // SPEC 03 §7 case 5 / E05 part 7: capture the session baseline checkpoint
+  // at spawn (in-memory only — no localStorage write, per SPEC 05 §3) so a
+  // death before any calibration respawns at spawn with the spawn slots.
   useEffect(() => {
-    useToolStore.getState().saveCheckpoint();
+    useCheckpointStore.getState().capture({
+      levelId: 'frequency-sandbox',
+      stationId: null,
+      position: { x: SPAWN[0], y: 0, z: SPAWN[2] },
+      yaw: SPAWN_CONFIG.yaw,
+    });
   }, []);
 
   useSandboxDevBridges(TEST_NODES);

@@ -189,7 +189,14 @@ export function CalibrationStation({ id, levelId, position = [0, 0, 0] }: Calibr
     if (station) station.completionCount += 1;
     pulseRef.current = 1;
     gameEvents.emit('calibration:completed', { stationId: id, restored: wasBelowMax });
-    gameEvents.emit('checkpoint:requested', { stationId: id, levelId });
+    // `origin` feeds the in-memory respawn checkpoint (part 7): the respawn
+    // teleports back here (+ configured offset). The persistent save ignores
+    // it (SPEC 05 §3 — no free position in the save).
+    gameEvents.emit('checkpoint:requested', {
+      stationId: id,
+      levelId,
+      origin: { x: position[0], y: position[1], z: position[2] },
+    });
   });
 
   return (

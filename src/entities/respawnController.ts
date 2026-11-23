@@ -16,6 +16,9 @@ export interface RespawnSpawn {
 
 export type RespawnPhase = 'alive' | 'dead';
 
+/** What killed the player this window: fall (RF-004) or desync death (E05). */
+export type RespawnCause = 'fall' | 'desync';
+
 /** Action the frame driver must apply to the body this tick. */
 export type RespawnAction = 'pin-dead' | 'teleport' | null;
 
@@ -23,23 +26,33 @@ export interface RespawnMachine {
   phase: RespawnPhase;
   /** Seconds accumulated in the current phase. */
   timer: number;
+  /** Cause of the CURRENT dead window (fall is the default/baseline). */
+  cause: RespawnCause;
 }
 
 /** Initial machine state. */
 export function createRespawnMachine(): RespawnMachine {
-  return { phase: 'alive', timer: 0 };
+  return { phase: 'alive', timer: 0, cause: 'fall' };
 }
 
 /**
- * Feed an external fall event (from the `player:fell` bus channel).
- * Idempotent while already dead: a second kill volume cannot restart the
- * dead window mid-fall.
+ * Feed an external death event into the machine. Both respawn paths —
+ * kill volumes (`player:fell`, cause `'fall'`) and desynchronization
+ * (`player:died`, cause `'desync'`, E05 part 7) — converge HERE so RF-004
+ * stays a single flow. Idempotent while already dead: a second kill cannot
+ * restart the dead window mid-fall.
  */
-export function notifyFall(machine: RespawnMachine): RespawnAction {
+export function notifyDeath(machine: RespawnMachine, cause: RespawnCause): RespawnAction {
   if (machine.phase !== 'alive') return null;
   machine.phase = 'dead';
   machine.timer = 0;
+  machine.cause = cause;
   return 'pin-dead';
+}
+
+/** Feed an external fall event (from the `player:fell` bus channel). */
+export function notifyFall(machine: RespawnMachine): RespawnAction {
+  return notifyDeath(machine, 'fall');
 }
 
 /**
