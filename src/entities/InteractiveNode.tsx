@@ -59,8 +59,12 @@ export function InteractiveNode({
     };
   }, [disabled, hovered]);
 
-  // Animación de presencia: flotación suave + rotación constante.
+  // Presence animation: gentle float + constant spin. A custom visual
+  // (children) owns its own transform — e.g. a kill volume must stay put —
+  // so the placeholder animation is skipped for it.
+  const hasCustomVisual = children !== undefined;
   useFrame((state) => {
+    if (hasCustomVisual) return;
     const group = groupRef.current;
     if (!group) return;
     const t = state.clock.elapsedTime;

@@ -1,6 +1,7 @@
 import type { Vec3 } from './game.config';
+import { PLAYER_CAMERA_CONFIG } from './player.config';
 
-export type CameraModeId = 'orbit' | 'cinematic' | 'surveillance';
+export type CameraModeId = 'orbit' | 'orbit-player' | 'cinematic' | 'surveillance';
 
 export interface CameraModeDefinition {
   id: CameraModeId;
@@ -43,6 +44,17 @@ export const CAMERA_CONFIG = {
       position: [16, 11, 16],
       target: [0, 4, 0],
       damping: 10,
+    },
+    'orbit-player': {
+      id: 'orbit-player',
+      label: 'Órbita jugador',
+      // SPEC 06 §2: 60° for the gameplay camera (55° in Schematic Vision, P3).
+      fov: 60,
+      // Initial pose (behind the spawn point); the rig overrides it every
+      // frame from the player snapshot + orbit input.
+      position: [0, PLAYER_CAMERA_CONFIG.targetHeight, PLAYER_CAMERA_CONFIG.distance],
+      target: [0, PLAYER_CAMERA_CONFIG.targetHeight, 0],
+      damping: PLAYER_CAMERA_CONFIG.smoothing,
     },
     cinematic: {
       id: 'cinematic',

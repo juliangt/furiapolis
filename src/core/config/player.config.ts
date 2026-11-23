@@ -1,0 +1,153 @@
+/**
+ * Player (Kael) tunables — SPEC 06 §1.1 (normative values + allowed tuning
+ * ranges). All movement numbers MUST live here; the controller (Part 3) and
+ * the orbital camera (Part 4) consume this config without hardcoding values.
+ *
+ * Each entry documents the SPEC 06 §1.1 tuning range. Pure constants; no
+ * three.js / React / Rapier dependencies (core/config must stay leaf-level).
+ */
+
+/** Allowed tuning range per SPEC 06 §1.1. Pragmatic doc constraint. */
+export interface TuningRange {
+  min: number;
+  max: number;
+}
+
+/** Controller states (SPEC 06 §1.2). */
+export type PlayerControllerState =
+  | 'grounded'
+  | 'airborne'
+  | 'channeling'
+  | 'interacting'
+  | 'dead';
+
+const WALK_SPEED_RANGE: TuningRange = { min: 2.8, max: 4.0 };
+const RUN_SPEED_RANGE: TuningRange = { min: 5.0, max: 7.0 };
+const ACCELERATION_RANGE: TuningRange = { min: 8, max: 16 };
+const BRAKING_RANGE: TuningRange = { min: 12, max: 24 };
+const JUMP_HEIGHT_RANGE: TuningRange = { min: 1.0, max: 1.5 };
+const GRAVITY_RANGE: TuningRange = { min: 18, max: 24 };
+const ROTATION_SPEED_RANGE: TuningRange = { min: 8, max: 16 };
+
+/** Movement params (SPEC 06 §1.1). Speeds in m/s, accelerations in m/s². */
+export const MOVEMENT_CONFIG = {
+  /** Walk speed: 3.2 m/s (range 2.8–4.0). */
+  walkSpeed: 3.2,
+  /** Run speed: 6.0 m/s (range 5.0–7.0). */
+  runSpeed: 6.0,
+  /** Ground acceleration: 12 m/s² (range 8–16). */
+  acceleration: 12,
+  /** Braking (deceleration): 18 m/s² (range 12–24). */
+  braking: 18,
+  /** Rotation toward movement direction: 12 rad/s (range 8–16). */
+  rotationSpeed: 12,
+  /** Speed multiplier while channeling (absorb): reduced to 40%. */
+  channelingSpeedMultiplier: 0.4,
+  /** Step offset: 0.35 m — climb steps without jumping (SPEC 06 §1.1). */
+  stepOffset: 0.35,
+} as const;
+
+/**
+ * Kinematic character controller tuning (Rapier `KinematicCharacterController`).
+ * Not part of SPEC 06 normative values — engine-level tolerances.
+ */
+export const CONTROLLER_CONFIG = {
+  /** Collision offset between the capsule and the world, in m. */
+  collisionOffset: 0.02,
+  /** Autostep: max step height (m) — matches MOVEMENT_CONFIG.stepOffset. */
+  autostepMaxHeight: 0.35,
+  /** Autostep: minimum ledge width (m) a step must have to be climbed. */
+  autostepMinWidth: 0.2,
+  /** Snap-to-ground distance (m): keeps contact on ramps/stairs without jitter. */
+  snapToGroundDistance: 0.25,
+  /** Max walkable slope angle, in rad (45°). */
+  maxSlopeClimbAngle: 45 * (Math.PI / 180),
+} as const;
+
+/** Jump / gravity params (SPEC 06 §1.1). */
+export const JUMP_CONFIG = {
+  /** Jump apex height: 1.2 m (range 1.0–1.5). */
+  jumpHeight: 1.2,
+  /** Gravity: 20 m/s² (range 18–24). Scaled 0.3×–2× in altered gravity. */
+  gravity: 20,
+  /** Coyote time: 0.1 s (fixed by spec). */
+  coyoteTime: 0.1,
+  /** Jump buffer: 0.15 s (fixed by spec). */
+  jumpBuffer: 0.15,
+} as const;
+
+/**
+ * Orbital camera tunables for the player-follow camera (SPEC 06 §2).
+ * Consumed by the camera controller in Part 4. Distances in m, angles in rad.
+ */
+export const PLAYER_CAMERA_CONFIG = {
+  /** Default orbit distance: 4.5 m. */
+  distance: 4.5,
+  /** Minimum distance when colliding: 2.5 m. */
+  minDistance: 2.5,
+  /**
+   * Absolute boom floor when a surface forces the camera in (m). Below the
+   * user-zoom clamp (2.5 m): thin walls require pulling the camera closer
+   * than the zoom floor, otherwise it clips through them.
+   */
+  collisionFloor: 0.5,
+  /** Maximum distance: 6 m. */
+  maxDistance: 6,
+  /** Target height: 1.6 m. */
+  targetHeight: 1.6,
+  /** Right-shoulder offset: +0.35 m. */
+  shoulderOffset: 0.35,
+  /** Pitch clamp: −65° to +55° (SPEC 06 §2). */
+  pitch: {
+    min: -65 * (Math.PI / 180),
+    max: 55 * (Math.PI / 180),
+  },
+  /** Mouse sensitivity: 0.12 rad/px (adjustable 0.05–0.25). */
+  sensitivity: 0.12,
+  sensitivityRange: { min: 0.05, max: 0.25 },
+  /** Exponential smoothing: α = 12/s (SPEC 06 §2). */
+  smoothing: 12,
+} as const;
+
+/** Spawn defaults (SPEC 06 §1: capsule 0.35 m radius, 1.8 m height). */
+export const SPAWN_CONFIG = {
+  /** Capsule collider radius in m (SPEC 06 §1). */
+  capsuleRadius: 0.35,
+  /** Capsule collider height in m (SPEC 06 §1). */
+  capsuleHeight: 1.8,
+  /** Default spawn position (level may override via scene params). */
+  position: [0, 1, 0] as [number, number, number],
+  /** Facing yaw at spawn, in rad. */
+  yaw: 0 as number,
+} as const;
+
+/**
+ * Respawn tunables (SPEC 01 RF-004: fall to the void = respawn, never damage;
+ * respawn completes in < 2 s). No duration is fixed by the spec, so the dead
+ * window is a tuning default.
+ */
+export const RESPAWN_CONFIG = {
+  /** Time the player stays pinned as `dead` before teleporting, in s. */
+  deadDuration: 0.5,
+} as const;
+
+/** Aggregate player config, exported via the config barrel. */
+export const PLAYER_CONFIG = {
+  movement: MOVEMENT_CONFIG,
+  jump: JUMP_CONFIG,
+  controller: CONTROLLER_CONFIG,
+  camera: PLAYER_CAMERA_CONFIG,
+  spawn: SPAWN_CONFIG,
+  respawn: RESPAWN_CONFIG,
+} as const;
+
+// Re-export ranges so tuning tools / dev overlays can validate against SPEC 06.
+export const SPEC_RANGES = {
+  walkSpeed: WALK_SPEED_RANGE,
+  runSpeed: RUN_SPEED_RANGE,
+  acceleration: ACCELERATION_RANGE,
+  braking: BRAKING_RANGE,
+  jumpHeight: JUMP_HEIGHT_RANGE,
+  gravity: GRAVITY_RANGE,
+  rotationSpeed: ROTATION_SPEED_RANGE,
+} as const;

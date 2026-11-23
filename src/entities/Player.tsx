@@ -1,0 +1,245 @@
+import { useEffect, useRef } from 'react';
+import { CapsuleCollider, useRapier } from '@react-three/rapier';
+import type { RapierRigidBody } from '@react-three/rapier';
+import { Quaternion, Vector3 } from 'three';
+import {
+  CONTROLLER_CONFIG,
+  JUMP_CONFIG,
+  MOVEMENT_CONFIG,
+  RESPAWN_CONFIG,
+  SPAWN_CONFIG,
+  type Vec3,
+} from '@/core/config';
+import { gameEvents } from '@/core/events';
+import { attachInput, detachInput, readInput } from '@/core/input';
+import { BaseActor } from './BaseActor';
+import { getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
+import { createRespawnMachine, notifyFall, tickRespawn } from './respawnController';
+import {
+  computeDesiredVelocity,
+  consumeJumpIfReady,
+  integrateHorizontal,
+  jumpVelocity,
+  resetJumpTimers,
+  rotateXZ,
+  stepYawToward,
+  updateJumpTimers,
+  type JumpTimers,
+  type XZVector,
+} from './playerMovement';
+
+export interface PlayerProps {
+  id?: string;
+  /** Spawn position (capsule center). Defaults to SPAWN_CONFIG. */
+  position?: Vec3;
+  /** Facing yaw at spawn, in rad. */
+  yaw?: number;
+}
+
+// Derived capsule dimensions from SPAWN_CONFIG (no hardcoded body numbers).
+const CAPSULE_RADIUS = SPAWN_CONFIG.capsuleRadius;
+const CAPSULE_HALF_HEIGHT = (SPAWN_CONFIG.capsuleHeight - CAPSULE_RADIUS * 2) / 2;
+
+/** Y axis quaternion scratch object (frame code, zero allocation per tick). */
+const YAW_QUATERNION = new Quaternion();
+const Y_AXIS = new Vector3(0, 1, 0);
+
+/**
+ * Kael — kinematic character controller (SPEC 06 §1) on `BaseActor`.
+ *
+ * Controller type: Rapier `KinematicCharacterController` over a
+ * `kinematicPosition` capsule. It gives autostep (0.35 m), snap-to-ground and
+ * slope handling for free — no tunneling or jitter on ramps and steps, which
+ * a velocity-driven dynamic capsule cannot guarantee — and matches BaseActor's
+ * `onTick(body, delta)` extension point: velocity is integrated in pure
+ * functions (`playerMovement.ts`) and applied as a corrected kinematic
+ * translation per tick.
+ */
+export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, yaw = SPAWN_CONFIG.yaw }: PlayerProps) {
+  const { world } = useRapier();
+  const controllerRef = useRef<ReturnType<typeof world.createCharacterController> | null>(null);
+  const velocityRef = useRef<XZVector>({ x: 0, z: 0 });
+  const verticalVelocityRef = useRef(0);
+  const yawRef = useRef(yaw);
+  const timersRef = useRef<JumpTimers>(resetJumpTimers());
+  const groundedRef = useRef(true);
+
+  // Rapier character controller lifecycle (tuned from CONTROLLER_CONFIG only).
+  useEffect(() => {
+    const controller = world.createCharacterController(CONTROLLER_CONFIG.collisionOffset);
+    controller.enableAutostep(
+      CONTROLLER_CONFIG.autostepMaxHeight,
+      CONTROLLER_CONFIG.autostepMinWidth,
+      false,
+    );
+    controller.enableSnapToGround(CONTROLLER_CONFIG.snapToGroundDistance);
+    controller.setMaxSlopeClimbAngle(CONTROLLER_CONFIG.maxSlopeClimbAngle);
+    controllerRef.current = controller;
+    return () => {
+      world.removeCharacterController(controller);
+      controllerRef.current = null;
+    };
+  }, [world]);
+
+  useEffect(() => () => setPlayerControllerState(null), []);
+
+  // Attach the semantic input module to the window: `readInput()` polls
+  // keyboard state that only exists if the DOM listeners are live.
+  useEffect(() => {
+    attachInput(window);
+    return () => detachInput();
+  }, []);
+
+  // --- Respawn (SPEC 01 RF-004: falling is respawn, never damage) ------
+  // Pure state machine lives in `respawnController.ts`; this effect only
+  // bridges the bus event to the machine, the frame loop applies the actions.
+  const respawnMachineRef = useRef(createRespawnMachine());
+  useEffect(
+    () =>
+      gameEvents.on('player:fell', () => {
+        if (notifyFall(respawnMachineRef.current) === 'pin-dead') {
+          setPlayerControllerState('dead');
+        }
+      }),
+    [],
+  );
+
+  /**
+   * Teleports the kinematic body to the spawn transform with all motion
+   * zeroed and the controller state restored. The orbital camera re-joins
+   * via its own exponential pivot smoothing (α = 12/s): a fast catch-up
+   * swoop instead of a hard cut; convergence is < 0.5 s, within RF-004's
+   * 2 s respawn budget.
+   */
+  const applyRespawnTeleport = (body: RapierRigidBody) => {
+    body.setTranslation({ x: position[0], y: position[1], z: position[2] }, true);
+    body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    velocityRef.current = { x: 0, z: 0 };
+    verticalVelocityRef.current = 0;
+    groundedRef.current = true;
+    yawRef.current = yaw;
+    timersRef.current = resetJumpTimers();
+    setPlayerControllerState(null);
+  };
+
+  const onTick = (body: RapierRigidBody, delta: number) => {
+    const controller = controllerRef.current;
+    if (!controller) return;
+
+    const input = readInput();
+
+    // --- Respawn state machine (RF-004) ---------------------------------
+    // While dead, the `dead` pin below locks movement; when the dead window
+    // elapses, teleport home with zeroed velocity before integrating further.
+    if (tickRespawn(respawnMachineRef.current, delta, RESPAWN_CONFIG.deadDuration) === 'teleport') {
+      applyRespawnTeleport(body);
+    }
+
+    // --- State resolution (SPEC 06 §1.2) --------------------------------
+    // External pin (interacting/dead) wins; otherwise channeling comes from
+    // the held absorb action, and grounded/airborne from the controller.
+    const pinned = getPlayerControllerStatePin();
+    const movementLocked = pinned === 'interacting' || pinned === 'dead';
+    const channeling = !pinned && input.absorb.held;
+
+    // --- Jump timers (coyote 0.1 s, buffer 0.15 s) -----------------------
+    updateJumpTimers(timersRef.current, {
+      grounded: groundedRef.current,
+      jumpPressed: input.jump.pressed && !movementLocked && !channeling,
+      dt: delta,
+    });
+
+    const jumpRequested = !movementLocked && !channeling && consumeJumpIfReady(
+      timersRef.current,
+      JUMP_CONFIG.coyoteTime,
+      JUMP_CONFIG.jumpBuffer,
+    );
+
+    // --- Vertical velocity ----------------------------------------------
+    if (jumpRequested) {
+      verticalVelocityRef.current = jumpVelocity(JUMP_CONFIG.gravity, JUMP_CONFIG.jumpHeight);
+    } else if (!groundedRef.current) {
+      verticalVelocityRef.current -= JUMP_CONFIG.gravity * delta;
+    } else {
+      verticalVelocityRef.current = 0;
+    }
+
+    // --- Horizontal velocity --------------------------------------------
+    // Camera-relative basis (SPEC 06 §2): the camera rig writes its yaw into
+    // `playerRuntime.cameraYaw` every frame; yaw 0 falls back to the
+    // world-aligned basis (forward = -Z).
+    const speedMultiplier = movementLocked ? 0 : channeling ? MOVEMENT_CONFIG.channelingSpeedMultiplier : 1;
+    const desired = rotateXZ(
+      computeDesiredVelocity(input.move.x, -input.move.y, input.run.held, {
+        speedMultiplier,
+        walkSpeed: MOVEMENT_CONFIG.walkSpeed,
+        runSpeed: MOVEMENT_CONFIG.runSpeed,
+        acceleration: MOVEMENT_CONFIG.acceleration,
+        braking: MOVEMENT_CONFIG.braking,
+      }),
+      playerRuntime.cameraYaw,
+    );
+    velocityRef.current = integrateHorizontal(velocityRef.current, desired, delta, {
+      speedMultiplier,
+      walkSpeed: MOVEMENT_CONFIG.walkSpeed,
+      runSpeed: MOVEMENT_CONFIG.runSpeed,
+      acceleration: MOVEMENT_CONFIG.acceleration,
+      braking: MOVEMENT_CONFIG.braking,
+    });
+
+    // --- Kinematic move through the character controller -----------------
+    const displacement = {
+      x: velocityRef.current.x * delta,
+      y: verticalVelocityRef.current * delta,
+      z: velocityRef.current.z * delta,
+    };
+    const collider = body.collider(0);
+    if (!collider) return;
+    controller.computeColliderMovement(collider, displacement);
+    const corrected = controller.computedMovement();
+    const current = body.translation();
+    body.setNextKinematicTranslation({
+      x: current.x + corrected.x,
+      y: current.y + corrected.y,
+      z: current.z + corrected.z,
+    });
+
+    const grounded = controller.computedGrounded();
+    // Landing kills downward velocity; snap-to-ground keeps contact on ramps.
+    if (grounded && verticalVelocityRef.current < 0) verticalVelocityRef.current = 0;
+    groundedRef.current = grounded;
+
+    // --- Yaw toward movement direction (MOVEMENT_CONFIG.rotationSpeed) ---
+    const speedSq = velocityRef.current.x ** 2 + velocityRef.current.z ** 2;
+    if (speedSq > 1e-4) {
+      const targetYaw = Math.atan2(velocityRef.current.x, velocityRef.current.z);
+      yawRef.current = stepYawToward(yawRef.current, targetYaw, MOVEMENT_CONFIG.rotationSpeed * delta);
+      YAW_QUATERNION.setFromAxisAngle(Y_AXIS, yawRef.current);
+      body.setNextKinematicRotation(YAW_QUATERNION);
+    }
+
+    // --- Read-only snapshot for other systems ---------------------------
+    playerRuntime.state = pinned ?? (channeling ? 'channeling' : grounded ? 'grounded' : 'airborne');
+    playerRuntime.grounded = grounded;
+    playerRuntime.position = { x: current.x, y: current.y, z: current.z };
+    playerRuntime.velocity = {
+      x: velocityRef.current.x,
+      y: verticalVelocityRef.current,
+      z: velocityRef.current.z,
+    };
+    playerRuntime.yaw = yawRef.current;
+    // Expose the body handle so the camera can exclude the player from ray casts.
+    playerRuntime.rigidBodyHandle = body.handle;
+  };
+
+  return (
+    <BaseActor id={id} kind="actor" bodyType="kinematicPosition" position={position} rotation={[0, yaw, 0]} onTick={onTick}>
+      <mesh castShadow receiveShadow>
+        <capsuleGeometry args={[CAPSULE_RADIUS, CAPSULE_HALF_HEIGHT * 2, 6, 16]} />
+        <meshStandardMaterial color="#4a6fa5" roughness={0.5} metalness={0.25} />
+      </mesh>
+      <CapsuleCollider args={[CAPSULE_HALF_HEIGHT, CAPSULE_RADIUS]} />
+    </BaseActor>
+  );
+}
