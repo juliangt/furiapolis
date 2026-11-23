@@ -4,6 +4,15 @@ export { InteractiveNode } from './InteractiveNode';
 export type { InteractiveNodeProps } from './InteractiveNode';
 export { KillVolume } from './KillVolume';
 export type { KillVolumeProps } from './KillVolume';
+export { DamageVolume, DamageVolumeCoordinator } from './DamageVolume';
+export type { DamageVolumeProps, DamageVolumeKind } from './DamageVolume';
+export {
+  collectActiveDamageSources,
+  getDamageVolumes,
+  registerDamageVolume,
+  setDamageVolumeInside,
+  unregisterDamageVolume,
+} from './damageVolumeRuntime';
 export { FrequencyNode } from './FrequencyNode';
 export { bandPatternTexture } from './bandPatternTexture';
 export type { FrequencyNodeProps } from './FrequencyNode';

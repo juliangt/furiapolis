@@ -7,7 +7,7 @@ import { SPAWN_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
 import { audioEngine } from '@/core/audio';
 import { gameEvents } from '@/core/events';
 import { bandColor, bandColorAlt, type Band } from '@/core/config';
-import { useSettingsStore, useToolStore, type ToolMode } from '@/core/store';
+import { useHarmonyStore, useSettingsStore, useToolStore, type ToolMode } from '@/core/store';
 import { classifyBand, createSlots, type ReceptorEffect } from '@/core/systems/frequency';
 import { targetingRuntime } from '@/core/systems/targeting';
 import { TargetingSystem } from '@/scene/TargetingSystem';
@@ -22,11 +22,15 @@ import {
   FrequencyNode,
   Player,
   bandPatternTexture,
+  DamageVolume,
+  DamageVolumeCoordinator,
   getFrequencyNode,
+  getDamageVolumes,
   setEmitterActive,
   setReceiverBusy,
   setReceiverCurrentEffect,
   type FrequencyNodeProps,
+  type DamageVolumeKind,
 } from '@/entities';
 
 /**
@@ -257,6 +261,33 @@ const TEST_NODES: FrequencyNodeProps[] = [
   { id: 'em.overlap.b', kind: 'emitter', bands: ['alta'], hz: 90, position: [-9, 1.2, -3] },
 ];
 
+// ---------------------------------------------------------------------------
+// E05 part 2 examples (damage volumes / SPEC 05 §1.1) — declared as plain
+// level data like TEST_NODES. Placed along the SOUTH wall (z ≈ 9) and the
+// east side, well clear of the E03 emitter/receiver puzzle path (z -5…5),
+// so rates and cooldowns are verifiable without blocking the loop:
+// - steam-jet (20/s while inside): walk into the churning white box.
+// - desync-zone (5/s): purple volume; release a Resonance Pulse (`R` hold)
+//   → 8 s immunity, damage stops (only the desync source is annulled).
+// - electric-coil (30/contact, 1 s cooldown owned by the store): stand in
+//   the small box; the coil electrode flashes per APPLIED contact, so one
+//   flash = one 30-point bite even while staying inside.
+// - turret-beam (25/s): placeholder geometry for the future turret drain.
+// `DamageVolumeCoordinator` (mounted AFTER the volumes) ticks the harmony
+// store ONCE per frame; dev bridge `__harmonyState()` prints Stability.
+// ---------------------------------------------------------------------------
+const TEST_DAMAGE_VOLUMES: Array<{
+  id: string;
+  kind: DamageVolumeKind;
+  position: Vec3;
+  size: Vec3;
+}> = [
+  { id: 'dv.steam.1', kind: 'steam-jet', position: [8, 1, 9], size: [2, 2, 2] },
+  { id: 'dv.desync.1', kind: 'desync-zone', position: [-8, 1, 9], size: [3, 2, 3] },
+  { id: 'dv.coil.1', kind: 'electric-coil', position: [12, 1, 4], size: [1.5, 1.5, 1.5] },
+  { id: 'dv.turret.1', kind: 'turret-beam', position: [12, 1, -4], size: [1, 2.5, 1] },
+];
+
 /** Pedestal so nodes read as physical objects (visual only, no gameplay). */
 function Pedestal({ position }: { position: Vec3 }) {
   return (
@@ -460,6 +491,30 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
     bridge.__toolEvents = () => toolEventLog;
     // WebAudio health probe (RF-015 sound verification aid).
     bridge.__audioState = () => audioEngine.contextState;
+    // E05 part 2: Stability observability for the damage-volume examples.
+    bridge.__harmonyState = () => {
+      const harmony = useHarmonyStore.getState();
+      console.info(
+        '[frequency-sandbox] stability:',
+        harmony.stability.toFixed(1),
+        '— tier:',
+        harmony.feedback.tier,
+        '— pulse immunity:',
+        `${harmony.pulseImmunityRemainingS.toFixed(2)}s`,
+        '— electric cooldown clock:',
+        `${harmony.electricContactElapsedS.toFixed(2)}s`,
+        '— volumes:',
+        getDamageVolumes().map((v) => `${v.id}${v.inside ? '(player-in)' : ''}`).join(', '),
+      );
+      return {
+        stability: harmony.stability,
+        feedback: harmony.feedback,
+        pulseImmunityRemainingS: harmony.pulseImmunityRemainingS,
+        electricContactElapsedS: harmony.electricContactElapsedS,
+        desynced: harmony.desynced,
+        volumes: getDamageVolumes(),
+      };
+    };
     bridge.__toggleEmitter = (id: string, active: boolean) => {
       console.info(`[frequency-sandbox] emitter ${id} → ${active ? 'active' : 'inactive'}`);
       setEmitterActive(id, active);
@@ -525,12 +580,13 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       '[frequency-sandbox] emitters:',
       nodes.filter((n) => n.kind === 'emitter').map((n) => n.id).join(', '),
       '— controls: WASD move · Shift run · Space jump · LMB hold=absorb · RMB=inject · Q=invert · R hold=pulse · 1/2/3 or wheel=slot',
-      '— bridges: __toggleEmitter, __fillSlot(hz), __unlockSlots(n), __setMode(mode), __setReceiverBusy, __lockTool, __startCapture(id), __stopCapture(), __fall(), __toolState(), __toolEvents(), __audioState()',
+      '— bridges: __toggleEmitter, __fillSlot(hz), __unlockSlots(n), __setMode(mode), __setReceiverBusy, __lockTool, __startCapture(id), __stopCapture(), __fall(), __toolState(), __toolEvents(), __audioState(), __harmonyState()',
     );
     return () => {
       for (const off of offEvents) off();
       delete bridge.__toolEvents;
       delete bridge.__audioState;
+      delete bridge.__harmonyState;
       delete bridge.__unlockSlots;
       delete bridge.__toggleEmitter;
       delete bridge.__fillSlot;
@@ -615,6 +671,15 @@ export function FrequencyScene() {
       <RevealLayers />
       <GhostInfrastructure />
       <RevealDebugBridge />
+
+      {/* --- E05 part 2: damage volumes, then the SINGLE tick owner. The
+           coordinator mounts after the volumes so its per-frame store tick
+           reads THIS frame's containment results (mount-order rule, see
+           damageVolumeRuntime.ts). -------------------------------------- */}
+      {TEST_DAMAGE_VOLUMES.map((volume) => (
+        <DamageVolume key={volume.id} {...volume} />
+      ))}
+      <DamageVolumeCoordinator />
 
       {/* --- Player ---------------------------------------------------------- */}
       <Player position={SPAWN} />

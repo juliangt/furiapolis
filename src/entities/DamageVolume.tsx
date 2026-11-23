@@ -1,0 +1,196 @@
+import { useEffect, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import type { Group, MeshStandardMaterial } from 'three';
+import type { Vec3 } from '@/core/config';
+import { gameEvents } from '@/core/events';
+import { useHarmonyStore } from '@/core/store';
+import type { HarmonyDamageSourceId } from '@/core/config';
+import { isInsideBox } from './killVolumeMath';
+import { InteractiveNode } from './InteractiveNode';
+import { playerRuntime } from './playerRuntime';
+import {
+  collectActiveDamageSources,
+  registerDamageVolume,
+  setDamageVolumeInside,
+  unregisterDamageVolume,
+} from './damageVolumeRuntime';
+
+/**
+ * Reusable damage volumes (E05 part 2 / SPEC 05 §1.1).
+ *
+ * Each volume is a level-data-driven AABB: per frame it tests
+ * `playerRuntime.position` against its extents (same cheap O(1) AABB model
+ * as `KillVolume` — no Rapier sensors needed for a kinematic player) and
+ * writes the boolean into the module registry. It NEVER writes the store:
+ * the single `DamageVolumeCoordinator` (mounted once, after the volumes)
+ * collects the sources and drives `harmonyStore.tickHarmony` exactly once
+ * per frame. See `damageVolumeRuntime.ts` for the coordinator rationale.
+ *
+ * Visible hitboxes (SPEC 05 §1.1 "hitbox volumétrico visible"):
+ * - `steam-jet`     → translucent volumetric box, gently churning.
+ * - `desync-zone`   → subtle translucent distortion-ish volume (slow pulsing
+ *   opacity); annulled 8 s by the Resonance Pulse (see coordinator).
+ * - `electric-coil` → coil geometry whose emissive FLASHES on discharge
+ *   (30 damage per contact, 1 s re-application cooldown owned by the
+ *   store's contact clock — volumes add nothing).
+ * - `turret-beam`   → placeholder beam box (rate-only; real turret E-later).
+ *
+ * Frame rules: no React state; refs/meshes mutated only.
+ */
+
+export type DamageVolumeKind = 'steam-jet' | 'desync-zone' | 'electric-coil' | 'turret-beam';
+
+/** Source id each sandbox kind feeds into the harmony damage table. */
+const KIND_SOURCE: Record<DamageVolumeKind, HarmonyDamageSourceId> = {
+  'steam-jet': 'steam-jet',
+  'desync-zone': 'desync-zone',
+  'electric-coil': 'electric-discharge',
+  'turret-beam': 'turret-beam',
+};
+
+export interface DamageVolumeProps {
+  id: string;
+  kind: DamageVolumeKind;
+  /** Box center in world space (from level data). */
+  position?: Vec3;
+  /** Full box extents in m (from level data). */
+  size?: Vec3;
+}
+
+const DEFAULT_SIZE: Vec3 = [1.5, 1.5, 1.5];
+
+/** Kind-specific hitbox colors (single-place palette for the volumes). */
+const KIND_COLOR: Record<DamageVolumeKind, string> = {
+  'steam-jet': '#dfe9f2',
+  'desync-zone': '#7f5fd4',
+  'electric-coil': '#ffe97a',
+  'turret-beam': '#ff8c5a',
+};
+
+export function DamageVolume({ id, kind, position = [0, 0, 0], size = DEFAULT_SIZE }: DamageVolumeProps) {
+  // Animatable visuals (mutated per frame; no React state).
+  const groupRef = useRef<Group>(null);
+  const volumeMaterialRef = useRef<MeshStandardMaterial>(null);
+  const coilMaterialRef = useRef<MeshStandardMaterial>(null);
+  /** Electric flash countdown (s), driven by `harmony:damaged` events. */
+  const flashRemainingRef = useRef(0);
+
+  useEffect(() => {
+    registerDamageVolume(id, KIND_SOURCE[kind]);
+    return () => unregisterDamageVolume(id);
+  }, [id, kind]);
+
+  // Electric coil visual: flash whenever an electric contact is APPLIED
+  // (the store emits `harmony:damaged` after the pure system resolved the
+  // cooldown, so the flash is truthful — once per real application).
+  useEffect(() => {
+    if (kind !== 'electric-coil') return;
+    return gameEvents.on('harmony:damaged', (payload) => {
+      if (payload.source === 'electric-discharge') flashRemainingRef.current = 0.25;
+    });
+  }, [kind]);
+
+  useFrame((state, delta) => {
+    // --- Containment: O(1) AABB test, boundary counts as inside. -------
+    setDamageVolumeInside(
+      id,
+      isInsideBox(playerRuntime.position, { x: position[0], y: position[1], z: position[2] }, {
+        width: size[0],
+        height: size[1],
+        depth: size[2],
+      }),
+    );
+
+    // --- Hitbox presentation (refs only). ------------------------------
+    const t = state.clock.elapsedTime;
+    const material = volumeMaterialRef.current;
+    if (material) {
+      if (kind === 'desync-zone') {
+        // Subtle "distortion" feel: slow opacity breathing.
+        material.opacity = 0.18 + 0.06 * Math.sin(t * 1.1);
+      } else if (kind === 'steam-jet') {
+        material.opacity = 0.22 + 0.05 * Math.sin(t * 7.3);
+      }
+    }
+    if (kind === 'steam-jet' && groupRef.current) {
+      // Churning jet: slow rotation of the volumetric box.
+      groupRef.current.rotation.y = t * 0.6;
+    }
+    const coil = coilMaterialRef.current;
+    if (coil) {
+      if (flashRemainingRef.current > 0) {
+        flashRemainingRef.current = Math.max(0, flashRemainingRef.current - delta);
+        coil.emissiveIntensity = 3;
+      } else {
+        coil.emissiveIntensity = 0.4 + 0.2 * Math.sin(t * 2.2);
+      }
+    }
+  });
+
+  return (
+    <InteractiveNode id={id} position={position}>
+      <group ref={groupRef}>
+        {/* Translucent hitbox volume (all kinds share the box shape here;
+            real level art replaces the placeholder geometry later). */}
+        <mesh>
+          <boxGeometry args={[size[0], size[1], size[2]]} />
+          <meshStandardMaterial
+            ref={volumeMaterialRef}
+            color={KIND_COLOR[kind]}
+            emissive={KIND_COLOR[kind]}
+            emissiveIntensity={0.25}
+            transparent
+            opacity={0.2}
+            depthWrite={false}
+          />
+        </mesh>
+        {/* Electric coil: a physical coil electrode whose flash marks the
+            discharge; the box above is its (smaller) contact zone. */}
+        {kind === 'electric-coil' && (
+          <mesh position={[0, size[1] / 2 + 0.25, 0]} castShadow>
+            <torusKnotGeometry args={[0.22, 0.07, 48, 8]} />
+            <meshStandardMaterial
+              ref={coilMaterialRef}
+              color="#c9b458"
+              emissive={KIND_COLOR[kind]}
+              emissiveIntensity={0.4}
+              roughness={0.35}
+              metalness={0.6}
+            />
+          </mesh>
+        )}
+      </group>
+    </InteractiveNode>
+  );
+}
+
+/**
+ * Single tick owner (one per scene, mounted AFTER the volume instances so
+ * the default-priority subscription order guarantees it reads this frame's
+ * containment results). Responsibilities:
+ * - Collect active sources from the registry → `harmonyStore.tickHarmony`
+ *   ONCE per frame (timers — pulse immunity, electric cooldown — are owned
+ *   by the store itself; volumes add nothing).
+ * - Desync zones are pulse-annullable (SPEC 05 §1.1): the Resonance Pulse
+ *   release event grants the 8 s immunity window here, once, regardless of
+ *   how many desync volumes exist. Immunity only silences the
+ *   `desync-zone` source inside the pure system; other sources keep biting.
+ */
+export function DamageVolumeCoordinator() {
+  useEffect(
+    () =>
+      gameEvents.on('pulse:released', () => {
+        useHarmonyStore.getState().grantPulseImmunity();
+      }),
+    [],
+  );
+
+  useFrame((_, delta) => {
+    useHarmonyStore.getState().tickHarmony({
+      deltaS: delta,
+      sources: collectActiveDamageSources(),
+    });
+  });
+
+  return null;
+}
