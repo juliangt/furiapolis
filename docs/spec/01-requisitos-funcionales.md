@@ -69,7 +69,7 @@
 | RF-043 | Finales: 4-4 → Mediador; ≥5 Cristal → Torre de Cristal; ≥5 Hierro → Subsuelo de Hierro | Cada combinación límite dispara exactamente el final correspondiente | P0 | hecho (E05) en la lógica pura; las escenas llegan en E17 |
 | RF-044 | La decisión es irreversible (no hay undo); se confirma con doble paso | No existe ninguna vía de juego normal para revertir una decisión confirmada | P0 | parcial (E05). Irreversibilidad en el store; la confirmación en dos pasos llega con la pantalla (E08) |
 
-## 6. Interactuables, puzles y física (RF-050…RF-059) — base física en [SPEC 13](13-fisica-plataformas-peligros.md)
+## 6. Interactuables, puzles y física (RF-050…RF-058) — base física en [SPEC 13](13-fisica-plataformas-peligros.md)
 
 | ID | Requisito | Criterio de aceptación | Prio | Estado |
 | --- | --- | --- | --- | --- |

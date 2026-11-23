@@ -13,7 +13,7 @@
 | RNF-001 | Rendimiento | 60 FPS a 1080p en GPU media (Apple M1 / GTX 1650) en niveles completos | P0 | pendiente de medir en hardware real (E08). El navegador de integración limita `requestAnimationFrame`; el coste de la Visión se estimó en 2–4.5 ms a 1080p |
 | RNF-002 | Draw calls | < 1500 por frame en nivel completo; decoración masiva instanciada (< 50 draw calls de decoración) | P0 | pendiente de medir (E08); `DebugPanel` ya los muestra |
 | RNF-003 | Memoria | < 1.5 GB de pestaña; sin fugas al morir/reintentar (cada respawn reutiliza escena) | P0 | pendiente (E20). El respawn no desmonta la escena |
-| RNF-004 | Carga | Primer paint < 3 s; carga de nivel < 8 s en conexión 20 Mbps con caché vacía | P1 | pendiente (E20). Hoy `preloadRegistry()` precarga todo el registry al arrancar |
+| RNF-004 | Carga | Primer paint < 3 s; carga de nivel < 8 s en conexión 20 Mbps con caché vacía | P1 | pendiente (E20). Hoy `preloadRegistry()` precarga todo el registry al arrancar y el build es un único chunk de 3.69 MB (1.25 MB gzip), medido el 2026-11-23 |
 | RNF-005 | Peso de assets | Total `public/models` < 250 MB; por nivel < 40 MB; compresión Draco en > 200 KB | P0 | en regla: 836 KB de kit + 12 KB de fixtures |
 | RNF-006 | Compatibilidad | Últimas 2 versiones de Chrome, Firefox, Edge y Safari (WebGL2, Web Audio, localStorage) | P0 | pendiente (E20); solo se ha probado en Chromium |
 | RNF-007 | Guardado | localStorage ≤ 64 KB, versionado con campo `schemaVersion`; corrupto → reset limpio con aviso | P0 | hecho (E05). El aviso en pantalla llega en E19 |
@@ -22,7 +22,7 @@
 | RNF-010 | Configurabilidad | Todo número de gameplay/access en `core/config/*.ts`; cero constantes mágicas en entidades | P0 | parcial. Sistemas y tunables en config; los puzles de N1 tienen alguna constante en el componente (E07c) |
 | RNF-011 | Accesibilidad | Subtítulos, modo daltónico (patrones por banda), tamaño de subtítulos, reducción de aberración en pantalla | P1 | parcial (E04, E05). Patrones, reducir aberración y flag de subtítulos existen en el store; sin interfaz (E19) |
 | RNF-012 | Diagnóstico | `DebugPanel` extendido: FPS, draw calls, entidades, estado del Diapasón, Estabilidad, fase de enemigos | P1 | parcial. Muestra FPS, ms de frame, draw calls, coste de la Visión, entidades y assets en caché; faltan Diapasón, Estabilidad y FSM (E19) |
-| RNF-013 | Tests | Unit tests de `core/` (frecuencias, estabilidad, balanza, guardado) con Vitest; objetivo: reglas puras cubiertas | P2 | hecho: 324 tests en 52 archivos (entorno `node`) cubren reglas puras y las matemáticas puras de escena; sin tests de componentes |
+| RNF-013 | Tests | Unit tests de `core/` (frecuencias, estabilidad, balanza, guardado) con Vitest; objetivo: reglas puras cubiertas | P2 | hecho: 324 tests en 26 archivos (entorno `node`) cubren reglas puras y las matemáticas puras de escena; sin tests de componentes |
 | RNF-014 | Datos de nivel válidos | Los tests fallan si un nivel incumple [SPEC 13 §12](13-fisica-plataformas-peligros.md) | P1 | pendiente (E07c) |
 | RNF-015 | Sincronía de documentación | Ningún PR cierra una etapa sin actualizar el estado de sus requisitos ([SPEC 01](01-requisitos-funcionales.md)), su archivo de etapa y el checklist de assets afectado | P0 | nuevo en v1.1 |
 
