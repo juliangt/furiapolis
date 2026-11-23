@@ -86,6 +86,16 @@ export const PULSE_CONFIG = {
   internalCooldown: 2,
 } as const;
 
+/**
+ * Diapasón lock by the Vigía screech (SPEC 03 §3.2 `locked-diapason` /
+ * §5 "Bloqueo"). While locked, injection is rejected; expiry is 5 s from the
+ * unlock moment.
+ */
+export const LOCK_CONFIG = {
+  /** Lock duration in s (range 3–8, mirrors the Vigía screech table). */
+  duration: 5,
+} as const;
+
 /** Diapasón slots (SPEC 03 §2). */
 export const SLOT_CONFIG = {
   /** Total slots: `slot 0..2`. */
@@ -104,6 +114,7 @@ export const FREQUENCY_CONFIG = {
   absorb: ABSORB_CONFIG,
   inject: INJECT_CONFIG,
   pulse: PULSE_CONFIG,
+  lock: LOCK_CONFIG,
   slots: SLOT_CONFIG,
 } as const;
 
