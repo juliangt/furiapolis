@@ -23,6 +23,10 @@ export interface GameEventMap {
   'asset:loaded': { assetId: string };
   /** Player entered a kill volume (fall to the void, RF-004): respawn, not damage. */
   'player:fell': { sourceId: string };
+  /** FrequencyNode (SPEC 03): emitter toggled active/inactive. */
+  'frequency:emitter-changed': { id: string; active: boolean };
+  /** FrequencyNode (SPEC 03): receiver busy flag (inject animation) changed. */
+  'frequency:receiver-busy-changed': { id: string; busy: boolean };
   'debug:panel-toggled': { enabled: boolean };
 }
 

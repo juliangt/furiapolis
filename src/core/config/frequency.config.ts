@@ -44,6 +44,12 @@ export const FREQUENCY_BANDS: readonly BandDef[] = [
   { id: 'alta', minHz: 70, maxHz: 120, color: '#C84B5A', colorAlt: '#8A4BC8' },
 ] as const;
 
+/** HUD / visual color of a band (SPEC 03 §1.1). Fallback: first band color. */
+export function bandColor(band: Band): string {
+  const def = FREQUENCY_BANDS.find((entry) => entry.id === band);
+  return def?.color ?? FREQUENCY_BANDS[0].color;
+}
+
 /**
  * Absorber mode (SPEC 03 §3.1). Channeling is cancellable at any moment
  * without cost (movement / range loss / emitter stopping mid-channel).
