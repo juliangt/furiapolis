@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
-import type { Group, InstancedMesh } from 'three';
+import { useFrame, useThree } from '@react-three/fiber';
+import type { Group, InstancedMesh, Mesh } from 'three';
 import { Matrix4 } from 'three';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { SPAWN_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
@@ -14,6 +14,9 @@ import { AbsorbSystem } from '@/scene/AbsorbSystem';
 import { InjectSystem } from '@/scene/InjectSystem';
 import { InvertSystem } from '@/scene/InvertSystem';
 import { PulseSystem } from '@/scene/PulseSystem';
+import { RevealLayers } from '@/scene/vision/RevealLayers';
+import { RevealCone } from '@/scene/vision/RevealCone';
+import { VISION_CONFIG } from '@/core/config';
 import {
   FrequencyNode,
   Player,
@@ -112,6 +115,94 @@ function InstancedPillars() {
 
 const COLOR_GROUND = '#1c2135';
 const COLOR_PEDESTAL = '#3d4a70';
+
+// ---------------------------------------------------------------------------
+// E04 phase-4 examples (issue #5 / SPEC 04 §2 pass 3) — ghost reveal layers.
+// Cables/pipes flagged `userData.revealLayer` are invisible in normal mode and
+// render ONLY while schematic vision is active, with the shared translucent
+// ghost material owned by `RevealLayers`. Pure visual props: NO physics
+// bodies. A placeholder vision cone (E09 will feed real FSM data) opens from
+// the NW corner. The reveal API only reads `userData.revealLayer` — no imports
+// from entities/ or level code; the scene composes.
+//
+// Dev console bridge: `__revealState()` dumps per-mesh reveal-layer state
+// (layer, visibility, ghost material) for verification.
+// ---------------------------------------------------------------------------
+
+/** E09 placeholder cone params (pure data; real values come from the FSM later).
+ *  Placed in the NW corner so the spawn view sees it unobstructed. */
+const E04_PLACEHOLDER_CONE = {
+  origin: [-8, 1.6, -10] as [number, number, number],
+  direction: [0.35, -0.15, 1] as [number, number, number],
+  angle: VISION_CONFIG.coneDefaults.angle,
+  distance: VISION_CONFIG.coneDefaults.distance,
+};
+
+function GhostInfrastructure() {
+  return (
+    <group>
+      {/* Cables: three thin lines crossing under the room, flagged 'cables'. */}
+      {[-6, 0, 6].map((x) => (
+        <mesh
+          key={`cable-${x}`}
+          position={[x, 0.06, 0]}
+          rotation={[Math.PI / 2, 0, 0]}
+          userData={{ revealLayer: 'cables' }}
+        >
+          <cylinderGeometry args={[0.03, 0.03, 20, 6]} />
+          <meshStandardMaterial color="#222" />
+        </mesh>
+      ))}
+      {/* Pipes: two wider conduits running along the east wall, flagged 'pipes'. */}
+      {[1.5, 2.2].map((y) => (
+        <mesh
+          key={`pipe-${y}`}
+          position={[15.5, y, 0]}
+          rotation={[Math.PI / 2, 0, 0]}
+          userData={{ revealLayer: 'pipes' }}
+        >
+          <cylinderGeometry args={[0.12, 0.12, 22, 10]} />
+          <meshStandardMaterial color="#5a4632" roughness={0.5} metalness={0.4} />
+        </mesh>
+      ))}
+      {/* Vision-cone layer placeholder (E09 replaces with FSM-driven cones). */}
+      <RevealCone {...E04_PLACEHOLDER_CONE} />
+    </group>
+  );
+}
+
+/**
+ * Dev console bridge (`__revealState()`): per-mesh reveal-layer state
+ * (layer id, visibility, material) for E04 phase-4 verification.
+ */
+function RevealDebugBridge() {
+  const scene = useThree((state) => state.scene);
+  useEffect(() => {
+    (window as unknown as Record<string, unknown>).__revealState = () => {
+      const out: Array<{ layer: string; visible: boolean; material: string }> = [];
+      scene.traverse((object) => {
+        // Walk ancestors so Group-level tags (e.g. RevealCone) are reported too.
+        let layer: unknown = object.userData[VISION_CONFIG.revealTag];
+        for (let node = object.parent; node && typeof layer !== 'string'; node = node.parent) {
+          layer = node.userData[VISION_CONFIG.revealTag];
+        }
+        if (typeof layer === 'string' && (object as Mesh).isMesh) {
+          const material = (object as Mesh).material;
+          out.push({
+            layer,
+            visible: object.visible,
+            material: Array.isArray(material) ? 'array' : material.type,
+          });
+        }
+      });
+      return out;
+    };
+    return () => {
+      delete (window as unknown as Record<string, unknown>).__revealState;
+    };
+  }, [scene]);
+  return null;
+}
 
 /**
  * Declarative node layout (single source of truth for this test scene).
@@ -453,6 +544,11 @@ export function FrequencyScene() {
 
       {/* --- E04 phase-1 validation: InstancedMesh under the vision swap. -- */}
       <InstancedPillars />
+
+      {/* --- E04 phase 4: ghost reveal layers (cables/pipes + cone placeholder). */}
+      <RevealLayers />
+      <GhostInfrastructure />
+      <RevealDebugBridge />
 
       {/* --- Player ---------------------------------------------------------- */}
       <Player position={SPAWN} />

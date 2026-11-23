@@ -35,12 +35,16 @@ function originalColor(material: Material | Material[], out: Color): Color {
  * - `userData.excludeVision = true` — per-mesh/group opt-out.
  * - `userData.visionExclude = <category>` — category opt-out (SPEC 04 §3:
  *   sky, particles, HUD-3D sprites, ghost/reveal layers).
+ * - `userData.revealLayer = <id>` — reveal-layer meshes (SPEC 04 §2 pass 3,
+ *   E04 phase 4): they render only during vision with their own ghost
+ *   material owned by `RevealLayers`, never the schematic swap.
  */
 function isExcluded(mesh: Mesh, scene: Scene): boolean {
   let node: Object3D | null = mesh;
   while (node && node !== scene) {
     if (node.userData[VISION_CONFIG.excludeTag] === true) return true;
     if (typeof node.userData[VISION_CONFIG.excludeCategoryTag] === 'string') return true;
+    if (typeof node.userData[VISION_CONFIG.revealTag] === 'string') return true;
     node = node.parent;
   }
   return false;

@@ -83,7 +83,65 @@ export const VISION_CONFIG = {
     { category: 'hud-sprite', reason: '3D HUD sprites must stay readable over the blueprint.' },
     { category: 'ghost-reveal', reason: 'Ghost/reveal-layer meshes get their own phase (outlines + reveal).' },
   ] satisfies readonly VisionExclusionRule[],
+
+  /**
+   * Per-mesh reveal-layer tag (SPEC 04 §2 pass 3, E04 phase 4): set
+   * `mesh.userData.revealLayer = <RevealLayerId>` (or on a Group to tag the
+   * whole subtree). Flagged meshes are invisible in normal mode and render
+   * ONLY while vision is active, with their own ghost treatment — so they are
+   * implicitly excluded from the schematic material swap. Levels flag meshes;
+   * the reveal API (scene/vision) only reads this tag — no entity/level
+   * imports, the scene composes.
+   */
+  revealTag: 'revealLayer' as const,
+
+  /** Ghost reveal layers (SPEC 04 §2 pass 3 / §3 "cables y tuberías"). */
+  reveal: {
+    /** Ghost fill opacity for the dashed-line look (cables/pipes). */
+    ghostOpacity: 0.35,
+    /** Vision-cone fill opacity (SPEC 04 §3: 30% translucency). */
+    coneOpacity: 0.3,
+    /**
+     * Per-layer ghost color. Cables/pipes = thick black lines (SPEC 04 §3);
+     * vision cones = the accent yellow, 30%.
+     */
+    layerColors: {
+      cables: '#141414',
+      pipes: '#141414',
+      'vision-cone': '#D8B84A',
+    } satisfies Record<RevealLayerId, string>,
+  },
+
+  /**
+   * Pure placeholder parameters for building vision-cone meshes in scene code
+   * (E09 will feed real FSM data; SPEC 04 §4: the drawn cone IS the detection
+   * cone). `angle` is the FULL cone angle in radians; `direction` need not be
+   * normalized.
+   */
+  coneDefaults: {
+    /** 30° full-angle placeholder; replaced by FSM data in E09. */
+    angle: Math.PI / 6,
+    distance: 6,
+  },
 } as const;
+
+/** Known reveal layers (E04 phase 4). E09 reuses 'vision-cone' for FSM cones. */
+export type RevealLayerId = 'cables' | 'pipes' | 'vision-cone';
+
+/**
+ * Pure parameters for building/placing a vision-cone mesh (scene code turns
+ * these into geometry; the reveal API stays free of entity/level imports).
+ */
+export interface RevealConeParams {
+  /** Cone apex, world space. */
+  origin: [number, number, number];
+  /** Cone opening direction (normalized internally). */
+  direction: [number, number, number];
+  /** FULL cone angle in radians. */
+  angle: number;
+  /** Slant length from apex to base rim. */
+  distance: number;
+}
 
 /** Convenience type mirroring the frozen config object. */
 export type VisionConfig = typeof VISION_CONFIG;
