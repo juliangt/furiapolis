@@ -19,6 +19,13 @@ import {
   playerRuntime,
   requestTeleport,
 } from '@/entities';
+import {
+  SANDBOX_CARRIERS,
+  SANDBOX_DAMAGE_VOLUMES,
+  SANDBOX_KILL_VOLUME,
+  SANDBOX_PIT,
+  SANDBOX_TRIGGER_VOLUMES,
+} from './sandbox.data';
 
 /**
  * Dev-only game-feel sandbox (E02 part 6 / issue #3).
@@ -28,7 +35,10 @@ import {
  * It exists to validate SPEC 06 §1/§2 game feel: ramp/stair stability, jump
  * distances, camera collision on thin walls and kill-volume respawn.
  *
- * All player-relevant numbers are derived from core/config at module scope —
+ * E07c (issue #38): the carrier / hazard / trigger test rooms render from
+ * `sandbox.data.ts` (plain records) so the RF-139 validator tests check the
+ * SAME numbers the scene mounts — the gate cannot drift from the scene.
+ * All player-relevant game-feel numbers are derived from core/config —
  * tune `player.config.ts`, not this file.
  */
 
@@ -47,7 +57,6 @@ const GAP_BEYOND = Math.round(RUN_JUMP_REACH * 1.15 * 10) / 10; // ~4.8 m
 
 // --- Layout constants -------------------------------------------------------
 const SPAWN: Vec3 = [-26, SPAWN_CONFIG.capsuleHeight / 2 + 0.1, 0];
-const PIT = { minX: 22, maxX: 30, minZ: 12, maxZ: 20, depth: 5 };
 
 const COLOR_GROUND = '#1c2135';
 const COLOR_RAMP = '#3d4a70';
@@ -161,22 +170,19 @@ export function SandboxScene() {
       </RigidBody>
 
       {/* --- Kill pit: walls + floor under the hole, KillVolume at the bottom. */}
-      <GrayBox position={[PIT.minX - 0.25, -PIT.depth / 2, (PIT.minZ + PIT.maxZ) / 2]} size={[0.5, PIT.depth, PIT.maxZ - PIT.minZ]} color={COLOR_GROUND} />
-      <GrayBox position={[(PIT.minX + PIT.maxX) / 2, -PIT.depth / 2, PIT.minZ - 0.25]} size={[PIT.maxX - PIT.minX + 1, PIT.depth, 0.5]} color={COLOR_GROUND} />
-      <GrayBox position={[PIT.maxX + 0.25, -PIT.depth / 2, (PIT.minZ + PIT.maxZ) / 2]} size={[0.5, PIT.depth, PIT.maxZ - PIT.minZ]} color={COLOR_GROUND} />
-      <GrayBox position={[(PIT.minX + PIT.maxX) / 2, -PIT.depth / 2, PIT.maxZ + 0.25]} size={[PIT.maxX - PIT.minX + 1, PIT.depth, 0.5]} color={COLOR_GROUND} />
-      <GrayBox position={[(PIT.minX + PIT.maxX) / 2, -PIT.depth - 0.25, (PIT.minZ + PIT.maxZ) / 2]} size={[PIT.maxX - PIT.minX + 1, 0.5, PIT.maxZ - PIT.minZ + 1]} color={COLOR_GROUND} />
-      {/* The kill volume must cover the whole floor opening: a narrower box
-          leaves a dead ring where the player lands on the pit floor and
-          never respawns (found by E02 integration testing). */}
+      <GrayBox position={[SANDBOX_PIT.minX - 0.25, -SANDBOX_PIT.depth / 2, (SANDBOX_PIT.minZ + SANDBOX_PIT.maxZ) / 2]} size={[0.5, SANDBOX_PIT.depth, SANDBOX_PIT.maxZ - SANDBOX_PIT.minZ]} color={COLOR_GROUND} />
+      <GrayBox position={[(SANDBOX_PIT.minX + SANDBOX_PIT.maxX) / 2, -SANDBOX_PIT.depth / 2, SANDBOX_PIT.minZ - 0.25]} size={[SANDBOX_PIT.maxX - SANDBOX_PIT.minX + 1, SANDBOX_PIT.depth, 0.5]} color={COLOR_GROUND} />
+      <GrayBox position={[SANDBOX_PIT.maxX + 0.25, -SANDBOX_PIT.depth / 2, (SANDBOX_PIT.minZ + SANDBOX_PIT.maxZ) / 2]} size={[0.5, SANDBOX_PIT.depth, SANDBOX_PIT.maxZ - SANDBOX_PIT.minZ]} color={COLOR_GROUND} />
+      <GrayBox position={[(SANDBOX_PIT.minX + SANDBOX_PIT.maxX) / 2, -SANDBOX_PIT.depth / 2, SANDBOX_PIT.maxZ + 0.25]} size={[SANDBOX_PIT.maxX - SANDBOX_PIT.minX + 1, SANDBOX_PIT.depth, 0.5]} color={COLOR_GROUND} />
+      <GrayBox position={[(SANDBOX_PIT.minX + SANDBOX_PIT.maxX) / 2, -SANDBOX_PIT.depth - 0.25, (SANDBOX_PIT.minZ + SANDBOX_PIT.maxZ) / 2]} size={[SANDBOX_PIT.maxX - SANDBOX_PIT.minX + 1, 0.5, SANDBOX_PIT.maxZ - SANDBOX_PIT.minZ + 1]} color={COLOR_GROUND} />
       <KillVolume
-        id="volume.sandbox.pit"
-        position={[(PIT.minX + PIT.maxX) / 2, -PIT.depth + 1, (PIT.minZ + PIT.maxZ) / 2]}
-        size={[PIT.maxX - PIT.minX, 2.5, PIT.maxZ - PIT.minZ]}
+        id={SANDBOX_KILL_VOLUME.id}
+        position={SANDBOX_KILL_VOLUME.position}
+        size={SANDBOX_KILL_VOLUME.size}
       />
       {/* Thin gold lip so the pit edge reads visually. */}
-      <mesh position={[PIT.minX, 0.01, (PIT.minZ + PIT.maxZ) / 2]} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[0.3, PIT.maxZ - PIT.minZ]} />
+      <mesh position={[SANDBOX_PIT.minX, 0.01, (SANDBOX_PIT.minZ + SANDBOX_PIT.maxZ) / 2]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[0.3, SANDBOX_PIT.maxZ - SANDBOX_PIT.minZ]} />
         <meshBasicMaterial color={COLOR_LIP} />
       </mesh>
 
@@ -217,101 +223,38 @@ export function SandboxScene() {
         <MarkerBar key={`marker.${x}`} position={[x, 0.25, 16]} />
       ))}
 
-      {/* --- Kinematic carriers test room (RF-134, issue #38 part 2). -------
-          Shuttle: horizontal linear A↔B carry — riding it must not slide,
-          and a run-jump off it must inherit its speed (capped 2.5 m/s).
-          Piston: vertical carry with dwell at both extremes.
-          Boarding steps (0.3 m, autostep) lead onto both decks. */}
+      {/* --- Kinematic carriers test room (RF-134, issue #38 parts 2-3). ----
+          Configs live in sandbox.data.ts (validated by the RF-139 tests):
+          shuttle = horizontal linear carry, piston = vertical carry with
+          dwell, disc = orbit with angular carry. Boarding steps (0.3 m,
+          autostep) lead onto both decks. */}
       <GrayBox position={[-18.9, 0.2, 10]} size={[1.6, 0.4, 2.6]} color={COLOR_STEP} />
-      <KinematicCarrier
-        id="carrier.sandbox.shuttle"
-        axis="x"
-        origin={[-15.5, 0.3, 10]}
-        target={[-8.5, 0.3, 10]}
-        size={[3, 0.4, 2.4]}
-        cruiseSpeed={2.2}
-        accel={1.5}
-        dwellS={1}
-      />
+      {SANDBOX_CARRIERS.map((carrier) => (
+        <KinematicCarrier key={carrier.id} {...carrier} />
+      ))}
       {/* Landing platform at the shuttle's far end (ride to the end and hop). */}
       <GrayBox position={[-6.4, 0.3, 10]} size={[1.6, 0.6, 2.6]} color={COLOR_PLATFORM} />
-
-      <GrayBox position={[-3, 0.2, 10]} size={[1.6, 0.4, 2.6]} color={COLOR_STEP} />
-      <KinematicCarrier
-        id="carrier.sandbox.piston"
-        axis="y"
-        origin={[-0.5, 0.3, 10]}
-        target={[-0.5, 3.1, 10]}
-        size={[2.4, 0.4, 2.4]}
-        cruiseSpeed={1.4}
-        accel={2}
-        dwellS={1.2}
-      />
       {/* Elevated landing platform level with the piston's top extreme. */}
       <GrayBox position={[2.8, 1.5, 10]} size={[2, 3, 2.6]} color={COLOR_PLATFORM} />
-
-      {/* Spinning disc (RF-134 part II, issue #38 part 3): standing on it
-          must carry the rider along the circle (ω × r tangent) and rotate
-          their yaw; a run-jump off the rim inherits the tangent velocity
-          (capped 2.5 m/s). Top surface at 0.3 m = step height, so it can be
-          walked onto directly from the floor. */}
-      <KinematicCarrier
-        id="carrier.sandbox.disc"
-        axis="orbit"
-        origin={[8, 0.15, 10]}
-        target={[8, 0.15, 10]}
-        size={[3.2, 0.3, 0]}
-        orbitAngularSpeed={1.1}
-      />
 
       {/* --- Hazards + triggers test room (RF-133, issue #38 part 4). -------
           All volumes are visible placeholders around z = 0 (teleport to
           [18, 0, 0] via `__teleport`); each shape of SPEC 13 §9 is laid out
-          along +X so they can be walked through one after another.
-          Steam jet: the cyclic acceptance case — 2 s ON / 2 s OFF, period
-          4 s (±5 % bound verified by unit tests + `__hazards` telemetry). */}
-      <DamageVolume
-        id="volume.sandbox.steam-cyclic"
-        kind="steam-jet"
-        position={[18, 1.5, 0]}
-        size={[1.2, 3, 1.2]}
-        cycle={{ periodS: 4, onDurationS: 2 }}
-      />
-      {/* Oriented box (yaw 45°): the rotated desync zone. */}
-      <DamageVolume
-        id="volume.sandbox.desync-oriented"
-        kind="desync-zone"
-        position={[22, 1.2, 0]}
-        size={[3, 2.4, 1.5]}
-        yawRad={Math.PI / 4}
-      />
-      {/* Beam: vertical turret-beam segment the player crosses on foot. */}
-      <DamageVolume
-        id="volume.sandbox.beam"
-        kind="turret-beam"
-        position={[26, 1.5, -2]}
-        shape="beam"
-        direction={[0, 0, 1]}
-        beamLength={5}
-        radius={0.5}
-        size={[1, 3, 1]}
-      />
-      {/* Sphere: electric coil contact zone. */}
-      <DamageVolume
-        id="volume.sandbox.coil-sphere"
-        kind="electric-coil"
-        position={[26, 1.2, 5]}
-        shape="sphere"
-        radius={1}
-        size={[2, 2, 2]}
-      />
+          along +X so they can be walked through one after another. Configs
+          live in sandbox.data.ts (validated by the RF-139 tests). */}
+      {SANDBOX_DAMAGE_VOLUMES.map((volume) => (
+        <DamageVolume key={volume.id} {...volume} />
+      ))}
+
       {/* Generic TriggerVolume: crossing the green floor plate fires
           trigger:entered / trigger:exited once each (visible wireframe). */}
       <mesh position={[21, 0.05, 8]} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[3, 3]} />
         <meshBasicMaterial color="#3fa34d" transparent opacity={0.3} />
       </mesh>
-      <TriggerVolume id="trigger.sandbox.gate" position={[21, 1.5, 8]} size={[3, 3, 3]} />
+      {SANDBOX_TRIGGER_VOLUMES.map((volume) => (
+        <TriggerVolume key={volume.id} {...volume} />
+      ))}
 
       {/* One coordinator for the whole sandbox (mounted after the volumes). */}
       <DamageVolumeCoordinator />

@@ -21,7 +21,7 @@
 | 9 | Peligros ambientales | parcial — sin ciclos ni formas orientadas | E05 → E07c |
 | 10 | Restricciones de diseño de niveles | derivadas de E02 (nuevo en esta versión) | — |
 | 11 | Reloj de juego y pausa | hecho (E07b) | E07b |
-| 12 | Validador de datos de nivel | **pendiente** | E07c |
+| 12 | Validador de datos de nivel | hecho (E07c: validador puro en `core` + tests Vitest sobre N1 y las salas de pruebas) | E07c |
 
 ---
 
@@ -211,6 +211,8 @@ Comprobaciones puras sobre los datos de nivel y el registry, ejecutadas en Vites
 6. Huecos, escalones y anchos declarados dentro de los límites de §10.
 7. Ningún texto de jugador escrito directamente en los datos: solo claves del catálogo ([SPEC 11](11-ui-hud.md)).
 
+**Implementación a E07c (RF-139, as-built):** el validador vive en `core/levels/levelDataValidator.ts` como función pura sobre datos simples (`validateLevelData` para niveles completos, `validateTestRoomData` para salas de pruebas como el *sandbox*); el contexto (ids del registry, presets de colisión sólidos, tabla de bandas de SPEC 03 §1.1, manifiesto del nivel) lo pasa el llamador, así `core` no importa hacia arriba. La puerta (`levelDataValidator.test.ts`) valida los datos REALES de N1 (`level-01.data.ts`, con los transportadores derivados de PUZ-01-B/PUZ-01-D) y del sandbox (`sandbox.data.ts`), y reproduce cada regla con un fixture roto a propósito (copias de los datos con una única mutación; cada una debe fallar con el código de error esperado). Chequeos extra as-built: sin NaN/Infinity en ningún campo numérico, tamaños positivos, ciclos de peligro válidos (`periodS > 0`, `0 < onDurationS ≤ periodS`), configs de transportador sanas (origen ≠ destino en el eje de viaje, crucero/aceleración > 0, dwell ≥ 0 — 0 es válido en viajes de un solo sentido como el funicular —, ω orbital ≠ 0), spawn y estaciones sobre *slab*, y *catcher* global definido como un kill volume cuyo AABB XZ contiene la huella de todos los suelos. Interino de la regla 7 (i18n pendiente): los carteles se validan como texto no vacío; el chequeo de claves de catálogo llega con la migración i18n (AGENTS.md).
+
 ---
 
 ## 13. Presupuesto de física
@@ -252,4 +254,4 @@ Objetivos iniciales, a medir con `DebugPanel` en E07c y E08:
 | RF-136 | El mecanismo devuelve siempre el receptor a `idle` tras consumir el efecto | Tras cualquier inyección aceptada, el receptor acepta otra inyección cuando el mecanismo termina | P0 | hecho (E07) |
 | RF-137 | Reloj de juego único; la pausa congela toda la simulación | En pausa, ningún temporizador de juego avanza; `Esc` pausa y reanuda | P0 | pendiente (E07b) |
 | RF-138 | Los *latches* de puzle nunca retroceden al morir | Morir con 2 de 3 pasos de PUZ-01-C enganchados conserva los 2 | P0 | hecho (E07) |
-| RF-139 | Validador de datos de nivel en los tests | Los tests fallan si un nivel incumple alguna regla de §12 | P1 | pendiente (E07c) |
+| RF-139 | Validador de datos de nivel en los tests | Los tests fallan si un nivel incumple alguna regla de §12 | P1 | hecho (E07c): `core/levels/levelDataValidator.ts` + Vitest sobre N1 y `?scene=sandbox`; fixtures rotos por comprobación |

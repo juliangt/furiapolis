@@ -180,6 +180,6 @@
 | RF-136 | El mecanismo devuelve siempre el receptor a reposo tras consumir el efecto | P0 | hecho (E07) |
 | RF-137 | Reloj de juego único; la pausa congela toda la simulación | P0 | hecho (E07b) |
 | RF-138 | Los latches de puzle nunca retroceden al morir | P0 | hecho (E07) |
-| RF-139 | Validador de datos de nivel en los tests | P1 | pendiente (E07c) |
+| RF-139 | Validador de datos de nivel en los tests | P1 | hecho (E07c) |
 
 Los criterios de aceptación de RF-130…RF-139 están en [SPEC 13 §15](13-fisica-plataformas-peligros.md).
