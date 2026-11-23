@@ -234,3 +234,13 @@ export function subscribeTargeting(listener: TargetingListener): () => void {
   targetingListeners.add(listener);
   return () => targetingListeners.delete(listener);
 }
+
+/**
+ * Current snapshot as a fresh copy. Subscribers must seed from this on
+ * mount: updates are change-only, so a state written BEFORE the subscription
+ * (e.g. the targeting system rejecting a target while the HUD was still
+ * mounting) would otherwise never reach the new subscriber (part 9 fix).
+ */
+export function getTargetingSnapshot(): TargetingSnapshot {
+  return { ...targetingRuntime };
+}

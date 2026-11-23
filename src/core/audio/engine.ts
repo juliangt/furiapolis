@@ -105,6 +105,11 @@ export class AudioEngine {
     return resolveAudioContextCtor() !== null;
   }
 
+  /** Underlying context state, or 'uninitialized' before the first gesture. */
+  get contextState(): 'suspended' | 'running' | 'closed' | 'uninitialized' {
+    return this.context?.state ?? 'uninitialized';
+  }
+
   /**
    * Registers gesture listeners that lazily create/resume the context.
    * Idempotent per target. Does NOT create the context synchronously.

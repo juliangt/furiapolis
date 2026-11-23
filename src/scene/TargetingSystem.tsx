@@ -70,8 +70,12 @@ export function TargetingSystem() {
     const inRange = isInRange(distanceM, effectiveRange(node));
     const channeling = tool.capture.active && tool.capture.sourceId === node.id;
 
+    // Reticle validation follows the TARGET KIND, not the tool mode: SPEC 03
+    // §3 binds the four operations directly to their inputs (LMB/RMB/Q/R),
+    // so a receiver must show inject rules and an emitter absorb rules no
+    // matter which mode label is active (part 9 full-loop fix).
     let validation: ValidationResult;
-    if (tool.mode === 'inject') {
+    if (node.kind === 'receiver') {
       const slot: SlotState = tool.slots[tool.activeSlotIndex];
       validation = validateInject({ def, busy: node.busy }, slot, inRange);
       // SPEC 03 §3.2 ④: the Diapasón lock rejects AFTER the other checks.
@@ -79,7 +83,7 @@ export function TargetingSystem() {
         validation = { ok: false, reason: 'locked-diapason' };
       }
     } else {
-      // Absorb (default mode): SPEC 03 §3.1 — range first, emitter rules.
+      // Absorb rules (SPEC 03 §3.1) — range first, then emitter rules.
       validation = !inRange
         ? { ok: false, reason: 'out-of-range' }
         : validateCapture({ def, active: node.active });

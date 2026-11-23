@@ -78,7 +78,8 @@ export function PulseSystem() {
 
     // --- Idle: try to start on press ----------------------------------------
     if (!pressed) return;
-    if (tool.mode !== 'pulse') return;
+    // NOTE: no `mode` gate — SPEC 03 §3 binds Pulso directly to hold-R
+    // (part 9 full-loop fix: `mode` is informational HUD/audio state).
     if (!isPulseCooldownReady(cooldownRef.current)) return;
     // Insufficient Stability → immediate rejection feedback, no charge
     // (SPEC 03 §3.4 "si no, feedback de insuficiencia"). `applyPulse` is

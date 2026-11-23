@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { REJECTION_REASON_LABELS } from '@/core/config';
 import { gameEvents } from '@/core/events';
-import { subscribeTargeting, type TargetingSnapshot } from '@/core/systems/targeting';
+import { getTargetingSnapshot, subscribeTargeting, type TargetingSnapshot } from '@/core/systems/targeting';
 import './ui.css';
 
 /** Duration of the transient invert/pulse reticle flashes, in ms. */
@@ -21,12 +21,9 @@ const FLASH_MS = 250;
  */
 export function Reticle() {
   // Updated only on snapshot CHANGE (subscribeTargeting fires on change).
-  const [snapshot, setSnapshot] = useState<TargetingSnapshot>({
-    targetId: null,
-    state: 'idle',
-    reason: null,
-    bandColorHex: null,
-  });
+  // Seeded lazily from the CURRENT runtime: updates are change-only, so a
+  // state written before mount would otherwise never reach us (part 9 fix).
+  const [snapshot, setSnapshot] = useState<TargetingSnapshot>(getTargetingSnapshot);
   // Transient flash signal; a timeout ref clears it without leaking timers.
   const [flash, setFlash] = useState<'invert' | 'pulse' | 'pulse-failed' | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -48,6 +45,7 @@ export function Reticle() {
     };
   }, []);
 
+  // Subscribe to snapshot CHANGES (event rate, never frame rate).
   useEffect(() => subscribeTargeting(setSnapshot), []);
 
   const { state, reason } = snapshot;

@@ -46,10 +46,22 @@ export function InjectSystem() {
   const castTime = FREQUENCY_CONFIG.inject.castTime;
 
   const finishWithEffect = useMemo(
-    () => (node: FrequencyNodeRuntime, slotBand: 'baja' | 'media' | 'alta') => {
+    () => (
+      node: FrequencyNodeRuntime,
+      slotBand: 'baja' | 'media' | 'alta',
+      phase: 1 | -1,
+    ) => {
       // §7 case 6: multi-band receivers accept any listed band;
       // `effectForBand` picks the per-band effect (empty when untabled).
-      const effect = effectForBand(toFrequencyNodeDef(node), slotBand) ?? {};
+      const tabled = effectForBand(toFrequencyNodeDef(node), slotBand) ?? {};
+      // RF-013: an inverted sample (phase -1) delivers the documented
+      // inverse effect — negating `direction` flips the mechanism's sense
+      // (rise→descend, attract→repel); receivers map `direction` to their
+      // behavior, the Diapasón only delivers the sample with its phase.
+      const effect: Partial<ReceptorEffect> =
+        phase === -1
+          ? { ...tabled, direction: ((tabled.direction ?? 1) * -1) as 1 | -1 }
+          : tabled;
       setReceiverCurrentEffectAndBusy(node.id, effect);
       gameEvents.emit('tool:inject-success', {
         receiverId: node.id,
@@ -104,7 +116,7 @@ export function InjectSystem() {
           });
           return;
         }
-        finishWithEffect(node, slot.sample.band);
+        finishWithEffect(node, slot.sample.band, slot.sample.phase);
         // Cooldown only on success (§3.2: rejection → no full cooldown).
         cooldownRef.current = FREQUENCY_CONFIG.inject.cooldown;
         return;
@@ -118,7 +130,8 @@ export function InjectSystem() {
 
     // --- Idle: try to start on press ---------------------------------------
     if (!pressed) return;
-    if (tool.mode !== 'inject') return;
+    // NOTE: no `mode` gate — SPEC 03 §3 binds Injectar directly to RMB
+    // (part 9 full-loop fix: `mode` is informational HUD/audio state).
     if (!isCooldownReady(cooldownRef.current)) return;
     // Diapasón lock check BEFORE validation ordering extras (§3.2 ④).
     if (tool.isLocked(performance.now())) {

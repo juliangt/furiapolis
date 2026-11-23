@@ -114,6 +114,33 @@ export const SLOT_CONFIG = {
   unlockAtNode: ['N1', 'N2', 'N5'] as readonly string[],
 } as const;
 
+/**
+ * Spanish labels for the slot HUD (SPEC 03 §2 / §5 "Bloqueo"). Interim rule
+ * (AGENTS.md): player-facing strings are centralized in `core/config/`
+ * until the i18n layer exists.
+ */
+export const TOOL_HUD_LABELS = {
+  /** Operation-mode labels, keyed by `ToolMode`. */
+  modes: {
+    absorb: 'Absorber',
+    inject: 'Inyectar',
+    invert: 'Invertir',
+    pulse: 'Pulso',
+  },
+  /** Locked slot caption + reason (`unlockAtNode` milestone, RF-019). */
+  slotLocked: 'Bloqueada',
+  slotLockedReasonPrefix: 'Requiere',
+  slotEmpty: 'Vacía',
+  /** Phase indicator captions (RF-018 slot icon). */
+  phaseNormal: 'Fase normal',
+  phaseInverted: 'Fase invertida',
+  /** Channel progress caption (absorb / pulse hold). */
+  channeling: 'Canalizando',
+  /** Diapasón locked (Vigía screech) HUD caption. */
+  lockLabel: 'RUIDO',
+  hzUnit: 'Hz',
+} as const;
+
 /** Aggregate frequency config, exported via the config barrel. */
 export const FREQUENCY_CONFIG = {
   bands: FREQUENCY_BANDS,

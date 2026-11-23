@@ -1,0 +1,158 @@
+import { useEffect, useRef, useState } from 'react';
+import { SLOT_CONFIG, TOOL_HUD_LABELS, bandColor } from '@/core/config';
+import { useToolStore, type ToolMode } from '@/core/store';
+import type { SlotState } from '@/core/systems/frequency';
+import './ui.css';
+
+/**
+ * Throttle for channel-progress DOM writes, in ms (~10 Hz). The store is
+ * written per frame (data-only); this HUD reads it on a rAF loop at this
+ * cadence and mutates the bar width DIRECTLY on the DOM node — zero React
+ * re-renders from progress (AGENTS.md rule 1).
+ */
+const PROGRESS_WRITE_INTERVAL_MS = 100;
+
+/** Modes shown left-to-right in the mode strip (SPEC 03 §3). */
+const MODE_ORDER: readonly ToolMode[] = ['absorb', 'inject', 'invert', 'pulse'];
+
+interface SlotViewProps {
+  slot: SlotState;
+  index: number;
+  active: boolean;
+}
+
+/** One slot cell (RF-011: exact Hz + band color always visible). */
+function SlotCell({ slot, index, active }: SlotViewProps) {
+  const classes = ['slot-hud__cell'];
+  if (active) classes.push('slot-hud__cell--active');
+  if (slot.kind === 'locked') classes.push('slot-hud__cell--locked');
+  if (slot.kind === 'empty') classes.push('slot-hud__cell--empty');
+  const inverted = slot.kind === 'filled' && slot.sample.phase === -1;
+  if (inverted) classes.push('slot-hud__cell--inverted');
+
+  const milestone = SLOT_CONFIG.unlockAtNode[index];
+
+  return (
+    <div className={classes.join(' ')} data-slot={index}>
+      <span className="slot-hud__key">{index + 1}</span>
+      {slot.kind === 'filled' ? (
+        <>
+          <span
+            className="slot-hud__band"
+            style={{ background: bandColor(slot.sample.band) }}
+            aria-hidden
+          />
+          <span className="slot-hud__hz">
+            {slot.sample.hz}
+            {' '}
+            {TOOL_HUD_LABELS.hzUnit}
+          </span>
+          <span
+            className="slot-hud__phase"
+            title={inverted ? TOOL_HUD_LABELS.phaseInverted : TOOL_HUD_LABELS.phaseNormal}
+          >
+            {inverted ? TOOL_HUD_LABELS.phaseInverted : TOOL_HUD_LABELS.phaseNormal}
+          </span>
+        </>
+      ) : (
+        <span className="slot-hud__status">
+          {slot.kind === 'locked'
+            ? `${TOOL_HUD_LABELS.slotLocked} · ${TOOL_HUD_LABELS.slotLockedReasonPrefix} ${milestone}`
+            : TOOL_HUD_LABELS.slotEmpty}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Diapasón slot HUD — RF-011 / RF-018 / RF-019 (issue #4 part 9, E03).
+ *
+ * Three slot cells (locked / empty / filled with band color + Hz + phase
+ * indicator), active-slot highlight, mode strip and the channel progress bar
+ * (absorb hold, reused for the pulse charge). Placeholder art — definitive
+ * art lands in E19.
+ *
+ * Subscription discipline (AGENTS.md rule 1): every reactive value is an
+ * atomic selector (slots / activeSlotIndex / mode / lock), so React re-renders
+ * only on real state changes. Channel progress is NOT React state — a rAF
+ * loop throttled to ~10 Hz writes the bar width directly on the DOM node.
+ *
+ * While the Diapasón is locked by the Vigía screech (SPEC 03 §5 "Bloqueo"),
+ * the HUD grays out and shows the `RUIDO` caption.
+ */
+export function SlotHUD() {
+  // Atomic selectors — each triggers a re-render only when its slice changes.
+  const slots = useToolStore((state) => state.slots);
+  const activeSlotIndex = useToolStore((state) => state.activeSlotIndex);
+  const mode = useToolStore((state) => state.mode);
+  const locked = useToolStore((state) => state.lock.locked);
+
+  // Channeling visibility: React state flips only on the active→idle edges
+  // of the capture / pulse-charge sessions, never per frame.
+  const [channeling, setChanneling] = useState(false);
+  const fillRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let previous = false;
+    return useToolStore.subscribe((state) => {
+      const active = state.capture.active || state.pulseCharge.active;
+      if (active !== previous) {
+        previous = active;
+        setChanneling(active);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    let raf = 0;
+    let lastWrite = 0;
+    const loop = (time: number) => {
+      raf = requestAnimationFrame(loop);
+      if (time - lastWrite < PROGRESS_WRITE_INTERVAL_MS) return;
+      lastWrite = time;
+      const { capture, pulseCharge } = useToolStore.getState();
+      const progress = capture.active
+        ? capture.progress
+        : pulseCharge.active
+          ? pulseCharge.progress
+          : 0;
+      const fill = fillRef.current;
+      if (fill) fill.style.width = `${(progress * 100).toFixed(1)}%`;
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const classes = ['slot-hud'];
+  if (locked) classes.push('slot-hud--locked');
+
+  return (
+    <div className={classes.join(' ')} aria-hidden>
+      <div className="slot-hud__slots">
+        {slots.map((slot, index) => (
+          <SlotCell key={index} slot={slot} index={index} active={index === activeSlotIndex} />
+        ))}
+      </div>
+      <div className="slot-hud__mode">
+        {MODE_ORDER.map((entry) => (
+          <span
+            key={entry}
+            className={entry === mode ? 'slot-hud__mode-chip slot-hud__mode-chip--active' : 'slot-hud__mode-chip'}
+          >
+            {TOOL_HUD_LABELS.modes[entry]}
+          </span>
+        ))}
+        {locked && <span className="slot-hud__lock">{TOOL_HUD_LABELS.lockLabel}</span>}
+      </div>
+      {channeling && (
+        <div className="slot-hud__channel">
+          <span className="slot-hud__channel-label">{TOOL_HUD_LABELS.channeling}</span>
+          <div className="slot-hud__channel-track">
+            <div ref={fillRef} className="slot-hud__channel-fill" style={{ width: '0%' }} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

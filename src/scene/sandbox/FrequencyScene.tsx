@@ -3,9 +3,10 @@ import { useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { SPAWN_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
+import { audioEngine } from '@/core/audio';
 import { gameEvents } from '@/core/events';
 import { useSettingsStore, useToolStore, type ToolMode } from '@/core/store';
-import { classifyBand, type ReceptorEffect } from '@/core/systems/frequency';
+import { classifyBand, createSlots, type ReceptorEffect } from '@/core/systems/frequency';
 import { targetingRuntime } from '@/core/systems/targeting';
 import { TargetingSystem } from '@/scene/TargetingSystem';
 import { AbsorbSystem } from '@/scene/AbsorbSystem';
@@ -23,13 +24,26 @@ import {
 } from '@/entities';
 
 /**
- * Dev-only frequency sandbox (E03 parts 3–4 / issue #4).
+ * Dev-only frequency sandbox (E03 parts 3–9 / issue #4) — the E03 test room.
  *
  * Entered via `?scene=frequency` (see Experience.tsx), dev-gated like the
  * E02 game-feel sandbox. Instantiates emitters and receivers PURELY from the
- * declarative data array below — no per-node JSX. Validates the
- * FrequencyNode entity contract (registry, runtime, placeholder visuals,
- * named anchors) and Part 4 targeting/reticle states (RF-101).
+ * declarative data array below — no per-node JSX.
+ *
+ * FULL LOOP (RF-010…RF-019, playable with keyboard+mouse):
+ * - `WASD` move · `Shift` run · `Space` jump
+ * - Aim at an emitter → hold `LMB` to ABSORB (0.8 s channel, movement
+ *   slowed ×0.4; moving off target cancels) — RF-010/011
+ * - `1`/`2`/`3` select the active slot (HUD highlight) — RF-018
+ * - Aim at a receiver → `RMB` to INJECT (0.3 s cast; band mismatch →
+ *   informative rejection, matching band → placeholder mechanism reacts) —
+ *   RF-012/015/016
+ * - `Q` inverts the active slot's phase (gate rises→descends, spins/slide
+ *   reverse) — RF-013
+ * - Hold `R` 0.6 s for the RESONANCE PULSE (25 Stability, area event) —
+ *   RF-014
+ * - Bands read by color (ámbar/cian/carmesí-violeta) and by synthetic tone
+ *   (core/audio) — RF-015
  *
  * The two `em.overlap.*` emitters sit angularly overlapped from the typical
  * aim position to demo SPEC 03 §7 case 3 (smallest angular distance wins).
@@ -38,19 +52,24 @@ import {
  * - `__toggleEmitter(id, active)` — emitter inactive → reticle rejects; also
  *   cancels an in-flight absorb channel (§7 case 1).
  * - `__fillSlot(hz)` — fake-capture a sample into the active slot.
- * - `__setMode(mode)` — switch the tool mode ('absorb' | 'inject' | 'invert' | 'pulse'; parts 6–7).
+ * - `__setMode(mode)` — switch the tool mode ('absorb' | 'inject' | 'invert' | 'pulse').
  * - `__setReceiverBusy(id, busy)` — §7 case 2 busy rejection.
  * - `__lockTool()` / `__startCapture(id)` / `__stopCapture()` — Diapasón
  *   lock and channeling states (`locked-in-range`, `locked-diapason`).
  * - `__fall()` — death mid-channel → absorb cancels, slots keep checkpoint
  *   content on respawn (§7 case 5).
  * - `__toolState()` — prints slots + capture state (absorb observability).
+ * - `__toolEvents()` — dumps the recorded tool event log (capture-completed,
+ *   inject-success/rejected, invert, pulse… — verification + audio-hook
+ *   evidence; part 8's audio subscribes to these same bus events).
+ * - `__audioState()` — WebAudio context state ('running' after a gesture).
  *
  * Part 6 (inject mode): `InjectSystem` runs the 0.3 s cast / 0.5 s cooldown
- * pipeline; each receiver has a placeholder mechanism (coil / platform /
- * gate) animated in `useFrame` from the runtime's `currentEffect` — spin
- * (`direction`/`speedScale`) or slide/rise (`targetState`), then it clears
- * `busy` after the placeholder duration so the next injection can proceed.
+ * pipeline; each receiver has a placeholder mechanism (gate / platform /
+ * coil) animated in `useFrame` from the runtime's `currentEffect` — spin
+ * (`direction`/`speedScale`) or rise/descend (`targetState` × `direction`,
+ * RF-013), then it clears `busy` after the placeholder duration so the next
+ * injection can proceed.
  */
 
 const SPAWN: Vec3 = [SPAWN_CONFIG.position[0], SPAWN_CONFIG.capsuleHeight / 2 + 0.1, 4];
@@ -60,8 +79,12 @@ const COLOR_PEDESTAL = '#3d4a70';
 
 /**
  * Declarative node layout (single source of truth for this test scene).
- * The multi-band receiver `rx.multi.1` exercises the per-band effect table;
- * its effects are placeholders so Part 6 has data to consume.
+ *
+ * Full E03 deliverable loop (part 9): 3 emitters (one per band) facing 3
+ * receivers — compuerta baja / plataforma media / bobina alta — plus the
+ * multi-band receiver `rx.multi.1` exercising the per-band effect table
+ * (§7 case 6). All declarations are data: adding a receiver needs no
+ * Diapasón code (RF-016).
  */
 const TEST_NODES: FrequencyNodeProps[] = [
   { id: 'em.baja.1', kind: 'emitter', bands: ['baja'], hz: 18.5, position: [-4, 1.2, -3] },
@@ -71,16 +94,33 @@ const TEST_NODES: FrequencyNodeProps[] = [
     id: 'rx.baja.1',
     kind: 'receiver',
     bands: ['baja'],
-    effects: { baja: { speedScale: 0.5 } satisfies ReceptorEffect },
+    // Compuerta baja: targetState opens it (rise); an inverted sample
+    // (RF-013) negates `direction`, so the gate DESCENDS (close) instead.
+    effects: { baja: { targetState: 'gate.open' } satisfies ReceptorEffect },
     position: [-4, 1.2, 3],
   },
-  { id: 'rx.media.1', kind: 'receiver', bands: ['media'], position: [0, 1.2, 5] },
+  {
+    id: 'rx.media.1',
+    kind: 'receiver',
+    bands: ['media'],
+    // Plataforma media: slides with speedScale × direction; phase -1 flips it.
+    effects: { media: { speedScale: 0.6, direction: 1 } satisfies ReceptorEffect },
+    position: [0, 1.2, 5],
+  },
+  {
+    id: 'rx.alta.1',
+    kind: 'receiver',
+    bands: ['alta'],
+    // Bobina alta: spins at speedScale; phase -1 reverses the spin.
+    effects: { alta: { speedScale: 1 } satisfies ReceptorEffect },
+    position: [4, 1.2, 3],
+  },
   {
     id: 'rx.multi.1',
     kind: 'receiver',
     bands: ['baja', 'media', 'alta'],
     effects: { baja: { direction: -1 }, alta: { targetState: 'gate.open' } },
-    position: [4, 1.2, 3],
+    position: [4, 1.2, 5],
   },
   // SPEC 03 §7 case 3: two angularly overlapped emitters — from the spawn
   // view both fall inside the 6° aim cone; the more centered one wins.
@@ -114,9 +154,10 @@ type MechanismKind = 'coil' | 'platform' | 'gate';
 
 /** Which placeholder mechanism each test receiver drives. */
 const RECEIVER_MECHANISMS: Record<string, MechanismKind> = {
-  'rx.baja.1': 'platform',
-  'rx.media.1': 'coil',
-  'rx.multi.1': 'gate',
+  'rx.baja.1': 'gate',
+  'rx.media.1': 'platform',
+  'rx.alta.1': 'coil',
+  'rx.multi.1': 'coil',
 };
 
 /**
@@ -145,8 +186,12 @@ function ReceiverMechanism({ id, kind }: { id: string; kind: MechanismKind }) {
     const speed = effect.speedScale ?? 1;
     const direction = effect.direction ?? 1;
     if (effect.targetState) {
-      // Gate opens: rise up to +1.2 m from the base pose.
-      group.position.y = Math.min(MECHANISM_Y + 1.2, group.position.y + delta * 2 * speed);
+      // Gate semantics (RF-013): direction 1 rises (opens), direction -1 —
+      // delivered when the sample's phase is inverted — descends (closes).
+      group.position.y = Math.min(
+        MECHANISM_Y + 1.2,
+        Math.max(MECHANISM_Y - 0.6, group.position.y + delta * 2 * speed * direction),
+      );
     } else {
       // Spin / slide with the effect's speed and direction.
       group.rotation.y += delta * 3 * speed * direction;
@@ -162,22 +207,24 @@ function ReceiverMechanism({ id, kind }: { id: string; kind: MechanismKind }) {
 
   return (
     <group ref={groupRef} position={[0, MECHANISM_Y, 0]}>
+      {/* Mechanism colors follow the SPEC 03 §1.1 band table: coil = alta
+          (carmesí→violeta), platform = media (cian), gate = baja (ámbar). */}
       {kind === 'coil' && (
         <mesh castShadow>
           <torusKnotGeometry args={[0.18, 0.06, 48, 8]} />
-          <meshStandardMaterial color="#8fd3ff" emissive="#45C8D8" emissiveIntensity={0.8} />
+          <meshStandardMaterial color="#d97a86" emissive="#C84B5A" emissiveIntensity={0.8} />
         </mesh>
       )}
       {kind === 'platform' && (
         <mesh castShadow>
           <boxGeometry args={[0.7, 0.12, 0.7]} />
-          <meshStandardMaterial color="#e8b45a" emissive="#E8A33D" emissiveIntensity={0.5} />
+          <meshStandardMaterial color="#8fd3ff" emissive="#45C8D8" emissiveIntensity={0.5} />
         </mesh>
       )}
       {kind === 'gate' && (
         <mesh castShadow>
           <boxGeometry args={[0.9, 0.9, 0.12]} />
-          <meshStandardMaterial color="#c86adf" emissive="#8A4BC8" emissiveIntensity={0.5} />
+          <meshStandardMaterial color="#e8b45a" emissive="#E8A33D" emissiveIntensity={0.5} />
         </mesh>
       )}
     </group>
@@ -193,9 +240,41 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
   useEffect(() => {
     const bridge = window as unknown as Record<string, unknown>;
     const tool = useToolStore.getState;
+    // Tool event recorder (verification evidence): every tool-bus event is
+    // appended to a capped ring so the full loop can be asserted from the
+    // console. Part 8's audio hooks subscribe to these same events.
+    const toolEventLog: Array<{ event: string; payload: unknown; t: number }> = [];
+    const watchedEvents = [
+      'tool:capture-completed',
+      'tool:absorb-tick',
+      'tool:inject-success',
+      'tool:inject-rejected',
+      'tool:invert-toggled',
+      'tool:mode-changed',
+      'tool:slot-changed',
+      'tool:locked',
+      'tool:unlocked',
+      'pulse:released',
+      'pulse:rejected',
+    ] as const;
+    const offEvents = watchedEvents.map((event) =>
+      gameEvents.on(event, (payload) => {
+        toolEventLog.push({ event, payload, t: Math.round(performance.now()) });
+        if (toolEventLog.length > 200) toolEventLog.shift();
+      }),
+    );
+    bridge.__toolEvents = () => toolEventLog;
+    // WebAudio health probe (RF-015 sound verification aid).
+    bridge.__audioState = () => audioEngine.contextState;
     bridge.__toggleEmitter = (id: string, active: boolean) => {
       console.info(`[frequency-sandbox] emitter ${id} → ${active ? 'active' : 'inactive'}`);
       setEmitterActive(id, active);
+    };
+    bridge.__unlockSlots = (count: number) => {
+      // Dev-only campaign unlock stand-in (RF-019): rebuild slots with the
+      // pure `createSlots` so HUD/selection behave exactly like a real unlock.
+      useToolStore.setState({ slots: createSlots(Math.min(3, Math.max(1, count))) });
+      console.info(`[frequency-sandbox] slots unlocked → ${count}`);
     };
     bridge.__fillSlot = (hz: number) => {
       const band = classifyBand(hz);
@@ -251,9 +330,14 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
     console.info(
       '[frequency-sandbox] emitters:',
       nodes.filter((n) => n.kind === 'emitter').map((n) => n.id).join(', '),
-      '— bridges: __toggleEmitter, __fillSlot(hz), __setMode(mode), __setReceiverBusy, __lockTool, __startCapture(id), __stopCapture(), __fall(), __toolState()',
+      '— controls: WASD move · Shift run · Space jump · LMB hold=absorb · RMB=inject · Q=invert · R hold=pulse · 1/2/3=slot',
+      '— bridges: __toggleEmitter, __fillSlot(hz), __unlockSlots(n), __setMode(mode), __setReceiverBusy, __lockTool, __startCapture(id), __stopCapture(), __fall(), __toolState(), __toolEvents(), __audioState()',
     );
     return () => {
+      for (const off of offEvents) off();
+      delete bridge.__toolEvents;
+      delete bridge.__audioState;
+      delete bridge.__unlockSlots;
       delete bridge.__toggleEmitter;
       delete bridge.__fillSlot;
       delete bridge.__setMode;

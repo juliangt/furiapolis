@@ -26,7 +26,8 @@ export function InvertSystem() {
     if (!pressed) return;
 
     const tool = useToolStore.getState();
-    if (tool.mode !== 'invert') return;
+    // NOTE: no `mode` gate — SPEC 03 §3 binds Invertir directly to Q
+    // (part 9 full-loop fix: `mode` is informational HUD/audio state).
     if (selectActiveSlot(tool).kind !== 'filled') return;
     tool.invertActivePhase();
   });

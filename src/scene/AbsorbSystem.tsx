@@ -65,7 +65,8 @@ export function AbsorbSystem() {
       // owned by the Player frame loop, so we poll held state directly
       // instead of consuming its pressed edges.
       if (!isActionHeld('absorb')) return;
-      if (tool.mode !== 'absorb') return;
+      // NOTE: no `mode` gate — SPEC 03 §3 binds Absorber directly to LMB
+      // (part 9 full-loop fix: `mode` is informational HUD/audio state).
       // Tool unlocked = the active slot exists and is not locked (SPEC 03 §2).
       const slot = tool.slots[tool.activeSlotIndex];
       if (!slot || slot.kind === 'locked') return;

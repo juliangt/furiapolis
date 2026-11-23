@@ -133,6 +133,13 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
 
     const input = readInput();
 
+    // --- Diapasón slot selection (RF-018): keys 1/2/3 (or gamepad) route ---
+    // to the tool store. Edge-detected in the input snapshot, so this fires
+    // once per press; the store itself rejects locked/invalid slots.
+    if (input.slot.pressed && input.slot.index !== null) {
+      useToolStore.getState().setActiveSlot(input.slot.index);
+    }
+
     // --- Respawn state machine (RF-004) ---------------------------------
     // While dead, the `dead` pin below locks movement; when the dead window
     // elapses, teleport home with zeroed velocity before integrating further.
