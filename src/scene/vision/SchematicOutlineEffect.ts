@@ -28,6 +28,7 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform float depthThreshold;
   uniform float normalThreshold;
   uniform float outlineOpacity;
+  uniform float visionMix;
 
   void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
     // Cross-shaped kernel at "thicknessTexels" radius (even radius => ~2 px line).
@@ -55,7 +56,9 @@ const FRAGMENT_SHADER = /* glsl */ `
     );
     float normalEdge = step(normalThreshold, normalDiff);
 
-    float edge = clamp(max(depthEdge, normalEdge), 0.0, 1.0) * outlineOpacity;
+    // visionMix (RF-020) fades the whole line work in/out with the same
+    // ramp that drives the schematic fill crossfade.
+    float edge = clamp(max(depthEdge, normalEdge), 0.0, 1.0) * outlineOpacity * visionMix;
     outputColor = vec4(mix(inputColor.rgb, outlineColor, edge), inputColor.a);
   }
 `;
@@ -84,6 +87,7 @@ export class SchematicOutlineEffect extends Effect {
         ['normalThreshold', new Uniform(params.normalThreshold)],
         ['outlineColor', new Uniform(new Color(params.color))],
         ['outlineOpacity', new Uniform(params.opacity)],
+        ['visionMix', new Uniform(0)],
       ]),
     });
     this.widthPx = params.widthPx;
@@ -94,6 +98,15 @@ export class SchematicOutlineEffect extends Effect {
   setNormalTexture(texture: unknown): void {
     const uniform = this.uniforms.get('normalTexture');
     if (uniform && uniform.value !== texture) uniform.value = texture;
+  }
+
+  /**
+   * Shared `uVisionMix` ramp (E04 phase 3): scales the line-work intensity
+   * with the same 0→1 transition that drives the schematic fill crossfade.
+   */
+  setVisionMix(mix: number): void {
+    const uniform = this.uniforms.get('visionMix');
+    if (uniform && uniform.value !== mix) uniform.value = mix;
   }
 
   /**
