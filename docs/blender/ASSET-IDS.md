@@ -46,7 +46,7 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 | Prompt id | Registry id | Source prompt file | Budget class | Status |
 | --- | --- | --- | --- | --- |
 | CHR-01 | `char.kael` | personajes/CHR-01-kael.md | Rigged character | registered |
-| CHR-02 | `tool.diapason` | personajes/CHR-02-diapason.md | Level prop | pending |
+| CHR-02 | `tool.diapason` | personajes/CHR-02-diapason.md | Level prop | registered |
 | CHR-03 | `char.varga` | personajes/CHR-03-varga.md | Rigged character (NPC, 25k) | pending |
 | CHR-04 | `prop.voice-tube` | personajes/CHR-04-tubo-acustico.md | Level prop | pending |
 | CHR-05 | `prop.vance-screen` | personajes/CHR-05-pantalla-vance.md | Level prop | pending |

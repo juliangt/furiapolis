@@ -118,6 +118,7 @@ const CLASSES = {
 // Per-asset overrides (stricter per-asset budgets from the prompts, always
 // <= class budget; per ASSET-IDS.md "the prompt value wins when present").
 const ASSET_OVERRIDES = {
+  'tool.diapason': { tris: 8000 }, // CHR-02 prompt: 8k tris
   'char.varga': { tris: 25000 }, // Rigged character (NPC, 25k)
   'boss.moloch.core': { tris: 40000 }, // Boss MOLOCH prompt: core 40k
   'boss.moloch.ring': { tris: 6000 }, // ...+ rings 6k each (see matchAssetId)
@@ -245,6 +246,17 @@ function classify(relPath) {
       classKey: 'boss',
       budget: { ...CLASSES.boss, tris: ASSET_OVERRIDES['boss.moloch.core'].tris, label: 'boss core' },
     };
+  }
+
+  // CHR-02 Diapasón: `tool.*` registry id but exported to chars/ (see the
+  // prefix notes in docs/blender/ASSET-IDS.md) — the filename derives to
+  // `char.diapason`, so remap it to the normative id.
+  if (folder === 'chars' && stem === 'diapason') {
+    const id = 'tool.diapason';
+    const budget = { ...CLASSES.prop };
+    const override = ASSET_OVERRIDES[id];
+    if (override?.tris) budget.tris = Math.min(budget.tris, override.tris);
+    return { registryId: id, classKey: 'prop', budget };
   }
 
   const classKey = ID_CLASS[key];

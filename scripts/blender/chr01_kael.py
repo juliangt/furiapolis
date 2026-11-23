@@ -219,6 +219,16 @@ mod.object = arm_ob
 
 # ----------------------------------------------------------------- anchors
 def anchor(name, bone, loc, rot=(0, 0, 0)):
+    """Anchor empty at an ARMATURE-space `loc`, bone-parented to `bone`.
+
+    `loc`/`rot` are given in armature space (same coordinates as the mesh
+    parts above). Bone parenting keeps the world placement (ops route with
+    keep_transform) so the glTF export writes a correct bone-relative
+    transform — a manual `parent_type='BONE'` + raw `location` would
+    reinterpret the armature-space loc as bone-local and land ~1 m off.
+    """
+    from mathutils import Euler, Matrix
+
     e = bpy.data.objects.new(name, None)
     e.empty_display_size = 0.04
     e.empty_display_type = 'PLAIN_AXES'
@@ -226,14 +236,17 @@ def anchor(name, bone, loc, rot=(0, 0, 0)):
     e.parent = arm_ob
     e.parent_type = 'BONE'
     e.parent_bone = bone
-    e.location = loc
-    e.rotation_euler = rot
-    # bake the bone-relative transform so glTF export keeps the placement
     bpy.context.view_layer.update()
-    e.matrix_parent_inverse = arm_ob.matrix_world.inverted()
+    # With an identity basis the empty sits at the bone origin; solve the
+    # parent inverse so the world placement is exactly `loc`/`rot` in
+    # ARMATURE space (same coordinates as the mesh parts above).
+    bone_world = e.matrix_world.copy()
+    desired = Matrix.Translation(loc) @ Euler(rot).to_matrix().to_4x4()
+    e.matrix_parent_inverse = bone_world.inverted() @ desired
+    bpy.context.view_layer.update()
     return e
 
-anchor('ForkMount', 'LowerArm_R', (R * 0.075, -0.02, 1.00), rot=(0, 0, -1.5708))  # local +Y out
+anchor('ForkMount', 'LowerArm_R', (R * 0.40, -0.02, 1.00), rot=(0, 0, -1.5708))  # local +Y out
 anchor('HandL_Grip', 'Hand_L', (L * 0.33, -0.06, 0.76))
 anchor('HandR_Grip', 'Hand_R', (R * 0.33, -0.06, 0.76))
 anchor('Head_Top', 'Head', (0, 0, 1.86))
