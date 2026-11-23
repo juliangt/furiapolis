@@ -1,6 +1,7 @@
 # ETAPA 19 — HUD/UI completa y accesibilidad
 
-**Estado:** parcial: HUD funcional sin arte (`Reticle`, `SlotHUD`), pantalla de carga del scaffold, panel de depuración · **Tamaño:** M · **Depende de:** E08, E07e, E09b (puede ejecutarse en paralelo con E10–E17) · **Spec:** [11](../spec/11-ui-hud.md)
+**Estado:** parcial: HUD funcional sin arte (`Reticle`, `SlotHUD`), pantalla de carga del scaffold, panel de depuración · **Issue:** [#20](https://github.com/juliangt/furiapolis/issues/20) · **Tamaño:** M · **Depende de:** E08, E07e, E09b (puede ejecutarse en paralelo con E10–E17) · **Spec:** [11](../spec/11-ui-hud.md)
+**Bugs que cierra esta etapa:** [#34](https://github.com/juliangt/furiapolis/issues/34).
 
 ## Objetivo
 

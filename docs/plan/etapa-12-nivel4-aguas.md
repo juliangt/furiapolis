@@ -1,6 +1,6 @@
 # ETAPA 12 — Nivel 4: El Palacio de las Aguas y los Tanques
 
-**Estado:** por empezar · **Tamaño:** M · **Depende de:** E11, E09 · **Spec:** [09 §N4](../spec/09-niveles.md)
+**Estado:** por empezar · **Issue:** [#13](https://github.com/juliangt/furiapolis/issues/13) · **Tamaño:** M · **Depende de:** E11, E09 · **Spec:** [09 §N4](../spec/09-niveles.md)
 
 ## Objetivo
 

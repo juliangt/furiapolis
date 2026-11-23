@@ -1,6 +1,6 @@
 # ETAPA 17 — Nivel 8 completo y finales múltiples
 
-**Estado:** por empezar · **Tamaño:** L · **Depende de:** E16, E09b · **Hito:** cierra **M3 (campaña completa)** · **Spec:** [09 §N8](../spec/09-niveles.md), [10 §4](../spec/10-narrativa-finales.md), [05 §4.3](../spec/05-estabilidad-progreso.md)
+**Estado:** por empezar · **Issue:** [#18](https://github.com/juliangt/furiapolis/issues/18) · **Tamaño:** L · **Depende de:** E16, E09b · **Hito:** cierra **M3 (campaña completa)** · **Spec:** [09 §N8](../spec/09-niveles.md), [10 §4](../spec/10-narrativa-finales.md), [05 §4.3](../spec/05-estabilidad-progreso.md)
 
 ## Objetivo
 

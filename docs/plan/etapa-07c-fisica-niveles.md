@@ -1,6 +1,7 @@
 # ETAPA 07c — Física de niveles: colisión del kit, transportadores y peligros
 
-**Tamaño:** L · **Depende de:** E07, E07b · **Hito:** M1 · **Spec:** [13](../spec/13-fisica-plataformas-peligros.md), [09 «Reglas de construcción»](../spec/09-niveles.md)
+**Estado:** por empezar · **Issue:** [#38](https://github.com/juliangt/furiapolis/issues/38) · **Tamaño:** L · **Depende de:** E07, E07b · **Hito:** M1 · **Spec:** [13](../spec/13-fisica-plataformas-peligros.md), [09 «Reglas de construcción»](../spec/09-niveles.md)
+**Bugs que cierra esta etapa:** [#30](https://github.com/juliangt/furiapolis/issues/30).
 
 ## Objetivo
 

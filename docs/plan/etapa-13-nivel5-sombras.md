@@ -1,6 +1,6 @@
 # ETAPA 13 — Torreta Reflectora + manipulación de sombras + Nivel 5
 
-**Estado:** por empezar · **Tamaño:** L · **Depende de:** E12, E07c · **Hito:** cierra **M2 (slice de sigilo)** · **Spec:** [09 §N5](../spec/09-niveles.md), [07 §3](../spec/07-enemigos.md), [13 §9](../spec/13-fisica-plataformas-peligros.md)
+**Estado:** por empezar · **Issue:** [#14](https://github.com/juliangt/furiapolis/issues/14) · **Tamaño:** L · **Depende de:** E12, E07c · **Hito:** cierra **M2 (slice de sigilo)** · **Spec:** [09 §N5](../spec/09-niveles.md), [07 §3](../spec/07-enemigos.md), [13 §9](../spec/13-fisica-plataformas-peligros.md)
 
 ## Objetivo
 

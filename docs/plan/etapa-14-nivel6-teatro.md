@@ -1,6 +1,6 @@
 # ETAPA 14 — Nivel 6: El Teatro Colón Mecánico
 
-**Estado:** por empezar · **Tamaño:** M · **Depende de:** E13, E07c · **Spec:** [09 §N6](../spec/09-niveles.md)
+**Estado:** por empezar · **Issue:** [#15](https://github.com/juliangt/furiapolis/issues/15) · **Tamaño:** M · **Depende de:** E13, E07c · **Spec:** [09 §N6](../spec/09-niveles.md)
 
 ## Objetivo
 

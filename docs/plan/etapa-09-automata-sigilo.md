@@ -1,6 +1,6 @@
 # ETAPA 09 — Autómata Vigía y sigilo v1
 
-**Estado:** por empezar · **Tamaño:** L · **Depende de:** E08 · **Spec:** [07](../spec/07-enemigos.md), [04](../spec/04-vision-esquematica.md)
+**Estado:** por empezar · **Issue:** [#10](https://github.com/juliangt/furiapolis/issues/10) · **Tamaño:** L · **Depende de:** E08 · **Spec:** [07](../spec/07-enemigos.md), [04](../spec/04-vision-esquematica.md)
 
 ## Objetivo
 

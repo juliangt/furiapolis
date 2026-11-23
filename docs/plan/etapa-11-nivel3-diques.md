@@ -1,6 +1,6 @@
 # ETAPA 11 — Nivel 3: Los Diques y el Puente Transbordador + Sabueso de Riel
 
-**Estado:** por empezar · **Tamaño:** L · **Depende de:** E10, E07c · **Spec:** [09 §N3](../spec/09-niveles.md), [07 §2](../spec/07-enemigos.md), [03 §1.2 y §2.1](../spec/03-sistema-frecuencias-diapason.md)
+**Estado:** por empezar · **Issue:** [#12](https://github.com/juliangt/furiapolis/issues/12) · **Tamaño:** L · **Depende de:** E10, E07c · **Spec:** [09 §N3](../spec/09-niveles.md), [07 §2](../spec/07-enemigos.md), [03 §1.2 y §2.1](../spec/03-sistema-frecuencias-diapason.md)
 
 ## Objetivo
 

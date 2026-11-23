@@ -1,6 +1,7 @@
 # ETAPA 07b — Jugabilidad y física v1: cámara, input, puntería y reloj de juego
 
-**Tamaño:** M · **Depende de:** E07 · **Hito:** M1 · **Spec:** [06](../spec/06-personaje-camara-input.md), [03 §4](../spec/03-sistema-frecuencias-diapason.md), [13 §11](../spec/13-fisica-plataformas-peligros.md), [05 §2](../spec/05-estabilidad-progreso.md)
+**Estado:** por empezar · **Issue:** [#37](https://github.com/juliangt/furiapolis/issues/37) · **Tamaño:** M · **Depende de:** E07 · **Hito:** M1 · **Spec:** [06](../spec/06-personaje-camara-input.md), [03 §4](../spec/03-sistema-frecuencias-diapason.md), [13 §11](../spec/13-fisica-plataformas-peligros.md), [05 §2](../spec/05-estabilidad-progreso.md)
+**Bugs que cierra esta etapa:** [#31](https://github.com/juliangt/furiapolis/issues/31), [#32](https://github.com/juliangt/furiapolis/issues/32), [#33](https://github.com/juliangt/furiapolis/issues/33).
 
 ## Objetivo
 

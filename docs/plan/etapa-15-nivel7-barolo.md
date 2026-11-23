@@ -1,6 +1,6 @@
 # ETAPA 15 — Nivel 7: La Torre Barolo-Rotwang + Enjambre de Chispa
 
-**Estado:** por empezar · **Tamaño:** L · **Depende de:** E14, E11, E09b · **Spec:** [09 §N7](../spec/09-niveles.md), [07 §4](../spec/07-enemigos.md), [06 §1.1](../spec/06-personaje-camara-input.md)
+**Estado:** por empezar · **Issue:** [#16](https://github.com/juliangt/furiapolis/issues/16) · **Tamaño:** L · **Depende de:** E14, E11, E09b · **Spec:** [09 §N7](../spec/09-niveles.md), [07 §4](../spec/07-enemigos.md), [06 §1.1](../spec/06-personaje-camara-input.md)
 
 ## Objetivo
 

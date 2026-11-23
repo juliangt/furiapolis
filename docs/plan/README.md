@@ -22,13 +22,13 @@
 | E05 | Estabilidad, Calibración y guardado | M | E03 | — | ✅ cerrada (23-11) | [#6](https://github.com/juliangt/furiapolis/issues/6) · [PR #26](https://github.com/juliangt/furiapolis/pull/26) |
 | E06 | Kit modular v1 (20 piezas Blender) | L | E01 | — | ✅ cerrada (23-11) | [#7](https://github.com/juliangt/furiapolis/issues/7) · [PR #27](https://github.com/juliangt/furiapolis/pull/27) |
 | E07 | Nivel 1 graybox jugable | L | E02–E06 | — | ✅ cerrada (23-11), con saldo: playtest externo | [#8](https://github.com/juliangt/furiapolis/issues/8) · [PR #28](https://github.com/juliangt/furiapolis/pull/28) |
-| **E07b** | **Jugabilidad y física v1** (cámara, input, puntería, reloj de juego) | M | E07 | M1 | ⬜ por empezar | ISSUE_E07B |
-| **E07c** | **Física de niveles** (colisión del kit, transportadores, peligros) | L | E07, E07b | M1 | ⬜ por empezar | ISSUE_E07C |
-| **E07d** | **Personaje jugable** (Kael riggeado, Diapasón, animación) | M | E02, E03, E06 | M1 | ⬜ por empezar | ISSUE_E07D |
-| **E07e** | **Arranque de campaña y capa de textos** | S | E07 | M1 | ⬜ por empezar | ISSUE_E07E |
+| **E07b** | **Jugabilidad y física v1** (cámara, input, puntería, reloj de juego) | M | E07 | M1 | ⬜ por empezar | [#37](https://github.com/juliangt/furiapolis/issues/37) |
+| **E07c** | **Física de niveles** (colisión del kit, transportadores, peligros) | L | E07, E07b | M1 | ⬜ por empezar | [#38](https://github.com/juliangt/furiapolis/issues/38) |
+| **E07d** | **Personaje jugable** (Kael riggeado, Diapasón, animación) | M | E02, E03, E06 | M1 | ⬜ por empezar | [#39](https://github.com/juliangt/furiapolis/issues/39) |
+| **E07e** | **Arranque de campaña y capa de textos** | S | E07 | M1 | ⬜ por empezar | [#40](https://github.com/juliangt/furiapolis/issues/40) |
 | E08 | Nivel 1 art pass + Balanza v1 | M | E07b, E07c, E07d, E07e | **M1: slice jugable** | ⬜ por empezar | [#9](https://github.com/juliangt/furiapolis/issues/9) |
 | E09 | Autómata Vigía y sigilo v1 | L | E08 | — | ⬜ por empezar | [#10](https://github.com/juliangt/furiapolis/issues/10) |
-| **E09b** | **Sistema de narrativa** (canales, subtítulos, disparadores) | M | E07e, E08 | — | ⬜ por empezar | ISSUE_E09B |
+| **E09b** | **Sistema de narrativa** (canales, subtítulos, disparadores) | M | E07e, E08 | — | ⬜ por empezar | [#41](https://github.com/juliangt/furiapolis/issues/41) |
 | E10 | Nivel 2 Usina (inversión de fase) | L | E07c, E09b, E08 | — | ⬜ por empezar | [#11](https://github.com/juliangt/furiapolis/issues/11) |
 | E11 | Nivel 3 Diques + Sabueso (`0 Hz`, descarte de muestra) | L | E10, E07c | — | ⬜ por empezar | [#12](https://github.com/juliangt/furiapolis/issues/12) |
 | E12 | Nivel 4 Palacio de las Aguas | M | E11, E09 | — | ⬜ por empezar | [#13](https://github.com/juliangt/furiapolis/issues/13) |

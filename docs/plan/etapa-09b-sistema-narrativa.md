@@ -1,6 +1,6 @@
 # ETAPA 09b — Sistema de narrativa: canales diegéticos, subtítulos y disparadores
 
-**Tamaño:** M · **Depende de:** E07e, E08 · **Spec:** [10](../spec/10-narrativa-finales.md), [13 §4](../spec/13-fisica-plataformas-peligros.md) · **Prompts:** [CHR-04](../blender/personajes/CHR-04-tubo-acustico.md), [CHR-05](../blender/personajes/CHR-05-pantalla-vance.md)
+**Estado:** por empezar · **Issue:** [#41](https://github.com/juliangt/furiapolis/issues/41) · **Tamaño:** M · **Depende de:** E07e, E08 · **Spec:** [10](../spec/10-narrativa-finales.md), [13 §4](../spec/13-fisica-plataformas-peligros.md) · **Prompts:** [CHR-04](../blender/personajes/CHR-04-tubo-acustico.md), [CHR-05](../blender/personajes/CHR-05-pantalla-vance.md)
 
 ## Objetivo
 

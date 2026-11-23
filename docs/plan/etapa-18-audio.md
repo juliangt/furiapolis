@@ -1,6 +1,6 @@
 # ETAPA 18 — Audio procedural completo
 
-**Estado:** parcial: el motor v0 existe (E03) y el latido y la calibración (E05) · **Tamaño:** M · **Depende de:** E03 (puede ejecutarse en paralelo con E10–E17) · **Spec:** [12](../spec/12-audio-procedural.md)
+**Estado:** parcial: el motor v0 existe (E03) y el latido y la calibración (E05) · **Issue:** [#19](https://github.com/juliangt/furiapolis/issues/19) · **Tamaño:** M · **Depende de:** E03 (puede ejecutarse en paralelo con E10–E17) · **Spec:** [12](../spec/12-audio-procedural.md)
 
 ## Objetivo
 
