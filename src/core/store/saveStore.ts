@@ -51,8 +51,30 @@ export interface SaveStoreState {
    * 'version-mismatch'). Cleared on acknowledge; the on-screen notice is E19.
    */
   discardedReason: SaveDiscardReason | null;
-  /** Placeholder puzzle registry (puzzle system lands in a later episode). */
+  /**
+   * Puzzle registry: solved puzzle ids (`PUZ-01-A`) PLUS namespaced per-step
+   * latches (`PUZ-01-C.rx.n1.sub-1`) — one flat list, exactly the SPEC 02 §4
+   * `puzzlesSolved: string[]` field. The puzzle system (later episode) counts
+   * only bare puzzle ids as "solved"; sub-flag ids carry intermediate RF-087
+   * state. (E07 review: no `puzzleFlags` extension — schema v1 stays frozen
+   * and saves written before E07 remain loadable.)
+   */
   puzzlesSolved: string[];
+  /**
+   * Register a solved puzzle id in the registry and persist it immediately
+   * (idempotent). First consumer: PUZ-01-A wagon latch (E07 part 3) — the
+   * solved state must survive death/respawn (RF-087 family) and sessions.
+   */
+  markPuzzleSolved: (puzzleId: string) => void;
+  /**
+   * Register a per-step puzzle latch under its namespaced id (e.g.
+   * `PUZ-01-C.rx.n1.sub-1`) and persist it immediately (idempotent). Stored
+   * in `puzzlesSolved` (schema-pure sub-flag, see above). First consumer:
+   * PUZ-01-C substation receiver latches (E07 part 5) — a latched receiver
+   * must survive death/respawn even before the whole puzzle is solved
+   * (RF-087 family).
+   */
+  markPuzzleFlag: (flagId: string) => void;
 
   /** Persist the full checkpoint snapshot under the given level/station ids. */
   requestCheckpoint: (levelId: string, checkpointId: string | null) => void;
@@ -69,7 +91,10 @@ export interface SaveStoreState {
 }
 
 /** Build the full snapshot from the current game stores. */
-function buildSnapshot(checkpoint: SaveCheckpointRef | null, puzzlesSolved: string[]): SaveData {
+function buildSnapshot(
+  checkpoint: SaveCheckpointRef | null,
+  puzzlesSolved: string[],
+): SaveData {
   const settings = useSettingsStore.getState();
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -143,6 +168,22 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
   lastCheckpoint: null,
   discardedReason: null,
   puzzlesSolved: [],
+
+  markPuzzleSolved: (puzzleId) => {
+    const puzzles = get().puzzlesSolved;
+    if (puzzles.includes(puzzleId)) return;
+    set({ puzzlesSolved: [...puzzles, puzzleId] });
+    // Persist right away so the latch survives death/respawn and sessions.
+    atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved));
+  },
+
+  markPuzzleFlag: (flagId) => {
+    const puzzles = get().puzzlesSolved;
+    if (puzzles.includes(flagId)) return;
+    set({ puzzlesSolved: [...puzzles, flagId] });
+    // Persist right away: a mid-puzzle death must keep the step latches.
+    atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved));
+  },
 
   requestCheckpoint: (levelId, checkpointId) => {
     const checkpoint = { levelId, checkpointId };

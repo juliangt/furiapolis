@@ -11,3 +11,4 @@ export * from './harmony.config';
 export * from './balance.config';
 export * from './audio.config';
 export * from './vision.config';
+export * from './levels.config';

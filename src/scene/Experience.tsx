@@ -11,15 +11,19 @@ import { WorldBounds } from './WorldBounds';
 import { SandboxScene } from './sandbox/SandboxScene';
 import { FrequencyScene } from './sandbox/FrequencyScene';
 import { KitShowcase } from './sandbox/KitShowcase';
+import { Level01 } from './levels/level-01/Level01';
 import { SchematicVision } from './vision/SchematicVision';
 
 /**
  * Dev-only scene switch: `?scene=sandbox` loads the game-feel graybox
  * sandbox (E02 part 6), `?scene=frequency` the FrequencyNode sandbox
- * (E03 part 3) and `?scene=kit` the modular-kit showcase (E06 part 6)
- * instead of the scaffold demo. Statically evaluated
- * so production builds never even read the query string — the sandboxes are
- * unreachable outside dev.
+ * (E03 part 3), `?scene=kit` the modular-kit showcase (E06 part 6) and
+ * `?scene=level1` the level-01 graybox (E07 part 1) instead of the scaffold
+ * demo. Statically evaluated so production builds never even read the query
+ * string — the sandboxes and the dev level entry are unreachable outside
+ * dev. NOTE: the real campaign flow (default experience = current level,
+ * advance on `level:completed`) lands with E07 part 6; until then the
+ * scaffold demo remains the default.
  */
 const SANDBOX_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'sandbox';
@@ -27,6 +31,8 @@ const FREQUENCY_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'frequency';
 const KIT_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'kit';
+const LEVEL1_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'level1';
 
 /**
  * Composición principal de la escena. Este archivo NO contiene lógica:
@@ -71,7 +77,11 @@ export function Experience() {
           `useRapier()` (raycast del boom), que lanza fuera del contexto.
         */}
         <CameraRig />
-        {KIT_SCENE_ACTIVE ? (
+        {LEVEL1_ACTIVE ? (
+          /* Level-01 graybox (E07 part 1): declarative composition from the
+             level manifest + data file (see scene/levels/levelFramework.tsx). */
+          <Level01 />
+        ) : KIT_SCENE_ACTIVE ? (
           /* Kit showcase: static visual scene (E06 part 6) — one instance of
              each of the 20 kit pieces + assembly demos, no physics bodies. */
           <KitShowcase />

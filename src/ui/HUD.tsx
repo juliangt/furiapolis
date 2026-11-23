@@ -2,6 +2,7 @@ import { CAMERA_CONFIG, GAME_CONFIG, QUALITY_CONFIG, type CameraModeId } from '@
 import { useDebugStore, useGameStore, useSettingsStore } from '@/core/store';
 import { Reticle } from './Reticle';
 import { SlotHUD } from './SlotHUD';
+import { LevelCompletedOverlay } from './LevelCompletedOverlay';
 import './ui.css';
 
 const CAMERA_MODE_ORDER = Object.keys(CAMERA_CONFIG.modes) as CameraModeId[];
@@ -31,6 +32,10 @@ export function HUD() {
       {phase === 'playing' && <Reticle />}
       {/* Diapasón slots (RF-011/018/019): gameplay only, same convention. */}
       {phase === 'playing' && <SlotHUD />}
+
+      {/* End-of-level placeholder (E07 part 6; E08/E19 deliver the real
+          valve/balance screen). One-shot per session on `level:completed`. */}
+      <LevelCompletedOverlay />
 
       <button type="button" className="hud__button hud__debug-toggle" onClick={togglePanel}>
         Debug

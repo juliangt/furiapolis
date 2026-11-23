@@ -1,0 +1,118 @@
+import {
+  CalibrationStation,
+  DamageVolume,
+  DamageVolumeCoordinator,
+  FrequencyNode,
+  KillVolume,
+  Player,
+} from '@/entities';
+import {
+  LevelAmbience,
+  LevelDevBridge,
+  LevelFloors,
+  LevelFrequencySystems,
+  LevelKit,
+  LevelSign,
+  LevelSpawn,
+  LevelToolBridge,
+} from '../levelFramework';
+import {
+  LEVEL_01,
+  LEVEL_01_DAMAGE_VOLUMES,
+  LEVEL_01_FLOORS,
+  LEVEL_01_KIT,
+  LEVEL_01_KILL_VOLUMES,
+  LEVEL_01_LANDMARKS,
+  LEVEL_01_NODES,
+  LEVEL_01_SIGNS,
+  LEVEL_01_STATIONS,
+  SPAWN,
+} from './level-01.data';
+import { WagonPuzzle, WagonRails } from './WagonPuzzle';
+import { RotatingPitPlatforms } from './RotatingPitPlatforms';
+import { SubstationPuzzle } from './SubstationPuzzle';
+import { FunicularPuzzle } from './FunicularPuzzle';
+
+/**
+ * LEVEL 01 entry — "Las Bóvedas del Subte Profundo" (SPEC 09 N1, E07 part 2).
+ *
+ * THIN composition per the level framework pattern (see levelFramework.tsx
+ * docstring): maps the `level-01.data.ts` arrays onto the shared pieces.
+ * The full graybox path spawn → funicular dock is data-only (five beats:
+ * andén → túneles → sala de vías with the pit → subestación → dock).
+ * No logic here — puzzle rules (PUZ-01-A..D) and `level:completed`
+ * progression land with E07 parts 3/4/6. Reached via `?scene=level1`.
+ */
+export function Level01() {
+  return (
+    <>
+      <LevelSpawn level={LEVEL_01} position={SPAWN} />
+      <LevelAmbience ambience={LEVEL_01.ambience} />
+
+      {/* Fixed physics floors (slabs under every walkable area, incl. the pit
+          shell; the pit itself is crossed ONLY via PUZ-01-B's platforms). */}
+      <LevelFloors slabs={LEVEL_01_FLOORS} />
+
+      {/* Kit graybox purely from data. */}
+      <LevelKit pieces={LEVEL_01_KIT} />
+
+      {/* FrequencyNodes (emitters + substation receivers) from data. */}
+      {LEVEL_01_NODES.map((node) => (
+        <FrequencyNode key={node.id} {...node} />
+      ))}
+
+      {/* PUZ-01-A: wagon + traction motor (media 40 Hz absorb → inject).
+          Rails dress the track strip the car departs along (−z siding). */}
+      <WagonRails from={-16} to={-13} z={0} />
+      <WagonRails from={-16} to={-13} z={-4.2} />
+      <WagonPuzzle />
+
+      {/* PUZ-01-B: rotating carrier platforms over the vías pit (media 40 Hz
+          inject ×2, east one with inverted phase — early Invert tutorial).
+          Mounted BEFORE <Player> so its per-frame carry delta lands in the
+          controller's same-frame displacement. */}
+      <RotatingPitPlatforms />
+
+      {/* PUZ-01-C: substation — 3 free-order band injections (latching per
+          receiver, RF-087 flags), gauge lamps, dock gate on solve. Mounted
+          AFTER the FrequencyNodes so their runtime entries exist first. */}
+      <SubstationPuzzle />
+
+      {/* PUZ-01-D: funicular ride + level:completed exit (E07 part 6).
+          Reads rx.n1.funicular's runtime effect per frame; kinematic car
+          carries the player via the shared platform-carry channel. */}
+      <FunicularPuzzle />
+
+      {/* Diapasón frame pipeline (targeting/absorb/inject/invert/pulse). */}
+      <LevelFrequencySystems />
+
+      {/* Damage volumes + single per-frame tick owner (mount-order rule). */}
+      {LEVEL_01_DAMAGE_VOLUMES.map((volume) => (
+        <DamageVolume key={volume.id} {...volume} />
+      ))}
+      <DamageVolumeCoordinator />
+
+      {/* Calibration Stations (≥ 2 per level, SPEC 05 §2 / SPEC 09). */}
+      {LEVEL_01_STATIONS.map((station) => (
+        <CalibrationStation key={station.id} {...station} />
+      ))}
+
+      {/* Kill volumes: the vías pit + a global fall catcher. */}
+      {LEVEL_01_KILL_VOLUMES.map((volume) => (
+        <KillVolume key={volume.id} {...volume} />
+      ))}
+
+      {/* Diegetic depth plates (spawn + funicular dock). */}
+      {LEVEL_01_SIGNS.map((sign, index) => (
+        <LevelSign key={index} {...sign} />
+      ))}
+
+      {/* Dev-only traversal aid: window.__tpLandmark(name). */}
+      <LevelDevBridge landmarks={LEVEL_01_LANDMARKS} />
+      {/* Dev-only tool bridges: __fillSlot / __setMode / __toolState / __die. */}
+      <LevelToolBridge />
+
+      <Player position={SPAWN} />
+    </>
+  );
+}

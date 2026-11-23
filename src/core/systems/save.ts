@@ -59,6 +59,17 @@ export interface SaveData {
   slotsUnlocked: number;
   /** Confirmed Balanza decisions in order (SPEC 05 §4.1, max 8). */
   balance: string[];
+  /**
+   * Solved puzzle ids AND per-step puzzle latches (E07 review): intermediate
+   * steps that must persist across death/respawn (RF-087) while the owning
+   * puzzle is still unsolved are stored HERE as namespaced sub-flag ids
+   * (`PUZ-01-C.rx.n1.sub-1`, `PUZ-01-D.powered`) — the SPEC 02 §4 schema v1
+   * shape stays EXACT (no extra fields), so saves written by earlier builds
+   * of the same schemaVersion remain loadable. Consumers treat any entry as a
+   * persistent latch; full puzzle solves additionally register the bare id
+   * (`PUZ-01-C`), which is the only id the future puzzle system counts as
+   * "solved".
+   */
   puzzlesSolved: string[];
   settings: SavedSettings;
 }

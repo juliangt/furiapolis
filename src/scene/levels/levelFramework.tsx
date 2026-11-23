@@ -1,0 +1,392 @@
+import { useEffect, useMemo } from 'react';
+import { CanvasTexture } from 'three';
+import { CuboidCollider, RigidBody } from '@react-three/rapier';
+import { BlenderAsset } from '@/assets-pipeline';
+import type { ModelAssetId } from '@/assets-pipeline/registry';
+import type { LevelDefinition, LevelAmbience, Vec3 } from '@/core/config';
+import { gameEvents } from '@/core/events';
+import {
+  useCheckpointStore,
+  useSettingsStore,
+  useToolStore,
+  type ToolMode,
+} from '@/core/store';
+import { classifyBand } from '@/core/systems/frequency';
+import { targetingRuntime } from '@/core/systems/targeting';
+import { playerRuntime, requestTeleport } from '@/entities/playerRuntime';
+import { TargetingSystem } from '../TargetingSystem';
+import { AbsorbSystem } from '../AbsorbSystem';
+import { InjectSystem } from '../InjectSystem';
+import { InvertSystem } from '../InvertSystem';
+import { PulseSystem } from '../PulseSystem';
+
+/**
+ * ===========================================================================
+ * LEVEL FRAMEWORK — the reusable pattern every level module follows (E07
+ * part 1 / SPEC 02 §2.5, SPEC 09 "Convención de construcción").
+ * ===========================================================================
+ *
+ * A level = DATA (core + level data file) + THIN COMPOSITION (one JSX file).
+ * No rule logic lives in the scene — rules stay in `core/`.
+ *
+ * HOW TO ADD A LEVEL (copy this for level-02+):
+ *
+ *   1. core: append a `LevelDefinition` to `LEVELS` in
+ *      `src/core/config/levels.config.ts` (id, stratum ambience, spawn,
+ *      station ids, puzzle ids).
+ *   2. data: create `src/scene/levels/level-NN/level-NN.data.ts` — plain
+ *      arrays of transforms (kit pieces, FrequencyNodes, DamageVolumes,
+ *      CalibrationStations, KillVolumes, signs). NO logic, only transforms
+ *      and ids. Spawn camera mode + baseline checkpoint come from
+ *      `LEVEL_NN` config via the helpers here.
+ *   3. entry: create `src/scene/levels/level-NN/LevelNN.tsx` — a thin JSX
+ *      component that maps the data arrays onto the shared pieces:
+ *
+ *        <LevelSpawn level={LEVEL_NN} position={spawn} />   (helpers below)
+ *        <LevelAmbience ambience={LEVEL_NN.ambience} />     (fog + accents)
+ *        <LevelKit pieces={LEVEL_01_KIT} />                 (BlenderAsset list)
+ *        {NODES.map(n => <FrequencyNode {...n} />)}         (data → entities)
+ *        {VOLUMES.map(v => <DamageVolume {...v} />)} + <DamageVolumeCoordinator />
+ *        {STATIONS.map(s => <CalibrationStation {...s} />)}
+ *        <LevelSign text={LEVEL_NN.cota} position={...} />  (diegetic plate)
+ *        <Player position={spawnVec} />
+ *
+ *   4. wire: add a dev-gated `?scene=levelNN` branch in `Experience.tsx`
+ *      (same pattern as level1). The campaign flow (advance on
+ *      `level:completed`, code-splitting per level) lands with E07 part 6.
+ *
+ * Everything shared (ambience, kit rendering, spawn setup, sign) lives HERE
+ * so a level entry file stays a ~40-line composition.
+ */
+
+// ---------------------------------------------------------------------------
+// LevelAmbience — per-stratum fog (FogExp2) + accent lights from config.
+// Mounted AFTER the global EnvironmentRig: the attaches below override the
+// scene's background/fog for the duration of the level (R3F attaches the
+// last-mounted value; unmounting the level restores the global rig).
+// ---------------------------------------------------------------------------
+
+export function LevelAmbience({ ambience }: { ambience: LevelAmbience }) {
+  return (
+    <>
+      <color attach="background" args={[ambience.fog.color]} />
+      {/* Abisal (and per-stratum) fog: exponential, dense (SPEC 09 N1). */}
+      <fogExp2 attach="fog" args={[ambience.fog.color, ambience.fog.density]} />
+      {ambience.accents.map((accent, index) => (
+        <pointLight
+          key={index}
+          color={accent.color}
+          intensity={accent.intensity}
+          position={accent.position}
+          distance={accent.distance}
+          decay={accent.decay}
+        />
+      ))}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// LevelKit — renders kit/prop BlenderAssets purely from a data array
+// (same pattern as KitShowcase). Assets MUST be registered in
+// `assets-pipeline/registry.ts` (rule 3) — the ids are typed.
+// ---------------------------------------------------------------------------
+
+export interface KitPiecePlacement {
+  asset: ModelAssetId;
+  position: Vec3;
+  /** Y rotation (rad). */
+  rotationY?: number;
+}
+
+export function LevelKit({ pieces }: { pieces: readonly KitPiecePlacement[] }) {
+  return (
+    <>
+      {pieces.map((piece, index) => (
+        <BlenderAsset
+          key={`${piece.asset}-${index}`}
+          asset={piece.asset}
+          position={piece.position}
+          rotation-y={piece.rotationY ?? 0}
+        />
+      ))}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// LevelFloors — data-driven fixed physics slabs. Kit `plate-floor` pieces are
+// VISUAL only (BlenderAsset has no colliders, same as KitShowcase): the player
+// walks on these fixed CuboidColliders, each optionally rendered as a graybox
+// slab mesh. Keep slabs generous (one per room/run), tops level across the
+// whole level so no step rises appear on the critical path (SPEC 06).
+// ---------------------------------------------------------------------------
+
+export interface LevelFloorSlab {
+  /** Center of the fixed cuboid collider. */
+  position: Vec3;
+  /** Full box extents (m). */
+  size: Vec3;
+  /** Render the matching graybox slab mesh (default true). */
+  visible?: boolean;
+}
+
+export function LevelFloors({ slabs }: { slabs: readonly LevelFloorSlab[] }) {
+  return (
+    <>
+      {slabs.map((slab, index) => (
+        <RigidBody key={index} type="fixed" colliders={false} position={slab.position}>
+          <CuboidCollider args={[slab.size[0] / 2, slab.size[1] / 2, slab.size[2] / 2]} friction={0.9} />
+          {slab.visible !== false && (
+            <mesh castShadow receiveShadow>
+              <boxGeometry args={slab.size} />
+              <meshStandardMaterial color="#241a12" roughness={0.75} metalness={0.15} />
+            </mesh>
+          )}
+        </RigidBody>
+      ))}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// LevelDevBridge — dev-only navigation aid (E07 part 2 verification):
+// `__tpLandmark(name)` teleports the player to a named waypoint and
+// `__landmarks()` dumps the ordered start → exit walk. Landmarks live in the
+// level data file; the ordered list doubles as the documented traversal.
+// ---------------------------------------------------------------------------
+
+export interface LevelLandmark {
+  name: string;
+  /** XZ ground position (Y resolves via physics). */
+  position: [number, number];
+  hint?: string;
+}
+
+export function LevelDevBridge({ landmarks }: { landmarks: readonly LevelLandmark[] }) {
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const bridge = window as unknown as Record<string, unknown>;
+    bridge.__landmarks = () => landmarks;
+    bridge.__playerPos = () => ({ ...playerRuntime.position });
+    bridge.__tp = (x: number, z: number) => {
+      requestTeleport(x, z);
+      console.info(`[level] teleport → (${x}, ${z})`);
+    };
+    bridge.__tpLandmark = (name: string) => {
+      const landmark = landmarks.find((entry) => entry.name === name);
+      if (!landmark) {
+        console.info(
+          `[level] unknown landmark "${name}" — available: ${landmarks.map((entry) => entry.name).join(', ')}`,
+        );
+        return;
+      }
+      requestTeleport(landmark.position[0], landmark.position[1]);
+      console.info(
+        `[level] teleport → ${landmark.name} (${landmark.position[0]}, ${landmark.position[1]}) ${landmark.hint ?? ''}`,
+      );
+    };
+    console.info(
+      '[level] dev bridge: __tpLandmark(name), __landmarks() — landmarks:',
+      landmarks.map((entry) => entry.name).join(' → '),
+    );
+    return () => {
+      delete bridge.__tp;
+      delete bridge.__tpLandmark;
+      delete bridge.__landmarks;
+      delete bridge.__playerPos;
+    };
+  }, [landmarks]);
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// LevelSpawn — one-shot mount-scoped setup: gameplay camera mode + the
+// session-baseline respawn checkpoint at spawn (SPEC 03 §7 case 5 / E05
+// part 7, in-memory only). No per-frame work, no React state.
+// ---------------------------------------------------------------------------
+
+export function LevelSpawn({ level, position }: { level: LevelDefinition; position: Vec3 }) {
+  const setCameraModeId = useSettingsStore((state) => state.setCameraModeId);
+  useEffect(() => {
+    setCameraModeId('orbit-player');
+  }, [setCameraModeId]);
+  useEffect(() => {
+    useCheckpointStore.getState().capture({
+      levelId: level.id,
+      stationId: null,
+      position: { x: position[0], y: 0, z: position[2] },
+      yaw: level.spawn.yaw,
+    });
+  }, [level, position]);
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// LevelSign — diegetic depth plate ("cota −60 m"): graybox geometry + a
+// canvas-texture text plate. Placeholder text is flagged for the i18n
+// migration (AGENTS.md rule 4) — it is a physical sign, NOT HUD.
+// ---------------------------------------------------------------------------
+function createPlateTexture(text: string): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#181410';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = '#e8a94f';
+    ctx.lineWidth = 12;
+    ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
+    ctx.fillStyle = '#e8a94f';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    // Shrink-to-fit: the E07 hint plates carry long sentences that overflowed
+    // the fixed 64px font (fillText clips at the canvas edges → unreadable).
+    // Find the largest font that keeps the whole line inside the frame.
+    const maxWidth = canvas.width - 96;
+    let fontPx = 128;
+    do {
+      ctx.font = `bold ${fontPx}px monospace`;
+      fontPx -= 4;
+    } while (fontPx > 24 && ctx.measureText(text).width > maxWidth);
+    ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 8);
+  }
+  return canvas;
+}
+
+export interface LevelSignPlacement {
+  text: string;
+  position: Vec3;
+  rotationY?: number;
+}
+
+export function LevelSign({
+  text,
+  position,
+  rotationY = 0,
+}: {
+  text: string;
+  position: Vec3;
+  rotationY?: number;
+}) {
+  const texture = useMemo(() => new CanvasTexture(createPlateTexture(text)), [text]);
+  return (
+    <group position={position} rotation-y={rotationY}>
+      {/* Plate frame (graybox) */}
+      <mesh castShadow>
+        <boxGeometry args={[2.4, 0.7, 0.12]} />
+        <meshStandardMaterial color="#2a2620" roughness={0.7} metalness={0.3} />
+      </mesh>
+      {/* Text plate (canvas texture; placeholder — i18n migration pending) */}
+      <mesh position={[0, 0, 0.07]}>
+        <planeGeometry args={[2.2, 0.55]} />
+        <meshStandardMaterial map={texture} />
+      </mesh>
+    </group>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// LevelFrequencySystems — the Diapasón frame pipeline a playable level must
+// mount (E07 part 3): targeting → absorb → inject → invert → pulse, in the
+// same mount order as the frequency sandbox. Renders nothing itself.
+// ---------------------------------------------------------------------------
+
+export function LevelFrequencySystems() {
+  return (
+    <>
+      <TargetingSystem />
+      <AbsorbSystem />
+      <InjectSystem />
+      <InvertSystem />
+      <PulseSystem />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// LevelToolBridge — dev-only tool bridges for playable levels (E07 part 3
+// verification), mirroring the frequency sandbox's console API: `__fillSlot`,
+// `__setMode`, `__toolState`, `__toolEvents`, `__die`, `__fall`. Dev-gated.
+// ---------------------------------------------------------------------------
+
+export function LevelToolBridge() {
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const bridge = window as unknown as Record<string, unknown>;
+    const tool = () => useToolStore.getState();
+    const toolEventLog: Array<{ event: string; payload: unknown; t: number }> = [];
+    const watchedEvents = [
+      'frequency:absorb-start',
+      'frequency:absorbed',
+      'frequency:injected',
+      'frequency:rejected',
+      'tool:invert-toggled',
+      'tool:mode-changed',
+      'tool:slot-changed',
+      'player:fell',
+      'player:died',
+      'harmony:desynced',
+    ] as const;
+    const offEvents = watchedEvents.map((event) =>
+      gameEvents.on(event, (payload) => {
+        toolEventLog.push({ event, payload, t: Math.round(performance.now()) });
+        if (toolEventLog.length > 200) toolEventLog.shift();
+      }),
+    );
+    bridge.__toolEvents = () => toolEventLog;
+    bridge.__fillSlot = (hz: number) => {
+      const band = classifyBand(hz);
+      if (!band) {
+        console.info(`[level] ${hz} Hz is out of band; slot untouched`);
+        return;
+      }
+      tool().commitCaptureToActiveSlot({
+        emitterId: 'dev',
+        sample: { hz, phase: 1, band, sourceId: 'dev' },
+      });
+      console.info(`[level] active slot filled with ${hz} Hz (${band})`);
+    };
+    bridge.__setMode = (mode: ToolMode) => {
+      tool().setMode(mode);
+      console.info(`[level] tool mode → ${mode}`);
+    };
+    bridge.__toolState = () => {
+      const { slots, activeSlotIndex, capture } = tool();
+      console.info(
+        '[level] slots:',
+        slots.map((s, i) => {
+          const mark = i === activeSlotIndex ? '*' : '';
+          return s.kind === 'filled' ? `${mark}${s.sample.hz}Hz(${s.sample.band})` : `${mark}${s.kind}`;
+        }).join(' | '),
+        '— capture:',
+        capture.active ? `${capture.sourceId} @ ${(capture.progress * 100).toFixed(0)}%` : 'idle',
+        '— target:',
+        targetingRuntime.targetId ?? 'none',
+        targetingRuntime.state,
+      );
+    };
+    bridge.__fall = () => {
+      console.info('[level] player fell (death path)');
+      gameEvents.emit('player:fell', { sourceId: 'dev' });
+    };
+    bridge.__die = () => {
+      console.info('[level] desync death (player:died → checkpoint respawn)');
+      gameEvents.emit('player:died', { sourceId: 'dev' });
+    };
+    console.info(
+      '[level] tool bridge: __fillSlot(hz), __setMode(mode), __toolState(), __toolEvents(), __die(), __fall()',
+    );
+    return () => {
+      for (const off of offEvents) off();
+      delete bridge.__toolEvents;
+      delete bridge.__fillSlot;
+      delete bridge.__setMode;
+      delete bridge.__toolState;
+      delete bridge.__fall;
+      delete bridge.__die;
+    };
+  }, []);
+  return null;
+}
