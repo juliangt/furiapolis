@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createRespawnMachine, notifyFall, tickRespawn } from './respawnController';
+import { createRespawnMachine, notifyDeath, notifyFall, tickRespawn } from './respawnController';
 
 describe('respawn state machine', () => {
   it('starts alive with a zeroed timer', () => {
     const m = createRespawnMachine();
-    expect(m).toEqual({ phase: 'alive', timer: 0 });
+    expect(m).toEqual({ phase: 'alive', timer: 0, cause: 'fall' });
   });
 
   it('pins dead immediately on fall', () => {
@@ -54,5 +54,36 @@ describe('respawn state machine', () => {
     tickRespawn(m, 60, 0.5);
     expect(m.phase).toBe('alive');
     expect(tickRespawn(m, 60, 0.5)).toBeNull();
+  });
+});
+
+describe('death-cause routing (E05 part 7)', () => {
+  it('desync death routes through the same machine with the desync cause', () => {
+    const m = createRespawnMachine();
+    expect(notifyDeath(m, 'desync')).toBe('pin-dead');
+    expect(m.cause).toBe('desync');
+    expect(tickRespawn(m, 1.2, 1.2)).toBe('teleport');
+    expect(m.phase).toBe('alive');
+  });
+
+  it('records the cause per window: a fall after a desync resets it', () => {
+    const m = createRespawnMachine();
+    notifyDeath(m, 'desync');
+    tickRespawn(m, 1.2, 1.2);
+    notifyFall(m);
+    expect(m.cause).toBe('fall');
+  });
+
+  it('fall wrapper still records the fall cause and pins dead', () => {
+    const m = createRespawnMachine();
+    expect(notifyFall(m)).toBe('pin-dead');
+    expect(m.cause).toBe('fall');
+  });
+
+  it('ignores a second death while the dead window is running', () => {
+    const m = createRespawnMachine();
+    notifyDeath(m, 'desync');
+    expect(notifyDeath(m, 'desync')).toBeNull();
+    expect(notifyFall(m)).toBeNull();
   });
 });

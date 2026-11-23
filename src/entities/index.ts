@@ -2,8 +2,26 @@ export { BaseActor } from './BaseActor';
 export type { BaseActorProps, ActorShape } from './BaseActor';
 export { InteractiveNode } from './InteractiveNode';
 export type { InteractiveNodeProps } from './InteractiveNode';
+export { CalibrationStation } from './CalibrationStation';
+export type { CalibrationStationProps } from './CalibrationStation';
+export {
+  getCalibrationStation,
+  getCalibrationStations,
+  registerCalibrationStation,
+  unregisterCalibrationStation,
+} from './calibrationStationRuntime';
+export type { CalibrationStationRuntime } from './calibrationStationRuntime';
 export { KillVolume } from './KillVolume';
 export type { KillVolumeProps } from './KillVolume';
+export { DamageVolume, DamageVolumeCoordinator } from './DamageVolume';
+export type { DamageVolumeProps, DamageVolumeKind } from './DamageVolume';
+export {
+  collectActiveDamageSources,
+  getDamageVolumes,
+  registerDamageVolume,
+  setDamageVolumeInside,
+  unregisterDamageVolume,
+} from './damageVolumeRuntime';
 export { FrequencyNode } from './FrequencyNode';
 export { bandPatternTexture } from './bandPatternTexture';
 export type { FrequencyNodeProps } from './FrequencyNode';
@@ -18,8 +36,14 @@ export {
 } from './frequencyNodeRuntime';
 export { isInsideBox, fallTriggerShouldEmit } from './killVolumeMath';
 export type { BoxExtents, Vec3Like } from './killVolumeMath';
-export { createRespawnMachine, notifyFall, tickRespawn } from './respawnController';
-export type { RespawnMachine, RespawnPhase, RespawnAction, RespawnSpawn } from './respawnController';
+export { createRespawnMachine, notifyDeath, notifyFall, tickRespawn } from './respawnController';
+export type {
+  RespawnMachine,
+  RespawnPhase,
+  RespawnAction,
+  RespawnCause,
+  RespawnSpawn,
+} from './respawnController';
 export { Player } from './Player';
 export type { PlayerProps } from './Player';
 export { playerRuntime, setPlayerControllerState } from './playerRuntime';

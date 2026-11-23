@@ -4,6 +4,7 @@ import type { RapierRigidBody } from '@react-three/rapier';
 import { Quaternion, Vector3 } from 'three';
 import {
   CONTROLLER_CONFIG,
+  HARMONY_CONFIG,
   JUMP_CONFIG,
   MOVEMENT_CONFIG,
   RESPAWN_CONFIG,
@@ -12,10 +13,10 @@ import {
 } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { attachInput, detachInput, readInput } from '@/core/input';
-import { useToolStore, useVisionStore } from '@/core/store';
+import { useCheckpointStore, useToolStore, useVisionStore } from '@/core/store';
 import { BaseActor } from './BaseActor';
-import { getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
-import { createRespawnMachine, notifyFall, tickRespawn } from './respawnController';
+import { consumeTeleportRequest, getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
+import { createRespawnMachine, notifyDeath, notifyFall, tickRespawn } from './respawnController';
 import {
   computeDesiredVelocity,
   consumeJumpIfReady,
@@ -104,32 +105,77 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
       }),
     [],
   );
+  // Desynchronization death (E05 part 7) routes through the SAME machine
+  // (RF-004): identical dead-window pin + teleport, only the cause differs
+  // (the cause decides whether Stability is restored with the snapshot).
+  useEffect(
+    () =>
+      gameEvents.on('player:died', () => {
+        if (notifyDeath(respawnMachineRef.current, 'desync') === 'pin-dead') {
+          setPlayerControllerState('dead');
+        }
+      }),
+    [],
+  );
 
   /**
-   * Teleports the kinematic body to the spawn transform with all motion
-   * zeroed and the controller state restored. The orbital camera re-joins
-   * via its own exponential pivot smoothing (α = 12/s): a fast catch-up
-   * swoop instead of a hard cut; convergence is < 0.5 s, within RF-004's
-   * 2 s respawn budget.
+   * Teleports the kinematic body to the respawn transform with all motion
+   * zeroed and the controller state restored. The transform is the last
+   * checkpoint snapshot's origin (station/spawn) plus the configured small
+   * offset, falling back to the scene spawn prop before any checkpoint
+   * exists. The orbital camera re-joins via its own exponential pivot
+   * smoothing (α = 12/s): a fast catch-up swoop instead of a hard cut;
+   * convergence is < 0.5 s, within RF-004's 2 s respawn budget.
    */
   const applyRespawnTeleport = (body: RapierRigidBody) => {
-    body.setTranslation({ x: position[0], y: position[1], z: position[2] }, true);
+    // Cause decides the restore flavor: desync death restores Stability to
+    // 100 with the snapshot (SPEC 03 §7 case 5); falls never do (RF-004 —
+    // falling is not damage, so it must not heal Stability either).
+    const cause = respawnMachineRef.current.cause;
+    const snapshot = useCheckpointStore.getState().snapshot;
+    const base = snapshot?.position;
+    const offset = base ? RESPAWN_CONFIG.checkpointSpawnOffset : { x: 0, y: 0, z: 0 };
+    body.setTranslation(
+      {
+        x: (base?.x ?? position[0]) + offset.x,
+        y: (base?.y ?? position[1]) + offset.y,
+        z: (base?.z ?? position[2]) + offset.z,
+      },
+      true,
+    );
     body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     velocityRef.current = { x: 0, z: 0 };
     verticalVelocityRef.current = 0;
     groundedRef.current = true;
-    yawRef.current = yaw;
+    yawRef.current = snapshot?.yaw ?? yaw;
     timersRef.current = resetJumpTimers();
     // SPEC 03 §7 case 5: slots keep their checkpoint content after death
-    // (captures are disposable sessions and were never committed).
-    useToolStore.getState().restoreCheckpoint();
+    // (captures are disposable sessions and were never committed). Puzzle
+    // flags restore from the placeholder registry; balance is intentionally
+    // NOT restored (irreversible, RF-044 — see checkpointStore).
+    useCheckpointStore.getState().applyForRespawn(cause === 'desync');
     setPlayerControllerState(null);
   };
 
   const onTick = (body: RapierRigidBody, delta: number) => {
     const controller = controllerRef.current;
     if (!controller) return;
+
+    // --- Dev-bridge teleport (`__teleport(x, z)`, verification aid) ------
+    // Applied before movement integration so the frame's motion math starts
+    // from the new transform; horizontal velocity is zeroed to avoid a stale
+    // impulse after the jump.
+    const teleport = consumeTeleportRequest();
+    if (teleport) {
+      const currentY = body.translation().y;
+      body.setTranslation(
+        { x: teleport.x, y: teleport.y ?? currentY, z: teleport.z },
+        true,
+      );
+      body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      velocityRef.current = { x: 0, z: 0 };
+    }
 
     const input = readInput();
 
@@ -149,8 +195,15 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
 
     // --- Respawn state machine (RF-004) ---------------------------------
     // While dead, the `dead` pin below locks movement; when the dead window
-    // elapses, teleport home with zeroed velocity before integrating further.
-    if (tickRespawn(respawnMachineRef.current, delta, RESPAWN_CONFIG.deadDuration) === 'teleport') {
+    // elapses, teleport to the checkpoint with zeroed velocity before
+    // integrating further. The window length depends on the cause: falls use
+    // the short respawn default; desync death keeps SPEC 05 §1.3's 1.2 s
+    // "desarme armónico" window (same machine, different duration).
+    const deadDuration =
+      respawnMachineRef.current.cause === 'desync'
+        ? HARMONY_CONFIG.deathEffectS
+        : RESPAWN_CONFIG.deadDuration;
+    if (tickRespawn(respawnMachineRef.current, delta, deadDuration) === 'teleport') {
       applyRespawnTeleport(body);
     }
 

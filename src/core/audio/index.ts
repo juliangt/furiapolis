@@ -5,5 +5,6 @@
  * the bus hooks (event-driven) or `audioEngine.playTone(spec, bus)`.
  */
 export { AudioEngine, audioEngine, type AudioEventTarget } from './engine';
+export { HeartbeatScheduler, heartbeatIntensity } from './heartbeat';
 export * from './tones';
 export { attachAudio, type AudioHooksOptions } from './hooks';

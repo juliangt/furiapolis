@@ -7,8 +7,18 @@ import { SPAWN_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
 import { audioEngine } from '@/core/audio';
 import { gameEvents } from '@/core/events';
 import { bandColor, bandColorAlt, type Band } from '@/core/config';
-import { useSettingsStore, useToolStore, type ToolMode } from '@/core/store';
+import {
+  useCheckpointStore,
+  useHarmonyStore,
+  useSaveStore,
+  useSettingsStore,
+  useToolStore,
+  type ToolMode,
+} from '@/core/store';
 import { classifyBand, createSlots, type ReceptorEffect } from '@/core/systems/frequency';
+import { SAVE_STORAGE_KEY } from '@/core/systems/save';
+import { describeSnapshot } from '@/core/store/checkpointStore';
+import { requestTeleport } from '@/entities/playerRuntime';
 import { targetingRuntime } from '@/core/systems/targeting';
 import { TargetingSystem } from '@/scene/TargetingSystem';
 import { AbsorbSystem } from '@/scene/AbsorbSystem';
@@ -19,14 +29,20 @@ import { RevealLayers } from '@/scene/vision/RevealLayers';
 import { RevealCone } from '@/scene/vision/RevealCone';
 import { VISION_CONFIG } from '@/core/config';
 import {
+  CalibrationStation,
   FrequencyNode,
   Player,
   bandPatternTexture,
+  DamageVolume,
+  DamageVolumeCoordinator,
+  getCalibrationStations,
   getFrequencyNode,
+  getDamageVolumes,
   setEmitterActive,
   setReceiverBusy,
   setReceiverCurrentEffect,
   type FrequencyNodeProps,
+  type DamageVolumeKind,
 } from '@/entities';
 
 /**
@@ -64,6 +80,10 @@ import {
  *   lock and channeling states (`locked-in-range`, `locked-diapason`).
  * - `__fall()` — death mid-channel → absorb cancels, slots keep checkpoint
  *   content on respawn (§7 case 5).
+ * - `__die()` — desync death through the SAME respawn pipeline (`player:died`,
+ *   RF-004): 1.2 s disarm → respawn at the last checkpoint snapshot.
+ * - `__saveState()` — dumps the localStorage save + the in-memory respawn
+ *   checkpoint snapshot; `__loadSave()` — re-applies the persistent save.
  * - `__toolState()` — prints slots + capture state (absorb observability).
  * - `__toolEvents()` — dumps the recorded tool event log (frequency:absorbed,
  *   frequency:injected/rejected, invert, pulse… — verification + audio-hook
@@ -256,6 +276,48 @@ const TEST_NODES: FrequencyNodeProps[] = [
   { id: 'em.overlap.a', kind: 'emitter', bands: ['media'], hz: 50, position: [-8, 1.2, -3] },
   { id: 'em.overlap.b', kind: 'emitter', bands: ['alta'], hz: 90, position: [-9, 1.2, -3] },
 ];
+
+// ---------------------------------------------------------------------------
+// E05 part 2 examples (damage volumes / SPEC 05 §1.1) — declared as plain
+// level data like TEST_NODES. Placed along the SOUTH wall (z ≈ 9) and the
+// east side, well clear of the E03 emitter/receiver puzzle path (z -5…5),
+// so rates and cooldowns are verifiable without blocking the loop:
+// - steam-jet (20/s while inside): walk into the churning white box.
+// - desync-zone (5/s): purple volume; release a Resonance Pulse (`R` hold)
+//   → 8 s immunity, damage stops (only the desync source is annulled).
+// - electric-coil (30/contact, 1 s cooldown owned by the store): stand in
+//   the small box; the coil electrode flashes per APPLIED contact, so one
+//   flash = one 30-point bite even while staying inside.
+// - turret-beam (25/s): placeholder geometry for the future turret drain.
+// `DamageVolumeCoordinator` (mounted AFTER the volumes) ticks the harmony
+// store ONCE per frame; dev bridges `__harmonyState()` prints Stability and
+// `__setStability(v)` forces a value (E05 part 3 feedback verification).
+// ---------------------------------------------------------------------------
+const TEST_DAMAGE_VOLUMES: Array<{
+  id: string;
+  kind: DamageVolumeKind;
+  position: Vec3;
+  size: Vec3;
+}> = [
+  { id: 'dv.steam.1', kind: 'steam-jet', position: [8, 1, 9], size: [2, 2, 2] },
+  { id: 'dv.desync.1', kind: 'desync-zone', position: [-8, 1, 9], size: [3, 2, 3] },
+  { id: 'dv.coil.1', kind: 'electric-coil', position: [12, 1, 4], size: [1.5, 1.5, 1.5] },
+  { id: 'dv.turret.1', kind: 'turret-beam', position: [12, 1, -4], size: [1, 2.5, 1] },
+];
+
+// ---------------------------------------------------------------------------
+// E05 part 4 (issue #6 / SPEC 05 §2) — Calibration Station, declared as plain
+// level data like everything else. Placed on the spawn axis so the full E05
+// loop is playable: take damage in a volume → walk back → press E → 2 s
+// channel (movement locked) → Stability restores to 100, low bell +
+// emissive pulse, and `checkpoint:requested {stationId, levelId}` fires on
+// the bus (part 5's save system will consume it).
+// ---------------------------------------------------------------------------
+const TEST_CALIBRATION_STATIONS: Array<{
+  id: string;
+  levelId: string;
+  position: Vec3;
+}> = [{ id: 'st-n1-01', levelId: 'frequency-sandbox', position: [0, 0, 8.5] }];
 
 /** Pedestal so nodes read as physical objects (visual only, no gameplay). */
 function Pedestal({ position }: { position: Vec3 }) {
@@ -460,6 +522,42 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
     bridge.__toolEvents = () => toolEventLog;
     // WebAudio health probe (RF-015 sound verification aid).
     bridge.__audioState = () => audioEngine.contextState;
+    // E05 part 2: Stability observability for the damage-volume examples.
+    bridge.__harmonyState = () => {
+      const harmony = useHarmonyStore.getState();
+      console.info(
+        '[frequency-sandbox] stability:',
+        harmony.stability.toFixed(1),
+        '— tier:',
+        harmony.feedback.tier,
+        '— pulse immunity:',
+        `${harmony.pulseImmunityRemainingS.toFixed(2)}s`,
+        '— electric cooldown clock:',
+        `${harmony.electricContactElapsedS.toFixed(2)}s`,
+        '— volumes:',
+        getDamageVolumes().map((v) => `${v.id}${v.inside ? '(player-in)' : ''}`).join(', '),
+        '— stations:',
+        getCalibrationStations()
+          .map((s) => `${s.id}${s.channeling ? `(channeling ${(s.progress * 100).toFixed(0)}%)` : ''}(x${s.completionCount})`)
+          .join(', '),
+      );
+      return {
+        stability: harmony.stability,
+        feedback: harmony.feedback,
+        pulseImmunityRemainingS: harmony.pulseImmunityRemainingS,
+        electricContactElapsedS: harmony.electricContactElapsedS,
+        desynced: harmony.desynced,
+        volumes: getDamageVolumes(),
+        stations: getCalibrationStations(),
+      };
+    };
+    // E05 part 3: force a Stability value to verify feedback legibility and
+    // reversibility without standing in a damage volume.
+    bridge.__setStability = (value: number) => {
+      const clamped = Math.min(100, Math.max(0, value));
+      useHarmonyStore.getState().setStability(clamped, 'dev-bridge');
+      console.info(`[frequency-sandbox] stability → ${clamped.toFixed(1)}`);
+    };
     bridge.__toggleEmitter = (id: string, active: boolean) => {
       console.info(`[frequency-sandbox] emitter ${id} → ${active ? 'active' : 'inactive'}`);
       setEmitterActive(id, active);
@@ -502,9 +600,42 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       tool().cancelCapture();
       console.info('[frequency-sandbox] channeling cancelled');
     };
+    // Integration-test aid: teleport the player to (x, z) keeping altitude,
+    // so damage volumes / the station can be reached without walking (the
+    // embedded-browser rAF throttling makes synthetic-key navigation coarse).
+    bridge.__teleport = (x: number, z: number) => {
+      requestTeleport(x, z);
+      console.info(`[frequency-sandbox] teleport requested → (${x}, ${z})`);
+    };
     bridge.__fall = () => {
       console.info('[frequency-sandbox] player fell (death path, §7 case 5)');
       gameEvents.emit('player:fell', { sourceId: 'dev' });
+    };
+    // E05 part 7: desync death through the SAME respawn pipeline (RF-004).
+    bridge.__die = () => {
+      console.info('[frequency-sandbox] desync death (player:died → checkpoint respawn)');
+      gameEvents.emit('player:died', { sourceId: 'dev' });
+    };
+    // E05 part 7: dump the persistent save (localStorage) + the in-memory
+    // respawn checkpoint snapshot (save/reload round-trip evidence).
+    bridge.__saveState = () => {
+      let persisted: unknown;
+      try {
+        persisted = JSON.parse(localStorage.getItem(SAVE_STORAGE_KEY) ?? 'null');
+      } catch {
+        persisted = 'unreadable';
+      }
+      const snapshot = useCheckpointStore.getState().snapshot;
+      const out = { persisted, checkpoint: snapshot };
+      console.info('[frequency-sandbox] save state:', JSON.stringify(out, null, 2));
+      if (snapshot) console.info('[frequency-sandbox] checkpoint:', describeSnapshot(snapshot));
+      return out;
+    };
+    // Optional reload path: re-read + apply the localStorage save (boot
+    // semantics) without restarting the page.
+    bridge.__loadSave = () => {
+      useSaveStore.getState().loadSave();
+      console.info('[frequency-sandbox] save loaded from localStorage (see __saveState)');
     };
     bridge.__toolState = () => {
       const { slots, activeSlotIndex, capture } = tool();
@@ -525,12 +656,15 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       '[frequency-sandbox] emitters:',
       nodes.filter((n) => n.kind === 'emitter').map((n) => n.id).join(', '),
       '— controls: WASD move · Shift run · Space jump · LMB hold=absorb · RMB=inject · Q=invert · R hold=pulse · 1/2/3 or wheel=slot',
-      '— bridges: __toggleEmitter, __fillSlot(hz), __unlockSlots(n), __setMode(mode), __setReceiverBusy, __lockTool, __startCapture(id), __stopCapture(), __fall(), __toolState(), __toolEvents(), __audioState()',
+      '— bridges: __toggleEmitter, __fillSlot(hz), __unlockSlots(n), __setMode(mode), __setReceiverBusy, __lockTool, __startCapture(id), __stopCapture(), __fall(), __die(), __saveState(), __loadSave(), __toolState(), __toolEvents(), __audioState(), __harmonyState(), __setStability(v)',
+      '— E05: damage volumes along the south/east walls · calibration station `st-n1-01` at (0, 8.5): press E nearby to restore Stability (2 s channel) — calibrating sets the respawn checkpoint (death → respawn at the station, slots/stability restored; balance decisions survive death, RF-044)',
     );
     return () => {
       for (const off of offEvents) off();
       delete bridge.__toolEvents;
       delete bridge.__audioState;
+      delete bridge.__harmonyState;
+      delete bridge.__setStability;
       delete bridge.__unlockSlots;
       delete bridge.__toggleEmitter;
       delete bridge.__fillSlot;
@@ -539,7 +673,11 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       delete bridge.__lockTool;
       delete bridge.__startCapture;
       delete bridge.__stopCapture;
+      delete bridge.__teleport;
       delete bridge.__fall;
+      delete bridge.__die;
+      delete bridge.__saveState;
+      delete bridge.__loadSave;
       delete bridge.__toolState;
     };
   }, [nodes]);
@@ -553,10 +691,16 @@ export function FrequencyScene() {
     setCameraModeId('orbit-player');
   }, [setCameraModeId]);
 
-  // SPEC 03 §7 case 5: save the initial checkpoint at spawn so a death
-  // mid-channel restores the slots as they were at spawn time.
+  // SPEC 03 §7 case 5 / E05 part 7: capture the session baseline checkpoint
+  // at spawn (in-memory only — no localStorage write, per SPEC 05 §3) so a
+  // death before any calibration respawns at spawn with the spawn slots.
   useEffect(() => {
-    useToolStore.getState().saveCheckpoint();
+    useCheckpointStore.getState().capture({
+      levelId: 'frequency-sandbox',
+      stationId: null,
+      position: { x: SPAWN[0], y: 0, z: SPAWN[2] },
+      yaw: SPAWN_CONFIG.yaw,
+    });
   }, []);
 
   useSandboxDevBridges(TEST_NODES);
@@ -615,6 +759,20 @@ export function FrequencyScene() {
       <RevealLayers />
       <GhostInfrastructure />
       <RevealDebugBridge />
+
+      {/* --- E05 part 2: damage volumes, then the SINGLE tick owner. The
+           coordinator mounts after the volumes so its per-frame store tick
+           reads THIS frame's containment results (mount-order rule, see
+           damageVolumeRuntime.ts). -------------------------------------- */}
+      {TEST_DAMAGE_VOLUMES.map((volume) => (
+        <DamageVolume key={volume.id} {...volume} />
+      ))}
+      <DamageVolumeCoordinator />
+
+      {/* --- E05 part 4: Calibration Stations, purely from data. ---------- */}
+      {TEST_CALIBRATION_STATIONS.map((station) => (
+        <CalibrationStation key={station.id} {...station} />
+      ))}
 
       {/* --- Player ---------------------------------------------------------- */}
       <Player position={SPAWN} />

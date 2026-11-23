@@ -1,0 +1,233 @@
+import { useEffect, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import type { Group, MeshStandardMaterial } from 'three';
+import { HARMONY_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
+import { gameEvents } from '@/core/events';
+import { isActionHeld } from '@/core/input';
+import { useGameStore, useHarmonyStore } from '@/core/store';
+import {
+  advanceCalibrationChannel,
+  startCalibrationChannel,
+  type CalibrationChannel,
+} from '@/core/systems/calibration';
+import {
+  getCalibrationStation,
+  registerCalibrationStation,
+  unregisterCalibrationStation,
+} from './calibrationStationRuntime';
+import { getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
+
+/**
+ * PLACEHOLDER VISUALS (issue #6 part 4): graybox brass-ish primitives — the
+ * `game.calibration-station` altar asset ("altar de bronce con diapasón
+ * maestro", SPEC 05 §2) arrives later through the asset registry. Do not add
+ * unregistered assets here.
+ */
+
+export interface CalibrationStationProps {
+  /** Station id from level data (`st-n1-01` style). */
+  id: string;
+  /** Level the station belongs to — carried into `checkpoint:requested`. */
+  levelId: string;
+  position?: Vec3;
+}
+
+/** Squared-distance helper (avoids sqrt for the per-frame radius check). */
+function withinRadius(px: number, pz: number, sx: number, sz: number, radiusM: number): boolean {
+  const dx = px - sx;
+  const dz = pz - sz;
+  return dx * dx + dz * dz <= radiusM * radiusM;
+}
+
+/**
+ * Calibration Station (SPEC 05 §2, issue #6 part 4) — follows the entity
+ * conventions WITHOUT embedding genre logic in the base `InteractiveNode`
+ * (it registers itself as `interactive` and composes the pure calibration
+ * system + harmony store directly).
+ *
+ * Interaction model:
+ * - Press `E` within `interactRadiusM` (edge-detected by polling
+ *   `isActionHeld('interact')` — the per-frame `readInput()` snapshot is
+ *   owned by the Player loop and must be consumed exactly once per frame,
+ *   so this entity polls held state like `AbsorbSystem` does).
+ * - The press starts a COMMITTED 2 s channel (releasing E mid-channel does
+ *   NOT cancel — the restore + save must not be lossy). During the channel
+ *   the player controller is pinned to `interacting` (movement locked, the
+ *   SAME external-pin mechanism the absorb channel uses for `channeling`;
+ *   the controller already treats `interacting` as a full movement lock).
+ * - On completion: `harmonyStore.restore()` (→100), then
+ *   `calibration:completed` + `checkpoint:requested {stationId, levelId}`
+ *   (part 5's save system will consume the latter; until then it is
+ *   observable on the bus). Audio confirmation (low bell, mechanics bus)
+ *   is wired in `core/audio/hooks.ts` via `calibration:completed`; visual
+ *   confirmation is an emissive brass pulse driven here.
+ * - Damage keeps ticking during the channel (the DamageVolumeCoordinator
+ *   runs independently); the restore happens at the END, overriding it.
+ * - Death mid-channel cancels without restore/save; the respawn flow owns
+ *   the pin (same ownership rule as AbsorbSystem §7 case 5).
+ * - Re-interaction at full Stability: STILL allowed as a cheap
+ *   re-checkpoint (spec §2 "restaura a 100 y guarda checkpoint" — restore()
+ *   is idempotent, `calibration:completed.restored` reports `false`, and the
+ *   checkpoint is re-requested so part 5 always gets a fresh save point).
+ *
+ * Zero React state in the frame loop: the channel, the input edge memory and
+ * the visual pulse live in refs; the runtime registry carries observability.
+ */
+export function CalibrationStation({ id, levelId, position = [0, 0, 0] }: CalibrationStationProps) {
+  const registerEntity = useGameStore((state) => state.registerEntity);
+  const unregisterEntity = useGameStore((state) => state.unregisterEntity);
+
+  const coreMaterialRef = useRef<MeshStandardMaterial>(null);
+  const ringRef = useRef<Group>(null);
+
+  const channelRef = useRef<CalibrationChannel | null>(null);
+  const ownsPinRef = useRef(false);
+  const interactHeldPrevRef = useRef(false);
+  const pulseRef = useRef(0);
+
+  const durationS = HARMONY_CONFIG.calibration.channelDurationS;
+  const radiusM = HARMONY_CONFIG.calibration.interactRadiusM;
+
+  useEffect(() => {
+    registerEntity(id, 'interactive');
+    gameEvents.emit('entity:spawned', { id, kind: 'interactive' });
+    registerCalibrationStation({ id, levelId, channeling: false, progress: 0, completionCount: 0 });
+    return () => {
+      unregisterCalibrationStation(id);
+      unregisterEntity(id);
+      gameEvents.emit('entity:removed', { id });
+    };
+  }, [id, levelId, registerEntity, unregisterEntity]);
+
+  // Unmount safety: never leave the controller pinned.
+  useEffect(
+    () => () => {
+      if (ownsPinRef.current && getPlayerControllerStatePin() === 'interacting') {
+        setPlayerControllerState(null);
+      }
+    },
+    [],
+  );
+
+  useFrame((state, delta) => {
+    // --- Visuals run EVERY frame (before the logic's early returns) -------
+    // Uses the channel state as of the previous frame's end — a one-frame
+    // lag that is invisible at interaction timescales.
+    const t = state.clock.elapsedTime;
+    if (pulseRef.current > 0) pulseRef.current = Math.max(0, pulseRef.current - delta * 0.8);
+    const visualChannel = channelRef.current;
+    const visualProgress = visualChannel ? visualChannel.elapsed / durationS : 0;
+    if (coreMaterialRef.current) {
+      coreMaterialRef.current.emissiveIntensity =
+        0.35 + visualProgress * 1.4 + pulseRef.current * 2.5 + Math.sin(t * 2) * 0.08;
+    }
+    if (ringRef.current) {
+      // The master-diapasón ring spins faster while channeling (placeholder
+      // for the 2 s "Kael apoya el Diapasón" animation).
+      ringRef.current.rotation.y += delta * (visualChannel ? 4 + visualProgress * 6 : 0.4);
+      ringRef.current.position.y = 1.15 + (visualChannel ? visualProgress * 0.25 : Math.sin(t * 1.4) * 0.05);
+    }
+
+    const station = getCalibrationStation(id);
+    const channel = channelRef.current;
+
+    if (!channel) {
+      // --- Idle: edge-detect the E press within radius --------------------
+      const held = isActionHeld('interact');
+      const pressed = held && !interactHeldPrevRef.current;
+      interactHeldPrevRef.current = held;
+      if (!pressed) return;
+      // Death owns the pin; never start a channel while it holds it.
+      if (getPlayerControllerStatePin() === 'dead') return;
+      const pos = playerRuntime.position;
+      if (!withinRadius(pos.x, pos.z, position[0], position[2], radiusM)) return;
+
+      channelRef.current = startCalibrationChannel(id);
+      ownsPinRef.current = true;
+      setPlayerControllerState('interacting');
+      if (station) {
+        station.channeling = true;
+        station.progress = 0;
+      }
+      gameEvents.emit('calibration:started', { stationId: id });
+      return;
+    }
+
+    // --- Channeling: the ONLY cancellation path is death ------------------
+    const result = advanceCalibrationChannel(
+      channel,
+      delta,
+      { dead: getPlayerControllerStatePin() === 'dead' },
+      durationS,
+    );
+
+    if (result.step.kind === 'channeling') {
+      channelRef.current = result.channel;
+      if (station) station.progress = result.step.progress;
+      return;
+    }
+
+    // Terminal step: release channel + pin first so state stays coherent.
+    channelRef.current = null;
+    if (station) {
+      station.channeling = false;
+      station.progress = 0;
+    }
+    if (ownsPinRef.current && getPlayerControllerStatePin() === 'interacting') {
+      setPlayerControllerState(null);
+    }
+    ownsPinRef.current = false;
+
+    if (result.step.kind === 'cancelled') {
+      // Death mid-channel: no restore, no save (respawn flow owns Stability).
+      return;
+    }
+
+    // --- Completed (SPEC 05 §2): restore to 100, request checkpoint ------
+    const wasBelowMax = useHarmonyStore.getState().stability < HARMONY_CONFIG.maxStability;
+    useHarmonyStore.getState().restore();
+    if (station) station.completionCount += 1;
+    pulseRef.current = 1;
+    gameEvents.emit('calibration:completed', { stationId: id, restored: wasBelowMax });
+    // `origin` feeds the in-memory respawn checkpoint (part 7): the respawn
+    // teleports back here (+ configured offset). The persistent save ignores
+    // it (SPEC 05 §3 — no free position in the save).
+    gameEvents.emit('checkpoint:requested', {
+      stationId: id,
+      levelId,
+      origin: { x: position[0], y: position[1], z: position[2] },
+    });
+  });
+
+  return (
+    <group position={position} name={`calibration-station-${id}`}>
+      {/* Brass pedestal (placeholder primitive; asset comes via registry). */}
+      <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.65, 0.8, 1, 12]} />
+        <meshStandardMaterial color="#6b5a35" roughness={0.45} metalness={0.75} />
+      </mesh>
+      <mesh position={[0, 1.05, 0]} castShadow>
+        <cylinderGeometry args={[0.5, 0.65, 0.1, 12]} />
+        <meshStandardMaterial color="#7d6b40" roughness={0.35} metalness={0.85} />
+      </mesh>
+      {/* Emissive ring: stays visible under the schematic swap (SPEC 05 §2
+          "en Visión Esquemática se marcan con icono de contorno propio" —
+          the outline icon lands with the real asset; for now the exclusion
+          tag keeps the emissive brass readable in Vision mode, same
+          mechanism as the band mechanisms). */}
+      <group ref={ringRef} position={[0, 1.15, 0]} userData={{ excludeVision: true }}>
+        <mesh castShadow>
+          <torusGeometry args={[0.38, 0.05, 8, 24]} />
+          <meshStandardMaterial
+            ref={coreMaterialRef}
+            color={WORLD_PALETTE.accentGold}
+            emissive={WORLD_PALETTE.accentGold}
+            emissiveIntensity={0.35}
+            roughness={0.3}
+            metalness={0.6}
+          />
+        </mesh>
+      </group>
+    </group>
+  );
+}

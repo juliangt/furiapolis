@@ -19,6 +19,13 @@ export interface GameEventMap {
   /** Colorblind mode toggled (SPEC 04 §6 patterns). Emitted by `settingsStore`. */
   'settings:colorblind-changed': { previous: boolean; next: boolean };
   /**
+   * Accessibility "reduce aberration" toggled (SPEC 05 §1.2). Emitted by
+   * `settingsStore`; the PostFX harmony driver scales the aberration ×0.5.
+   */
+  'settings:reduce-aberration-changed': { previous: boolean; next: boolean };
+  /** Accessibility subtitles toggled (SPEC 02 §4 `settings.subs`). */
+  'settings:subtitles-changed': { previous: boolean; next: boolean };
+  /**
    * Absorb channel loop tick (SPEC 03 §3.1, issue #4 part 8 audio hook).
    * Emitted by `AbsorbSystem` at most every `AUDIO_CONFIG.channelTick.intervalS`
    * while channeling; `core/audio` pitches a blip by `progress`.
@@ -122,11 +129,91 @@ export interface GameEventMap {
    */
   'harmony:changed': { value: number; delta: number; source: string };
   /**
+   * Stability damage applied by a hazard source (SPEC 05 §1.1). Emitted by
+   * `harmonyStore.tickHarmony` per applied source; `source` mirrors the
+   * `HarmonyDamageSourceId` union (kept as a string so `core/events` stays
+   * structural). Not emitted for the Resonance Pulse cost (that goes
+   * through `harmony:changed` with source `'pulse'`).
+   */
+  'harmony:damaged': { source: string; amount: number; value: number };
+  /**
+   * Stability reached 0 → Desynchronization (SPEC 05 §1.3). Emitted ONCE
+   * by `harmonyStore` when the value crosses to 0 (not re-emitted while
+   * the player stays at 0); the death flow (E01) consumes this signal.
+   */
+  'harmony:desynced': { value: 0 };
+  /**
    * Schematic vision toggled (SPEC 04 / issue #5). Emitted by
    * `visionStore.setVisionActive`; the scene's vision system applies or
    * restores materials from this signal (store remains the source of truth).
    */
   'vision:toggled': { previous: boolean; next: boolean };
+  /**
+   * Calibration Station channel STARTED (SPEC 05 §2, issue #6 part 4).
+   * Emitted once per channel start by `CalibrationStation`; the player
+   * movement is already locked at this point (controller pin `interacting`).
+   */
+  'calibration:started': { stationId: string };
+  /**
+   * Calibration Station channel COMPLETED (SPEC 05 §2). Emitted AFTER
+   * `harmonyStore.restore()` applied — `restored` reports whether the
+   * Stability value actually changed (a re-calibration at full Stability
+   * still re-requests the checkpoint but reports `restored: false`).
+   */
+  'calibration:completed': { stationId: string; restored: boolean };
+  /**
+   * Checkpoint save requested (SPEC 05 §3 / SPEC 02 §4 `furiapolis.save.v1`).
+   * Part 5 (save system) consumes this; until then it is observable on the
+   * bus only. Emitted at calibration completion AND at the initial spawn
+   * checkpoint points later. Payload identifies the level and the station
+   * that produced it (`stationId` may be `null` for non-station sources
+   * such as the future Balance confirmation). `origin` is the station/spawn
+   * position the in-memory respawn checkpoint (part 7) stores as the respawn
+   * transform — the persistent save never carries free position (SPEC 05 §3),
+   * this field is session-only.
+   */
+  'checkpoint:requested': {
+    stationId: string | null;
+    levelId: string;
+    origin?: { x: number; y: number; z: number } | null;
+  };
+  /**
+   * Player death routed to the respawn flow (issue #6 part 7): desynchronization
+   * (harmony 0) uses the SAME respawn pipeline as falling (RF-004) — the
+   * `Player` respawn state machine pins `dead` and teleports to the last
+   * checkpoint. Not emitted by kill volumes (they keep `player:fell`).
+   */
+  'player:died': { sourceId: string };
+  /**
+   * A loaded save was discarded (corrupt payload or `schemaVersion`
+   * mismatch, SPEC 02 §4). The game starts clean; the on-screen notice is
+   * E19 — consumers react to the state flag + this event for now.
+   */
+  'save:discarded': { reason: string };
+  /**
+   * Balanza decision confirmed at the level-end valve (SPEC 05 §4.1 /
+   * RF-044 irreversible). Emitted by `balanceStore.confirmDecision` after
+   * the registry updated. `index` is the 1-based decision n; `cristal` /
+   * `hierro` are the running totals for the decision screen (SPEC 05 §5).
+   */
+  'balance:decision-confirmed': {
+    index: number;
+    side: 'cristal' | 'hierro';
+    cristal: number;
+    hierro: number;
+  };
+  /**
+   * Balanza effect matrix resolved for the NEXT level's parameters (SPEC 05
+   * §4.2). Emitted by `balanceStore.confirmDecision` right after the
+   * decision event. `effects` mirrors the config matrix values (multipliers
+   * or additive deltas keyed by param id, kept structural so `core/events`
+   * never imports from `core/systems`).
+   */
+  'balance:effects-applied': {
+    levelIndex: number;
+    levelId: string;
+    effects: Record<string, number>;
+  };
   'debug:panel-toggled': { enabled: boolean };
 }
 

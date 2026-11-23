@@ -2,6 +2,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { preloadRegistry } from '@/assets-pipeline';
 import { attachAudio } from '@/core/audio';
+import { attachCheckpointCapture } from '@/core/store/checkpointStore';
+import { attachSavePersistence, useSaveStore } from '@/core/store/saveStore';
 import App from '@/App';
 import '@/index.css';
 
@@ -13,6 +15,16 @@ preloadRegistry();
 // Audio (SPEC 12 §1): the AudioContext is created lazily on the first user
 // gesture; attaching here only registers listeners and event-bus hooks.
 attachAudio(window);
+
+// Save system (SPEC 02 §4): load the versioned save BEFORE React mounts so
+// stores (tool slots, settings, puzzles) start from the checkpoint. Corrupt
+// or version-mismatched saves are discarded clean — `saveStore.discardedReason`
+// + the `save:discarded` event carry the notice (on-screen notice is E19).
+attachSavePersistence();
+// In-memory respawn checkpoints (issue #6 part 7): capture the session
+// snapshot on `checkpoint:requested` alongside the localStorage save.
+attachCheckpointCapture();
+useSaveStore.getState().loadSave();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

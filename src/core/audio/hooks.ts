@@ -11,6 +11,11 @@
  *   - `frequency:rejected`   → dissonant blip (SPEC 12 §5 "Rechazo").
  *   - `tool:invert-toggled`  → phase-flip blip at the slot's tone.
  *   - `pulse:released`       → low boom (pitch drop 120→40 Hz).
+ * - Harmony feedback (SPEC 05 §1.2, E05 part 3): a synthesized heartbeat on
+ *   the ambient bus follows `harmonyStore`'s feedback snapshot (BPM from the
+ *   curve, irregular in the last tier, loudness from the vignette curve);
+ *   `harmony:desynced` stops it cleanly and plays the "desarme armónico"
+ *   placeholder sting.
  *
  * Returns `detachAudio()`; safe to call twice.
  */
@@ -22,11 +27,14 @@ import {
   type Band,
 } from '../config';
 import { gameEvents } from '../events';
-import { useSettingsStore, useToolStore } from '../store';
+import { useHarmonyStore, useSettingsStore, useToolStore } from '../store';
 import { audioEngine, type AudioEventTarget } from './engine';
+import { HeartbeatScheduler, heartbeatIntensity } from './heartbeat';
 import {
+  calibrationBellSpec,
   captureCompletedSpec,
   channelTickSpec,
+  harmonicDisarmStingSpec,
   injectRejectedSpec,
   injectSuccessSpec,
   invertBlipSpec,
@@ -71,6 +79,25 @@ export function attachAudio(
   // Gesture bootstrap (autoplay policy; per SPEC 12 §1).
   if (target) engine.attach(target);
 
+  // --- Harmony heartbeat (SPEC 05 §1.2, E05 part 3) -----------------------
+  // playTone no-ops pre-gesture / without Web Audio, so the scheduler can
+  // follow the store unconditionally; volumes and gating stay in the engine.
+  const heartbeat = new HeartbeatScheduler(engine);
+  const pushHeartbeat = () => {
+    const feedback = useHarmonyStore.getState().feedback;
+    heartbeat.update({
+      bpm: feedback.heartbeatBpm,
+      irregular: feedback.heartbeatIrregular,
+      intensity: heartbeatIntensity(feedback),
+    });
+  };
+  pushHeartbeat();
+  const unsubscribeHarmony = useHarmonyStore.subscribe(pushHeartbeat);
+  const offDesync = gameEvents.on('harmony:desynced', () => {
+    heartbeat.stop();
+    engine.playTone(harmonicDisarmStingSpec(), 'ui');
+  });
+
   // --- Tool hooks (event bus, no polling) ---------------------------------
   const offs = [
     gameEvents.on('frequency:absorbed', ({ band, hz }) => {
@@ -96,10 +123,19 @@ export function attachAudio(
     gameEvents.on('pulse:released', () => {
       engine.playTone(pulseBoomSpec(), 'mechanics');
     }),
+    // Calibration Station completed (SPEC 05 §2, issue #6 part 4): the low
+    // bell is the station's single audio signature, on the mechanics bus
+    // (world signal, not UI).
+    gameEvents.on('calibration:completed', () => {
+      engine.playTone(calibrationBellSpec(), 'mechanics');
+    }),
   ];
 
   return () => {
     for (const off of offs) off();
+    offDesync();
+    unsubscribeHarmony();
+    heartbeat.dispose();
     unsubscribeStore();
     engine.detachGesture();
   };
