@@ -8,15 +8,19 @@ import { EnvironmentRig } from './EnvironmentRig';
 import { PostFX } from './PostFX';
 import { WorldBounds } from './WorldBounds';
 import { SandboxScene } from './sandbox/SandboxScene';
+import { FrequencyScene } from './sandbox/FrequencyScene';
 
 /**
  * Dev-only scene switch: `?scene=sandbox` loads the game-feel graybox
- * sandbox (E02 part 6) instead of the scaffold demo. Statically evaluated
- * so production builds never even read the query string — the sandbox is
+ * sandbox (E02 part 6) and `?scene=frequency` the FrequencyNode sandbox
+ * (E03 part 3) instead of the scaffold demo. Statically evaluated
+ * so production builds never even read the query string — the sandboxes are
  * unreachable outside dev.
  */
 const SANDBOX_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'sandbox';
+const FREQUENCY_SCENE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'frequency';
 
 /**
  * Composición principal de la escena. Este archivo NO contiene lógica:
@@ -47,7 +51,11 @@ export function Experience() {
           `useRapier()` (raycast del boom), que lanza fuera del contexto.
         */}
         <CameraRig />
-        {SANDBOX_ACTIVE ? (
+        {FREQUENCY_SCENE_ACTIVE ? (
+          /* FrequencyNode sandbox: builds its own floor/bounds and instantiates
+             emitters/receivers from a data array (issue #4 part 3). */
+          <FrequencyScene />
+        ) : SANDBOX_ACTIVE ? (
           /* Graybox sandbox: builds its own floor/bounds (kill pit needs a
              hole in the ground, so WorldBounds' solid floor is replaced). */
           <SandboxScene />
@@ -80,7 +88,7 @@ export function Experience() {
         )}
       </Physics>
 
-      {!SANDBOX_ACTIVE && (
+      {!SANDBOX_ACTIVE && !FREQUENCY_SCENE_ACTIVE && (
         <>
           {/* Escenografía desde el pipeline de Blender (manifiesto de assets). */}
           <BlenderAsset asset="test.monolith" position={[0, 0, 0]} />

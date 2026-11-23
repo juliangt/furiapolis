@@ -1,0 +1,123 @@
+import { useEffect, useState } from 'react';
+import { bandColor, type Band, type Vec3 } from '@/core/config';
+import { gameEvents } from '@/core/events';
+import { useGameStore } from '@/core/store';
+import type { ReceptorEffect } from '@/core/systems/frequency';
+import { frequencyNodeRegistry, type FrequencyNodeRuntime } from './frequencyNodeRuntime';
+
+/** FrequencyNode declarative props (SPEC 03, issue #4 part 3). */
+/**
+ * Declarative emitter/receiver node (SPEC 03, issue #4 part 3).
+ *
+ * Registers in the module registry (`frequencyNodeRuntime.ts`), in the
+ * gameStore (kind 'frequency'), and emits `entity:spawned` /
+ * `entity:removed` — same lifecycle contract as `InteractiveNode`.
+ *
+ * Placeholder visual: emissive disc + ring colored by the primary band.
+ * The group is named `FUR_<id>_anchor` so future Blender props slot in
+ * via `useNamedNode` following the named-node convention.
+ */
+export interface FrequencyNodeProps {
+  id: string;
+  /** 'emitter' | 'receiver' (pure system's `role`). */
+  kind: 'emitter' | 'receiver';
+  /** Receiver: accepted bands. Emitter: primary band first. */
+  bands: Band[];
+  /** Emitter: frequency in Hz. */
+  hz?: number;
+  /** Receiver: per-band effect table. */
+  effects?: Partial<Record<Band, ReceptorEffect>>;
+  /** Interaction range override in m. */
+  range?: number;
+  position?: Vec3;
+  /** Visual tint override (defaults to primary band color). */
+  color?: string;
+}
+
+/**
+ * Declarative emitter/receiver node. Registers in the gameStore (kind
+ * 'frequency'), emits `entity:spawned` / `entity:removed`, and keeps the
+ * module registry in sync — same lifecycle contract as `InteractiveNode`.
+ */
+export function FrequencyNode({
+  id,
+  kind,
+  bands,
+  hz = 0,
+  effects = {},
+  range,
+  position = [0, 1, 0],
+  color,
+}: FrequencyNodeProps) {
+  const registerEntity = useGameStore((state) => state.registerEntity);
+  const unregisterEntity = useGameStore((state) => state.unregisterEntity);
+  // Coarse visual flag only: flipped by event-driven toggles (never per frame).
+  const [activeVisual, setActiveVisual] = useState(kind === 'emitter');
+
+  const primaryColor = color ?? bandColor(bands[0] ?? 'baja');
+
+  // Visual mirrors the runtime's `active` flag: external toggles (debug UI,
+  // puzzle systems) emit `frequency:emitter-changed`; the component listens
+  // and updates only on real changes — never per frame.
+  useEffect(() => {
+    if (kind !== 'emitter') return;
+    return gameEvents.on('frequency:emitter-changed', (payload) => {
+      if (payload.id === id) setActiveVisual(payload.active);
+    });
+  }, [kind, id]);
+
+  useEffect(() => {
+    const runtime: FrequencyNodeRuntime = {
+      id,
+      kind,
+      bands,
+      hz,
+      effects,
+      range,
+      position,
+      active: kind === 'emitter',
+      busy: false,
+      currentEffect: null,
+    };
+    frequencyNodeRegistry.set(id, runtime);
+    registerEntity(id, 'frequency');
+    gameEvents.emit('entity:spawned', { id, kind: 'frequency' });
+    return () => {
+      frequencyNodeRegistry.delete(id);
+      unregisterEntity(id);
+      gameEvents.emit('entity:removed', { id });
+    };
+    // Definition is declarative: re-register if any of it changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, kind, hz, range, registerEntity, unregisterEntity]);
+
+  // Stable anchor name so future Blender props slot in via `useNamedNode`.
+  const anchorName = `FUR_${id}_anchor`;
+
+  return (
+    <group name={anchorName} position={position}>
+      {/* Placeholder visual: emissive disc (facing up) + thin ring. Emitters
+          dim when inactive; receivers show a ring only. Cheap materials. */}
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0, 0]}>
+        <circleGeometry args={[0.35, 24]} />
+        <meshStandardMaterial
+          color={primaryColor}
+          emissive={primaryColor}
+          emissiveIntensity={kind === 'emitter' ? (activeVisual ? 1.2 : 0.15) : 0.6}
+          roughness={0.4}
+          metalness={0.2}
+        />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 0]}>
+        <ringGeometry args={[0.45, 0.52, 32]} />
+        <meshStandardMaterial
+          color={primaryColor}
+          emissive={primaryColor}
+          emissiveIntensity={kind === 'emitter' ? (activeVisual ? 0.9 : 0.1) : 0.45}
+          roughness={0.5}
+          metalness={0.1}
+        />
+      </mesh>
+    </group>
+  );
+}

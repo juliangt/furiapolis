@@ -79,6 +79,13 @@ export const GAMEPAD_SLOT_BUTTONS = { prev: 14, next: 15, cycle: 3 } as const; /
 /** Keyboard slot selection keys (SPEC 06: keys 1/2/3). */
 export const KEYBOARD_SLOT_KEYS = ['Digit1', 'Digit2', 'Digit3'] as const;
 
+/**
+ * Wheel slot cycling (SPEC 03 §2 / RF-018 P0): one wheel notch
+ * (|deltaY| >= this threshold, `deltaMode` 0 = pixels) advances the active
+ * slot one step — scroll down = next, scroll up = previous.
+ */
+export const WHEEL_SLOT_THRESHOLD = 1;
+
 /** Gamepad trigger buttons whose analog `value` (0–1) counts as held above this threshold. */
 export const GAMEPAD_TRIGGER_THRESHOLD = 0.5;
 

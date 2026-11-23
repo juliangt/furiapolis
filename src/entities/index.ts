@@ -4,6 +4,17 @@ export { InteractiveNode } from './InteractiveNode';
 export type { InteractiveNodeProps } from './InteractiveNode';
 export { KillVolume } from './KillVolume';
 export type { KillVolumeProps } from './KillVolume';
+export { FrequencyNode } from './FrequencyNode';
+export type { FrequencyNodeProps } from './FrequencyNode';
+export type { FrequencyNodeRuntime } from './frequencyNodeRuntime';
+export {
+  getFrequencyNode,
+  getFrequencyNodes,
+  setEmitterActive,
+  setReceiverBusy,
+  setReceiverCurrentEffect,
+  toFrequencyNodeDef,
+} from './frequencyNodeRuntime';
 export { isInsideBox, fallTriggerShouldEmit } from './killVolumeMath';
 export type { BoxExtents, Vec3Like } from './killVolumeMath';
 export { createRespawnMachine, notifyFall, tickRespawn } from './respawnController';

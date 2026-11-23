@@ -16,4 +16,4 @@ export const GAME_CONFIG = {
 export type GamePhase = 'loading' | 'menu' | 'playing' | 'paused';
 
 /** Clases de entidad para registro/debug; sin semántica de género. */
-export type EntityKind = 'actor' | 'prop' | 'interactive' | 'scenery';
+export type EntityKind = 'actor' | 'prop' | 'interactive' | 'scenery' | 'frequency';

@@ -6,3 +6,5 @@ export * from './environment.config';
 export * from './assets.config';
 export * from './input.config';
 export * from './player.config';
+export * from './frequency.config';
+export * from './audio.config';

@@ -1,5 +1,6 @@
 import type { CameraModeId } from '../config/camera.config';
 import type { EntityKind, GamePhase } from '../config/game.config';
+import type { AudioBusId } from '../config/audio.config';
 import type { QualityLevel } from '../config/quality.config';
 import { TypedEventBus } from './event-bus';
 
@@ -13,6 +14,14 @@ export interface GameEventMap {
   /** Fase de la app cambió (loading → playing, pausa, etc.). */
   'game:phase-changed': { previous: GamePhase; next: GamePhase };
   'settings:quality-changed': { previous: QualityLevel; next: QualityLevel };
+  /** Bus volume changed (SPEC 12 §1 / RF-113). `bus` excludes the master. */
+  'settings:volume-changed': { bus: AudioBusId; previous: number; next: number };
+  /**
+   * Absorb channel loop tick (SPEC 03 §3.1, issue #4 part 8 audio hook).
+   * Emitted by `AbsorbSystem` at most every `AUDIO_CONFIG.channelTick.intervalS`
+   * while channeling; `core/audio` pitches a blip by `progress`.
+   */
+  'tool:absorb-tick': { hz: number; band: 'baja' | 'media' | 'alta'; progress: number };
   'camera:mode-changed': { previous: CameraModeId; next: CameraModeId };
   'entity:spawned': { id: string; kind: EntityKind };
   'entity:removed': { id: string };
@@ -23,6 +32,93 @@ export interface GameEventMap {
   'asset:loaded': { assetId: string };
   /** Player entered a kill volume (fall to the void, RF-004): respawn, not damage. */
   'player:fell': { sourceId: string };
+  /** FrequencyNode (SPEC 03): emitter toggled active/inactive. */
+  'frequency:emitter-changed': { id: string; active: boolean };
+  /** FrequencyNode (SPEC 03): receiver busy flag (inject animation) changed. */
+  'frequency:receiver-busy-changed': { id: string; busy: boolean };
+  /**
+   * Absorb channel STARTED (SPEC 02 §2.3 `frequency:absorb-start` / SPEC 03
+   * §3.1). Emitted once per channel start by `AbsorbSystem`. Payload is
+   * structural (config-level types only): `core/events` must not import from
+   * `core/systems` per the dependency invariant.
+   */
+  'frequency:absorb-start': { nodeId: string; hz: number; band: 'baja' | 'media' | 'alta' };
+  /**
+   * Diapasón capture committed into a slot (SPEC 02 §2.3 `frequency:absorbed`
+   * / SPEC 03 §3.1, issue #4 part 7). Emitted by `AbsorbSystem` at commit
+   * time only. `sourceId` is an extra field beyond the spec payload (kept
+   * for special emitter rules); payloads are structural (config-level types
+   * only) so `core/events` never imports from `core/systems`.
+   */
+  'frequency:absorbed': {
+    slot: number;
+    hz: number;
+    phase: 1 | -1;
+    band: 'baja' | 'media' | 'alta';
+    sourceId: string;
+  };
+  /**
+   * Diapasón injection accepted by a receiver (SPEC 02 §2.3
+   * `frequency:injected { accepted }` / SPEC 03 §3.2, issue #4 part 6).
+   * Emitted AFTER `setReceiverCurrentEffect` applies the per-band effect.
+   * Payload is structural (config-level types only): `core/events` must not
+   * import from `core/systems` per the dependency invariant (the effect
+   * mirrors `ReceptorEffect`).
+   */
+  'frequency:injected': {
+    nodeId: string;
+    hz: number;
+    phase: 1 | -1;
+    band: 'baja' | 'media' | 'alta';
+    accepted: true;
+    effect: {
+      speedScale?: number;
+      direction?: 1 | -1;
+      targetState?: string;
+      onInjected?: string;
+    };
+  };
+  /**
+   * Diapasón injection rejected (SPEC 02 §2.3 `frequency:rejected` / SPEC 03
+   * §3.2 / §5 "Rechazo"). `reason` mirrors the pure system's
+   * `RejectionReason` union (kept as a string so `core/events` stays
+   * structural); the reticle shows the same reason. `nodeId` is the target
+   * receiver when one was aimed at, `null` otherwise (out of range).
+   */
+  'frequency:rejected': { nodeId: string | null; reason: string };
+  /**
+   * Tool mode switched (SPEC 03 §3, issue #4 part 7). Emitted by
+   * `toolStore.setMode` only when the mode actually changes.
+   */
+  'tool:mode-changed': { mode: 'absorb' | 'inject' | 'invert' | 'pulse' };
+  /** Active slot changed via keys 1/2/3 or wheel (SPEC 03 §2). */
+  'tool:slot-changed': { slot: number };
+  /**
+   * Vigía screech locked the Diapasón (SPEC 03 §3.2 `locked-diapason` / §5
+   * "Bloqueo"). Emitted by `toolStore.lockTool`; expiry emits `tool:unlocked`.
+   */
+  'tool:locked': { durationMs: number; reason: string };
+  /** Lock expired (checked per frame with injected time in `tickLock`). */
+  'tool:unlocked': Record<string, never>;
+  /**
+   * Active slot's sample phase toggled (SPEC 03 §3.3 / RF-017…RF-018). The
+   * HUD slot icon mirrors `phase` from the store; this event feeds audio/hooks.
+   */
+  'tool:invert-toggled': { slotIndex: number; phase: 1 | -1 };
+  /**
+   * Resonance Pulse released (SPEC 03 §3.4 / RF-019, issue #4 part 7).
+   * Generic area event: concrete effects (watcher stun E09, desync zones E05)
+   * subscribe to this later. `origin` is structural xyz — `core/events`
+   * must not import three.js or entities.
+   */
+  'pulse:released': { origin: { x: number; y: number; z: number }; radius: number };
+  /** Pulse rejected: Stability below the cost (SPEC 03 §3.4). */
+  'pulse:rejected': { reason: string };
+  /**
+   * Stability changed (SPEC 02 §2.3 `harmony:changed`). Emitted by the
+   * minimal `harmonyStore` slice; `source` is a free-form origin tag.
+   */
+  'harmony:changed': { value: number; delta: number; source: string };
   'debug:panel-toggled': { enabled: boolean };
 }
 

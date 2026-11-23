@@ -1,5 +1,7 @@
 import { CAMERA_CONFIG, GAME_CONFIG, QUALITY_CONFIG, type CameraModeId } from '@/core/config';
 import { useDebugStore, useGameStore, useSettingsStore } from '@/core/store';
+import { Reticle } from './Reticle';
+import { SlotHUD } from './SlotHUD';
 import './ui.css';
 
 const CAMERA_MODE_ORDER = Object.keys(CAMERA_CONFIG.modes) as CameraModeId[];
@@ -24,6 +26,11 @@ export function HUD() {
         <h1 className="hud__title">{GAME_CONFIG.title}</h1>
         <span className="hud__version">v{GAME_CONFIG.version}</span>
       </header>
+
+      {/* Frequency reticle (RF-101): visible only during gameplay. */}
+      {phase === 'playing' && <Reticle />}
+      {/* Diapasón slots (RF-011/018/019): gameplay only, same convention. */}
+      {phase === 'playing' && <SlotHUD />}
 
       <button type="button" className="hud__button hud__debug-toggle" onClick={togglePanel}>
         Debug
