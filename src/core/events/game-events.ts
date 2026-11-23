@@ -16,6 +16,8 @@ export interface GameEventMap {
   'settings:quality-changed': { previous: QualityLevel; next: QualityLevel };
   /** Bus volume changed (SPEC 12 §1 / RF-113). `bus` excludes the master. */
   'settings:volume-changed': { bus: AudioBusId; previous: number; next: number };
+  /** Colorblind mode toggled (SPEC 04 §6 patterns). Emitted by `settingsStore`. */
+  'settings:colorblind-changed': { previous: boolean; next: boolean };
   /**
    * Absorb channel loop tick (SPEC 03 §3.1, issue #4 part 8 audio hook).
    * Emitted by `AbsorbSystem` at most every `AUDIO_CONFIG.channelTick.intervalS`
@@ -119,6 +121,12 @@ export interface GameEventMap {
    * minimal `harmonyStore` slice; `source` is a free-form origin tag.
    */
   'harmony:changed': { value: number; delta: number; source: string };
+  /**
+   * Schematic vision toggled (SPEC 04 / issue #5). Emitted by
+   * `visionStore.setVisionActive`; the scene's vision system applies or
+   * restores materials from this signal (store remains the source of truth).
+   */
+  'vision:toggled': { previous: boolean; next: boolean };
   'debug:panel-toggled': { enabled: boolean };
 }
 

@@ -1,0 +1,147 @@
+/**
+ * Schematic Vision (VISION ESQUEMÁTICA) tunables — SPEC 04.
+ *
+ * Pure constants; no three.js / React / Rapier dependencies (core/config must
+ * stay leaf-level). Visual applications of these values live in
+ * `scene/vision/`.
+ */
+
+/** Normative schematic palette (SPEC 04 §3). */
+export interface VisionPalette {
+  /** Solid geometry fill: bone white, flat 2-level shading, no color. */
+  solid: string;
+  /** Line work / outlines: ink black, constant screen-space width. */
+  lines: string;
+  /** Sky / background: deep black with a subtle 2 m technical grid (later phases). */
+  background: string;
+}
+
+/** Mesh-exclusion categories (SPEC 04 §3 rows that get their own treatment). */
+export type VisionExclusionCategory =
+  | 'sky-background'
+  | 'particles'
+  | 'hud-sprite'
+  | 'ghost-reveal';
+
+export interface VisionExclusionRule {
+  /** Category tag stored in `userData.visionExclude`. */
+  category: VisionExclusionCategory;
+  /** Human-readable reason (dev diagnostics only). */
+  reason: string;
+}
+
+export const VISION_CONFIG = {
+  palette: {
+    solid: '#EDEAE2',
+    lines: '#141414',
+    background: '#141414',
+  } satisfies VisionPalette,
+
+  /** On/off cross-fade duration in seconds (issue #5). */
+  transitionTimeS: 0.3,
+
+  /**
+   * Screen-space outline pass (SPEC 04 §3 line work, E04 phase 2). Pure
+   * numbers only: the scene layer derives three.js-specific values (texel
+   * offsets, resolution scaling) from these.
+   */
+  outline: {
+    /** Nominal edge width in pixels at `referenceHeightPx` (SPEC 04: ~2 px @ 1080p). */
+    widthPx: 2,
+    /** Resolution the `widthPx` value is calibrated for; width scales linearly with height. */
+    referenceHeightPx: 1080,
+    /**
+     * Relative depth discontinuity (fraction of the center pixel's depth)
+     * that counts as a silhouette edge.
+     */
+    depthThreshold: 0.02,
+    /** View-space normal distance that counts as a crease/interior edge. */
+    normalThreshold: 0.25,
+    /** Line opacity over the schematic fill. */
+    opacity: 1.0,
+  },
+
+  /**
+   * Per-mesh opt-out tag: set `mesh.userData.excludeVision = true` (or
+   * `userData.visionExclude = <category>`) to keep a mesh's original
+   * materials while the vision mode is active. The check walks ancestors
+   * too, so tagging a group excludes its whole subtree.
+   */
+  excludeTag: 'excludeVision' as const,
+  excludeCategoryTag: 'visionExclude' as const,
+
+  /**
+   * Category-level exclusions: things that must NOT be flattened because
+   * SPEC 04 gives them dedicated treatments (outlines, band colors, reveal
+   * layers) in later phases of issue #5. Meshes opt in by tagging
+   * `userData.visionExclude = <category>`; the dedicated render paths then
+   * own their look.
+   */
+  exclusions: [
+    { category: 'sky-background', reason: 'Sky/background gets the deep-black + grid treatment (SPEC 04 §3).' },
+    { category: 'particles', reason: 'Particles are volumetric effects, not architectural geometry.' },
+    { category: 'hud-sprite', reason: '3D HUD sprites must stay readable over the blueprint.' },
+    { category: 'ghost-reveal', reason: 'Ghost/reveal-layer meshes get their own phase (outlines + reveal).' },
+  ] satisfies readonly VisionExclusionRule[],
+
+  /**
+   * Per-mesh reveal-layer tag (SPEC 04 §2 pass 3, E04 phase 4): set
+   * `mesh.userData.revealLayer = <RevealLayerId>` (or on a Group to tag the
+   * whole subtree). Flagged meshes are invisible in normal mode and render
+   * ONLY while vision is active, with their own ghost treatment — so they are
+   * implicitly excluded from the schematic material swap. Levels flag meshes;
+   * the reveal API (scene/vision) only reads this tag — no entity/level
+   * imports, the scene composes.
+   */
+  revealTag: 'revealLayer' as const,
+
+  /** Ghost reveal layers (SPEC 04 §2 pass 3 / §3 "cables y tuberías"). */
+  reveal: {
+    /** Ghost fill opacity for the dashed-line look (cables/pipes). */
+    ghostOpacity: 0.35,
+    /** Vision-cone fill opacity (SPEC 04 §3: 30% translucency). */
+    coneOpacity: 0.3,
+    /**
+     * Per-layer ghost color. Cables/pipes = thick black lines (SPEC 04 §3);
+     * vision cones = the accent yellow, 30%.
+     */
+    layerColors: {
+      cables: '#141414',
+      pipes: '#141414',
+      'vision-cone': '#D8B84A',
+    } satisfies Record<RevealLayerId, string>,
+  },
+
+  /**
+   * Pure placeholder parameters for building vision-cone meshes in scene code
+   * (E09 will feed real FSM data; SPEC 04 §4: the drawn cone IS the detection
+   * cone). `angle` is the FULL cone angle in radians; `direction` need not be
+   * normalized.
+   */
+  coneDefaults: {
+    /** 30° full-angle placeholder; replaced by FSM data in E09. */
+    angle: Math.PI / 6,
+    distance: 6,
+  },
+} as const;
+
+/** Known reveal layers (E04 phase 4). E09 reuses 'vision-cone' for FSM cones. */
+export type RevealLayerId = 'cables' | 'pipes' | 'vision-cone';
+
+/**
+ * Pure parameters for building/placing a vision-cone mesh (scene code turns
+ * these into geometry; the reveal API stays free of entity/level imports).
+ */
+export interface RevealConeParams {
+  /** Cone apex, world space. */
+  origin: [number, number, number];
+  /** Cone opening direction (normalized internally). */
+  direction: [number, number, number];
+  /** FULL cone angle in radians. */
+  angle: number;
+  /** Slant length from apex to base rim. */
+  distance: number;
+}
+
+/** Convenience type mirroring the frozen config object. */
+export type VisionConfig = typeof VISION_CONFIG;

@@ -8,3 +8,4 @@ export * from './input.config';
 export * from './player.config';
 export * from './frequency.config';
 export * from './audio.config';
+export * from './vision.config';

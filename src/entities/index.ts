@@ -5,6 +5,7 @@ export type { InteractiveNodeProps } from './InteractiveNode';
 export { KillVolume } from './KillVolume';
 export type { KillVolumeProps } from './KillVolume';
 export { FrequencyNode } from './FrequencyNode';
+export { bandPatternTexture } from './bandPatternTexture';
 export type { FrequencyNodeProps } from './FrequencyNode';
 export type { FrequencyNodeRuntime } from './frequencyNodeRuntime';
 export {

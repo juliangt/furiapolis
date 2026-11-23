@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { MeshStandardMaterial, Texture } from 'three';
 import { bandColor, type Band, type Vec3 } from '@/core/config';
 import { gameEvents } from '@/core/events';
-import { useGameStore } from '@/core/store';
+import { useGameStore, useSettingsStore } from '@/core/store';
+import { bandPatternTexture } from './bandPatternTexture';
 import type { ReceptorEffect } from '@/core/systems/frequency';
 import { frequencyNodeRegistry, type FrequencyNodeRuntime } from './frequencyNodeRuntime';
 
@@ -53,8 +55,23 @@ export function FrequencyNode({
   const unregisterEntity = useGameStore((state) => state.unregisterEntity);
   // Coarse visual flag only: flipped by event-driven toggles (never per frame).
   const [activeVisual, setActiveVisual] = useState(kind === 'emitter');
+  // Colorblind band patterns (SPEC 04 §6): store-driven, flips at most once
+  // per user toggle — never per frame.
+  const colorblindMode = useSettingsStore((state) => state.colorblindMode);
 
   const primaryColor = color ?? bandColor(bands[0] ?? 'baja');
+  // Pattern alpha map only while colorblind mode is on; materials bump
+  // `needsUpdate` because adding/removing a map changes shader defines.
+  const patternTexture = useMemo<Texture | null>(
+    () => (colorblindMode ? bandPatternTexture(bands[0] ?? 'baja') : null),
+    [colorblindMode, bands],
+  );
+  const discMaterialRef = useRef<MeshStandardMaterial>(null);
+  const ringMaterialRef = useRef<MeshStandardMaterial>(null);
+  useEffect(() => {
+    if (discMaterialRef.current) discMaterialRef.current.needsUpdate = true;
+    if (ringMaterialRef.current) ringMaterialRef.current.needsUpdate = true;
+  }, [patternTexture]);
 
   // Visual mirrors the runtime's `active` flag: external toggles (debug UI,
   // puzzle systems) emit `frequency:emitter-changed`; the component listens
@@ -95,27 +112,40 @@ export function FrequencyNode({
   const anchorName = `FUR_${id}_anchor`;
 
   return (
-    <group name={anchorName} position={position}>
+    <group
+      name={anchorName}
+      position={position}
+      // Band indicators keep their palette colors + colorblind patterns in
+      // schematic-vision mode (SPEC 04 §3: frequency elements are not
+      // flattened; single chromatic source applies in BOTH modes).
+      userData={{ excludeVision: true }}
+    >
       {/* Placeholder visual: emissive disc (facing up) + thin ring. Emitters
           dim when inactive; receivers show a ring only. Cheap materials. */}
       <mesh rotation-x={-Math.PI / 2} position={[0, 0, 0]}>
         <circleGeometry args={[0.35, 24]} />
         <meshStandardMaterial
+          ref={discMaterialRef}
           color={primaryColor}
           emissive={primaryColor}
           emissiveIntensity={kind === 'emitter' ? (activeVisual ? 1.2 : 0.15) : 0.6}
           roughness={0.4}
           metalness={0.2}
+          alphaMap={patternTexture ?? undefined}
+          transparent={colorblindMode}
         />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 0]}>
         <ringGeometry args={[0.45, 0.52, 32]} />
         <meshStandardMaterial
+          ref={ringMaterialRef}
           color={primaryColor}
           emissive={primaryColor}
           emissiveIntensity={kind === 'emitter' ? (activeVisual ? 0.9 : 0.1) : 0.45}
           roughness={0.5}
           metalness={0.1}
+          alphaMap={patternTexture ?? undefined}
+          transparent={colorblindMode}
         />
       </mesh>
     </group>

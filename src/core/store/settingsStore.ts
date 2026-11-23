@@ -9,11 +9,15 @@ export interface SettingsState {
   cameraModeId: CameraModeId;
   /** Per-bus audio volumes, 0..1 (SPEC 12 §1 / RF-113). */
   audioVolumes: Record<AudioBusId | 'master', number>;
+  /** Colorblind band patterns (SPEC 04 §6). Persistence lands in E05/E19. */
+  colorblindMode: boolean;
   setQuality: (quality: QualityLevel) => void;
   cycleQuality: () => void;
   setCameraModeId: (modeId: CameraModeId) => void;
   cycleCameraModeId: () => void;
   setAudioVolume: (bus: AudioBusId | 'master', volume: number) => void;
+  setColorblindMode: (enabled: boolean) => void;
+  toggleColorblindMode: () => void;
 }
 
 const QUALITY_ORDER = Object.keys(QUALITY_CONFIG) as QualityLevel[];
@@ -27,6 +31,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   quality: DEFAULT_QUALITY,
   cameraModeId: CAMERA_CONFIG.defaultModeId,
   audioVolumes: { ...AUDIO_CONFIG.defaultVolumes },
+  colorblindMode: false,
 
   setQuality: (quality) => {
     const previous = get().quality;
@@ -63,5 +68,16 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     if (bus !== 'master') {
       gameEvents.emit('settings:volume-changed', { bus, previous, next: clamped });
     }
+  },
+
+  setColorblindMode: (enabled) => {
+    const previous = get().colorblindMode;
+    if (previous === enabled) return;
+    set({ colorblindMode: enabled });
+    gameEvents.emit('settings:colorblind-changed', { previous, next: enabled });
+  },
+
+  toggleColorblindMode: () => {
+    get().setColorblindMode(!get().colorblindMode);
   },
 }));

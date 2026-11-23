@@ -1,10 +1,12 @@
-import { useEffect, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
-import type { Group } from 'three';
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import type { Group, InstancedMesh, Mesh, MeshStandardMaterial, Texture } from 'three';
+import { Matrix4 } from 'three';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { SPAWN_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
 import { audioEngine } from '@/core/audio';
 import { gameEvents } from '@/core/events';
+import { bandColor, bandColorAlt, type Band } from '@/core/config';
 import { useSettingsStore, useToolStore, type ToolMode } from '@/core/store';
 import { classifyBand, createSlots, type ReceptorEffect } from '@/core/systems/frequency';
 import { targetingRuntime } from '@/core/systems/targeting';
@@ -13,9 +15,13 @@ import { AbsorbSystem } from '@/scene/AbsorbSystem';
 import { InjectSystem } from '@/scene/InjectSystem';
 import { InvertSystem } from '@/scene/InvertSystem';
 import { PulseSystem } from '@/scene/PulseSystem';
+import { RevealLayers } from '@/scene/vision/RevealLayers';
+import { RevealCone } from '@/scene/vision/RevealCone';
+import { VISION_CONFIG } from '@/core/config';
 import {
   FrequencyNode,
   Player,
+  bandPatternTexture,
   getFrequencyNode,
   setEmitterActive,
   setReceiverBusy,
@@ -74,8 +80,131 @@ import {
 
 const SPAWN: Vec3 = [SPAWN_CONFIG.position[0], SPAWN_CONFIG.capsuleHeight / 2 + 0.1, 4];
 
+// ---------------------------------------------------------------------------
+// E04 phase-1 validation fixture (issue #5 / SPEC 04) — InstancedMesh +
+// schematic-vision material swap. A decorative row of instanced pillars with
+// NO physics bodies (visual only). If this renders correctly under the
+// schematic material swap, `InstancedMesh` needs no fallback in the vision
+// system (see SchematicVision.tsx implementation note).
+// ---------------------------------------------------------------------------
+
+/** Pillar count for the instanced validation row. */
+const VISION_VALIDATION_PILLARS = 6;
+
+function InstancedPillars() {
+  const ref = useRef<InstancedMesh>(null);
+
+  // One-shot instance matrix setup: a straight row along +x (no per-frame
+  // work, no React state).
+  useEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const matrix = new Matrix4();
+    for (let i = 0; i < VISION_VALIDATION_PILLARS; i += 1) {
+      mesh.setMatrixAt(i, matrix.makeTranslation(-7.5 + i * 3, 1, 8.5));
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }, []);
+
+  return (
+    // Not a RigidBody on purpose: pure visual fixture for the vision pass.
+    <instancedMesh ref={ref} args={[undefined, undefined, VISION_VALIDATION_PILLARS]} castShadow>
+      <boxGeometry args={[0.6, 2, 0.6]} />
+      <meshStandardMaterial color={COLOR_PEDESTAL} roughness={0.6} metalness={0.15} />
+    </instancedMesh>
+  );
+}
+
 const COLOR_GROUND = '#1c2135';
 const COLOR_PEDESTAL = '#3d4a70';
+
+// ---------------------------------------------------------------------------
+// E04 phase-4 examples (issue #5 / SPEC 04 §2 pass 3) — ghost reveal layers.
+// Cables/pipes flagged `userData.revealLayer` are invisible in normal mode and
+// render ONLY while schematic vision is active, with the shared translucent
+// ghost material owned by `RevealLayers`. Pure visual props: NO physics
+// bodies. A placeholder vision cone (E09 will feed real FSM data) opens from
+// the NW corner. The reveal API only reads `userData.revealLayer` — no imports
+// from entities/ or level code; the scene composes.
+//
+// Dev console bridge: `__revealState()` dumps per-mesh reveal-layer state
+// (layer, visibility, ghost material) for verification.
+// ---------------------------------------------------------------------------
+
+/** E09 placeholder cone params (pure data; real values come from the FSM later).
+ *  Placed in the NW corner so the spawn view sees it unobstructed. */
+const E04_PLACEHOLDER_CONE = {
+  origin: [-8, 1.6, -10] as [number, number, number],
+  direction: [0.35, -0.15, 1] as [number, number, number],
+  angle: VISION_CONFIG.coneDefaults.angle,
+  distance: VISION_CONFIG.coneDefaults.distance,
+};
+
+function GhostInfrastructure() {
+  return (
+    <group>
+      {/* Cables: three thin lines crossing under the room, flagged 'cables'. */}
+      {[-6, 0, 6].map((x) => (
+        <mesh
+          key={`cable-${x}`}
+          position={[x, 0.06, 0]}
+          rotation={[Math.PI / 2, 0, 0]}
+          userData={{ revealLayer: 'cables' }}
+        >
+          <cylinderGeometry args={[0.03, 0.03, 20, 6]} />
+          <meshStandardMaterial color="#222" />
+        </mesh>
+      ))}
+      {/* Pipes: two wider conduits running along the east wall, flagged 'pipes'. */}
+      {[1.5, 2.2].map((y) => (
+        <mesh
+          key={`pipe-${y}`}
+          position={[15.5, y, 0]}
+          rotation={[Math.PI / 2, 0, 0]}
+          userData={{ revealLayer: 'pipes' }}
+        >
+          <cylinderGeometry args={[0.12, 0.12, 22, 10]} />
+          <meshStandardMaterial color="#5a4632" roughness={0.5} metalness={0.4} />
+        </mesh>
+      ))}
+      {/* Vision-cone layer placeholder (E09 replaces with FSM-driven cones). */}
+      <RevealCone {...E04_PLACEHOLDER_CONE} />
+    </group>
+  );
+}
+
+/**
+ * Dev console bridge (`__revealState()`): per-mesh reveal-layer state
+ * (layer id, visibility, material) for E04 phase-4 verification.
+ */
+function RevealDebugBridge() {
+  const scene = useThree((state) => state.scene);
+  useEffect(() => {
+    (window as unknown as Record<string, unknown>).__revealState = () => {
+      const out: Array<{ layer: string; visible: boolean; material: string }> = [];
+      scene.traverse((object) => {
+        // Walk ancestors so Group-level tags (e.g. RevealCone) are reported too.
+        let layer: unknown = object.userData[VISION_CONFIG.revealTag];
+        for (let node = object.parent; node && typeof layer !== 'string'; node = node.parent) {
+          layer = node.userData[VISION_CONFIG.revealTag];
+        }
+        if (typeof layer === 'string' && (object as Mesh).isMesh) {
+          const material = (object as Mesh).material;
+          out.push({
+            layer,
+            visible: object.visible,
+            material: Array.isArray(material) ? 'array' : material.type,
+          });
+        }
+      });
+      return out;
+    };
+    return () => {
+      delete (window as unknown as Record<string, unknown>).__revealState;
+    };
+  }, [scene]);
+  return null;
+}
 
 /**
  * Declarative node layout (single source of truth for this test scene).
@@ -150,6 +279,44 @@ function Pedestal({ position }: { position: Vec3 }) {
 const PLACEHOLDER_EFFECT_DURATION = 2;
 const MECHANISM_Y = 0.5;
 
+/**
+ * Band-colored mechanism material: emissive from the shared band palette
+ * (`bandColor` — single chromatic source for normal AND vision modes) plus
+ * the colorblind pattern overlay (SPEC 04 §6) as a shared alpha map when
+ * `colorblind` is on. `needsUpdate` bumps once per toggle (shader defines
+ * change when a map is added/removed); never per frame.
+ */
+function MechanismMaterial({
+  band,
+  baseColor,
+  emissiveIntensity,
+  colorblind,
+}: {
+  band: Band;
+  baseColor: string;
+  emissiveIntensity: number;
+  colorblind: boolean;
+}) {
+  const patternTexture = useMemo<Texture | null>(
+    () => (colorblind ? bandPatternTexture(band) : null),
+    [colorblind, band],
+  );
+  const materialRef = useRef<MeshStandardMaterial>(null);
+  useEffect(() => {
+    if (materialRef.current) materialRef.current.needsUpdate = true;
+  }, [patternTexture]);
+  return (
+    <meshStandardMaterial
+      ref={materialRef}
+      color={baseColor}
+      emissive={bandColor(band)}
+      emissiveIntensity={emissiveIntensity}
+      alphaMap={patternTexture ?? undefined}
+      transparent={colorblind}
+    />
+  );
+}
+
 type MechanismKind = 'coil' | 'platform' | 'gate';
 
 /** Which placeholder mechanism each test receiver drives. */
@@ -169,6 +336,8 @@ const RECEIVER_MECHANISMS: Record<string, MechanismKind> = {
 function ReceiverMechanism({ id, kind }: { id: string; kind: MechanismKind }) {
   const groupRef = useRef<Group>(null);
   const elapsedRef = useRef(0);
+  // Colorblind band pattern (SPEC 04 §6): store-driven, no per-frame React.
+  const colorblindMode = useSettingsStore((state) => state.colorblindMode);
 
   useFrame((_, delta) => {
     const group = groupRef.current;
@@ -206,25 +375,49 @@ function ReceiverMechanism({ id, kind }: { id: string; kind: MechanismKind }) {
   });
 
   return (
-    <group ref={groupRef} position={[0, MECHANISM_Y, 0]}>
-      {/* Mechanism colors follow the SPEC 03 §1.1 band table: coil = alta
-          (carmesí→violeta), platform = media (cian), gate = baja (ámbar). */}
+    <group
+      ref={groupRef}
+      position={[0, MECHANISM_Y, 0]}
+      // Band mechanisms keep their band colors under schematic vision
+      // (SPEC 04 §3: "mecanismos de banda" get fill + outline in their band
+      // color, they are NOT flattened) — same exclusion as FrequencyNode.
+      userData={{ excludeVision: true }}
+    >
+      {/* Mechanism colors come from the SINGLE band palette (SPEC 03 §1.1
+          via `bandColor`): coil = alta (carmesí→violeta gradient endpoints),
+          platform = media (cian), gate = baja (ámbar). Colorblind mode adds
+          the per-band pattern overlay (SPEC 04 §6) via a shared alpha map. */}
       {kind === 'coil' && (
         <mesh castShadow>
           <torusKnotGeometry args={[0.18, 0.06, 48, 8]} />
-          <meshStandardMaterial color="#d97a86" emissive="#C84B5A" emissiveIntensity={0.8} />
+          <MechanismMaterial
+            band="alta"
+            baseColor={bandColorAlt('alta')}
+            emissiveIntensity={0.8}
+            colorblind={colorblindMode}
+          />
         </mesh>
       )}
       {kind === 'platform' && (
         <mesh castShadow>
           <boxGeometry args={[0.7, 0.12, 0.7]} />
-          <meshStandardMaterial color="#8fd3ff" emissive="#45C8D8" emissiveIntensity={0.5} />
+          <MechanismMaterial
+            band="media"
+            baseColor="#8fd3ff"
+            emissiveIntensity={0.5}
+            colorblind={colorblindMode}
+          />
         </mesh>
       )}
       {kind === 'gate' && (
         <mesh castShadow>
           <boxGeometry args={[0.9, 0.9, 0.12]} />
-          <meshStandardMaterial color="#e8b45a" emissive="#E8A33D" emissiveIntensity={0.5} />
+          <MechanismMaterial
+            band="baja"
+            baseColor="#e8b45a"
+            emissiveIntensity={0.5}
+            colorblind={colorblindMode}
+          />
         </mesh>
       )}
     </group>
@@ -414,6 +607,14 @@ export function FrequencyScene() {
           </group>
         );
       })}
+
+      {/* --- E04 phase-1 validation: InstancedMesh under the vision swap. -- */}
+      <InstancedPillars />
+
+      {/* --- E04 phase 4: ghost reveal layers (cables/pipes + cone placeholder). */}
+      <RevealLayers />
+      <GhostInfrastructure />
+      <RevealDebugBridge />
 
       {/* --- Player ---------------------------------------------------------- */}
       <Player position={SPAWN} />
