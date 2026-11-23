@@ -12,8 +12,9 @@ import {
   type Vec3,
 } from '@/core/config';
 import { gameEvents } from '@/core/events';
-import { attachInput, detachInput, readInput } from '@/core/input';
-import { useCheckpointStore, useToolStore, useVisionStore } from '@/core/store';
+import { attachInput, detachInput, readInput, suppressPressedEdges } from '@/core/input';
+import { useCheckpointStore, useGameStore, useToolStore, useVisionStore } from '@/core/store';
+import { getGameDelta } from '@/core/time';
 import { BaseActor } from './BaseActor';
 import { consumePlatformCarry, consumeTeleportRequest, getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
 import { createRespawnMachine, notifyDeath, notifyFall, tickRespawn } from './respawnController';
@@ -118,6 +119,18 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     [],
   );
 
+  // Resume cleanup (RF-137): when a pause ends, reconcile the input edge
+  // history so keys HELD through the pause do not fire their `pressed` edges
+  // on the first resumed frame (the Player tick is the single `readInput()`
+  // owner, so it also owns flushing the edges it consumes).
+  useEffect(
+    () =>
+      gameEvents.on('game:phase-changed', ({ next }) => {
+        if (next === 'playing') suppressPressedEdges();
+      }),
+    [],
+  );
+
   /**
    * Teleports the kinematic body to the respawn transform with all motion
    * zeroed and the controller state restored. The transform is the last
@@ -158,9 +171,15 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     setPlayerControllerState(null);
   };
 
-  const onTick = (body: RapierRigidBody, delta: number) => {
+  const onTick = (body: RapierRigidBody, _rawDelta: number) => {
     const controller = controllerRef.current;
     if (!controller) return;
+
+    // --- Simulation delta (RF-137) ---------------------------------------
+    // The tick advances by the GAME delta, never the raw render delta: 0
+    // while paused/hidden, clamped to 0.1 s otherwise. `readInput()` still
+    // runs every frame (below), so the Esc toggle works while paused.
+    const delta = getGameDelta();
 
     // --- Dev-bridge teleport (`__teleport(x, z)`, verification aid) ------
     // Applied before movement integration so the frame's motion math starts
@@ -178,6 +197,17 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     }
 
     const input = readInput();
+
+    // --- Esc / Start pause toggle (RF-137) -------------------------------
+    // Edge-detected in the input snapshot this tick owns. Only meaningful
+    // between playing and paused (menu/loading phases are untouched); the
+    // HUD button keeps toggling through `gameStore.setPhase`.
+    if (input.pause.pressed) {
+      const phase = useGameStore.getState().phase;
+      if (phase === 'playing' || phase === 'paused') {
+        useGameStore.getState().setPhase(phase === 'paused' ? 'playing' : 'paused');
+      }
+    }
 
     // --- Diapasón slot selection (RF-018): keys 1/2/3 (or gamepad) route ---
     // to the tool store. Edge-detected in the input snapshot, so this fires

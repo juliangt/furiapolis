@@ -16,6 +16,7 @@ import {
   type ToolMode,
 } from '@/core/store';
 import { classifyBand, createSlots, type ReceptorEffect } from '@/core/systems/frequency';
+import { gameNowMs } from '@/core/time';
 import { SAVE_STORAGE_KEY } from '@/core/systems/save';
 import { describeSnapshot } from '@/core/store/checkpointStore';
 import { requestTeleport } from '@/entities/playerRuntime';
@@ -589,7 +590,9 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       setReceiverBusy(id, busy);
     };
     bridge.__lockTool = () => {
-      tool().lockTool(performance.now());
+      // Game-time domain (RF-137): the lock expires on gameNowMs(), ticked
+      // per frame by the GameClockDriver (survives pauses).
+      tool().lockTool(gameNowMs());
       console.info('[frequency-sandbox] Diapasón locked (chillido)');
     };
     bridge.__startCapture = (id: string) => {

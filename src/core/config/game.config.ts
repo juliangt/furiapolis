@@ -26,5 +26,20 @@ export const LEVEL_COMPLETE_CONFIG = {
   detail: 'El funicular avanza hacia el puerto. Fin del nivel — demo E07.',
 } as const;
 
+/**
+ * Game clock (RF-137, E07b phase 1): one simulation delta per frame, owned
+ * by `core/time/gameClock`. The raw render delta is replaced by the clamped
+ * value below, forced to 0 while paused or with a hidden tab, so no gameplay
+ * system advances outside of play.
+ */
+export const GAME_CLOCK_CONFIG = {
+  /**
+   * Simulation delta ceiling in seconds (SPEC 13 §11): after a stall or a
+   * background tab, no integration step exceeds 0.1 s, so physics, timers
+   * and channels can never "teleport" across the gap.
+   */
+  maxDeltaS: 0.1,
+} as const;
+
 /** Clases de entidad para registro/debug; sin semántica de género. */
 export type EntityKind = 'actor' | 'prop' | 'interactive' | 'scenery' | 'frequency';

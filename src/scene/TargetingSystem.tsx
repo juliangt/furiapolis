@@ -18,6 +18,7 @@ import {
   type ValidationResult,
 } from '@/core/systems/frequency';
 import { useToolStore } from '@/core/store';
+import { gameNowMs } from '@/core/time';
 import { frequencyNodeRegistry, toFrequencyNodeDef } from '@/entities/frequencyNodeRuntime';
 import type { FrequencyNodeRuntime } from '@/entities/frequencyNodeRuntime';
 
@@ -40,7 +41,7 @@ export function TargetingSystem() {
   // Scratch aim direction (three.js interop mutation, per CameraRig).
   const aimDir = useMemo(() => new Vector3(), []);
 
-  useFrame(({ clock }) => {
+  useFrame(() => {
     camera.getWorldDirection(aimDir);
     const camPos: [number, number, number] = [
       camera.position.x,
@@ -79,7 +80,7 @@ export function TargetingSystem() {
       const slot: SlotState = tool.slots[tool.activeSlotIndex];
       validation = validateInject({ def, busy: node.busy }, slot, inRange);
       // SPEC 03 §3.2 ④: the Diapasón lock rejects AFTER the other checks.
-      if (validation.ok && tool.isLocked(clock.elapsedTime * 1000)) {
+      if (validation.ok && tool.isLocked(gameNowMs())) {
         validation = { ok: false, reason: 'locked-diapason' };
       }
     } else {

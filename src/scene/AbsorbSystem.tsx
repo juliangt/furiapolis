@@ -4,6 +4,7 @@ import { AUDIO_CONFIG, FREQUENCY_CONFIG } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { isActionHeld } from '@/core/input';
 import { useToolStore } from '@/core/store';
+import { getGameDelta } from '@/core/time';
 import { advanceAbsorbChannel, startAbsorbChannel, type AbsorbChannel } from '@/core/systems/absorb';
 import { classifyBand, createCapture, validateCapture } from '@/core/systems/frequency';
 import {
@@ -55,9 +56,12 @@ export function AbsorbSystem() {
     [],
   );
 
-  useFrame((_, delta) => {
+  useFrame(() => {
     const tool = useToolStore.getState();
     const channel = channelRef.current;
+    // Simulation delta (RF-137): 0 while paused/hidden, clamped to 0.1 s —
+    // channeling progress never advances outside of play.
+    const delta = getGameDelta();
 
     // --- Not channeling: try to start on hold -----------------------------
     if (!channel) {

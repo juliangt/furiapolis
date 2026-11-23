@@ -356,6 +356,29 @@ export function isActionHeld(action: InputAction): boolean {
   return readKeyboardActionHeld(action) || readMouseActionHeld(action) || readGamepadActionHeld(action);
 }
 
+/**
+ * Marks every currently-held action/slot control as already-held, so the
+ * NEXT `readInput()` produces no `pressed` edges. Called when the game
+ * resumes from pause: keys held through the pause must not re-fire their
+ * press edges on the first resumed frame. Device state (`keysDown`,
+ * `mouseDown`) is preserved — only the edge history is reconciled.
+ */
+export function suppressPressedEdges(): void {
+  for (const action of ACTIONS) {
+    const held =
+      readKeyboardActionHeld(action) || readMouseActionHeld(action) || readGamepadActionHeld(action);
+    prevHeld.set(action, held);
+  }
+  // Slot bookkeeping: keyboard picks are absolute (mark held keys as seen);
+  // gamepad buttons are edge-detected (sync the previous-frame mirror).
+  const slotKb = readKeyboardSlotHeld();
+  if (slotKb.key !== null) prevKbSlot.add(slotKb.key);
+  const slotGpRaw = readGamepadSlotRaw();
+  prevGpSlot.prev = slotGpRaw.prev;
+  prevGpSlot.next = slotGpRaw.next;
+  prevGpSlot.cycle = slotGpRaw.cycle;
+}
+
 /** Clears all device state and edge history (tests, scene teardown). */
 export function resetInput(): void {
   keysDown.clear();

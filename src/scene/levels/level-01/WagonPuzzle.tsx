@@ -4,6 +4,7 @@ import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import type { Group } from 'three';
 import { bandColor, type Vec3 } from '@/core/config';
 import { useSaveStore } from '@/core/store';
+import { getGameDelta } from '@/core/time';
 import {
   getFrequencyNode,
   setReceiverBusy,
@@ -62,9 +63,11 @@ export function WagonPuzzle() {
     departedRef.current = departed;
   }, [departed]);
 
-  useFrame((_, delta) => {
+  useFrame(() => {
     const group = groupRef.current;
     if (!group) return;
+    // Simulation delta (RF-137): the transit glide freezes while paused.
+    const delta = getGameDelta();
 
     if (departedRef.current) {
       // Already out: keep gliding to the siding stop if still mid-transit.

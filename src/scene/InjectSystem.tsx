@@ -4,6 +4,7 @@ import { FREQUENCY_CONFIG } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { isActionHeld } from '@/core/input';
 import { useToolStore } from '@/core/store';
+import { gameNowMs, getGameDelta } from '@/core/time';
 import {
   advanceCooldown,
   advanceInjectCast,
@@ -77,11 +78,13 @@ export function InjectSystem() {
     [],
   );
 
-  useFrame((_, delta) => {
+  useFrame(() => {
     const tool = useToolStore.getState();
     const held = isActionHeld('inject');
+    // Simulation delta (RF-137): 0 while paused/hidden, clamped to 0.1 s.
+    const delta = getGameDelta();
 
-    // --- Cooldown tick (always, injected time) -----------------------------
+    // --- Cooldown tick (always, game time) ---------------------------------
     cooldownRef.current = advanceCooldown(cooldownRef.current, delta);
     // Edge bookkeeping runs every frame, even while casting, so a stale
     // press edge can never re-trigger right after a cast ends.
@@ -139,7 +142,8 @@ export function InjectSystem() {
     // (part 9 full-loop fix: `mode` is informational HUD/audio state).
     if (!isCooldownReady(cooldownRef.current)) return;
     // Diapasón lock check BEFORE validation ordering extras (§3.2 ④).
-    if (tool.isLocked(performance.now())) {
+    // Game-time domain (RF-137): `lockedAt` freezes while paused.
+    if (tool.isLocked(gameNowMs())) {
       gameEvents.emit('frequency:rejected', { nodeId: targetingRuntime.targetId, reason: 'locked-diapason' });
       return;
     }

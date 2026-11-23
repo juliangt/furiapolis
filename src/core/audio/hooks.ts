@@ -82,6 +82,9 @@ export function attachAudio(
   // --- Harmony heartbeat (SPEC 05 §1.2, E05 part 3) -----------------------
   // playTone no-ops pre-gesture / without Web Audio, so the scheduler can
   // follow the store unconditionally; volumes and gating stay in the engine.
+  // RF-137: the beat follows GAME time — pausing stops the scheduler (the
+  // wall-clock interval would otherwise keep beating through the pause
+  // screen); resuming re-arms it from the current feedback snapshot.
   const heartbeat = new HeartbeatScheduler(engine);
   const pushHeartbeat = () => {
     const feedback = useHarmonyStore.getState().feedback;
@@ -93,6 +96,10 @@ export function attachAudio(
   };
   pushHeartbeat();
   const unsubscribeHarmony = useHarmonyStore.subscribe(pushHeartbeat);
+  const offPhaseChanged = gameEvents.on('game:phase-changed', ({ next }) => {
+    if (next === 'paused') heartbeat.stop();
+    else if (next === 'playing') pushHeartbeat();
+  });
   const offDesync = gameEvents.on('harmony:desynced', () => {
     heartbeat.stop();
     engine.playTone(harmonicDisarmStingSpec(), 'ui');
@@ -134,6 +141,7 @@ export function attachAudio(
   return () => {
     for (const off of offs) off();
     offDesync();
+    offPhaseChanged();
     unsubscribeHarmony();
     heartbeat.dispose();
     unsubscribeStore();

@@ -5,6 +5,7 @@ import { HARMONY_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { isActionHeld } from '@/core/input';
 import { useGameStore, useHarmonyStore } from '@/core/store';
+import { getGameDelta } from '@/core/time';
 import {
   advanceCalibrationChannel,
   startCalibrationChannel,
@@ -113,8 +114,11 @@ export function CalibrationStation({ id, levelId, position = [0, 0, 0] }: Calibr
     // --- Visuals run EVERY frame (before the logic's early returns) -------
     // Uses the channel state as of the previous frame's end — a one-frame
     // lag that is invisible at interaction timescales.
+    // The completion pulse is gameplay feedback (RF-137): it decays on the
+    // GAME delta and freezes while paused. The ring spin stays ambient.
     const t = state.clock.elapsedTime;
-    if (pulseRef.current > 0) pulseRef.current = Math.max(0, pulseRef.current - delta * 0.8);
+    const gameDelta = getGameDelta();
+    if (pulseRef.current > 0) pulseRef.current = Math.max(0, pulseRef.current - gameDelta * 0.8);
     const visualChannel = channelRef.current;
     const visualProgress = visualChannel ? visualChannel.elapsed / durationS : 0;
     if (coreMaterialRef.current) {
@@ -154,9 +158,11 @@ export function CalibrationStation({ id, levelId, position = [0, 0, 0] }: Calibr
     }
 
     // --- Channeling: the ONLY cancellation path is death ------------------
+    // Channel progress advances on the GAME delta (RF-137): a pause holds
+    // the channel instead of completing it.
     const result = advanceCalibrationChannel(
       channel,
-      delta,
+      gameDelta,
       { dead: getPlayerControllerStatePin() === 'dead' },
       durationS,
     );

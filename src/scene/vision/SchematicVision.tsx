@@ -4,6 +4,7 @@ import type { IUniform, Material, Mesh, Object3D, Scene } from 'three';
 import { Color, MeshLambertMaterial } from 'three';
 import { VISION_CONFIG } from '@/core/config';
 import { useVisionStore } from '@/core/store';
+import { getGameDelta } from '@/core/time';
 import { visionMixState } from './visionMix';
 
 /**
@@ -165,7 +166,7 @@ export function SchematicVision() {
   // Free GPU resource on unmount (dev-only scene switch recreates this).
   useEffect(() => () => schematicMaterial.dispose(), [schematicMaterial]);
 
-  useFrame((_state, delta) => {
+  useFrame((_state) => {
     // NOTE: the `vision` toggle edge is consumed in the Player tick (the only
     // place the per-frame input snapshot is read — `readInput()` is stateful
     // and its edge flags are cleared by the next call, so it must be called
@@ -174,7 +175,9 @@ export function SchematicVision() {
 
     // --- Ramp (RF-020): approach the store target; reversible mid-ramp ---
     // because the direction is recomputed every frame from the current mix.
-    const step = delta / VISION_CONFIG.transitionTimeS;
+    // The ramp advances on the GAME delta (RF-137): pausing mid-ramp holds
+    // the crossfade instead of finishing it under the pause screen.
+    const step = getGameDelta() / VISION_CONFIG.transitionTimeS;
     const target = visionActive ? 1 : 0;
     const mix = visionMixState.mix;
     visionMixState.mix = mix < target ? Math.min(mix + step, target) : Math.max(mix - step, target);
