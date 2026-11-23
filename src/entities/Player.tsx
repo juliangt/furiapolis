@@ -11,7 +11,7 @@ import {
   type Vec3,
 } from '@/core/config';
 import { gameEvents } from '@/core/events';
-import { readInput } from '@/core/input';
+import { attachInput, detachInput, readInput } from '@/core/input';
 import { BaseActor } from './BaseActor';
 import { getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
 import { createRespawnMachine, notifyFall, tickRespawn } from './respawnController';
@@ -82,6 +82,13 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
   }, [world]);
 
   useEffect(() => () => setPlayerControllerState(null), []);
+
+  // Attach the semantic input module to the window: `readInput()` polls
+  // keyboard state that only exists if the DOM listeners are live.
+  useEffect(() => {
+    attachInput(window);
+    return () => detachInput();
+  }, []);
 
   // --- Respawn (SPEC 01 RF-004: falling is respawn, never damage) ------
   // Pure state machine lives in `respawnController.ts`; this effect only

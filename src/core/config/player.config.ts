@@ -85,6 +85,12 @@ export const PLAYER_CAMERA_CONFIG = {
   distance: 4.5,
   /** Minimum distance when colliding: 2.5 m. */
   minDistance: 2.5,
+  /**
+   * Absolute boom floor when a surface forces the camera in (m). Below the
+   * user-zoom clamp (2.5 m): thin walls require pulling the camera closer
+   * than the zoom floor, otherwise it clips through them.
+   */
+  collisionFloor: 0.5,
   /** Maximum distance: 6 m. */
   maxDistance: 6,
   /** Target height: 1.6 m. */

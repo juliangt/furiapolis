@@ -48,9 +48,14 @@ export function smoothingAlpha(rate: number, dt: number): number {
  *
  * @param hitDistance Time-of-impact of the boom ray, in m; `null` when clear.
  * @param desiredDistance Unobstructed orbit distance (m).
- * @param minDistance Hard floor when colliding (m).
+ * @param minDistance User-zoom floor when there is no obstruction (m).
  * @param maxDistance Hard ceiling (m).
  * @param collisionMargin Safety gap kept from the hit surface (m).
+ * @param collisionFloor Absolute floor when a surface forces the boom in
+ *   (m). Must be below `minDistance`: `minDistance` is the SPEC 06 §2 user
+ *   zoom clamp (2.5 m), but a thin wall can require the camera to pull in
+ *   much closer — clamping collision pull-in to the zoom floor would push
+ *   the camera THROUGH the wall instead.
  */
 export function boomDistance(
   hitDistance: number | null,
@@ -58,12 +63,14 @@ export function boomDistance(
   minDistance: number,
   maxDistance: number,
   collisionMargin: number,
+  collisionFloor: number = minDistance,
 ): number {
   const desired = clamp(desiredDistance, minDistance, maxDistance);
   if (hitDistance === null) return desired;
   // Only ever pull in: a hit beyond the desired boom leaves the camera where
-  // it is (with clearance), never pushed out.
-  return clamp(Math.min(desired, hitDistance - collisionMargin), minDistance, maxDistance);
+  // it is (with clearance), never pushed out. Collision pull-in may go below
+  // the user-zoom floor, down to `collisionFloor`.
+  return clamp(Math.min(desired, hitDistance - collisionMargin), collisionFloor, maxDistance);
 }
 
 /** Exponential smoothing of the boom distance so collision pull-in doesn't pop. */

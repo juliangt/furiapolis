@@ -7,6 +7,16 @@ import { CameraRig } from './CameraRig';
 import { EnvironmentRig } from './EnvironmentRig';
 import { PostFX } from './PostFX';
 import { WorldBounds } from './WorldBounds';
+import { SandboxScene } from './sandbox/SandboxScene';
+
+/**
+ * Dev-only scene switch: `?scene=sandbox` loads the game-feel graybox
+ * sandbox (E02 part 6) instead of the scaffold demo. Statically evaluated
+ * so production builds never even read the query string — the sandbox is
+ * unreachable outside dev.
+ */
+const SANDBOX_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'sandbox';
 
 /**
  * Composición principal de la escena. Este archivo NO contiene lógica:
@@ -22,7 +32,6 @@ export function Experience() {
   return (
     <>
       <EnvironmentRig />
-      <CameraRig />
 
       {/*
         Mundo físico siempre activo (base preparada). La pausa del HUD
@@ -33,38 +42,55 @@ export function Experience() {
         debug={physicsDebugVisible}
         paused={phase === 'paused'}
       >
-        <WorldBounds />
-        {/* Cuerpos de prueba mínimos: demuestran el bucle física → render. */}
-        <BaseActor
-          id="fixture.cube.1"
-          kind="prop"
-          shape="cube"
-          color={WORLD_PALETTE.accentGold}
-          position={[-4.5, 8, 2]}
-        />
-        <BaseActor
-          id="fixture.cube.2"
-          kind="prop"
-          shape="cube"
-          color="#56648f"
-          position={[4.5, 11, -1.5]}
-        />
-        <BaseActor
-          id="fixture.sphere.1"
-          kind="prop"
-          shape="sphere"
-          color={WORLD_PALETTE.accentSteel}
-          position={[0.5, 14, 3.5]}
-        />
+        {/*
+          CameraRig vive dentro de <Physics>: su modo `orbit-player` consume
+          `useRapier()` (raycast del boom), que lanza fuera del contexto.
+        */}
+        <CameraRig />
+        {SANDBOX_ACTIVE ? (
+          /* Graybox sandbox: builds its own floor/bounds (kill pit needs a
+             hole in the ground, so WorldBounds' solid floor is replaced). */
+          <SandboxScene />
+        ) : (
+          <>
+            <WorldBounds />
+            {/* Cuerpos de prueba mínimos: demuestran el bucle física → render. */}
+            <BaseActor
+              id="fixture.cube.1"
+              kind="prop"
+              shape="cube"
+              color={WORLD_PALETTE.accentGold}
+              position={[-4.5, 8, 2]}
+            />
+            <BaseActor
+              id="fixture.cube.2"
+              kind="prop"
+              shape="cube"
+              color="#56648f"
+              position={[4.5, 11, -1.5]}
+            />
+            <BaseActor
+              id="fixture.sphere.1"
+              kind="prop"
+              shape="sphere"
+              color={WORLD_PALETTE.accentSteel}
+              position={[0.5, 14, 3.5]}
+            />
+          </>
+        )}
       </Physics>
 
-      {/* Escenografía desde el pipeline de Blender (manifiesto de assets). */}
-      <BlenderAsset asset="test.monolith" position={[0, 0, 0]} />
-      <BlenderAsset asset="test.crate" position={[-6.5, 0.475, 4]} />
+      {!SANDBOX_ACTIVE && (
+        <>
+          {/* Escenografía desde el pipeline de Blender (manifiesto de assets). */}
+          <BlenderAsset asset="test.monolith" position={[0, 0, 0]} />
+          <BlenderAsset asset="test.crate" position={[-6.5, 0.475, 4]} />
 
-      {/* Nodos interactivos genéricos: solo emiten eventos al bus. */}
-      <InteractiveNode id="node.beacon.1" label="Baliza oeste" position={[-10, 1.5, -7]} />
-      <InteractiveNode id="node.beacon.2" label="Baliza este" position={[11, 1.5, 8]} />
+          {/* Nodos interactivos genéricos: solo emiten eventos al bus. */}
+          <InteractiveNode id="node.beacon.1" label="Baliza oeste" position={[-10, 1.5, -7]} />
+          <InteractiveNode id="node.beacon.2" label="Baliza este" position={[11, 1.5, 8]} />
+        </>
+      )}
 
       {preset.postProcessing.enabled && <PostFX preset={preset} />}
     </>

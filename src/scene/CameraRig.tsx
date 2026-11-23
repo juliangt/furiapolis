@@ -153,6 +153,7 @@ function OrbitPlayerCamera() {
       cam.minDistance,
       cam.maxDistance,
       ORBIT_COLLISION_MARGIN,
+      cam.collisionFloor,
     );
     distanceRef.current = smoothDistance(distanceRef.current, targetDistance, alpha);
 
