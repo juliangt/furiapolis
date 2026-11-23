@@ -14,7 +14,7 @@
 | 1.1 | Parámetros de motor y tope de caída | parcial — sin velocidad terminal | E07b |
 | 1.3 | Kael riggeado, Diapasón y animación | **pendiente** — ninguna etapa lo cubría hasta v1.1 | E07d |
 | 2 | Cámara orbital: seguimiento y colisión | implementado | E02 |
-| 2.1 | Esquema de entrada de cámara | **pendiente** — hoy orbita arrastrando con un botón | E07b |
+| 2.1 | Esquema de entrada de cámara | implementado (D-04: *pointer lock* + respaldo de arrastre central) | E07b |
 | 3 | Mapa de input | parcial — implementado con el conflicto Correr/Inyectar | E02 → E07b |
 | 4 | Interacción contextual y prompt | **pendiente** | E07b |
 
@@ -111,13 +111,14 @@
 - La alineación de cámara al apuntar que preveía la v1.0 queda descartada: el jugador es dueño de la cámara.
 - Los modos `cinematic`, `surveillance` y `orbit` del scaffold siguen disponibles; la transición entre modos es un remonte sin fundido (pendiente para cinemáticas, E17).
 
-### 2.1 Esquema de entrada de cámara (D-04, pendiente)
+### 2.1 Esquema de entrada de cámara (D-04, implementado en E07b)
 
-- **Hoy:** la cámara orbita solo mientras se **arrastra con un botón del puntero** pulsado (cualquiera), o con el stick derecho.
-- **Problema:** `LMB` y `RMB` son Absorber e Inyectar. Mantener el botón sobre un objetivo y mover el ratón gira la cámara, saca el nodo del cono de 6° y cancela la canalización o el cast.
-- **Decisión propuesta:** **ratón libre con *pointer lock*.** Un clic en el lienzo captura el puntero; mover el ratón orbita sin botones; `Esc` libera el puntero y pausa (misma tecla, mismo gesto); reanudar recaptura con un clic. El *raycast* de puntería sigue saliendo del centro de la pantalla. El gamepad no cambia.
-- **Respaldo:** donde el navegador rechace el *pointer lock*, la órbita pasa a arrastre con el botón central (rueda pulsada), nunca con los botones del Diapasón.
-- A validar con un playtest rápido en E07b; el resultado se refleja en esta sección.
+- **Problema original:** la cámara orbitaba mientras se **arrastraba con cualquier botón del puntero**; `LMB` y `RMB` son Absorber e Inyectar, así que mantener el botón sobre un objetivo y mover el ratón giraba la cámara, sacaba el nodo del cono de 6° y cancelaba la canalización o el cast.
+- **Esquema implementado (D-04):** **ratón libre con *pointer lock*.** Un clic en el lienzo captura el puntero (solo con la fase `playing`); con el puntero capturado, mover el ratón orbita sin botones (`movementX/Y` × sensibilidad) — Absorber e Inyectar ya no mueven la cámara. `Esc` libera el puntero (lo hace el propio navegador) y esa misma salida, con la fase en `playing`, pausa el juego: misma tecla, mismo gesto. Reanudar es clic sobre el lienzo: fase `playing` + recaptura del puntero.
+- **Respaldo (fallback):** donde el navegador rechace o no soporte el *pointer lock* (Safari puede fallar en silencio; el navegador impone ~1,25 s de espera entre recapturas tras `Esc`), la órbita pasa a **arrastre con el botón central** (rueda pulsada). Los botones del Diapasón (`LMB`/`RMB`) nunca orbitan en este modo, y el menú contextual del lienzo se suprime. Los fallos de recaptura no repiten peticiones dentro de la ventana de espera y el juego sigue jugable desbloqueado.
+- El *raycast* de puntería sigue saliendo del centro de la pantalla. El gamepad no cambia: el stick derecho orbita igual con o sin puntero capturado.
+- Doble vía de `Esc`: con el puntero capturado el navegador consume el `keydown`, así que la pausa la dispara la pérdida del *lock*; si algún navegador entrega igualmente el `keydown`, el toggle del propio jugador lo hace y la deduplicación (Esc aún pulsado ⇒ el gestor no pausa) evita el doble cambio. Sin *lock*, el manejo previo de `Esc` (RF-137) funciona igual que siempre.
+- Validación de D-04: la sesión de juego grabada la realiza el usuario tras E07b; el esquema queda implementado y verificado con pruebas unitarias de la máquina de estados y del acumulador de órbita.
 
 ---
 
