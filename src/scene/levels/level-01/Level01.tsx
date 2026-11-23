@@ -10,9 +10,11 @@ import {
   LevelAmbience,
   LevelDevBridge,
   LevelFloors,
+  LevelFrequencySystems,
   LevelKit,
   LevelSign,
   LevelSpawn,
+  LevelToolBridge,
 } from '../levelFramework';
 import {
   LEVEL_01,
@@ -26,6 +28,7 @@ import {
   LEVEL_01_STATIONS,
   SPAWN,
 } from './level-01.data';
+import { WagonPuzzle, WagonRails } from './WagonPuzzle';
 
 /**
  * LEVEL 01 entry — "Las Bóvedas del Subte Profundo" (SPEC 09 N1, E07 part 2).
@@ -55,6 +58,15 @@ export function Level01() {
         <FrequencyNode key={node.id} {...node} />
       ))}
 
+      {/* PUZ-01-A: wagon + traction motor (media 40 Hz absorb → inject).
+          Rails dress the track strip the car departs along (−z siding). */}
+      <WagonRails from={-16} to={-13} z={0} />
+      <WagonRails from={-16} to={-13} z={-4.2} />
+      <WagonPuzzle />
+
+      {/* Diapasón frame pipeline (targeting/absorb/inject/invert/pulse). */}
+      <LevelFrequencySystems />
+
       {/* Damage volumes + single per-frame tick owner (mount-order rule). */}
       {LEVEL_01_DAMAGE_VOLUMES.map((volume) => (
         <DamageVolume key={volume.id} {...volume} />
@@ -78,6 +90,8 @@ export function Level01() {
 
       {/* Dev-only traversal aid: window.__tpLandmark(name). */}
       <LevelDevBridge landmarks={LEVEL_01_LANDMARKS} />
+      {/* Dev-only tool bridges: __fillSlot / __setMode / __toolState / __die. */}
+      <LevelToolBridge />
 
       <Player position={SPAWN} />
     </>

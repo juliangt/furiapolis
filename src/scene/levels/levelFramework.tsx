@@ -4,8 +4,21 @@ import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { BlenderAsset } from '@/assets-pipeline';
 import type { ModelAssetId } from '@/assets-pipeline/registry';
 import type { LevelDefinition, LevelAmbience, Vec3 } from '@/core/config';
-import { useCheckpointStore, useSettingsStore } from '@/core/store';
+import { gameEvents } from '@/core/events';
+import {
+  useCheckpointStore,
+  useSettingsStore,
+  useToolStore,
+  type ToolMode,
+} from '@/core/store';
+import { classifyBand } from '@/core/systems/frequency';
+import { targetingRuntime } from '@/core/systems/targeting';
 import { playerRuntime, requestTeleport } from '@/entities/playerRuntime';
+import { TargetingSystem } from '../TargetingSystem';
+import { AbsorbSystem } from '../AbsorbSystem';
+import { InjectSystem } from '../InjectSystem';
+import { InvertSystem } from '../InvertSystem';
+import { PulseSystem } from '../PulseSystem';
 
 /**
  * ===========================================================================
@@ -214,7 +227,6 @@ export function LevelSpawn({ level, position }: { level: LevelDefinition; positi
 // canvas-texture text plate. Placeholder text is flagged for the i18n
 // migration (AGENTS.md rule 4) — it is a physical sign, NOT HUD.
 // ---------------------------------------------------------------------------
-
 function createPlateTexture(text: string): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -265,4 +277,108 @@ export function LevelSign({
       </mesh>
     </group>
   );
+}
+
+// ---------------------------------------------------------------------------
+// LevelFrequencySystems — the Diapasón frame pipeline a playable level must
+// mount (E07 part 3): targeting → absorb → inject → invert → pulse, in the
+// same mount order as the frequency sandbox. Renders nothing itself.
+// ---------------------------------------------------------------------------
+
+export function LevelFrequencySystems() {
+  return (
+    <>
+      <TargetingSystem />
+      <AbsorbSystem />
+      <InjectSystem />
+      <InvertSystem />
+      <PulseSystem />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// LevelToolBridge — dev-only tool bridges for playable levels (E07 part 3
+// verification), mirroring the frequency sandbox's console API: `__fillSlot`,
+// `__setMode`, `__toolState`, `__toolEvents`, `__die`, `__fall`. Dev-gated.
+// ---------------------------------------------------------------------------
+
+export function LevelToolBridge() {
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const bridge = window as unknown as Record<string, unknown>;
+    const tool = () => useToolStore.getState();
+    const toolEventLog: Array<{ event: string; payload: unknown; t: number }> = [];
+    const watchedEvents = [
+      'frequency:absorb-start',
+      'frequency:absorbed',
+      'frequency:injected',
+      'frequency:rejected',
+      'tool:invert-toggled',
+      'tool:mode-changed',
+      'tool:slot-changed',
+      'player:fell',
+      'player:died',
+      'harmony:desynced',
+    ] as const;
+    const offEvents = watchedEvents.map((event) =>
+      gameEvents.on(event, (payload) => {
+        toolEventLog.push({ event, payload, t: Math.round(performance.now()) });
+        if (toolEventLog.length > 200) toolEventLog.shift();
+      }),
+    );
+    bridge.__toolEvents = () => toolEventLog;
+    bridge.__fillSlot = (hz: number) => {
+      const band = classifyBand(hz);
+      if (!band) {
+        console.info(`[level] ${hz} Hz is out of band; slot untouched`);
+        return;
+      }
+      tool().commitCaptureToActiveSlot({
+        emitterId: 'dev',
+        sample: { hz, phase: 1, band, sourceId: 'dev' },
+      });
+      console.info(`[level] active slot filled with ${hz} Hz (${band})`);
+    };
+    bridge.__setMode = (mode: ToolMode) => {
+      tool().setMode(mode);
+      console.info(`[level] tool mode → ${mode}`);
+    };
+    bridge.__toolState = () => {
+      const { slots, activeSlotIndex, capture } = tool();
+      console.info(
+        '[level] slots:',
+        slots.map((s, i) => {
+          const mark = i === activeSlotIndex ? '*' : '';
+          return s.kind === 'filled' ? `${mark}${s.sample.hz}Hz(${s.sample.band})` : `${mark}${s.kind}`;
+        }).join(' | '),
+        '— capture:',
+        capture.active ? `${capture.sourceId} @ ${(capture.progress * 100).toFixed(0)}%` : 'idle',
+        '— target:',
+        targetingRuntime.targetId ?? 'none',
+        targetingRuntime.state,
+      );
+    };
+    bridge.__fall = () => {
+      console.info('[level] player fell (death path)');
+      gameEvents.emit('player:fell', { sourceId: 'dev' });
+    };
+    bridge.__die = () => {
+      console.info('[level] desync death (player:died → checkpoint respawn)');
+      gameEvents.emit('player:died', { sourceId: 'dev' });
+    };
+    console.info(
+      '[level] tool bridge: __fillSlot(hz), __setMode(mode), __toolState(), __toolEvents(), __die(), __fall()',
+    );
+    return () => {
+      for (const off of offEvents) off();
+      delete bridge.__toolEvents;
+      delete bridge.__fillSlot;
+      delete bridge.__setMode;
+      delete bridge.__toolState;
+      delete bridge.__fall;
+      delete bridge.__die;
+    };
+  }, []);
+  return null;
 }

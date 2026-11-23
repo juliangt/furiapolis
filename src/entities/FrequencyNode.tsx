@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFrame } from '@react-three/fiber';
 import type { MeshStandardMaterial, Texture } from 'three';
 import { bandColor, type Band, type Vec3 } from '@/core/config';
 import { gameEvents } from '@/core/events';
@@ -72,6 +73,31 @@ export function FrequencyNode({
     if (discMaterialRef.current) discMaterialRef.current.needsUpdate = true;
     if (ringMaterialRef.current) ringMaterialRef.current.needsUpdate = true;
   }, [patternTexture]);
+
+  // Receiver affordance (E07 part 3, PUZ-01-A readability without text):
+  // an unpowered receiver PULSES its ring (ref mutation in the frame, no
+  // React state) so the injection point reads at a distance; after the first
+  // accepted injection the ring latches SOLID (bright, no pulse). Rejects
+  // (band mismatch) never touch this flag — the rejection teaches mismatch.
+  const poweredRef = useRef(false);
+  useEffect(() => {
+    if (kind !== 'receiver') return;
+    return gameEvents.on('frequency:injected', (payload) => {
+      if (payload.nodeId === id && payload.accepted) poweredRef.current = true;
+    });
+  }, [kind, id]);
+  useFrame((state) => {
+    if (kind !== 'receiver') return;
+    const ring = ringMaterialRef.current;
+    if (!ring) return;
+    if (poweredRef.current) {
+      // Solid powered state (settles the visual; stable, no per-frame math).
+      if (ring.emissiveIntensity !== 1.1) ring.emissiveIntensity = 1.1;
+      return;
+    }
+    // Slow breathing pulse, phase-free per node (world clock, no allocation).
+    ring.emissiveIntensity = 0.35 + 0.5 * (0.5 + 0.5 * Math.sin(state.clock.elapsedTime * 3));
+  });
 
   // Visual mirrors the runtime's `active` flag: external toggles (debug UI,
   // puzzle systems) emit `frequency:emitter-changed`; the component listens

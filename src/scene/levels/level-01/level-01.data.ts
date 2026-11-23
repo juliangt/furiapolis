@@ -219,6 +219,15 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
   { id: 'em.n1.aux', kind: 'emitter', bands: ['baja'], hz: 18.5, position: [-28, 1.2, 3.5] },
   // High-band emitter feed for the substation (vapor section).
   { id: 'em.n1.vapor', kind: 'emitter', bands: ['alta'], hz: 92, position: [44, 1.2, -5] },
+  // PUZ-01-A traction-motor receiver: mounted on a pedestal on the andén,
+  // right beside the wagon parked at the Túnel 1 mouth (see LEVEL_01_WAGON).
+  {
+    id: 'rx.n1.motor',
+    kind: 'receiver',
+    bands: ['media'],
+    effects: { media: { targetState: 'wagon.depart', speedScale: 1 } },
+    position: [-17.4, 1.2, 2.5],
+  },
   // Substation receivers (PUZ-01-C), row facing the west entrance.
   {
     id: 'rx.n1.sub-1',
@@ -244,10 +253,36 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
 ];
 
 /** Placeholder mechanism kind per receiver id (graybox reactions). */
-export const LEVEL_01_MECHANISMS: Record<string, 'gate' | 'platform' | 'coil'> = {
+export const LEVEL_01_MECHANISMS: Record<string, 'gate' | 'platform' | 'coil' | 'wagon'> = {
+  'rx.n1.motor': 'wagon',
   'rx.n1.sub-1': 'gate',
   'rx.n1.sub-2': 'platform',
   'rx.n1.sub-3': 'coil',
+};
+
+// ---------------------------------------------------------------------------
+// PUZ-01-A — wagon + traction motor (SPEC 09 N1 beat ①, E07 part 3). The
+// graybox car sits on the track strip (z ∈ [−1.5, 1.5]) sealing the Túnel 1
+// arch: with its 3.2 m z-extent plus the tunnel walls at z ±2.25 there is no
+// squeeze gap, so the path east is physically blocked until the motor is
+// fed MEDIA 40 Hz. `targetState: 'wagon.depart'` (rx.n1.motor effect table)
+// drives a slow lateral siding departure OFF the walking line (−z), so the
+// moving car never crosses the player's line — push-free by construction.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_01_WAGON = {
+  /** Receiver that powers the motor. */
+  receiverId: 'rx.n1.motor',
+  /** Save-registry puzzle id (persistence latch, RF-087 family). */
+  puzzleId: 'PUZ-01-A',
+  /** Car body center at rest (blocking the tunnel mouth). */
+  position: [-15, 0.9, 0] as Vec3,
+  /** Car body full extents (x length, y height, z width). */
+  size: [2.6, 1.6, 3.2] as Vec3,
+  /** Siding departure speed in m/s along −z (slow: legible + safe). */
+  departSpeed: 1.6,
+  /** Final car-center z once departed (fully clear of the walking line). */
+  departZ: -4.2,
 };
 
 // ---------------------------------------------------------------------------

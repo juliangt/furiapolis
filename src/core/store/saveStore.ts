@@ -53,6 +53,12 @@ export interface SaveStoreState {
   discardedReason: SaveDiscardReason | null;
   /** Placeholder puzzle registry (puzzle system lands in a later episode). */
   puzzlesSolved: string[];
+  /**
+   * Register a solved puzzle id in the registry and persist it immediately
+   * (idempotent). First consumer: PUZ-01-A wagon latch (E07 part 3) — the
+   * solved state must survive death/respawn (RF-087 family) and sessions.
+   */
+  markPuzzleSolved: (puzzleId: string) => void;
 
   /** Persist the full checkpoint snapshot under the given level/station ids. */
   requestCheckpoint: (levelId: string, checkpointId: string | null) => void;
@@ -143,6 +149,14 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
   lastCheckpoint: null,
   discardedReason: null,
   puzzlesSolved: [],
+
+  markPuzzleSolved: (puzzleId) => {
+    const puzzles = get().puzzlesSolved;
+    if (puzzles.includes(puzzleId)) return;
+    set({ puzzlesSolved: [...puzzles, puzzleId] });
+    // Persist right away so the latch survives death/respawn and sessions.
+    atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved));
+  },
 
   requestCheckpoint: (levelId, checkpointId) => {
     const checkpoint = { levelId, checkpointId };
