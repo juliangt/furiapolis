@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
-import { CalibrationStation, KillVolume, Player } from '@/entities';
+import { CalibrationStation, FrequencyNode, KillVolume, Player, TriggerVolume } from '@/entities';
 import { useSettingsStore } from '@/core/store';
+import { WaterChamber, FloatingPlatform } from '@/scene/WaterChamber';
+import { ChamberShell, Puzzle04A, WaterMarks } from './Puzzle04A';
 import {
   LevelAmbience,
   LevelDecoration,
@@ -21,8 +23,11 @@ import {
   LEVEL_04_KILL_VOLUMES,
   LEVEL_04_KIT,
   LEVEL_04_LANDMARKS,
+  LEVEL_04_NODES,
+  LEVEL_04_PUZZLE_A,
   LEVEL_04_SIGNS,
   LEVEL_04_STATIONS,
+  LEVEL_04_TRIGGER_VOLUMES,
   SPAWN,
 } from './level-04.data';
 
@@ -32,10 +37,10 @@ import {
  *
  * THIN composition per the level framework pattern: the first PORTUARIO
  * INTERIOR — sealed cast-iron enfilade (atrio → column galleries → tank
- * hall), thicker blue-grey fog than N3's open port. NO puzzles yet (the
- * manifest lists none while the level is a traversal shell, same convention
- * as the N2 part-1 shell); PUZ-04-A (sealed water chamber) mounts in the
- * reserved site (x 36..44, z −6..2) in the next part, PUZ-04-B..C later.
+ * hall), thicker blue-grey fog than N3's open port. PUZ-04-A (E12 part 4):
+ * the sealed LEVEL CHAMBER in the tank hall — one chamber + one pump
+ * receiver, float up / drain down, two latched steps (RF-087), diegetic
+ * water marks. PUZ-04-B..C land in later parts.
  *
  * Water rule (SPEC 09 §N4): water NEVER damages — no water kill volumes;
  * the only kill volume is the global fall catcher. HITO-04 (`landmark.
@@ -69,6 +74,37 @@ export function Level04() {
 
       {/* Diapasón frame pipeline (targeting/absorb/inject/invert/pulse). */}
       <LevelFrequencySystems />
+
+      {/* PUZ-04-A pump governance pair (em.n4.bomba hall-side, rx.n4.bomba
+          INSIDE the tank — both directions operable from the drained floor). */}
+      {LEVEL_04_NODES.map((node) => (
+        <FrequencyNode key={node.id} {...node} />
+      ))}
+
+      {/* PUZ-04-A: sealed chamber + floating deck (mounted BEFORE <Player> so
+          the deck's per-frame carry delta lands in the same frame), its cast
+          -iron shell with the three carved openings, the diegetic water
+          marks, the latch logic and its two zone triggers. */}
+      <ChamberShell />
+      <WaterChamber
+        id={LEVEL_04_PUZZLE_A.chamber.id}
+        center={LEVEL_04_PUZZLE_A.chamber.center}
+        size={LEVEL_04_PUZZLE_A.chamber.size}
+        minLevel={LEVEL_04_PUZZLE_A.chamber.minLevel}
+        maxLevel={LEVEL_04_PUZZLE_A.chamber.maxLevel}
+        receiverId={LEVEL_04_PUZZLE_A.receiverId}
+      >
+        <FloatingPlatform
+          id={LEVEL_04_PUZZLE_A.float.id}
+          position={LEVEL_04_PUZZLE_A.float.position}
+          size={LEVEL_04_PUZZLE_A.float.size}
+        />
+      </WaterChamber>
+      <WaterMarks />
+      <Puzzle04A />
+      {LEVEL_04_TRIGGER_VOLUMES.map((volume) => (
+        <TriggerVolume key={volume.id} id={volume.id} position={volume.position} size={volume.size} />
+      ))}
 
       {/* Calibration Stations (≥ 2 per level, SPEC 05 §2): atrio + tank hall. */}
       {LEVEL_04_STATIONS.map((station) => (

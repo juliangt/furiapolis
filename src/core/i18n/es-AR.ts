@@ -207,6 +207,8 @@ export const ES_AR_DICTIONARY = {
   // --- Level 04 — diegetic signs (SPEC 09 N4) ------------------------------
   'level-04.sign.atrio': 'ATRIO DEL PALACIO — EL AGUA ES HERRAMIENTA, NO PELIGRO. LOS TANQUES PROFUNDOS ESTÁN CERRADOS',
   'level-04.sign.tanques': 'SALA DE TANQUES — PRESIÓN Y NIVEL. LAS CÁMARAS SELLADAS SUBEN Y BAJAN CON EL BOMBEO',
+  'level-04.sign.puzle': 'CÁMARA SELLADA: INYECTA MEDIA PARA LLENAR Y FLOTAR — CON {action:invertPhase} VACÍA Y REVELA EL PASO INFERIOR',
+  'level-04.sign.paso': 'MARCAS DE AGUA: LA LÍNEA ALTA ES LA CUBA LLENA. PRIMERO SUBE A LA PASSARELA; LUEGO DRENA DEL TODO Y CRUZA EL PASO INFERIOR',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

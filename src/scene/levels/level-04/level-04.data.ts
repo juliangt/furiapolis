@@ -1,3 +1,4 @@
+import type { FrequencyNodeProps } from '@/entities';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
 import type { DecorRun } from '../decorationInstances';
 import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
@@ -19,9 +20,10 @@ import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
  *   - GALERÍAS / SALA DE COLUMNAS (x 12..30): the ornamental-column maze —
  *     two staggered column rows the route snakes through (future PUZ-04-C
  *     stealth arena: sight-line blockers already in place).
- *   - SALA DE TANQUES (x 30..48): st-n4-02 + the RESERVED PUZ-04-A chamber
- *     site (x 36..44, z −6..2, kept FLAT this part — the sealed WaterChamber
- *     mounts exactly there later, so the puzzle never rebuilds the room).
+ *   - SALA DE TANQUES (x 30..48): st-n4-02 + the PUZ-04-A sealed level
+ *     chamber (E12 part 4): tank pit x 36..44 / z −6..2 sunk to −2.9, pump
+ *     receiver inside, float-up shelf/mezzanine + the submerged lower
+ *     passage (see the PUZ-04-A block at the end of this file).
  *
  * Room division: solid wall runs (KIT-01, 4 m modules) with ONE ≥ 4 m
  * doorway each (≥ 1.2 m minimum width, SPEC 13 §10) — north door atrio →
@@ -111,10 +113,10 @@ export const LEVEL_04_KIT: KitPiecePlacement[] = [
   { asset: 'kit.lamp-monumental', position: [21, 0, 12] },
   { asset: 'kit.lamp-monumental', position: [21, 0, -12] },
 
-  // ── Sala de tanques (x 30..48): pressure-hall dressing. The RESERVED
-  //    PUZ-04-A chamber site (x 36..44, z −6..2) stays CLEAR of kit pieces —
-  //    the sealed WaterChamber mounts exactly there in the next part. Iron
-  //    tank stand-ins (pipes + giant valves) dress the south/east flanks. ──
+  // ── Sala de tanques (x 30..48): pressure-hall dressing. The PUZ-04-A
+  //    chamber footprint (x 36..44, z −6..2 + the lower passage) stays CLEAR
+  //    of kit pieces — the sealed WaterChamber + shell mount exactly there.
+  //    Iron tank stand-ins (pipes + giant valves) dress the south/east flanks. ──
   { asset: 'kit.valve-giant', position: [33, 0, 12] },
   { asset: 'kit.pipe-straight', position: [38, 2.6, 14.4] },
   { asset: 'kit.pipe-straight', position: [42, 2.6, 14.4] },
@@ -126,13 +128,53 @@ export const LEVEL_04_KIT: KitPiecePlacement[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// Physics floors — ONE slab under the whole palace (tops level at y 0.1, no
-// step rises on the critical path, SPEC 06). Interior is dry: no pits, no
-// water floors this part (the PUZ-04-A chamber brings its own sealed volume).
+// Physics floors — the hall slab is SPLIT around the PUZ-04-A tank pit
+// (x 35.75..44.25, z −6.25..2.25 sunk to top −2.9): the tank floor, the
+// lower passage (alcove) floor + its ceiling, the mezzanine, the float-up
+// shelf and the mezzanine stair flight are all plain visible slabs here.
+// All hall walk tops stay at y 0.1 (SPEC 06); stair rises are 0.28 m
+// (< the 0.35 m autostep, SPEC 13 §10).
 // ---------------------------------------------------------------------------
 
-export const LEVEL_04_FLOORS: Array<{ position: Vec3; size: Vec3 }> = [
-  { position: [24, -0.4, 0], size: [52, 1, 36] }, // x −2..50, z −18..18
+export interface LevelFloorSlab {
+  position: Vec3;
+  size: Vec3;
+  visible?: boolean;
+}
+
+/** Mezzanine stair flight (2.62 → 0.1 in nine 0.28 m steps, 0.6 m treads). */
+function mezzanineStairs(): LevelFloorSlab[] {
+  return Array.from({ length: 9 }, (_, i): LevelFloorSlab => {
+    const top = 2.62 - 0.28 * (i + 1);
+    return {
+      position: [40, -0.4 + (top + 0.4) / 2, -10.3 - 0.6 * i],
+      size: [2, top + 0.4, 0.6],
+    };
+  });
+}
+
+export const LEVEL_04_FLOORS: LevelFloorSlab[] = [
+  // Hall slab west of the tank pit (x −2..35.75).
+  { position: [16.875, -0.4, 0], size: [37.75, 1, 36] },
+  // Hall slab east of the pit (x 44.25..50), split around the alcove band.
+  { position: [47.125, -0.4, -12.125], size: [5.75, 1, 11.75] }, // z −18..−6.25
+  { position: [47.125, -0.4, -5.125], size: [5.75, 1, 2.25] }, // z −6.25..−4
+  { position: [47.125, -0.4, 1.125], size: [5.75, 1, 2.25] }, // z 0..2.25
+  { position: [47.125, -0.4, 10.125], size: [5.75, 1, 15.75] }, // z 2.25..18
+  // Tank floor (pit bottom, top −2.9 — the drained water rests on it).
+  { position: [40, -3.4, -2], size: [8.5, 1, 8.5] },
+  // Lower passage (alcove) x 44.25..47.75, z −4..0: floor at −2.9.
+  { position: [46, -3.4, -2], size: [3.5, 1, 4] },
+  // Alcove ceiling (walk top 0.1 — spans the whole alcove band z −4..0 so
+  // the east hall walk stays continuous over the underground passage).
+  { position: [47.125, -0.4, -2], size: [5.75, 1, 4] },
+  // Float-up shelf INSIDE the tank (north wall, top 2.62 — 0.12 freeboard
+  // above the FULL level, flush with the raised deck top).
+  { position: [40, 2.12, -5.375], size: [4, 1, 1.25] },
+  // Mezzanine walkway outside the tank (top 2.62, through the north door).
+  { position: [40, 2.12, -8], size: [4, 1, 4] },
+  // Stair flight down to the hall floor.
+  ...mezzanineStairs(),
 ];
 
 // ---------------------------------------------------------------------------
@@ -197,6 +239,11 @@ export const LEVEL_04_SIGNS: LevelSignPlacement[] = [
   { text: 'level-04.sign.atrio', position: [10, 1.8, -8], rotationY: Math.PI / 2 },
   // Tank-hall plate by the south door (faces the arriving player).
   { text: 'level-04.sign.tanques', position: [32.4, 1.8, 8], rotationY: Math.PI / 2 },
+  // PUZ-04-A instruction plate beside the tank entry window (faces the hall).
+  { text: 'level-04.sign.puzle', position: [35.4, 1.8, 3.4], rotationY: Math.PI / 2 },
+  // Lower-passage plate INSIDE the tank (on the south wall, at the drained
+  // floor — read once inside, facing the chamber).
+  { text: 'level-04.sign.paso', position: [40, -1.5, 1.9], rotationY: Math.PI },
 ];
 
 // ---------------------------------------------------------------------------
@@ -215,8 +262,11 @@ export const LEVEL_04_LANDMARKS: readonly LevelLandmark[] = [
   { name: 'north-door', position: [12, -8], hint: 'atrio → galerías doorway (north side)' },
   { name: 'galleries', position: [21, 0], hint: 'sala de columnas maze — future PUZ-04-C arena' },
   { name: 'south-door', position: [30, 8], hint: 'galerías → sala de tanques doorway (south side)' },
-  { name: 'station', position: [34, 2], hint: 'st-n4-02 beside the reserved PUZ-04-A chamber site' },
-  { name: 'chamber-site', position: [40, -2], hint: 'reserved PUZ-04-A sealed-chamber site (x 36..44, z −6..2) — mounts in the next part' },
+  { name: 'station', position: [34, 2], hint: 'st-n4-02 beside the PUZ-04-A tank' },
+  { name: 'chamber-entry', position: [40, 3], hint: 'PUZ-04-A entry window (x 39..41) — drop into the sealed chamber (emitter em.n4.bomba nearby at 33,4)' },
+  { name: 'tank-floor', position: [40, -2], hint: 'chamber floor (drained) — rx.n4.bomba at the NW corner pedestal; inject media to fill, inverted to drain' },
+  { name: 'mezzanine', position: [40, -8], hint: 'float-up exit: shelf → north door → tv.n4.subida (latch PUZ-04-A.subida); stairs down at z −10..−15.4' },
+  { name: 'lower-passage', position: [46, -2], hint: 'drain fully, then walk the east mouth (tv.n4.paso solves PUZ-04-A)' },
 ];
 
 /**
@@ -227,3 +277,149 @@ export const LEVEL_04_LANDMARKS: readonly LevelLandmark[] = [
  * with the E12 art pass. Nothing to mount here yet.
  */
 export const HITO_04_PENDING = true;
+
+// ---------------------------------------------------------------------------
+// PUZ-04-A (E12 part 4, SPEC 09 §N4): the SEALED LEVEL CHAMBER — float a
+// platform up, drain to reveal the lower passage. One chamber + one pump
+// receiver (`rx.n4.bomba`): phase +1 (plain media injection) FILLS, phase −1
+// (inverted, RF-013) DRAINS, no effect holds. Water NEVER damages (no kill
+// volumes here); the chamber is entered on purpose through the south entry
+// window (a 3 m drop onto the drained floor — safe: falls are not damage)
+// and the float is the way out, so the pump lives INSIDE the tank corner
+// (reachable at the drained floor level, both directions operable).
+//
+// Two solutions IN SEQUENCE (both latched in the save registry, RF-087):
+//   1. `PUZ-04-A.subida` — fill + ride the floating deck up, step on the
+//      2.62 m shelf (flush with the deck top at the FULL level) and cross
+//      the north doorway onto the mezzanine (trigger `tv.n4.subida`).
+//      Stairs down keep it soft-lock-free.
+//   2. `PUZ-04-A` — drop back in, drain fully: the submerged mouth of the
+//      LOWER PASSAGE (east wall, y −2.9..−1.0) dries out; walk the alcove
+//      (trigger `tv.n4.paso`). The passage trigger only solves AFTER the
+//      climb latch — the intended order is legible both ways, and the
+//      diegetic WATER MARKS (stain lines at the FULL level and at the
+//      passage-mouth crown) read the two target levels on the walls.
+//
+// Legibility/fairness: interim hold of 16 s per injection (4.5 s fill/drain
+// at 1.2 m/s, ample margin) clears the effect so either direction can be
+// re-injected; a mid-ride clear just lowers the deck back (re-inject, no
+// loss). Deep water blocks nothing by rule — geometry + the water marks
+// make the drained state the obvious passage state (SPEC 09 §N4 water rule).
+// ---------------------------------------------------------------------------
+
+export interface ChamberWallBox {
+  /** Box center (world). */
+  position: Vec3;
+  /** Full box extents (m). */
+  size: Vec3;
+}
+
+/**
+ * Sealed-chamber SHELL (fixed collision boxes with the three openings):
+ * tank interior x 36..44 / z −6..2, walls −3..3.2, thickness 0.5.
+ *  - SOUTH entry window x 39..41, y 0.1..2.1 (the 3 m drop-in).
+ *  - NORTH mezzanine doorway x 38..42, open above y 2.62.
+ *  - EAST lower-passage mouth z −4..0, y −2.9..−1.0 (submerged until drained).
+ */
+export const LEVEL_04_CHAMBER_WALLS: ChamberWallBox[] = [
+  // West wall (solid).
+  { position: [35.75, 0.1, -2], size: [0.5, 6.2, 8.5] },
+  // East wall, upper band (above the passage mouth).
+  { position: [44.25, 1.1, -2], size: [0.5, 4.2, 8.5] },
+  // East wall, lower bands flanking the passage mouth (z −4..0 open).
+  { position: [44.25, -1.95, -5.125], size: [0.5, 1.9, 2.25] },
+  { position: [44.25, -1.95, 1.125], size: [0.5, 1.9, 2.25] },
+  // North wall, full-height flanks + low center (doorway above 2.62).
+  { position: [36.875, 0.1, -6.25], size: [2.25, 6.2, 0.5] },
+  { position: [43.125, 0.1, -6.25], size: [2.25, 6.2, 0.5] },
+  { position: [40, -0.19, -6.25], size: [4, 5.62, 0.5] },
+  // South wall, full-height flanks + entry window (x 39..41, y 0.1..2.1).
+  { position: [37.375, 0.1, 2.25], size: [3.25, 6.2, 0.5] },
+  { position: [42.625, 0.1, 2.25], size: [3.25, 6.2, 0.5] },
+  { position: [40, -1.45, 2.25], size: [2, 3.1, 0.5] },
+  { position: [40, 2.65, 2.25], size: [2, 1.1, 0.5] },
+  // Lower passage (alcove) seals: north, south and east ends (the ceiling
+  // is a floor slab; the mouth opens into the tank).
+  { position: [46, -1.4, -4.25], size: [3.5, 3, 0.5] },
+  { position: [46, -1.4, 0.25], size: [3.5, 3, 0.5] },
+  { position: [48, -1.4, -2], size: [0.5, 3, 4] },
+];
+
+/** Water-mark stain lines: diegetic level hints on the chamber walls. */
+export const LEVEL_04_WATER_MARKS = {
+  /** Stain line Y levels: FULL surface + the passage-mouth crown. */
+  levels: [2.5, -1.0],
+  /** Tank interior XZ bounds the lines run along (inset on the walls). */
+  minX: 36,
+  maxX: 44,
+  minZ: -6,
+  maxZ: 2,
+  wallInset: 0.06,
+} as const;
+
+export const LEVEL_04_PUZZLE_A = {
+  /** Save-registry puzzle id (final solve — RF-087 persistence). */
+  puzzleId: 'PUZ-04-A' as const,
+  /** Step-1 latch: the float-up climb (mezzanine trigger). */
+  climbFlagId: 'PUZ-04-A.subida',
+  /** Pump governance pair (media; invert phase to drain — RF-013). */
+  receiverId: 'rx.n4.bomba',
+  emitterId: 'em.n4.bomba',
+  emitterHz: 45,
+  /** Seconds an injected pump effect stays active before the retry clears it. */
+  effectHoldS: 16,
+  /** Sealed chamber (WaterChamber props). */
+  chamber: {
+    id: 'chamber.n4.puzle',
+    center: [40, 0, -2] as Vec3,
+    size: [8, 8] as [number, number],
+    minLevel: -2.9,
+    maxLevel: 2.5,
+  },
+  /** Floating deck (raised by the fill; top flush with the shelf at FULL). */
+  float: {
+    id: 'float.n4.puzle',
+    position: [40, -2] as [number, number],
+    size: [3, 0.4, 3] as Vec3,
+  },
+  /** Step-1 trigger: the mezzanine walkway (latches `climbFlagId`). */
+  climbTrigger: { id: 'tv.n4.subida', position: [40, 3.3, -8] as Vec3, size: [4, 1.4, 4] as Vec3 },
+  /** Step-2 trigger: inside the lower passage (latches `puzzleId`). */
+  passageTrigger: { id: 'tv.n4.paso', position: [46, -1.6, -2] as Vec3, size: [3, 2, 4] as Vec3 },
+} as const;
+
+// ---------------------------------------------------------------------------
+// PUZ-04-A frequency nodes: emitter on the hall floor beside the tank entry;
+// receiver INSIDE the tank (on a pedestal stub at the drained floor level)
+// so both pump directions stay operable from within the chamber.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_04_NODES: FrequencyNodeProps[] = [
+  {
+    id: LEVEL_04_PUZZLE_A.emitterId,
+    kind: 'emitter',
+    bands: ['media'],
+    hz: LEVEL_04_PUZZLE_A.emitterHz,
+    position: [33, 1.2, 4],
+    housing: 'turbine',
+  },
+  {
+    id: LEVEL_04_PUZZLE_A.receiverId,
+    kind: 'receiver',
+    bands: ['media'],
+    effects: { media: { direction: 1 } },
+    position: [37.5, -1.7, 0.5],
+    housing: 'coil',
+  },
+];
+
+/** Receiver → mechanism map (validator §12.3). */
+export const LEVEL_04_MECHANISMS: Record<string, string> = {
+  'rx.n4.bomba': 'water-chamber',
+};
+
+/** PUZ-04-A zone triggers (validator §12.1 inventory). */
+export const LEVEL_04_TRIGGER_VOLUMES = [
+  LEVEL_04_PUZZLE_A.climbTrigger,
+  LEVEL_04_PUZZLE_A.passageTrigger,
+];

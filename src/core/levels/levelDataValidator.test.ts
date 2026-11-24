@@ -48,6 +48,19 @@ import {
   SPAWN as SPAWN_03,
 } from '@/scene/levels/level-03/level-03.data';
 import {
+  LEVEL_04_CHAMBER_WALLS,
+  LEVEL_04_FLOORS,
+  LEVEL_04_KILL_VOLUMES,
+  LEVEL_04_KIT,
+  LEVEL_04_MECHANISMS,
+  LEVEL_04_NODES,
+  LEVEL_04_PUZZLE_A,
+  LEVEL_04_SIGNS,
+  LEVEL_04_STATIONS,
+  LEVEL_04_TRIGGER_VOLUMES,
+  SPAWN as SPAWN_04,
+} from '@/scene/levels/level-04/level-04.data';
+import {
   SANDBOX_CARRIERS,
   SANDBOX_DAMAGE_VOLUMES,
   SANDBOX_KILL_VOLUME,
@@ -815,5 +828,59 @@ describe('validateLevelData — real LEVEL-03 data (E11 part 2)', () => {
     for (const slab of LEVEL_03_FLOORS) {
       expect(slab.position[1] + slab.size[1] / 2).toBeCloseTo(0.1, 6);
     }
+  });
+});
+
+
+// ---------------------------------------------------------------------------
+// LEVEL-04 data (E12, issue #13): the PUZ-04-A sealed-chamber puzzle closes
+// the validator over the tank-hall geometry (nodes, mechanisms, triggers,
+// split floors with the tank pit).
+// ---------------------------------------------------------------------------
+
+const ctx04: LevelValidatorContext = {
+  ...ctx,
+  stationIds: LEVELS[3].stationIds,
+  puzzleIds: LEVELS[3].puzzleIds,
+};
+
+const level04: LevelDataInput = {
+  id: LEVELS[3].id,
+  spawn: SPAWN_04,
+  kit: LEVEL_04_KIT,
+  floors: LEVEL_04_FLOORS,
+  nodes: LEVEL_04_NODES,
+  mechanisms: LEVEL_04_MECHANISMS,
+  puzzles: [{ id: LEVEL_04_PUZZLE_A.puzzleId, receiverIds: [LEVEL_04_PUZZLE_A.receiverId] }],
+  stations: LEVEL_04_STATIONS,
+  killVolumes: LEVEL_04_KILL_VOLUMES,
+  damageVolumes: [],
+  triggerVolumes: LEVEL_04_TRIGGER_VOLUMES,
+  signs: LEVEL_04_SIGNS,
+};
+
+describe('validateLevelData — real LEVEL-04 data (E12 part 4)', () => {
+  it('passes on the shipped level data', () => {
+    const result = validateLevelData(level04, ctx04);
+    expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('covers the manifest stations (atrio + sala de tanques)', () => {
+    expect(LEVEL_04_STATIONS.map((station) => station.id)).toEqual(LEVELS[3].stationIds);
+  });
+
+  it('manifests PUZ-04-A driven by the pump receiver (RF-087 latches)', () => {
+    expect(LEVELS[3].puzzleIds).toContain('PUZ-04-A');
+    expect(LEVEL_04_MECHANISMS[LEVEL_04_PUZZLE_A.receiverId]).toBe('water-chamber');
+  });
+
+  it('keeps the chamber shell walls finite and the two step triggers distinct', () => {
+    for (const wall of LEVEL_04_CHAMBER_WALLS) {
+      for (const n of [...wall.position, ...wall.size]) expect(Number.isFinite(n)).toBe(true);
+    }
+    expect(LEVEL_04_PUZZLE_A.climbTrigger.id).not.toBe(LEVEL_04_PUZZLE_A.passageTrigger.id);
+    // Water never damages: NO damage volumes in N4 (SPEC 09 §N4).
+    expect(level04.damageVolumes).toHaveLength(0);
   });
 });

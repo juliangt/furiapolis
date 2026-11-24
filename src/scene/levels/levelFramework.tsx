@@ -688,6 +688,7 @@ export function LevelToolBridge() {
     // same contract as MasterValve's level-02 bridge): latches a puzzle for
     // this session so its consumers react through their real save-registry
     // subscriptions (RF-087 paths).
+    bridge.__solvedPuzzles = () => [...useSaveStore.getState().puzzlesSolved];
     bridge.__devSolvePuzzle = (id: string) => {
       useSaveStore.getState().markPuzzleSolved(id);
       console.info(`[level] puzzle latched (dev): ${id}`);
@@ -703,6 +704,7 @@ export function LevelToolBridge() {
       delete bridge.__toolState;
       delete bridge.__fall;
       delete bridge.__die;
+      delete bridge.__solvedPuzzles;
       delete bridge.__devSolvePuzzle;
     };
   }, []);

@@ -40,10 +40,29 @@ Puzles de presión y nivel de agua (mecánica nueva) dentro del laberinto funcio
 > global (el agua nunca daña — sin kill volumes de agua), decoración instanciada y landmarks dev. HITO-04
 > (`landmark.palacio-aguas`) NO producido aún: placeholder documentado en `level-04.data.ts` (convención N2 parte 1).
 > Sitio de PUZ-04-A reservado limpio (x 36..44, z −6..2). Manifest sin puzles (validador verde). Verificado en
-> navegador: `?level=level-04` arranca, recorrido spawn → north-door → galleries → south-door → station →
+ navegador: `?level=level-04` arranca, recorrido spawn → north-door → galleries → south-door → station →
 > chamber-site estable, consola limpia.
+> **Notas de ejecución (parte 4, issue #13):** PUZ-04-A montado en `scene/levels/level-04/Puzzle04A.tsx` (lógica) +
+> datos en `level-04.data.ts` (`LEVEL_04_PUZZLE_A`/`LEVEL_04_CHAMBER_WALLS`/`LEVEL_04_WATER_MARKS`). UNA cámara sellada
+> (`chamber.n4.puzle`, x 36..44 / z −6..2, fondo −2.9, llena 2.5) + UN receptor de bombeo (`rx.n4.bomba`, DENTRO del
+> tanque — ambas direcciones operables desde el fondo; `em.n4.bomba` media 45 Hz junto a la entrada). Inyección media
+> LLENA (fase +1), invertida VACÍA (RF-013), hold interino de 16 s (≫ los 4.5 s de llenado/vaciado a 1.2 m/s); el
+> receptor JAMÁS queda pinned por el latch — la bomba es reutilizable (el agua es herramienta). DOS soluciones EN
+> SERIE con latch RF-087: (1) `PUZ-04-A.subida` — llenar, flotar en `float.n4.puzle` hasta la repisa a 2.62 m
+> (flush con la cubierta llena) y cruzar la puerta norte a la passarela (`tv.n4.subida`; escalera de 9 peldaños de
+> 0.28 m baja a la sala, sin soft-lock); (2) `PUZ-04-A` — vaciar del todo: la boca sumergida del PASO INFERIOR
+> (pared este, y −2.9..−1.0) queda seca → álacova con `tv.n4.paso`, que SOLO resuelve con el latch de subida (orden
+> intencionado, legible en ambas direcciones). MARCAS DE AGUA diegéticas: líneas de moho en y 2.5 (cuba llena) y
+> y −1.0 (corona de la boca). Kill volumes: SOLO el global — el agua nunca daña; caer 3 m por la ventana de entrada
+> es seguro. Validador: fixture `level04` cierra sobre nodos/puzle/triggers/suelos partidos (`levelDataValidator`).
+> `PUZ-04-A` añadido al manifest + unión `PuzzleId`. Puente dev `__pumpN4(1|-1|0)`/`__n4State()` + `__solvedPuzzles()`
+> en LevelToolBridge. Verificado en navegador: llenado (cubierta sube con el jugador pegado, delta exacto), latch de
+> subida, vaciado completo (−2.9), paso inferior → `PUZ-04-A` resuelto; recarga → flags restaurados del save
+> (`furiapolis.save.v1`, RF-087); paso sin subida NO resuelve; consola limpia. Test de checkpoint ajustado: la
+> decisión 3 de la Balanza ahora avanza LEGÍTIMAMENTE a N4 (st-n4-01); el caso sin objetivo sanable pasa a ser la
+> decisión 4 desde un nivel desconocido.
 - [x] Regla del agua: láminas de ≤ 0.5 m vadeables (velocidad al 60 %, sin daño); depósitos profundos inaccesibles.
-- [ ] `PUZ-04-A` cámara de nivel: flotar una plataforma para subir, vaciar para revelar un paso inferior.
+- [x] `PUZ-04-A` cámara de nivel: flotar una plataforma para subir, vaciar para revelar un paso inferior.
 - [ ] `PUZ-04-B` cruce de 3 válvulas con fallo amable (alarma + reset parcial, sin muerte).
 - [ ] `PUZ-04-C` sala de columnas con 2 Vigías, compuertas que cortan la línea de visión y columnas de vapor.
 - [ ] Sabueso de riel interior (consolida `0 Hz`).

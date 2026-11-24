@@ -82,7 +82,8 @@ export type PuzzleId =
   | 'PUZ-03-A'
   | 'PUZ-03-B'
   | 'PUZ-03-C'
-  | 'PUZ-03-D';
+  | 'PUZ-03-D'
+  | 'PUZ-04-A';
 
 /** Un nivel de la campaña: orden + ambiente + ids declarativos. */
 export interface LevelDefinition {
@@ -311,10 +312,9 @@ const LEVEL_04: LevelDefinition = {
   // Spawn in the atrio (west end), facing east into the palace.
   spawn: { position: [4, 8], yaw: 0 },
   stationIds: ['st-n4-01', 'st-n4-02'],
-  // E12/#13: PUZ-04-A (sealed-chamber level puzzle) lands in the next part
-  // and is appended here; the empty list keeps the validator green while the
-  // level is a traversal shell (same convention as N2 part 1).
-  puzzleIds: [],
+  // E12/#13 part 4 delivers PUZ-04-A: the sealed-chamber level puzzle —
+  // float the deck up (climb latch) and drain to reveal the lower passage.
+  puzzleIds: ['PUZ-04-A'],
 };
 
 /** Campaña en orden (SPEC 02 §2.5). Append level-03+ following the shape. */
