@@ -148,7 +148,24 @@ Puzles de presión y nivel de agua (mecánica nueva) dentro del laberinto funcio
 > (pestaña nueva): Sabueso montado y patrullando el carril (telemetría
 > `__hounds['hound.n4.1']`: vaivén x 43→39 a z 15.3, sin desvío), Vigías y
 > puentes intactos, consola limpia.
-- [ ] Guarnición según la Balanza: Vigías ×2 base, con el redondeo de SPEC 07 §6. **Torreta:** colocar solo su soporte; el comportamiento llega en E13 (evita construir dos veces).
+- [x] Guarnición según la Balanza: Vigías ×2 base, con el redondeo de SPEC 07 §6. **Torreta:** colocar solo su soporte; el comportamiento llega en E13 (evita construir dos veces).
+
+> **Notas de ejecución (parte 8, issue #13):** guarnición montada en
+> `scene/levels/level-04/Garrison04.tsx` (consumidor de La Balanza): los DOS
+> Vigías de las galerías (parte 6) pasan a montarse a través de la guarnición —
+> decisión 3 (Válvula #3) redondea `watcher-patrols` según SPEC 07 §6: cristal
+> ×0.75 → floor = 1 Vigía; hierro ×1.25 → ceil = 3, acotado a los 2 que N4
+> define; neutro = 2. Regla pura en `core/systems/garrison.ts`
+> (`garrisonWatcherCount`/`garrisonTurretCount`, con tests — ayuda en core
+> para reutilizar en N5+). Torreta: SOPORTE SOLO — `LEVEL_04_TURRET_MOUNTS`
+> (1 pieza de datos: pedestal + placeholder inerte sin collider en la esquina
+> NE de la sala de tanques, mirando el cruce de válvulas); cristal/neutro = 0
+> mounts, hierro = 1; el COMPORTAMIENTO llega en E13 (no se construye dos
+> veces). El Sabueso NO se rige por la Balanza (pie de riel de la parte 7).
+> Fixture del validador sin cambios de contrato (los mounts son datos de
+> escena). Verificado en navegador: decisiones vacías (neutro) → 2 Vigías +
+> 0 torretas montadas, Sabueso intacto; consola limpia. La variante hierro
+> queda cubierta por los tests unitarios del redondeo.
 - [ ] Tanques de hierro fundido y ornamento cerámicos (props `prop.n4.iron-tank`, `prop.n4.pressure-chamber`, `prop.n4.hydraulic-panel`).
 - [ ] Válvula #4 + estaciones st-n4-01/02 + validador de datos de nivel.
 

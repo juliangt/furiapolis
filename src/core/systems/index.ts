@@ -6,6 +6,7 @@ export * from './detection';
 export * from './detectionOccluders';
 export * from './calibration';
 export * from './frequency';
+export * from './garrison';
 export * from './harmony';
 export * from './hazardCycle';
 export * from './inject';

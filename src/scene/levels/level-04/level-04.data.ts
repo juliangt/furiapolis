@@ -435,6 +435,24 @@ export const LEVEL_04_RAILS: N4RailSegment[] = [
 ];
 
 // ---------------------------------------------------------------------------
+// GARRISON MOUNTS (E12 part 8, SPEC 07 §5/§6): the N4 base counts are 2
+// Watchers + 0 Turrets + 1 Hound (table §5); La Balanza's decision 3 (the
+// Válvula #3, slot for levelIndex 3) rounds them: watcher-patrols ×0.75
+// (floor, min 1) with cristal / ×1.25 (ceil, clamped to the 2 defined
+// routes) with hierro; turrets +1 with hierro (clamped to the 1 mount
+// below), 0 with cristal. The HOUND is not balance-gated (its route is the
+// consolidation set piece). The turret MOUNT is data-only SUPPORT: the
+// pedestal + inert placeholder render here, the BEHAVIOR arrives in E13
+// (avoid building it twice — SPEC 09 §N4 / plan note).
+// ---------------------------------------------------------------------------
+
+export const LEVEL_04_TURRET_MOUNTS: Array<{ id: string; position: Vec3; yaw: number }> = [
+  // Overlooking the tank hall's south lane (the valve crossing) from the
+  // northeast corner: covers the stations and the hound rail approach.
+  { id: 'turret.n4.1', position: [46, 0.1, -10], yaw: Math.PI * 0.75 },
+];
+
+// ---------------------------------------------------------------------------
 // PUZ-04-B (E12 part 5, SPEC 09 §N4): the VALVE CROSSING — redirect the flow
 // at a 3-valve junction WITHOUT flooding the lower level. South lane of the
 // tank hall (x 32..47, z 9..15, walk top 0.1): three valve stations under

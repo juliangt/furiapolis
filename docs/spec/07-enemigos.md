@@ -90,7 +90,7 @@ Un Vigía detecta a Kael cuando se cumplen **las tres** condiciones:
 
 **FSM:** `sweep → lock (haz sobre jugador, +alerta) → sweep` · `sweep|lock → frozen (motor absorbido) → sweep`.
 
-**Colocación:** base 0 en N4; 3 en N5; 1 en N6; 2 en N8 (acceso a la cúpula). La Balanza suma o resta una unidad (§6).
+**Colocación:** base 0 en N4; 3 en N5; 1 en N6; 2 en N8 (acceso a la cúpula). La Balanza suma o resta una unidad (§6). Implementación (E12/#13 parte 8): N4 monta el SOPORTE (`LEVEL_04_TURRET_MOUNTS`: pedestal + placeholder inerte, SIN detección/daño/collider — el comportamiento llega en E13) activado solo con hierro (`garrisonTurretCount`, `core/systems/garrison.ts`); la variante cristal queda a 0.
 
 ## 4. Enjambre de Chispa (anomalía eléctrica) — `enemy.spark-swarm`
 

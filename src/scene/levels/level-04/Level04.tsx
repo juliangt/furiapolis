@@ -8,7 +8,6 @@ import {
   Player,
   RailHound,
   TriggerVolume,
-  WatcherAutomaton,
 } from '@/entities';
 import { useSettingsStore } from '@/core/store';
 import { WaterChamber, FloatingPlatform } from '@/scene/WaterChamber';
@@ -32,7 +31,6 @@ import {
   LEVEL_04,
   LEVEL_04_DECORATION,
   LEVEL_04_FLOORS,
-  LEVEL_04_FOCI,
   LEVEL_04_HOUND,
   LEVEL_04_KILL_VOLUMES,
   LEVEL_04_KIT,
@@ -44,9 +42,9 @@ import {
   LEVEL_04_SIGNS,
   LEVEL_04_STATIONS,
   LEVEL_04_TRIGGER_VOLUMES,
-  LEVEL_04_WATCHER_ROUTES,
   SPAWN,
 } from './level-04.data';
+import { Garrison04 } from './Garrison04';
 
 /**
  * LEVEL 04 entry — "El Palacio de las Aguas y los Tanques" (SPEC 09 N4, E12
@@ -124,16 +122,18 @@ export function Level04() {
           order, kind failure (alarm + partial reset, NEVER death). */}
       <ValveCrossing />
 
-      {/* PUZ-04-C stage: door gates (static occluders), the 2 slow INTRO
-          Watchers over the gallery lanes (speed tuned in the route data),
-          the steam columns + reloj markers + traversal solve latch. */}
+      {/* PUZ-04-C stage: door gates (static occluders), the steam columns +
+          reloj markers + traversal solve latch. The WATCHERS mount through
+          the balance-driven garrison below (same foci, same routes). */}
       {LEVEL_04_OCCLUDERS.map((def) => (
         <DetectionOccluder key={def.id} {...def} />
       ))}
-      {LEVEL_04_WATCHER_ROUTES.map((route) => (
-        <WatcherAutomaton key={route.id} id={route.id} route={route} foci={LEVEL_04_FOCI} />
-      ))}
       <Puzzle04C />
+
+      {/* Balance-driven garrison (SPEC 07 §5/§6): 1–2 intro Watchers (the
+          2 gallery routes above) + the turret SUPPORT (0–1 mounts, behavior
+          = E13). The hound below is not balance-gated. */}
+      <Garrison04 />
 
       {/* Interior SABUESO DE RIEL (consolidates the 0 Hz treatment — no
           switch): graybox service rail along the tank hall's south wall +
