@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import {
+  BalanceValve,
   CalibrationStation,
   DetectionOccluder,
   DamageVolumeCoordinator,
@@ -29,6 +30,7 @@ import { formatActionTokens } from '@/core/input';
 import { t } from '@/core/i18n';
 import {
   LEVEL_04,
+  LEVEL_04_BALANCE_VALVE,
   LEVEL_04_DECORATION,
   LEVEL_04_FLOORS,
   LEVEL_04_HOUND,
@@ -172,6 +174,11 @@ export function Level04() {
       {LEVEL_04_KILL_VOLUMES.map((volume) => (
         <KillVolume key={volume.id} {...volume} />
       ))}
+
+      {/* LEVEL EXIT — Válvula #4 (Balance Valve, decision 4): arms on the
+          PUZ-04-B latch; the 2-step decision overlay advances the campaign
+          through the manifest (same contract as N1..N3). */}
+      <BalanceValve {...LEVEL_04_BALANCE_VALVE} />
 
       {/* Diegetic depth/route plates. */}
       {LEVEL_04_SIGNS.map((sign, index) => (

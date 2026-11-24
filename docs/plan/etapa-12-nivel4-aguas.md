@@ -167,7 +167,28 @@ Puzles de presión y nivel de agua (mecánica nueva) dentro del laberinto funcio
 > 0 torretas montadas, Sabueso intacto; consola limpia. La variante hierro
 > queda cubierta por los tests unitarios del redondeo.
 - [ ] Tanques de hierro fundido y ornamento cerámicos (props `prop.n4.iron-tank`, `prop.n4.pressure-chamber`, `prop.n4.hydraulic-panel`).
-- [ ] Válvula #4 + estaciones st-n4-01/02 + validador de datos de nivel.
+- [x] Válvula #4 + estaciones st-n4-01/02 + validador de datos de nivel.
+
+> **Notas de ejecución (parte 9, issue #13):** VÁLVULA #4 montada — consola
+> `BalanceValve` (componente compartido N1..N3) en el extremo ESTE de la sala
+> de tanques (`LEVEL_04_BALANCE_VALVE`: decisionIndex 3 = decisión 4 de 8,
+> frente al jugador que llega desde el oeste), ARMADA por el latch final de
+> la sala (`armOnPuzzle: 'PUZ-04-B'` — C y A son geográficamente anteriores:
+> galerías / cámara). Cartel diegético `level-04.sign.salida` + landmarks
+> `crossing`/`exit-valve` (recorrido documentado completo spawn → válvula).
+> Estaciones st-n4-01/02 ya montadas desde la parte 2 (atrio/sala de tanques)
+> — el fixture del validador cubre el nivel COMPLETO: puzles A/B/C,
+> receptores (bomba, 3 válvulas, 2 vapores, freno 0 Hz), mecanismos,
+> triggers, rutas de Vigías (tuning intro), hound sin switch, compuertas y
+> consola de salida (decisionIndex + armOnPuzzle ∈ manifest — test nuevo).
+> Verificado en navegador: consola montada y armada tras latch PUZ-04-B
+> (`__devSolvePuzzle` + `__tp(46,6)`), overlay compartido N1..N3 sin errores,
+> consola limpia.
+> **Nota de la tarea de PROPS (PROP-N4-01..03):** los tres assets
+> (`prop.n4.iron-tank`, `prop.n4.pressure-chamber`, `prop.n4.hydraulic-panel`)
+> siguen PENDING en docs/blender/ASSET-IDS.md — producción de arte fuera de
+> esta etapa de código; la sala ya viste con KIT (tuberías, válvula gigante,
+> columnas) y la tarea queda abierta para el art pass, igual que HITO-04.
 
 ## Entregables
 

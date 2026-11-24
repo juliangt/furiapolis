@@ -48,6 +48,7 @@ import {
   SPAWN as SPAWN_03,
 } from '@/scene/levels/level-03/level-03.data';
 import {
+  LEVEL_04_BALANCE_VALVE,
   LEVEL_04_CHAMBER_WALLS,
   LEVEL_04_FLOORS,
   LEVEL_04_HOUND,
@@ -941,6 +942,13 @@ describe('validateLevelData — real LEVEL-04 data (E12 part 4)', () => {
     expect(LEVEL_04_PUZZLE_C.relojMarkers.map((m) => m.watcherId)).toEqual(
       LEVEL_04_WATCHER_ROUTES.map((r) => r.id),
     );
+  });
+
+  it('closes the level on the Válvula #4 exit console (decision 4)', () => {
+    expect(LEVEL_04_BALANCE_VALVE.decisionIndex).toBe(3);
+    expect(LEVEL_04_BALANCE_VALVE.levelId).toBe(LEVELS[3].id);
+    // Arms on a manifest puzzle (the tank-hall finale latch).
+    expect(LEVELS[3].puzzleIds).toContain(LEVEL_04_BALANCE_VALVE.armOnPuzzle);
   });
 
   it('mounts the interior rail hound as a 0 Hz consolidation (no switch)', () => {

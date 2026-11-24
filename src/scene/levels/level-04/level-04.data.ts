@@ -253,6 +253,8 @@ export const LEVEL_04_SIGNS: LevelSignPlacement[] = [
   { text: 'level-04.sign.galerias', position: [13.4, 1.8, -8], rotationY: Math.PI / 2 },
   // Sabueso service-rail plate at the lane crossing (faces north, approach).
   { text: 'level-04.sign.riel', position: [35, 1.8, 11.4], rotationY: Math.PI },
+  // Exit plate beside the Válvula #4 console (faces west, the approach).
+  { text: 'level-04.sign.salida', position: [46.2, 1.8, 9], rotationY: -Math.PI / 2 },
 ];
 
 // ---------------------------------------------------------------------------
@@ -276,6 +278,8 @@ export const LEVEL_04_LANDMARKS: readonly LevelLandmark[] = [
   { name: 'tank-floor', position: [40, -2], hint: 'chamber floor (drained) — rx.n4.bomba at the NW corner pedestal; inject media to fill, inverted to drain' },
   { name: 'mezzanine', position: [40, -8], hint: 'float-up exit: shelf → north door → tv.n4.subida (latch PUZ-04-A.subida); stairs down at z −10..−15.4' },
   { name: 'lower-passage', position: [46, -2], hint: 'drain fully, then walk the east mouth (tv.n4.paso solves PUZ-04-A)' },
+  { name: 'crossing', position: [32, 12], hint: 'PUZ-04-B valve-crossing lane (south): engage plate + stations 1→3 + the hound rail behind' },
+  { name: 'exit-valve', position: [46, 6], hint: 'Válvula #4 console at the east wall (arms on PUZ-04-B; decision 4 of 8)' },
 ];
 
 /**
@@ -451,6 +455,27 @@ export const LEVEL_04_TURRET_MOUNTS: Array<{ id: string; position: Vec3; yaw: nu
   // northeast corner: covers the stations and the hound rail approach.
   { id: 'turret.n4.1', position: [46, 0.1, -10], yaw: Math.PI * 0.75 },
 ];
+
+// ---------------------------------------------------------------------------
+// LEVEL EXIT (E12 part 9, SPEC 09 §N4 "Salida: Válvula #4"): the Balance
+// Valve console at the tank hall's EAST end — the exit decision 4 of 8
+// (`balanceStore.decisions[3]`). Arms across sessions on the tank-hall
+// finale latch (PUZ-04-B — the crossing the console faces; PUZ-04-C and
+// -A are geometrically earlier: galleries / chamber). Same shared component
+// and 2-step overlay as the N1..N3 valves.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_04_BALANCE_VALVE = {
+  id: 'balance-valve.n4',
+  levelId: LEVEL_04.id,
+  /** 0-based slot: decision 4 of 8 (`balanceStore.decisions[3]`). */
+  decisionIndex: 3,
+  /** Console against the east wall, front facing the arriving player (west). */
+  position: [47, 0.1, 6] as Vec3,
+  rotationY: -Math.PI / 2,
+  /** The tank-hall finale latch arms the valve across sessions. */
+  armOnPuzzle: 'PUZ-04-B',
+} as const;
 
 // ---------------------------------------------------------------------------
 // PUZ-04-B (E12 part 5, SPEC 09 §N4): the VALVE CROSSING — redirect the flow
