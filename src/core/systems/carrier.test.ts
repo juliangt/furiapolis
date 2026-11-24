@@ -409,3 +409,118 @@ describe('spinCarrierRider — rigid angular carry on a spinning disc', () => {
     expect(after.z - before.z).toBeCloseTo(spin.deltaZ, 9);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Frequency governance — speedScale (E11 N3, SPEC 03 §6 / RF-016)
+// ---------------------------------------------------------------------------
+
+describe('carrier cycle — speedScale slowdown', () => {
+  const DT = 1 / 60;
+
+  /** Advances a linear cycle with a per-tick scale, collecting positions. */
+  function runScaled(scale: number, seconds: number): CarrierCycleState[] {
+    const config: CarrierCycleConfig = { ...LINEAR, dwellS: 0 };
+    const state = createCarrierCycle(config);
+    const samples: CarrierCycleState[] = [];
+    const steps = Math.round(seconds / DT);
+    for (let i = 0; i < steps; i++) {
+      samples.push({ ...tickCarrierCycle(state, config, DT, scale) });
+    }
+    return samples;
+  }
+
+  it('slows the cycle: at scale 0.5 the full-speed travel takes twice as long', () => {
+    const full = runScaled(1, 10);
+    const half = runScaled(0.5, 20);
+    // Same eased profile shape: full speed first reaches the target by t≈6 s
+    // within its window; half speed reaches the same extreme in the doubled
+    // window and not before half of it.
+    const fullArrival = full.findIndex((s) => s.position === LINEAR.target);
+    const halfArrival = half.findIndex((s) => s.position === LINEAR.target);
+    expect(fullArrival).toBeGreaterThan(0);
+    expect(halfArrival).toBeGreaterThan(0);
+    expect(halfArrival / fullArrival).toBeGreaterThan(1.7);
+    expect(halfArrival / fullArrival).toBeLessThan(2.3);
+  });
+
+  it('scale 0 freezes the cycle exactly in place', () => {
+    const config: CarrierCycleConfig = { ...LINEAR, dwellS: 0 };
+    const state = createCarrierCycle(config);
+    // Move a bit first, then freeze.
+    for (let i = 0; i < 30; i++) tickCarrierCycle(state, config, DT, 1);
+    const frozen = state.position;
+    for (let i = 0; i < 60; i++) tickCarrierCycle(state, config, DT, 0);
+    expect(state.position).toBe(frozen);
+    expect(state.direction).toBe(1);
+  });
+
+  it('resumes seamlessly after a freeze (velocity re-eases from 0)', () => {
+    const config: CarrierCycleConfig = { ...LINEAR, dwellS: 0 };
+    const state = createCarrierCycle(config);
+    const before = tickCarrierCycle(state, config, DT, 1).position;
+    for (let i = 0; i < 20; i++) tickCarrierCycle(state, config, DT, 0);
+    const after = tickCarrierCycle(state, config, DT, 1).position;
+    // First resumed step re-accelerates from zero: smaller than cruise·dt.
+    expect(after).toBeGreaterThan(before);
+    expect(after - before).toBeLessThan(LINEAR.cruiseSpeed * DT);
+  });
+
+  it('negative scales clamp to a full stop (no reverse motion)', () => {
+    const config: CarrierCycleConfig = { ...LINEAR, dwellS: 0 };
+    const state = createCarrierCycle(config);
+    tickCarrierCycle(state, config, DT, 1);
+    const p = state.position;
+    tickCarrierCycle(state, config, DT, -2);
+    expect(state.position).toBe(p);
+  });
+
+  it('is deterministic under a variable scale (slowdown mid-flight)', () => {
+    const config: CarrierCycleConfig = { ...LINEAR, dwellS: 0 };
+    const runVar = () => {
+      const state = createCarrierCycle(config);
+      const out: number[] = [];
+      const scales = [1, 1, 0.3, 0.3, 0, 1, 0.5];
+      for (let i = 0; i < scales.length * 20; i++) {
+        tickCarrierCycle(state, config, DT, scales[i % scales.length]);
+        out.push(+state.position.toFixed(9));
+      }
+      return out;
+    };
+    expect(runVar()).toEqual(runVar());
+  });
+});
+
+describe('carrier orbit — speedScale slowdown', () => {
+  const ORBIT: CarrierOrbitConfig = {
+    centerX: 0,
+    centerZ: 0,
+    radius: 3,
+    angularSpeed: 1.2,
+    startAngle: 0,
+  };
+
+  it('scales the angular step (half speed ⇒ half the sweep)', () => {
+    const a = createCarrierOrbit(ORBIT);
+    const b = createCarrierOrbit(ORBIT);
+    tickCarrierOrbit(a, ORBIT, 1 / 60, 1);
+    tickCarrierOrbit(b, ORBIT, 1 / 60, 0.5);
+    expect(b.angle).toBeCloseTo(a.angle / 2, 12);
+    expect(b.angularVelocity).toBeCloseTo(ORBIT.angularSpeed * 0.5, 12);
+  });
+
+  it('scale 0 freezes the spin and reports zero angular velocity', () => {
+    const state = createCarrierOrbit(ORBIT);
+    tickCarrierOrbit(state, ORBIT, 1 / 60, 1);
+    const angle = state.angle;
+    tickCarrierOrbit(state, ORBIT, 1 / 60, 0);
+    expect(state.angle).toBe(angle);
+    expect(state.angularVelocity).toBe(0);
+  });
+
+  it('negative scales clamp to a frozen spin', () => {
+    const state = createCarrierOrbit(ORBIT);
+    tickCarrierOrbit(state, ORBIT, 1 / 60, -1);
+    expect(state.angle).toBe(0);
+    expect(state.angularVelocity).toBe(0);
+  });
+});

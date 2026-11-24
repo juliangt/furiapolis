@@ -116,7 +116,7 @@ Previstos, aún sin emitir: `enemy:alerted {enemyId, position}`, `enemy:stunned 
 | `KinematicCarrier`, `TriggerVolume` | Transportador genérico y disparador de eventos ([SPEC 13 §5](13-fisica-plataformas-peligros.md)) | pendiente (E07c) |
 | `BalanceValve` | Válvula de la Balanza | pendiente (E08) |
 | `WatcherAutomaton`, `RailHound`, `SearchlightTurret`, `SparkSwarm` | Enemigos con FSM en `onTick` | pendiente (E09, E11, E13, E15) |
-| `MovingPlatform` (pistón, ascensor, palco), `Floodgate`, `GravityZone`, `ShadowCaster` | Componentes de escena gobernados por frecuencia | pendiente (E10–E15) |
+| `MovingPlatform` (pistón, ascensor, palco), `Floodgate`, `GravityZone`, `ShadowCaster` | Componentes de escena gobernados por frecuencia | parcial (E11/#12 parte 1): `scene/MovingPlatform.tsx` — envoltorio declarativo sobre `KinematicCarrier` (modos `linear`/`rotor`/`ring`, gobierno RF-016: el efecto del receptor escala el ciclo vía `governanceRef`, sin React state); resto pendiente (E10–E15) |
 | `BossMoloch` | Orquestador de fases | pendiente (E16) |
 
 Convención: los actores con cuerpo físico **componen** `BaseActor`; las entidades interactivas componen `InteractiveNode` como hijo (`KillVolume`, `DamageVolume`) o replican su contrato de registro (`FrequencyNode`, `CalibrationStation`). Antes de duplicar ese contrato una tercera vez, añadir el punto de extensión a la base.
@@ -138,6 +138,7 @@ Un nivel son tres piezas (receta documentada en `levelFramework.tsx`):
 | `?scene=frequency` | Sala de pruebas del Diapasón, la Estabilidad, la Calibración y el guardado: 3 emisores, 4 receptores, volúmenes de daño, `st-n1-01` | E03, E05 |
 | `?scene=kit` | Vitrina de las 20 piezas del kit | E06 |
 | `?scene=demo` | Demo del scaffold (fixtures de física + balizas); ya no es la escena por defecto | E07e |
+| `?scene=platforms` | Sala de verificación de `MovingPlatform` (E11): barquilla lineal sobre canal, rotor y contenedor en anillo, todos gobernados por una inyección MEDIA en `rx.n3.plataforma` (25 % de velocidad); puentes `__teleport`/`__player`/`__platforms`/`__slowdown` | E11 |
 
 Cada escena de desarrollo expone puentes `window.__*` de verificación (teletransporte, llenado de ranuras, estado del Diapasón). Son código de desarrollo: no llegan al build de producción.
 

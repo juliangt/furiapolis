@@ -62,7 +62,7 @@ Recorrido lineal de oeste a este (x de −37 a 76), sin cambios de cota en la ru
 
 - **Ambiente:** primer exterior. Puerto brumoso (estrato Portuario): silos-condensador, grúas pórtico, puente transbordador estilo Nicolás Avellaneda, galpones. Lluvia fina, luces de sodio.
 - **Puzles:** `PUZ-03-A` ralentizar el ciclo de la barquilla (media) para cruzar el canal · `PUZ-03-B` alinear 3 grúas para liberar el paso de contenedores · `PUZ-03-C` saltos entre contenedores suspendidos con el ritmo de las grúas · `PUZ-03-D` frenar al Sabueso con `0 Hz` en un tramo de freno y desviarlo con fase invertida en la aguja, para abrir el paso al galpón.
-- **Física:** barquilla y contenedores son transportadores (lineal y orbital). Las ventanas de salto son ≥ 0.25 s y los huecos ≤ 3.5 m. El río bajo el nivel es un *kill volume* anular. Los rieles electrificados dañan por contacto.
+- **Física:** barquilla y contenedores son transportadores (lineal y orbital). Las ventanas de salto son ≥ 0.25 s y los huecos ≤ 3.5 m. El río bajo el nivel es un *kill volume* anular. Los rieles electrificados dañan por contacto. E11/#12 parte 1: la capa reutilizable existe — `MovingPlatform` (`scene/MovingPlatform.tsx`, modos lineal/rotor/anillo sobre `KinematicCarrier`, ralentización gobernada por el efecto del receptor) verificada en `?scene=platforms`; las piezas de N3 (barquilla, grúas, contenedores) montan sobre ella en las tareas siguientes.
 - **Enemigos:** Sabueso de Riel ×2 (tutorial de `0 Hz` + amenaza real), con un emisor nulificador junto a la vía.
 - **Estaciones:** `st-n3-01` (muelle) · `st-n3-02` (base del transbordador).
 - **Salida:** Válvula #3.

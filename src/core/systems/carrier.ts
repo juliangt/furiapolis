@@ -78,13 +78,36 @@ function remainingDistance(state: CarrierCycleState, config: CarrierCycleConfig)
  * snap to the extreme, flip direction, start the dwell. Deterministic:
  * identical (state, config, dt) sequences always produce identical motion,
  * which is what the level-data validator tests rely on.
+ *
+ * `speedScale` (RF-016 governance, SPEC 03 §6, E11 N3): multiplies the delta
+ * BEFORE integrating, so the eased profile (accel + cruise + brake) stays
+ * self-consistent under slowdown — a scale of 0 freezes the cycle exactly
+ * where it is. Note the reported `velocity` is the eased-cycle speed (uncapped
+ * by the scale); the CALLER multiplies its carried/jump-inherited velocity by
+ * the same scale so a frozen deck inherits no motion.
+ * Frequency-driven platforms pass the receiver's factor here; the scale is
+ * a caller-level input, not state.
  */
 export function tickCarrierCycle(
   state: CarrierCycleState,
   config: CarrierCycleConfig,
   dt: number,
+  speedScale = 1,
 ): CarrierCycleState {
-  if (dt <= 0) return state;
+  return tickCarrierCycleRaw(state, config, dt * Math.max(0, speedScale));
+}
+
+function tickCarrierCycleRaw(
+  state: CarrierCycleState,
+  config: CarrierCycleConfig,
+  dt: number,
+): CarrierCycleState {
+  if (dt <= 0) {
+    // Paused frame (RF-137) or full-stop slowdown (scale 0): the cycle does
+    // not advance; velocity is re-derived by the caller (it multiplies the
+    // offered velocity by the same scale, so a frozen deck inherits none).
+    return state;
+  }
 
   // Zero-length track: parked forever.
   if (config.target === config.origin) {
@@ -194,15 +217,23 @@ function wrapAngle(angle: number): number {
  * Constant angular speed — no easing, no dwell; a spin has no extremes.
  * Deterministic: identical (state, config, dt) sequences produce identical
  * motion. Non-positive deltas (paused frame, RF-137) are ignored.
+ * `speedScale` (see `tickCarrierCycle`) scales the angular step: 0 = frozen
+ * spin, with `angularVelocity` reporting the scaled (0) rate that frame so
+ * riders inherit no tangent velocity while stopped.
  */
 export function tickCarrierOrbit(
   state: CarrierOrbitState,
   config: CarrierOrbitConfig,
   dt: number,
+  speedScale = 1,
 ): CarrierOrbitState {
-  if (dt <= 0) return state;
-  state.angle = wrapAngle(state.angle + config.angularSpeed * dt);
-  state.angularVelocity = config.angularSpeed;
+  const scaled = dt * Math.max(0, speedScale);
+  if (scaled <= 0) {
+    state.angularVelocity = 0;
+    return state;
+  }
+  state.angle = wrapAngle(state.angle + config.angularSpeed * scaled);
+  state.angularVelocity = config.angularSpeed * speedScale;
   return state;
 }
 
