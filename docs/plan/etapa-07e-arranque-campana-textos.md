@@ -1,6 +1,6 @@
 # ETAPA 07e — Arranque de campaña y capa de textos de jugador
 
-**Estado:** por empezar · **Issue:** [#40](https://github.com/juliangt/furiapolis/issues/40) · **Tamaño:** S · **Depende de:** E07 · **Hito:** M1 · **Spec:** [11 §6](../spec/11-ui-hud.md), [02 §2.6](../spec/02-requisitos-tecnicos.md)
+**Estado:** en curso (tareas 1–4 hechas; producción verificada sin jugada completa) · **Issue:** [#40](https://github.com/juliangt/furiapolis/issues/40) · **Tamaño:** S · **Depende de:** E07 · **Hito:** M1 · **Spec:** [11 §6](../spec/11-ui-hud.md), [02 §2.6](../spec/02-requisitos-tecnicos.md)
 
 ## Objetivo
 
@@ -18,6 +18,7 @@ Dos cosas que el hito M1 necesita y nadie había puesto en el plan: que el build
 - [x] **Flujo de campaña v0.** `Experience` carga por defecto el nivel del guardado (o N1 en partida nueva); `level:completed` avanza al siguiente nivel cuando exista y hoy muestra el panel de fin de demo. Las escenas `?scene=` quedan solo en desarrollo y la demo del scaffold deja de ser la escena por defecto.
 - [x] **Precarga por nivel.** Precargar los assets del nivel actual (y no todo el registry) durante la pantalla de carga.
 - [ ] **Verificación en build de producción.** `npm run build && npm run preview`: se juega N1 de principio a fin, el guardado se aplica al arrancar y la consola está limpia.
+  ⚠️ Verificada automatizadamente (sesión 23-11, nota abajo): boot en N1 sin parámetros, guardado honrado al recargar, movimiento con teclado y consola limpia. La jugada completa de N1 (los cuatro puzles + válvula) requiere puntero y puntería reales: **pendiente de playtest manual**.
 
 ## Entregables
 
@@ -25,16 +26,25 @@ Dos cosas que el hito M1 necesita y nadie había puesto en el plan: que el build
 
 ## DoD
 
-1. RF-109 verificado.
-2. El build de producción abre N1 sin parámetros de URL y respeta el guardado.
-3. Ningún texto de jugador escrito en `ui/`, `scene/` ni en datos de nivel.
-4. `npm run typecheck && npm run lint && npm run test && npm run build` en verde; documentación actualizada.
+1. [x] RF-109 verificado.
+2. [x] El build de producción abre N1 sin parámetros de URL y respeta el guardado. (Verificación automatizada: boot sin parámetros → PLAYING en N1 con HUD de partida nueva; guardado v1 escrito a mano + recarga → ranura restaurada (220 Hz, 3 desbloqueadas) y calidad "Baja". La jugada completa de N1 sigue manual, ver tarea 5.)
+3. [x] Ningún texto de jugador escrito en `ui/`, `scene/` ni en datos de nivel.
+4. [x] `npm run typecheck && npm run lint && npm run test && npm run build` en verde (573 tests); documentación actualizada. `assets:verify` OK (24 assets).
 
 ## Riesgos
 
 - **Migración de cadenas:** es mecánica pero toca muchos archivos. Hacerla en una sola parte y valerse del test de guardería para no dejar ninguna fuera.
 
 ## Notas de implementación
+
+### Tarea 5 — Verificación en producción (sesión 23-11, headless)
+
+- Artifact: `npm run build && npm run preview` (vite preview, puerto 4173), navegador headless controlado por Playwright. El build de producción NO tiene los puentes dev (`?device=`, `__tpLandmark`, `__funicular`), así que todo el manejo fue entrada sintética (eventos `KeyboardEvent` con `code` sobre `window`, que `core/input` acepta) y lectura del DOM del HUD.
+- **Boot sin parámetros:** `http://localhost:4173/` con storage limpio → pantalla de carga (kicker "Archivo urbano Nº 7") llega a "Sistemas listos" con progreso real de la precarga por nivel; botón "Entrar a la ciudad" → chip `PLAYING`, retícula y slots de partida nueva (1 vacía, 2 "Requiere N2", 3 "Requiere N5") — arranque en N1 sin URL.
+- **Guardado honrado al recargar:** save v1 escrito a mano en `localStorage` (`furiapolis.save.v1`: calidad `low`, slotsUnlocked 3, slot 0 = 220 Hz/media, checkpoint `st-n1-01`) + recarga → el HUD restaura calidad "Baja" y, tras Entrar, slot 1 "220 Hz · Fase normal" con slots 2–3 vacías, `PLAYING`. (Con un solo nivel en el manifiesto, la selección de nivel del boot no es diferenciable — lo será al existir N2.)
+- **Juego real:** caminar con W/A/S/D mueve visiblemente al jugador y la cámara lo sigue (capturas antes/después idénticas salvo desplazamiento); salto (Space); pausa/reanudar por el botón del HUD (`PAUSED` → `PLAYING`).
+- **Consola limpia:** colector de `console.error/warn` + `window.onerror` + `unhandledrejection` instalado tras cada carga: cero errores y cero rejections en ambas sesiones (boot nuevo y arranque con guardado). Únicos avisos: 2–3 deprecaciones conocidas de three.js/vite (`THREE.Clock`, `PCFSoftShadowMap`, parámetros del init). Red: los 20 recursos pedidos por la página re-fetcheados y todos 2xx (sin 404s).
+- **No automatizable en esta sesión:** completar los cuatro puzles de N1 y la válvula (interacción por puntero con lock + puntería) — **playtest manual pendiente**; al completarse emitirá `level:completed` → panel de fin de demo.
 
 ### Tarea 4 — Precarga por nivel (hecha)
 

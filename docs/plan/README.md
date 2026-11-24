@@ -25,7 +25,7 @@
 | **E07b** | **Jugabilidad y física v1** (cámara, input, puntería, reloj de juego) | M | E07 | M1 | ✅ completada (23-11), PR: (por abrir) | [#37](https://github.com/juliangt/furiapolis/issues/37) |
 | **E07c** | **Física de niveles** (colisión del kit, transportadores, peligros) | L | E07, E07b | M1 | ⬜ por empezar | [#38](https://github.com/juliangt/furiapolis/issues/38) |
 | **E07d** | **Personaje jugable** (Kael riggeado, Diapasón, animación) | M | E02, E03, E06 | M1 | ⬜ por empezar | [#39](https://github.com/juliangt/furiapolis/issues/39) |
-| **E07e** | **Arranque de campaña y capa de textos** | S | E07 | M1 | ⬜ por empezar | [#40](https://github.com/juliangt/furiapolis/issues/40) |
+| **E07e** | **Arranque de campaña y capa de textos** | S | E07 | M1 | ◐ en curso (tareas 1–4 hechas; falta playtest manual de N1) | [#40](https://github.com/juliangt/furiapolis/issues/40) |
 | E08 | Nivel 1 art pass + Balanza v1 | M | E07b, E07c, E07d, E07e | **M1: slice jugable** | ⬜ por empezar | [#9](https://github.com/juliangt/furiapolis/issues/9) |
 | E09 | Autómata Vigía y sigilo v1 | L | E08 | — | ⬜ por empezar | [#10](https://github.com/juliangt/furiapolis/issues/10) |
 | **E09b** | **Sistema de narrativa** (canales, subtítulos, disparadores) | M | E07e, E08 | — | ⬜ por empezar | [#41](https://github.com/juliangt/furiapolis/issues/41) |
