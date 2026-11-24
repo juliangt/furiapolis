@@ -120,7 +120,7 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 | Prompt id | Registry id | Source prompt file | Budget class | Status |
 | --- | --- | --- | --- | --- |
 | GAME-01 | `game.calibration-station` | sistemas/GAME-01-estacion-calibracion.md | Level prop | done (E08 part 3) |
-| GAME-02 | `game.balance-valve` | sistemas/GAME-02-valvula-balanza.md | Level prop | pending |
+| GAME-02 | `game.balance-valve` | sistemas/GAME-02-valvula-balanza.md | Level prop | done (E08 part 4) |
 | GAME-03 | `game.node-turbine` | sistemas/GAME-03-nodo-turbina.md | Level prop | done (E08 part 3) |
 | GAME-04 | `game.node-coil` | sistemas/GAME-04-nodo-bobina.md | Level prop | done (E08 part 3) |
 | GAME-05 | `game.floodgate` | sistemas/GAME-05-compuerta.md | Level prop | done (E08 part 3) |

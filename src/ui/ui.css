@@ -620,3 +620,191 @@
 .interaction-prompt__action {
   color: #cfc9bd;
 }
+
+/* Balance tally marker (E08 part 4, RF-042): running campaign computation,
+   top-left under the brand plate. Pointer transparent like the HUD. */
+.balance-marker {
+  position: absolute;
+  top: 76px;
+  left: 20px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(232, 169, 79, 0.4);
+  background: rgba(16, 12, 8, 0.55);
+  color: #e8a94f;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  pointer-events: none;
+}
+
+/* Balance decision screen (E08 part 4, RF-104): 2-step diegetic overlay.
+   Keyboard-driven while the pointer stays locked (buttons kept for mouse
+   fallback); the definitive composition is E19. */
+.balance-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.balance-overlay__panel {
+  min-width: 420px;
+  max-width: 560px;
+  padding: 28px 36px;
+  background: rgba(10, 12, 16, 0.9);
+  border: 1px solid var(--color-gold);
+  font-family: var(--font-mono);
+  color: var(--color-gold);
+  text-align: center;
+}
+
+.balance-overlay__title {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: 0.3em;
+}
+
+.balance-overlay__subtitle {
+  margin: 6px 0 0;
+  font-size: 10px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: rgba(220, 224, 235, 0.55);
+}
+
+.balance-overlay__tally {
+  margin: 14px 0 0;
+  font-size: 14px;
+  letter-spacing: 0.12em;
+}
+
+.balance-overlay__count {
+  color: rgba(220, 224, 235, 0.45);
+  font-size: 10px;
+}
+
+.balance-overlay__prompt {
+  margin: 18px 0 14px;
+  font-size: 12px;
+  color: rgba(220, 224, 235, 0.85);
+}
+
+.balance-overlay__levers {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+}
+
+.balance-overlay__lever {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 14px;
+  background: rgba(16, 12, 8, 0.6);
+  border: 1px solid rgba(232, 169, 79, 0.45);
+  color: #e8e4dc;
+  font-family: var(--font-mono);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.balance-overlay__lever:hover,
+.balance-overlay__lever:focus-visible {
+  border-color: var(--color-gold);
+  background: rgba(40, 30, 14, 0.7);
+}
+
+.balance-overlay__lever--cristal {
+  border-left: 3px solid #e8a33d;
+}
+
+.balance-overlay__lever--hierro {
+  border-right: 3px solid #9aa0a6;
+}
+
+.balance-overlay__lever-side {
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  color: var(--color-gold);
+  text-transform: uppercase;
+}
+
+.balance-overlay__lever-summary {
+  font-size: 10px;
+  line-height: 1.5;
+  color: rgba(220, 224, 235, 0.7);
+}
+
+.balance-overlay__chosen {
+  margin: 4px 0 12px;
+  font-size: 15px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.balance-overlay__chosen--cristal {
+  color: #e8a33d;
+}
+
+.balance-overlay__chosen--hierro {
+  color: #c8ccd0;
+}
+
+.balance-overlay__consequences {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.balance-overlay__consequence {
+  margin: 6px 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: rgba(220, 224, 235, 0.85);
+}
+
+.balance-overlay__consequence::before {
+  content: '· ';
+  color: var(--color-gold);
+}
+
+.balance-overlay__actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.balance-overlay__button {
+  padding: 8px 22px;
+  background: rgba(16, 12, 8, 0.6);
+  border: 1px solid rgba(232, 169, 79, 0.45);
+  color: #e8e4dc;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.balance-overlay__button:hover,
+.balance-overlay__button:focus-visible {
+  border-color: var(--color-gold);
+}
+
+.balance-overlay__button--confirm {
+  color: var(--color-gold);
+  font-weight: 700;
+}
+
+.balance-overlay__hint {
+  margin: 16px 0 0;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  color: rgba(220, 224, 235, 0.45);
+}

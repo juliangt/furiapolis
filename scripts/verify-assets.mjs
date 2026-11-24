@@ -127,6 +127,7 @@ const ASSET_OVERRIDES = {
   'game.node-turbine': { tris: 5000 }, // GAME-03 prompt: 5k
   'game.node-coil': { tris: 4500 }, // GAME-04 prompt: 4.5k
   'game.floodgate': { tris: 7000 }, // GAME-05 prompt: 7k
+  'game.balance-valve': { tris: 8000 }, // GAME-02 prompt: 8k
 };
 
 // Registry id -> budget class key (from docs/blender/ASSET-IDS.md).

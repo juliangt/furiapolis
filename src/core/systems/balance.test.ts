@@ -13,6 +13,7 @@ import {
   computeBalanceEnding,
   countCristal,
   countHierro,
+  previewBalanceEffects,
   recordBalanceDecision,
   restoreBalanceDecisions,
 } from './balance';
@@ -204,5 +205,39 @@ describe('balance save round-trip', () => {
     expect(restoreBalanceDecisions('cristal')).toBeNull();
     expect(restoreBalanceDecisions(Array(9).fill(c))).toBeNull();
     expect(restoreBalanceDecisions([])).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Effect-matrix preview (RF-104 consequence step, E08 part 4)
+// ---------------------------------------------------------------------------
+
+describe('previewBalanceEffects', () => {
+  it('returns the chosen side matrix column for the NEXT decision', () => {
+    const expected = {
+      'watcher-patrols': 0.75,
+      turrets: -1,
+      'steam-leaks': 1.25,
+      'platform-cycle': 1.15,
+      'timer-window': 0.9,
+    };
+    expect(previewBalanceEffects([], c)).toEqual(expected);
+    expected['watcher-patrols'] = 1.25;
+    expected.turrets = 1;
+    expected['steam-leaks'] = 0.75;
+    expected['platform-cycle'] = 0.85;
+    expected['timer-window'] = 1.1;
+    expect(previewBalanceEffects([], h)).toEqual(expected);
+  });
+
+  it('previews the next slot, independent of already recorded decisions', () => {
+    // Existing decisions do not change the NEXT decision's column.
+    expect(previewBalanceEffects([h, h], c)).toEqual(previewBalanceEffects([], c));
+  });
+
+  it('is neutral when the registry is full (the decision would be rejected)', () => {
+    expect(previewBalanceEffects(sides(BALANCE_CONFIG.totalDecisions, c), h)).toEqual(
+      BALANCE_NEUTRAL_EFFECTS,
+    );
   });
 });

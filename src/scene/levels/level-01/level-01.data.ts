@@ -219,6 +219,10 @@ export const LEVEL_01_FLOORS: LevelFloorSlab[] = [
   { position: [50, -0.4, 0], size: [20, 1, 16] },
   // ⑥ Funicular dock slab (x 60..76, z ±6).
   { position: [68, -0.4, 0], size: [16, 1, 12] },
+  // ⑦ Balanza vestibule (E08 part 4): end-of-track platform past the
+  // exit arch — the parked funicular car (center x 86) and the Balance
+  // Valve console stand here. Top stays level with the deck (y 0.1).
+  { position: [85, -0.4, 0], size: [18, 1, 10] },
 ];
 
 // ---------------------------------------------------------------------------
@@ -674,6 +678,27 @@ export const LEVEL_01_SIGNS: LevelSignPlacement[] = [
 ];
 
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// E08 part 4 — Balance Valve (SPEC 05 §4.1, RF-104): the Main Distribution
+// Valve console at the END of the funicular track. Interacting opens the
+// diegetic 2-step Balance overlay; confirming records decision balance[1]
+// (decisionIndex 0) in `balanceStore` — irreversible, persisted via the
+// checkpoint the confirm emits (E05 save schema, no schema change).
+// ---------------------------------------------------------------------------
+export const LEVEL_01_BALANCE_VALVE = {
+  id: 'balance-valve.n1',
+  levelId: 'level-01',
+  decisionIndex: 0,
+  /** Vestibule console position (east of the parked car, west face at 88.5). */
+  position: [90, 0, 0] as Vec3,
+  /** Console front faces the arriving player (west, −X). */
+  rotationY: Math.PI / 2,
+  /** A save restored past the exit latch arms the valve without a new
+      `level:completed` (the ride is one-shot per session). */
+  armOnPuzzle: 'PUZ-01-D',
+};
+
 // Navigation landmarks — dev bridge `__tpLandmark(name)` teleports through
 // these for headless traversal checks (rAF throttling makes synthetic input
 // coarse). The ordered list IS the documented start → dock walk.
@@ -699,4 +724,5 @@ export const LEVEL_01_LANDMARKS: readonly LevelLandmark[] = [
   { name: 'dock', position: [66, 0], hint: 'funicular dock' },
   { name: 'funicular-stub', position: [74, 0], hint: 'track stub rails, exit arch east' },
   { name: 'funicular-board', position: [68, 0], hint: 'PUZ-01-D car interior — inject MEDIA 40 Hz at rx.n1.funicular (63.5, 2.6) first' },
+  { name: 'balanza', position: [90, 0], hint: 'E08 Balance Valve — interact (E) to open the 2-step decision overlay' },
 ];

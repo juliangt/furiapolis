@@ -8,3 +8,4 @@ export * from './visionStore';
 export * from './saveStore';
 export * from './campaignStore';
 export * from './checkpointStore';
+export * from './balanceUiStore';

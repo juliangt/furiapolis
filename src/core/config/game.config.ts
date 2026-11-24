@@ -57,6 +57,8 @@ export const RETICLE_HZ_CONFIG = {
 export const INTERACTION_STRINGS = {
   /** Calibration Station display name + action verb (SPEC 05 §2). */
   calibration: { name: t('interaction.calibration.name'), action: t('interaction.calibration.action') },
+  /** Balance Valve display name + action verb (SPEC 05 §4.1, E08 part 4). */
+  balance: { name: t('interaction.balance.name'), action: t('interaction.balance.action') },
   // Action glyphs are NOT stored here anymore: `core/input` resolves them
   // per last-used device (SPEC 11 §6, issue #40 E07e part 2).
 } as const;

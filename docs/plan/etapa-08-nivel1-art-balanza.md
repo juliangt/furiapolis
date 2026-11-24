@@ -19,7 +19,7 @@ Convertir el N1 graybox en la pieza de vitrina del proyecto y cerrar el bucle de
 - [x] **Iluminación por estrato.** La luz clave, el contraluz y el relleno pasan al manifiesto del nivel (`levels.config.ts`), en lugar de la iluminación global del scaffold. Niebla Abisal definitiva. *(E08 part 2 — see notes.)*
 - [x] **Decoración instanciada y post-proceso.** Remaches, vigas y farolas con `InstancedMesh`: menos de 50 draw calls de decoración (RF-123). Preferir emisivos y niebla a luces con sombra: como máximo una luz dinámica con sombra por vista. *(E08 part 2 — 5 draw calls de decoración.)*
 - [x] **El Pulso disipa la niebla (RF-024).** Niebla con hueco local durante 8 s tras `pulse:released`; en Visión Esquemática, la niebla se dibuja como trama. *(E08 part 2 — ver nota de verificación.)*
-- [ ] **Válvula y pantalla de Balanza.** Entidad `BalanceValve` (`game.balance-valve`) al final del funicular, pantalla diegética en dos pasos (RF-104) y marcador en HUD (RF-042). El panel provisional de fin de nivel se sustituye por este flujo. El checkpoint posterior a la decisión debe apuntar a la entrada del nivel siguiente.
+- [x] **Válvula y pantalla de Balanza.** Entidad `BalanceValve` (`game.balance-valve`) al final del funicular, pantalla diegética en dos pasos (RF-104) y marcador en HUD (RF-042). El panel provisional de fin de nivel se sustituye por este flujo. El checkpoint posterior a la decisión debe apuntar a la entrada del nivel siguiente. *(E08 part 4 — see notes below.)*
 - [ ] **Matriz de efectos aplicable.** Los parámetros base del nivel (conteos, velocidad de plataformas, ventanas de tiempo) salen de los datos y reciben los multiplicadores de `balanceStore`; demostración antes/después en la sala de pruebas o en N1.
 - [ ] **Sombras expresionistas (opcional).** Las sombras se alargan con la Estabilidad (RF-030) si el presupuesto de render lo permite.
 - [ ] **Pase de rendimiento.** N1 completo dentro de 16.6 ms a 1080p; medir en hardware real el coste de la Visión (deuda de E04) y anotar los números.
@@ -212,3 +212,81 @@ state. NOTE: end-to-end injection could not be re-run headlessly (same IAB rAF-t
 limitation documented in parts 1–2); the solve paths are code-identical (mesh swap inside
 the same groups/colliders) and remain covered by the validator + unit suite. Human sanity
 pass in the part-9 playtest.
+
+### E08 part 4 — Válvula de Distribución + pantalla de Balanza v1 (issue #9)
+
+**Asset.** `game.balance-valve` produced via the headless Blender route
+(`scripts/blender/game02_balance_valve.py` → Draco level 7 .glb): console
+3.0 × 2.2 × 1.0 m at the base-center origin, prompt-faithful named nodes
+(`WheelCrystal`/`WheelIron` pivoted on-axis, `BalanceNeedle` pivot, hinged
+`GateCrystal`/`GateIron` flags, `InstructionPlate`, `InteractNode_*`
+empties). 1.3 k tris (budget 8 k); `assets:verify` green with the prompt
+budget added to `ASSET_OVERRIDES`. Deviation: the outlet gates sit on the
+console FRONT (top-left "torres" / bottom-right "subsuelo" plates with
+hinged indicator flags) instead of literal up/down offsets so both stay at
+eye height. Registry preset `none` + fixed box proxy mounted by the entity
+(same route as GAME-01). Joins `LEVEL_01_MECHANISM_ASSETS` (preload).
+
+**Entity.** `src/entities/BalanceValve.tsx` — extends `InteractiveNode`
+(entity registration, `interactive` kind) and follows the CalibrationStation
+interaction conventions (central `registerInteractable` + the single E edge
+via `interaction:activated`). ARMING: this session's `level:completed` for
+its level, OR the restored exit latch (`armOnPuzzle: 'PUZ-01-D'`) so a save
+restored past the exit still offers the pending decision. `disabled` once
+its decision slot is filled (RF-044: final for the run — a decided valve
+never reopens the flow, verified after reload). While the overlay is open
+the player controller pins to `interacting`; the pin releases when the
+overlay closes (confirm or cancel) and on unmount. Frame work mutates only
+named-node transforms (needle settles to the chosen side ±30°, chosen wheel
+spins open, chosen gate flag raises — GAME delta, RF-137).
+
+**Placement.** New "Balanza vestibule" floor slab (x 76..94, z ±5, top y
+0.1) past the exit arch, so the parked car (center x 86) and the console
+(x 90, front facing west/−X) stand on solid ground; `balanza` dev landmark
+added (`__tpLandmark('balanza')`).
+
+**Overlay (RF-104, SPEC 11 §3).** `src/ui/BalanceOverlay.tsx` + new
+`core/store/balanceUiStore.ts` (UI step machine: choose → confirm → closed;
+`open` refuses decided slots; `back` undoes only the step). Step 1: two
+lever plates (cristal/hierro) with diegetic one-liners + current tally
+"X Cristal · Y Hierro (n/8)". Step 2: consequence preview — one diegetic
+sentence per E05 effect-matrix parameter (`balance.consequence.*` catalog
+keys, SPEC 05 §5 no-jargon rule) + confirm. v1 is keyboard-driven while the
+pointer stays LOCKED (← → / 1 2 choose, E/Enter confirm, Esc back/close;
+buttons kept as mouse fallback) — the pointer-lock↔pause churn makes an
+unlocking HTML overlay unusable mid-play; the definitive diegetic camera
+composition is E19. All strings in the i18n catalog (`balance.*`, es-AR).
+
+**Campaign flow.** `level:completed` semantics UNCHANGED (funicular arrival
+still emits it; `CampaignScene` still advances on non-null next). What
+changed: the end-of-demo panel (`LevelCompletedOverlay`) no longer fires
+directly on the event for the LAST level — it now waits until the valve
+decision for that level exists in `balanceStore` (the demo ends on the
+confirmed balance, not on the ride). Confirm path untouched:
+`balanceStore.confirmDecision` emits `balance:decision-confirmed` +
+`balance:effects-applied` + `checkpoint:requested` (falls back to the
+current level's entry station while only N1 exists — SPEC 05 §4.1 rule),
+and `saveStore` persists it. NO save-schema change: `balance` was in v1
+from the start.
+
+**HUD (RF-042).** `BalanceMarker` in the HUD (playing only): running tally,
+store-subscription only (array-ref selector — a fresh-object selector
+`selectBalanceTally` in a component loops `useSyncExternalStore`; the
+initial build had exactly that bug and was caught by the browser boot).
+
+**Verification.** Gate green: typecheck / lint / test (588) / build /
+assets:verify. Browser (localhost:5173, campaign boot): app boots clean
+(no vite overlay, 10 s error-capture empty), console renders at the
+vestibule with its twin wheels, HUD marker reads the tally. End-to-end
+valve flow verified in-browser: bus-level `interaction:activated` opens the
+overlay (armed via the planted PUZ-01-D save), ← →/Enter flow records
+"hierro", save written with `balance: ["hierro"]` + checkpoint, panel
+"Reparto registrado" shows after `level:completed`, RELOAD restores the
+decision (marker "0 Cristal · 1 Hierro", store `["hierro"]`) and the valve
+stays disabled. PUZ paths unaffected (`__substation()` latch intact,
+funicular restores `arrived`). NOTE: the aimed camera cone (RF-007, 45°)
+could not be driven headlessly — same IAB limitation documented in parts
+1–3 (no pointer-lock orbit injection), so the prompt selection itself
+(shared, tested code path with CalibrationStation) needs the part-9 human
+playtest; the entity activation path was exercised through the same bus
+event the E edge emits.

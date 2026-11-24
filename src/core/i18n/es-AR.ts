@@ -51,6 +51,8 @@ export const ES_AR_DICTIONARY = {
   // --- Interaction prompts (RF-007 / RF-102) -------------------------------
   'interaction.calibration.name': 'Estación de Calibración',
   'interaction.calibration.action': 'Calibrar',
+  'interaction.balance.name': 'Válvula de Distribución',
+  'interaction.balance.action': 'Decidir',
   /** Device glyphs live in `core/input/glyphs.ts` (SPEC 11 §6) — resolved
       per last-used device, not per language. */
 
@@ -81,6 +83,34 @@ export const ES_AR_DICTIONARY = {
   'rejection.locked-diapason': 'Diapasón bloqueado',
   'rejection.insufficient-stability': 'Estabilidad insuficiente',
   'rejection.blocked': 'Sin línea de visión',
+
+  // --- La Balanza — valve screen (RF-104, SPEC 11 §3 / SPEC 05 §4) ----------
+  'balance.screen.title': 'LA BALANZA',
+  'balance.screen.subtitle': 'Válvula de Distribución Principal',
+  'balance.tally': '{cristal} Cristal · {hierro} Hierro',
+  'balance.step.choose': 'Gira una palanca para desviar la corriente del próximo estrato.',
+  'balance.step.confirm': 'La corriente espera. Confirmá el reparto: no hay marcha atrás.',
+  'balance.side.cristal': 'Desviar a las Torres',
+  'balance.side.cristal.summary': 'Las torres tomarán la corriente: las máquinas del fondo fatigarán.',
+  'balance.side.hierro': 'Desviar al Subsuelo',
+  'balance.side.hierro.summary': 'El subsuelo tomará la corriente: las torres menguarán su brillo.',
+  'balance.confirm': 'Confirmar',
+  'balance.back': 'Volver',
+  'balance.hint.choose': 'Elegí con ← → o 1 / 2',
+  'balance.hint.confirm': 'Confirmá con {action:interact} · Volvé con Esc',
+  'balance.recorded': 'Reparto registrado',
+  // Diegetic consequence lines (SPEC 05 §5): no interface jargon, one
+  // sentence per matrix parameter and side.
+  'balance.consequence.watcher-patrols.cristal': 'Menos rondas de Vigías custodiarán los pasillos.',
+  'balance.consequence.watcher-patrols.hierro': 'Más rondas de Vigías custodiarán los pasillos.',
+  'balance.consequence.turrets.cristal': 'Una Torre Reflectora menos vigilará las alturas.',
+  'balance.consequence.turrets.hierro': 'Una Torre Reflectora más vigilará las alturas.',
+  'balance.consequence.steam-leaks.cristal': 'Las fugas de vapor arderán con más presión.',
+  'balance.consequence.steam-leaks.hierro': 'Las fugas de vapor se calmarán.',
+  'balance.consequence.platform-cycle.cristal': 'Las plataformas girarán más ligeras.',
+  'balance.consequence.platform-cycle.hierro': 'Las plataformas girarán más pesadas.',
+  'balance.consequence.timer-window.cristal': 'Las válvulas de tiempo se cerrarán un poco antes.',
+  'balance.consequence.timer-window.hierro': 'Las válvulas de tiempo darán más margen.',
 
   // --- Level 01 — meta (SPEC 09 N1) ----------------------------------------
   'level-01.name': 'Las Bóvedas del Subte Profundo',

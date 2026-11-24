@@ -1,4 +1,5 @@
 import {
+  BalanceValve,
   CalibrationStation,
   DamageVolume,
   DamageVolumeCoordinator,
@@ -19,6 +20,7 @@ import {
 } from '../levelFramework';
 import {
   LEVEL_01,
+  LEVEL_01_BALANCE_VALVE,
   LEVEL_01_DAMAGE_VOLUMES,
   LEVEL_01_DECORATION,
   LEVEL_01_FLOORS,
@@ -89,6 +91,11 @@ export function Level01() {
           Reads rx.n1.funicular's runtime effect per frame; kinematic car
           carries the player via the shared platform-carry channel. */}
       <FunicularPuzzle />
+
+      {/* E08 part 4: Balance Valve at the end of the funicular track — the
+          campaign-loop entity (SPEC 05 §4.1). Arms on `level:completed`
+          (or the restored PUZ-01-D latch); opens the 2-step Balance overlay. */}
+      <BalanceValve {...LEVEL_01_BALANCE_VALVE} />
 
       {/* Diapasón frame pipeline (targeting/absorb/inject/invert/pulse). */}
       <LevelFrequencySystems />

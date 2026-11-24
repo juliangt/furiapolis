@@ -412,6 +412,16 @@ export const MODEL_ASSETS = {
     // mesh is visual only and mounts scaled to the arch envelope.
     collider: { kind: 'none' },
   },
+  'game.balance-valve': {
+    url: '/models/game/balance-valve.glb',
+    draco: true,
+    source: 'blender-export',
+    // GAME-02: level-end decision console (La Balanza, SPEC 05 §4.1) — the
+    // BalanceValve entity mounts a fixed box proxy over the desk/cabinet so
+    // Kael cannot walk through it (RF-131 spirit, same route as GAME-01);
+    // the mesh never collides.
+    collider: { kind: 'none' },
+  },
 } satisfies Record<string, ModelAssetDefinition>;
 
 export type ModelAssetId = keyof typeof MODEL_ASSETS;

@@ -57,10 +57,10 @@
 | **Carga** | Progreso real de `useProgress` sobre los assets del nivel actual (E07e parte 4) + rótulo del nivel y su cota | RF-107 | parcial |
 | **Pausa** | Reanudar / Ajustes / Volver al menú | Congela física **y** toda la simulación (RF-105) | pendiente |
 | **Ajustes** | Calidad, sensibilidad, 4 volúmenes, subtítulos y tamaño, modo daltónico, reducir aberración | Persiste al instante (RF-106) | pendiente |
-| **Balanza** | Válvula en primer plano + dos palancas con consecuencias + cómputo; confirmación en dos pasos | RF-104 | pendiente |
+| **Balanza** | Válvula en primer plano + dos palancas con consecuencias + cómputo; confirmación en dos pasos | RF-104 | v1 hecho (E08: placa a dos pasos abierta por la Válvula; composición de cámara definitiva en E19) |
 | **Desincronización** | Desarme armónico + recarga breve (< 2 s) → respawn automático | RF-108 | efecto hecho; pantalla pendiente |
 | **Final** | Escena + rótulo + resumen de la Balanza + créditos | 3 variantes | pendiente |
-| **Fin de nivel (provisional)** | Panel que confirma `level:completed` | Sustituido por la Válvula en E08 | provisional |
+| **Fin de nivel (provisional)** | Panel que confirma `level:completed` | Sustituido por la Válvula en E08: solo aparece tras confirmar la decisión | provisional |
 
 ---
 

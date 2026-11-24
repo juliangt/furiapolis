@@ -15,7 +15,7 @@
 | 1.3 | Muerte y respawn | implementado | E02, E05 |
 | 2 | Estación de Calibración | implementado; visual *placeholder*, sin prompt | E05 → E07b, E08 |
 | 3 | Guardado | implementado | E05 |
-| 4.1–4.2 | Válvula, pantalla de Balanza y aplicación de la matriz | **pendiente** — solo existe la lógica pura | E08 |
+| 4.1–4.2 | Válvula, pantalla de Balanza y aplicación de la matriz | **parcial** — válvula + pantalla en dos pasos hechos (E08 parte 4); la aplicación efectiva de la matriz sobre los niveles sigue pendiente | E08 |
 | 4.3 | Finales | lógica pura implementada | E05 → E17 |
 
 ---
@@ -98,7 +98,7 @@ Consecuencia para el diseño de niveles: una muestra absorbida después de la ú
 
 ## 4. La Balanza de Furiápolis
 
-### 4.1 Mecánica (pendiente de interfaz, E08)
+### 4.1 Mecánica (válvula + pantalla v1 implementadas en E08 parte 4; composición diegética definitiva en E19)
 
 - Al final de cada nivel, la **Válvula de Distribución Principal** (`game.balance-valve`) abre la pantalla de decisión (RF-104): dos palancas con las consecuencias resumidas del nivel siguiente y el cómputo actual. Confirmación en dos pasos. Irreversible (RF-044): el store no expone ninguna forma de revertir una decisión.
 - Registro: `balance[n] = 'cristal' | 'hierro'`, n = 1..8. La decisión n moldea el nivel n+1; el nivel 1 es neutro.

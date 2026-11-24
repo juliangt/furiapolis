@@ -124,6 +124,25 @@ export function balanceEffectsForLevel(
 }
 
 /**
+ * Effect-set PREVIEW for the valve's consequence step (RF-104, SPEC 11 §3):
+ * what `balanceEffectsForLevel(decisions + [side], decisions.length + 2)`
+ * would resolve to if `side` were confirmed as the NEXT decision. Neutral
+ * when the registry is full (the decision would be rejected anyway).
+ */
+export function previewBalanceEffects(
+  decisions: readonly BalanceSide[],
+  side: BalanceSide,
+): Record<BalanceEffectParamId, number> {
+  const effects = { ...BALANCE_CONFIG.neutralEffects };
+  if (decisions.length >= BALANCE_CONFIG.totalDecisions) return effects;
+  for (const id of BALANCE_CONFIG.effectParamIds) {
+    const entry = BALANCE_CONFIG.effectMatrix[id];
+    effects[id] = side === 'cristal' ? entry.cristal : entry.hierro;
+  }
+  return effects;
+}
+
+/**
  * Apply the effect set to the next level's base parameters, returning NEW
  * values: `scale` entries multiply, `add` entries add. Keys not present in
  * the base object are ignored; the base object is never mutated.

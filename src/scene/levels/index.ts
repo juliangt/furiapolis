@@ -59,6 +59,7 @@ const LEVEL_01_MECHANISM_ASSETS = [
   'game.node-turbine',
   'game.node-coil',
   'game.floodgate',
+  'game.balance-valve', // E08 part 4: BalanceValve console (entity-mounted)
 ] as const;
 
 /** Per-level asset id sets, keyed by manifest level id. Total vs `LEVELS`. */
