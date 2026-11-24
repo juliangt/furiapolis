@@ -49,8 +49,17 @@ export function levelAssetIds(
   return [...ids];
 }
 
-/** Puzzle-component props per level (E08 part 1), included in the preload set. */
-const LEVEL_01_MECHANISM_ASSETS = ['prop.n1.wagon', 'prop.n1.funicular'] as const;
+/** Puzzle-component/entity props per level (E08 parts 1 + 3), included in
+    the preload set: puzzle-mounted props (wagon, funicular), the checkpoint
+    altar (CalibrationStation) and the FrequencyNode housings + gate mesh. */
+const LEVEL_01_MECHANISM_ASSETS = [
+  'prop.n1.wagon',
+  'prop.n1.funicular',
+  'game.calibration-station',
+  'game.node-turbine',
+  'game.node-coil',
+  'game.floodgate',
+] as const;
 
 /** Per-level asset id sets, keyed by manifest level id. Total vs `LEVELS`. */
 const LEVEL_ASSET_IDS: Readonly<Record<string, readonly ModelAssetId[]>> = {

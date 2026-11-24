@@ -377,6 +377,41 @@ export const MODEL_ASSETS = {
     // unreachable decoration, no proxy (SPEC 13 §2.1).
     collider: { kind: 'none' },
   },
+  // E08 part 3 — N1 game-system housings (GAME-01/03/04/05), see
+  // docs/blender/sistemas/.
+  'game.calibration-station': {
+    url: '/models/game/calibration-station.glb',
+    draco: true,
+    source: 'blender-export',
+    // GAME-01: checkpoint altar — the CalibrationStation entity mounts its own
+    // fixed cylinder proxy (r 0.75) over the pedestal; the mesh never collides.
+    collider: { kind: 'none' },
+  },
+  'game.node-turbine': {
+    url: '/models/game/node-turbine.glb',
+    draco: true,
+    source: 'blender-export',
+    // GAME-03: emitter housing mounted by FrequencyNode at the node spot —
+    // the previous placeholder disc had no collision and the puzzle paths
+    // must stay identical, so the housing stays walk-through decoration.
+    collider: { kind: 'none' },
+  },
+  'game.node-coil': {
+    url: '/models/game/node-coil.glb',
+    draco: true,
+    source: 'blender-export',
+    // GAME-04: receiver housing, same rule as node-turbine.
+    collider: { kind: 'none' },
+  },
+  'game.floodgate': {
+    url: '/models/game/floodgate.glb',
+    draco: true,
+    source: 'blender-export',
+    // GAME-05: PUZ-01-C exit-arch gate — SubstationPuzzle owns the explicit
+    // CuboidCollider (LEVEL_01_SUBSTATION.gate.size) that drops on solve; the
+    // mesh is visual only and mounts scaled to the arch envelope.
+    collider: { kind: 'none' },
+  },
 } satisfies Record<string, ModelAssetDefinition>;
 
 export type ModelAssetId = keyof typeof MODEL_ASSETS;

@@ -309,15 +309,15 @@ export const LEVEL_01_DECORATION: DecorRun[] = [
 // ---------------------------------------------------------------------------
 
 export const LEVEL_01_NODES: FrequencyNodeProps[] = [
-  { id: 'em.n1.turbina', kind: 'emitter', bands: ['media'], hz: 40, position: [-30, 1.2, 3.5] },
-  { id: 'em.n1.aux', kind: 'emitter', bands: ['baja'], hz: 18.5, position: [-28, 1.2, 3.5] },
+  { id: 'em.n1.turbina', kind: 'emitter', bands: ['media'], hz: 40, position: [-30, 1.2, 3.5], housing: 'turbine', housingRotationY: Math.PI },
+  { id: 'em.n1.aux', kind: 'emitter', bands: ['baja'], hz: 18.5, position: [-28, 1.2, 3.5], housing: 'turbine', housingRotationY: Math.PI },
   // High-band emitter feed for the substation (vapor section).
-  { id: 'em.n1.vapor', kind: 'emitter', bands: ['alta'], hz: 92, position: [44, 1.2, -5] },
+  { id: 'em.n1.vapor', kind: 'emitter', bands: ['alta'], hz: 92, position: [44, 1.2, -5], housing: 'turbine', housingRotationY: -Math.PI / 2 },
   // PUZ-01-C substation source panel (E07 part 5): baja/media emitters beside
   // st-n1-02 so the room is SELF-CONTAINED (beat ③) — with em.n1.vapor the
   // player can absorb all 3 bands here and feed the receivers in free order.
-  { id: 'em.n1.sub-baja', kind: 'emitter', bands: ['baja'], hz: 18.5, position: [44, 1.2, -6.6] },
-  { id: 'em.n1.sub-media', kind: 'emitter', bands: ['media'], hz: 40, position: [44, 1.2, -3.4] },
+  { id: 'em.n1.sub-baja', kind: 'emitter', bands: ['baja'], hz: 18.5, position: [44, 1.2, -6.6], housing: 'turbine', housingRotationY: -Math.PI / 2 },
+  { id: 'em.n1.sub-media', kind: 'emitter', bands: ['media'], hz: 40, position: [44, 1.2, -3.4], housing: 'turbine', housingRotationY: -Math.PI / 2 },
   // PUZ-01-A traction-motor receiver: mounted on a pedestal on the andén,
   // right beside the wagon parked at the Túnel 1 mouth (see LEVEL_01_WAGON).
   {
@@ -326,6 +326,8 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     bands: ['media'],
     effects: { media: { targetState: 'wagon.depart', speedScale: 1 } },
     position: [-17.4, 1.2, 2.5],
+    housing: 'coil',
+    housingRotationY: -Math.PI / 2,
   },
   // PUZ-01-B pit-platform receivers (E07 part 4), both on the WEST pit edge
   // so the player can feed both from safety before boarding. The west
@@ -340,6 +342,8 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     bands: ['media'],
     effects: { media: { speedScale: 1, direction: 1 } },
     position: [2.6, 1.2, 2.2],
+    housing: 'coil',
+    housingRotationY: -Math.PI / 2,
   },
   {
     id: 'rx.n1.rot-este',
@@ -347,6 +351,8 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     bands: ['media'],
     effects: { media: { speedScale: 1, direction: -1 } },
     position: [2.6, 1.2, -2.2],
+    housing: 'coil',
+    housingRotationY: -Math.PI / 2,
   },
   // Substation receivers (PUZ-01-C), row facing the west entrance. Each takes
   // ONE band (baja/media/alta, free order — any accepted injection latches);
@@ -358,6 +364,8 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     bands: ['baja'],
     effects: { baja: { speedScale: 1 } },
     position: [52, 1.2, -2],
+    housing: 'coil',
+    housingRotationY: -Math.PI / 2,
   },
   {
     id: 'rx.n1.sub-2',
@@ -365,6 +373,8 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     bands: ['media'],
     effects: { media: { speedScale: 1 } },
     position: [52, 1.2, 0],
+    housing: 'coil',
+    housingRotationY: -Math.PI / 2,
   },
   {
     id: 'rx.n1.sub-3',
@@ -372,6 +382,8 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     bands: ['alta'],
     effects: { alta: { speedScale: 1 } },
     position: [52, 1.2, 2],
+    housing: 'coil',
+    housingRotationY: -Math.PI / 2,
   },
   // PUZ-01-D funicular receiver (E07 part 6) on a pedestal beside the docked
   // car. MEDIA 40 Hz like every other mechanism in the level (the substation
@@ -384,6 +396,8 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     bands: ['media'],
     effects: { media: { targetState: 'funicular.depart', speedScale: 1 } },
     position: [63.5, 1.2, 2.6],
+    housing: 'coil',
+    housingRotationY: -Math.PI / 2,
   },
 ];
 

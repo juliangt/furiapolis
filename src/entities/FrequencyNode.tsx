@@ -1,7 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { DoubleSide, Vector3, type Group, type MeshStandardMaterial, type Texture } from 'three';
+import { BlenderAsset } from '@/assets-pipeline';
+import type { NamedNodeMap } from '@/assets-pipeline/loaders/types';
+import {
+  DoubleSide,
+  Vector3,
+  type Group,
+  type MeshStandardMaterial,
+  type Object3D,
+  type Texture,
+} from 'three';
 import { bandColor, type Band, type Vec3 } from '@/core/config';
+import { getGameDelta } from '@/core/time';
 import { gameEvents } from '@/core/events';
 import { useGameStore, useSettingsStore } from '@/core/store';
 import { bandPatternTexture } from './bandPatternTexture';
@@ -16,9 +26,10 @@ import { frequencyNodeRegistry, type FrequencyNodeRuntime } from './frequencyNod
  * gameStore (kind 'frequency'), and emits `entity:spawned` /
  * `entity:removed` — same lifecycle contract as `InteractiveNode`.
  *
- * Placeholder visual: emissive disc + ring colored by the primary band.
- * The group is named `FUR_<id>_anchor` so future Blender props slot in
- * via `useNamedNode` following the named-node convention.
+ * Visuals: floating emissive disc + ring colored by the primary band (the
+ * band indicator), plus an optional registered housing prop (`housing`:
+ * GAME-03 turbine / GAME-04 coil, E08 part 3) standing on the floor below.
+ * The group is named `FUR_<id>_anchor` per the named-node convention.
  */
 export interface FrequencyNodeProps {
   id: string;
@@ -35,6 +46,15 @@ export interface FrequencyNodeProps {
   position?: Vec3;
   /** Visual tint override (defaults to primary band color). */
   color?: string;
+  /**
+   * Housing prop mounted under the node (E08 part 3, GAME-03/04): 'turbine'
+   * (emitter wheel) or 'coil' (receiver induction coil). The housing sits on
+   * the FLOOR below the node (y 0) and is walk-through decoration — the
+   * puzzle paths and the floating band indicator above stay untouched.
+   */
+  housing?: 'turbine' | 'coil';
+  /** Y rotation (rad) of the housing (front toward the approach). */
+  housingRotationY?: number;
 }
 
 /**
@@ -51,6 +71,8 @@ export function FrequencyNode({
   range,
   position = [0, 1, 0],
   color,
+  housing,
+  housingRotationY = 0,
 }: FrequencyNodeProps) {
   const registerEntity = useGameStore((state) => state.registerEntity);
   const unregisterEntity = useGameStore((state) => state.unregisterEntity);
@@ -69,6 +91,12 @@ export function FrequencyNode({
   );
   const discMaterialRef = useRef<MeshStandardMaterial>(null);
   const ringMaterialRef = useRef<MeshStandardMaterial>(null);
+  // Turbine housing wheel (named node WheelSpin): spun on the GAME delta —
+  // fast while the emitter is active, slow ambient drift when idle.
+  const wheelSpinRef = useRef<Object3D | null>(null);
+  const handleHousingNodes = useCallback((nodes: NamedNodeMap) => {
+    wheelSpinRef.current = nodes['WheelSpin'] ?? null;
+  }, []);
   // Legibility tilt (E07 part 8): the disc/ring face +z inside a child group
   // that lookAts the camera every frame (ref mutation only — rule 1). A
   // floor-parallel disc at waist height is nearly edge-on from standing eye
@@ -76,6 +104,9 @@ export function FrequencyNode({
   const tiltRef = useRef<Group>(null);
   const worldPosRef = useRef<Vector3>(new Vector3());
   useFrame((state) => {
+    if (kind === 'emitter' && wheelSpinRef.current) {
+      wheelSpinRef.current.rotation.z += getGameDelta() * (activeVisual ? 2.4 : 0.15);
+    }
     const tilt = tiltRef.current;
     if (!tilt) return;
     tilt.lookAt(state.camera.position);
@@ -163,7 +194,22 @@ export function FrequencyNode({
       // flattened; single chromatic source applies in BOTH modes).
       userData={{ excludeVision: true }}
     >
-      {/* Placeholder visual: emissive disc + thin ring inside the camera-facing
+      {/* Housing (E08 part 3): registered GAME-03/04 prop standing on the
+          floor under the node; walk-through (no collision) so every puzzle
+          path stays identical to the placeholder-disc layout. excludeVision
+          keeps the band colors readable under the schematic swap. */}
+      {housing ? (
+        <BlenderAsset
+          asset={housing === 'turbine' ? 'game.node-turbine' : 'game.node-coil'}
+          // The anchor group already carries the node position; drop the
+          // housing by the node height so its base lands on the floor (y 0).
+          position={[0, -position[1], 0]}
+          rotation-y={housingRotationY}
+          onNodesReady={handleHousingNodes}
+          userData={{ excludeVision: true }}
+        />
+      ) : null}
+      {/* Band indicator: emissive disc + thin ring inside the camera-facing
           tilt group (see tiltRef above). Emitters dim when inactive; receivers
           show a ring only. Cheap materials. DoubleSide so the plate stays
           visible while the lookAt settles across a frame. */}

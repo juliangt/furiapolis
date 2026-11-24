@@ -15,7 +15,7 @@ Convertir el N1 graybox en la pieza de vitrina del proyecto y cerrar el bucle de
 ## Tareas (una por parte, en orden)
 
 - [x] **Assets de N1.** Props `prop.n1.wagon`, `prop.n1.locomotive`, `prop.n1.substation`, `prop.n1.funicular` y `prop.n1.turntable` (prompts PROP-N1-01…05). Insertar cada uno en su posición de puzle con anclajes de nodo con nombre, sin tocar la lógica. Decidir si la vía giratoria viste las plataformas del foso o sale del alcance. *(E08 part 1 — done, see notes below.)*
-- [ ] **Piezas de juego.** `game.calibration-station` (GAME-01), `game.node-turbine` y `game.node-coil` (GAME-03/04: carcasa de emisores y receptores, en sustitución de los discos provisionales) y `game.floodgate` (GAME-05, para las compuertas de N1).
+- [x] **Piezas de juego.** `game.calibration-station` (GAME-01), `game.node-turbine` y `game.node-coil` (GAME-03/04: carcasa de emisores y receptores, en sustitución de los discos provisionales) y `game.floodgate` (GAME-05, para las compuertas de N1). *(E08 part 3 — see notes.)*
 - [x] **Iluminación por estrato.** La luz clave, el contraluz y el relleno pasan al manifiesto del nivel (`levels.config.ts`), en lugar de la iluminación global del scaffold. Niebla Abisal definitiva. *(E08 part 2 — see notes.)*
 - [x] **Decoración instanciada y post-proceso.** Remaches, vigas y farolas con `InstancedMesh`: menos de 50 draw calls de decoración (RF-123). Preferir emisivos y niebla a luces con sombra: como máximo una luz dinámica con sombra por vista. *(E08 part 2 — 5 draw calls de decoración.)*
 - [x] **El Pulso disipa la niebla (RF-024).** Niebla con hueco local durante 8 s tras `pulse:released`; en Visión Esquemática, la niebla se dibuja como trama. *(E08 part 2 — ver nota de verificación.)*
@@ -159,3 +159,56 @@ recommended for the part-9 playtest. Total scene draw calls ~11.5 k come from
 the ~130 multi-node kit .glb instances (plus the shadow pass) — pre-existing;
 the RF-123 decoration budget is met with wide margin, and the global draw-call
 reduction belongs to the later perf-pass task.
+
+### E08 part 3 — Piezas de juego: GAME-01/03/04/05 (issue #9)
+
+Produced via the same headless Blender route (`scripts/blender/game01_calibration_station.py`,
+`game03_node_turbine.py`, `game04_node_coil.py`, `game05_floodgate.py` → Draco level 7 .glb →
+registry). All four pass `assets:verify` with wide margins (prompt budgets added to the
+verify script's `ASSET_OVERRIDES`):
+
+| Asset | Tris | .glb | Prompt budget |
+| --- | --- | --- | --- |
+| `game.calibration-station` | 2.7 k | ~100 KB | ≤ 7 k |
+| `game.node-turbine` | 0.9 k | ~47 KB | ≤ 5 k |
+| `game.node-coil` | 4.4 k | ~77 KB | ≤ 4.5 k |
+| `game.floodgate` | 1.3 k | ~61 KB | ≤ 7 k |
+
+Mount points (puzzle logic untouched — visual/collider-registry level only):
+
+- **CalibrationStation** — altar mesh replaces the placeholder primitives inside the same
+  entity group; the fixed cylinder proxy stays the only body. Feedback driven through named
+  nodes: `GlowNode` (per-instance CLONED emissive material — channel progress + completion
+  pulse; the two N1 stations glow independently), `DialNeedle` (spins while channeling),
+  `Chimes` (ambient sway). The interaction/checkpoint code path is byte-identical.
+- **FrequencyNode housings** — new optional `housing` (`'turbine' | 'coil'`) +
+  `housingRotationY` props. Housings stand on the FLOOR under the floating node (child
+  offset `-position[1]`; the anchor group already carries the node position) and are
+  walk-through (registry `none`), so every puzzle path is identical. The camera-facing disc
+  + ring STAY as the band indicator (band color, colorblind pattern, receiver pulse latch,
+  interaction target) — they are gameplay UI, not placeholder graybox; the housing replaces
+  the "floating nothing" reading. Turbine `WheelSpin` spins on the GAME delta (fast while
+  the emitter is active). LEVEL_01_NODES annotates all 6 emitters (turbine) and 7 receivers
+  (coil, fronts facing the approaches).
+- **Floodgate (PUZ-01-C)** — the exit-arch graybox panel is now `game.floodgate` scaled
+  non-uniformly to the arch envelope (model 6×3×0.6 → 4 wide × 3.6 high × 0.7 thick;
+  rotation π/2 so model X spans the arch z) inside the same sliding group. The RigidBody now
+  uses `colliders={false}` ALWAYS + the explicit CuboidCollider (the old
+  `colliders={undefined}` auto-generated a duplicate collider from the graybox mesh — same
+  fix as the E08-part-1 wagon). Raycast probe: `__ray(58.5,1.5,0,1,0,0)` hits the gate face
+  at x 59.9 as before. `__substation()` latch/solve bridge unchanged.
+
+Prompt deviations (also in the script docstrings): the node-coil wall-mount plate gained
+slim standoff feet so N1's free-standing receivers can host it on the floor slabs (still
+reads wall-mountable); the floodgate is consumed at the PUZ-01-C arch via per-mount scale.
+
+Preloading: the four ids joined `LEVEL_01_MECHANISM_ASSETS` (scene/levels/index.ts).
+
+Verification: full gate green (typecheck / lint / test (578) / build / assets:verify).
+Browser (`localhost:5173`, campaign boot): console clean, no vite overlay; turbine + coil
+housings render at the node spots (brass/copper visible under the band discs), calibration
+altar renders, gate collider verified by raycast; `__substation()` reports the intact latch
+state. NOTE: end-to-end injection could not be re-run headlessly (same IAB rAF-throttling
+limitation documented in parts 1–2); the solve paths are code-identical (mesh swap inside
+the same groups/colliders) and remain covered by the validator + unit suite. Human sanity
+pass in the part-9 playtest.
