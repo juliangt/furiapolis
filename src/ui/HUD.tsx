@@ -37,8 +37,9 @@ export function HUD() {
       {/* Interaction prompt (RF-007/RF-102): gameplay only. */}
       {phase === 'playing' && <InteractionPrompt />}
 
-      {/* End-of-level placeholder (E07 part 6; E08/E19 deliver the real
-          valve/balance screen). One-shot per session on `level:completed`. */}
+      {/* End-of-demo panel (E07e part 3; E08/E19 deliver the real
+          valve/balance screen). Shown on `level:completed` only when no
+          next level exists in the manifest. */}
       <LevelCompletedOverlay />
 
       <button type="button" className="hud__button hud__debug-toggle" onClick={togglePanel}>

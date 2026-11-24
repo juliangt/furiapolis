@@ -18,15 +18,12 @@ export const GAME_CONFIG = {
 export type GamePhase = 'loading' | 'menu' | 'playing' | 'paused';
 
 /**
- * Copy del overlay PLACEHOLDER de fin de nivel (E07 part 6): la capa UI
- * escucha `level:completed` y muestra este panel. E08/E19 lo sustituyen por
- * la pantalla real de válvula/balance. Cadena centralizada aquí (regla
- * interim i18n: sin strings nuevos hardcodeados fuera de core/config).
+ * Copy del overlay de fin de demo (E07e part 3): la capa UI escucha
+ * `level:completed` y muestra el panel SOLO cuando no hay nivel siguiente
+ * (fin de la demo — con la campaña v0, terminar N1). E08/E19 lo sustituyen
+ * por la pantalla real de válvula/balance. Las cadenas viven en el catálogo
+ * (`campaign.demoEnd.*`, RF-109) y se resuelven en el propio overlay.
  */
-export const LEVEL_COMPLETE_CONFIG = {
-  title: t('levelComplete.title'),
-  detail: t('levelComplete.detail'),
-} as const;
 
 /**
  * Game clock (RF-137, E07b phase 1): one simulation delta per frame, owned

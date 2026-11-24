@@ -1,21 +1,23 @@
 import { useEffect, useState } from 'react';
-import { LEVEL_COMPLETE_CONFIG } from '@/core/config';
+import { getLevelConfig } from '@/core/config';
 import { gameEvents } from '@/core/events';
+import { t } from '@/core/i18n';
 
 /**
- * Overlay PLACEHOLDER de fin de nivel (E07 part 6). Escucha `level:completed`
- * en el bus (la escena nunca importa UI) y muestra el panel una vez por
- * partida; NO reaparece al recargar un nivel ya completado (one-shot por
- * sesión — comportamiento placeholder documentado; E08/E19 entregan la
- * pantalla real de válvula/balance). Texto desde `LEVEL_COMPLETE_CONFIG`
- * (core/config — regla interim i18n).
+ * End-of-demo panel (E07e part 3, issue #40): listens for `level:completed`
+ * on the bus (the scene never imports UI) and shows the panel ONLY when no
+ * next level exists in the manifest — the campaign v0 end. When a next
+ * level exists, `CampaignScene` advances instead and this overlay stays
+ * hidden (E08/E19 deliver the real valve/balance screen). Text from the
+ * i18n catalog (`campaign.demoEnd.*`, RF-109); the completed level's name
+ * is interpolated.
  */
 export function LevelCompletedOverlay() {
   const [levelId, setLevelId] = useState<string | null>(null);
 
   useEffect(() => {
-    return gameEvents.on('level:completed', ({ levelId: id }) => {
-      setLevelId(id);
+    return gameEvents.on('level:completed', ({ levelId: id, nextLevelId }) => {
+      if (nextLevelId === null) setLevelId(id);
     });
   }, []);
 
@@ -24,9 +26,11 @@ export function LevelCompletedOverlay() {
   return (
     <div className="level-complete" role="status">
       <div className="level-complete__panel">
-        <h2 className="level-complete__title">{LEVEL_COMPLETE_CONFIG.title}</h2>
-        <p className="level-complete__detail">{LEVEL_COMPLETE_CONFIG.detail}</p>
-        <p className="level-complete__level">{levelId}</p>
+        <h2 className="level-complete__title">{t('campaign.demoEnd.title')}</h2>
+        <p className="level-complete__detail">{t('campaign.demoEnd.detail')}</p>
+        <p className="level-complete__level">
+          {t('campaign.demoEnd.level', { level: getLevelConfig(levelId).name })}
+        </p>
       </div>
     </div>
   );

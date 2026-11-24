@@ -30,9 +30,12 @@ export const ES_AR_DICTIONARY = {
   'hud.quality': 'Calidad: {label}',
   'hud.debugToggle': 'Debug',
 
-  // --- Level-complete placeholder overlay (E07 part 6) ---------------------
-  'levelComplete.title': 'NIVEL 01 COMPLETADO',
-  'levelComplete.detail': 'El funicular avanza hacia el puerto. Fin del nivel — demo E07.',
+  // --- End-of-demo panel (E07e part 3: last level completed — E08's
+  // --- valve/balance screen replaces it) ------------------------------------
+  'campaign.demoEnd.title': 'FIN DE LA DEMO',
+  'campaign.demoEnd.detail':
+    'Completaste el último nivel disponible. La campaña continúa en el próximo episodio.',
+  'campaign.demoEnd.level': 'Nivel completado: {level}',
 
   // --- Quality presets -----------------------------------------------------
   'quality.label.low': 'Baja',

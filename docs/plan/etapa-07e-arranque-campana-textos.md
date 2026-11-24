@@ -15,7 +15,7 @@ Dos cosas que el hito M1 necesita y nadie había puesto en el plan: que el build
 
 - [x] **Catálogo de textos.** `core/i18n` (módulo hoja) con `t(key, params)` y el diccionario `es-AR`. Migrar las cadenas de `LoadingScreen`, `HUD`, `DebugPanel`, las tablas de etiquetas de `core/config` y los cinco carteles de N1. Test de guardería que falla si aparece una cadena en español fuera del catálogo.
 - [x] **Glifos de acción.** `core/input` expone el último dispositivo usado; la interfaz resuelve el token `{action:<nombre>}` a tecla o botón. Los carteles de N1 dejan de contener `[Q]`.
-- [ ] **Flujo de campaña v0.** `Experience` carga por defecto el nivel del guardado (o N1 en partida nueva); `level:completed` avanza al siguiente nivel cuando exista y hoy muestra el panel de fin de demo. Las escenas `?scene=` quedan solo en desarrollo y la demo del scaffold deja de ser la escena por defecto.
+- [x] **Flujo de campaña v0.** `Experience` carga por defecto el nivel del guardado (o N1 en partida nueva); `level:completed` avanza al siguiente nivel cuando exista y hoy muestra el panel de fin de demo. Las escenas `?scene=` quedan solo en desarrollo y la demo del scaffold deja de ser la escena por defecto.
 - [ ] **Precarga por nivel.** Precargar los assets del nivel actual (y no todo el registry) durante la pantalla de carga.
 - [ ] **Verificación en build de producción.** `npm run build && npm run preview`: se juega N1 de principio a fin, el guardado se aplica al arrancar y la consola está limpia.
 
@@ -35,6 +35,17 @@ Dos cosas que el hito M1 necesita y nadie había puesto en el plan: que el build
 - **Migración de cadenas:** es mecánica pero toca muchos archivos. Hacerla en una sola parte y valerse del test de guardería para no dejar ninguna fuera.
 
 ## Notas de implementación
+
+### Tarea 3 — Flujo de campaña v0 (hecha)
+
+- `core/config/levels.config.ts`: `getNextLevelId(id)` (siguiente en el manifiesto, `null` al final / id desconocido) y `resolveBootLevelId(saved)` (guardado válido → ese nivel; si no, N1).
+- `core/store/campaignStore.ts`: `levelId` actual, `bootFromSave()` (llamado en `main.tsx` justo después de `loadSave()`; lee `saveStore.lastCheckpoint`) y `advanceTo(next)` (valida el id contra el manifiesto, persiste el guardado en la entrada del siguiente nivel con `checkpointId: null` — SPEC 05 §4.1, el checkpoint de válvula apunta a la entrada del siguiente, nunca `null` — y rebobina `phase` a `loading`). Tests: `campaignStore.test.ts` (boot con/sin guardado, guardado corrupto, advance + persistencia, ids desconocidos ignorados).
+- `scene/levels/index.ts`: registro `LEVEL_COMPONENTS` (id → entrada de escena). `scene/CampaignScene.tsx`: compone el nivel actual (`key={levelId}` remonta todo el nivel) y escucha `level:completed` — con siguiente → `advanceTo`; sin siguiente → nada (el panel lo muestra la UI).
+- `App.tsx`: `<LoadingScreen key={campaignLevelId}>` — al avanzar, el cambio de id remonta la pantalla de carga y el flujo existente (progreso real → Enter) cubre la transición (RF-084 v0; la precarga por nivel es la tarea 4/E20).
+- `Experience.tsx`: la rama por defecto es `<CampaignScene />` (producción y desarrollo sin parámetros). La demo del scaffold pasa a `?scene=demo` (solo dev); `?scene=level1` se elimina (el default ya arranca N1); `?scene=sandbox|frequency|kit` siguen dev-only (evaluación estática con `import.meta.env.DEV`).
+- `FunicularPuzzle` emite `nextLevelId: getNextLevelId(LEVEL_01.id)` (antes `null` fijo) — `null` hoy porque N1 es el último nivel → panel de fin de demo.
+- `LevelCompletedOverlay`: panel de fin de demo, solo cuando `nextLevelId === null`; texto con claves nuevas `campaign.demoEnd.*` (RF-109). `LEVEL_COMPLETE_CONFIG` y sus claves `levelComplete.*` se eliminan (únicos consumidores: el overlay).
+- Verificado: build de producción (`npm run build && npm run preview`) sin parámetros arranca N1 (captura: niebla abisal + placa de cota) con storage limpio; con un guardado v1 escrito a mano (levelId `level-01`, checkpoint `st-n1-01`, ranura 40 Hz media, calidad baja) arranca N1 con ranura y calidad restauradas; dev sin parámetros monta N1 (puentes `__tpLandmark`/`__funicular` presentes) y `?scene=demo` monta el scaffold (puentes ausentes).
 
 ### Tarea 2 — Glifos de acción (hecha)
 

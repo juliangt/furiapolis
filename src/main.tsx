@@ -4,6 +4,7 @@ import { preloadRegistry } from '@/assets-pipeline';
 import { attachAudio } from '@/core/audio';
 import { attachCheckpointCapture } from '@/core/store/checkpointStore';
 import { attachSavePersistence, useSaveStore } from '@/core/store/saveStore';
+import { useCampaignStore } from '@/core/store/campaignStore';
 import App from '@/App';
 import '@/index.css';
 
@@ -25,6 +26,11 @@ attachSavePersistence();
 // snapshot on `checkpoint:requested` alongside the localStorage save.
 attachCheckpointCapture();
 useSaveStore.getState().loadSave();
+// Campaign boot (E07e part 3, SPEC 02 §2.5): pick the boot level from the
+// just-loaded save (saved level) or fall back to N1 (new game / discarded
+// save). Runs before React mounts so Experience composes the right level
+// on its first render.
+useCampaignStore.getState().bootFromSave();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -42,8 +42,8 @@ import { formatActionTokens } from '@/core/input';
  * docstring): maps the `level-01.data.ts` arrays onto the shared pieces.
  * The full graybox path spawn → funicular dock is data-only (five beats:
  * andén → túneles → sala de vías with the pit → subestación → dock).
- * No logic here — puzzle rules (PUZ-01-A..D) and `level:completed`
- * progression land with E07 parts 3/4/6. Reached via `?scene=level1`.
+ * No logic here — rules live in core. Reached through the campaign flow
+ * (E07e part 3: default scene, booted from the save) or dev sandboxes.
  */
 export function Level01() {
   return (

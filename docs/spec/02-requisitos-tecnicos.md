@@ -130,14 +130,14 @@ Un nivel son tres piezas (receta documentada en `levelFramework.tsx`):
 3. **Entrada** `LevelNN.tsx`: composición fina que mapea los datos sobre las piezas compartidas (`LevelAmbience`, `LevelKit`, `LevelFloors`, `LevelSpawn`, `LevelSign`, `LevelFrequencySystems`) más los mecanismos de puzle propios del nivel.
 
 - Los mecanismos de puzle son componentes de escena (presentación, cinemática y consumo del efecto del receptor). Las **reglas** viven en `core`: validaciones del Diapasón, latches (`saveStore`), Balanza y, más adelante, la cadena de resonancia.
-- No hay división de código por nivel ni flujo de campaña: las escenas se eligen con `?scene=` en `Experience.tsx`, solo en desarrollo. **El build de producción sigue mostrando la demo del scaffold** (E07e).
+- Sin división de código por nivel. **Flujo de campaña v0 (E07e parte 3):** el build de producción arranca en el nivel del guardado (`resolveBootLevelId` sobre el `levelId` del E05) o en N1 en partida nueva — `campaignStore` + `CampaignScene`, con registro de niveles en `scene/levels/index.ts`. `level:completed` con nivel siguiente avanza (persiste el guardado en la entrada del siguiente, fase `loading`, la pantalla de carga cubre la transición); sin nivel siguiente muestra el panel de fin de demo. Las escenas `?scene=` quedan como overrides solo en desarrollo (`import.meta.env.DEV`).
 
 | Escena de desarrollo | Contenido | Etapa |
 | --- | --- | --- |
 | `?scene=sandbox` | Terreno de prueba de control: rampas 15°/30°/45°, escalera de 0.3 m, huecos de salto, pasillo de muros finos, foso letal | E02 |
 | `?scene=frequency` | Sala de pruebas del Diapasón, la Estabilidad, la Calibración y el guardado: 3 emisores, 4 receptores, volúmenes de daño, `st-n1-01` | E03, E05 |
 | `?scene=kit` | Vitrina de las 20 piezas del kit | E06 |
-| `?scene=level1` | N1 en graybox | E07 |
+| `?scene=demo` | Demo del scaffold (fixtures de física + balizas); ya no es la escena por defecto | E07e |
 
 Cada escena de desarrollo expone puentes `window.__*` de verificación (teletransporte, llenado de ranuras, estado del Diapasón). Son código de desarrollo: no llegan al build de producción.
 

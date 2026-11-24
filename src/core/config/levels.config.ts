@@ -83,3 +83,27 @@ export function getLevelConfig(id: string): LevelDefinition {
   if (!level) throw new Error(`[levels.config] unknown level id: ${id}`);
   return level;
 }
+
+/**
+ * Next level in campaign order after `id` (SPEC 02 §2.5), or `null` when `id`
+ * is the last level (end-of-demo / end-of-campaign). Unknown ids also yield
+ * `null` — callers treat that as "no advance".
+ */
+export function getNextLevelId(id: string): string | null {
+  const index = LEVELS.findIndex((entry) => entry.id === id);
+  if (index === -1 || index + 1 >= LEVELS.length) return null;
+  return LEVELS[index + 1].id;
+}
+
+/**
+ * Campaign boot level (E07e part 3): the saved level when the E05 save
+ * carries a valid one (SPEC 02 §4 `levelId`), otherwise the first level of
+ * the manifest (new game). Unknown / stale saved ids fall back cleanly —
+ * a save written against a removed level must never brick the boot.
+ */
+export function resolveBootLevelId(savedLevelId: string | null | undefined): string {
+  if (savedLevelId && LEVELS.some((entry) => entry.id === savedLevelId)) {
+    return savedLevelId;
+  }
+  return LEVELS[0].id;
+}
