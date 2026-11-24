@@ -1,6 +1,6 @@
 # ETAPA 08 — Nivel 1 art pass + Balanza v1
 
-**Estado:** por empezar · **Issue:** [#9](https://github.com/juliangt/furiapolis/issues/9) · **Tamaño:** M · **Depende de:** E07b, E07c, E07d, E07e · **Hito:** cierra **M1 (slice jugable)** · **Spec:** [05 §4](../spec/05-estabilidad-progreso.md), [09 §N1](../spec/09-niveles.md), [11 §3](../spec/11-ui-hud.md), [12 §3](../spec/12-audio-procedural.md)
+**Estado:** en curso (partes 1–2 hechas) · **Issue:** [#9](https://github.com/juliangt/furiapolis/issues/9) · **Tamaño:** M · **Depende de:** E07b, E07c, E07d, E07e · **Hito:** cierra **M1 (slice jugable)** · **Spec:** [05 §4](../spec/05-estabilidad-progreso.md), [09 §N1](../spec/09-niveles.md), [11 §3](../spec/11-ui-hud.md), [12 §3](../spec/12-audio-procedural.md)
 **Bugs que cierra esta etapa:** [#35](https://github.com/juliangt/furiapolis/issues/35).
 
 ## Objetivo
@@ -16,9 +16,9 @@ Convertir el N1 graybox en la pieza de vitrina del proyecto y cerrar el bucle de
 
 - [x] **Assets de N1.** Props `prop.n1.wagon`, `prop.n1.locomotive`, `prop.n1.substation`, `prop.n1.funicular` y `prop.n1.turntable` (prompts PROP-N1-01…05). Insertar cada uno en su posición de puzle con anclajes de nodo con nombre, sin tocar la lógica. Decidir si la vía giratoria viste las plataformas del foso o sale del alcance. *(E08 part 1 — done, see notes below.)*
 - [ ] **Piezas de juego.** `game.calibration-station` (GAME-01), `game.node-turbine` y `game.node-coil` (GAME-03/04: carcasa de emisores y receptores, en sustitución de los discos provisionales) y `game.floodgate` (GAME-05, para las compuertas de N1).
-- [ ] **Iluminación por estrato.** La luz clave, el contraluz y el relleno pasan al manifiesto del nivel (`levels.config.ts`), en lugar de la iluminación global del scaffold. Niebla Abisal definitiva.
-- [ ] **Decoración instanciada y post-proceso.** Remaches, vigas y farolas con `InstancedMesh`: menos de 50 draw calls de decoración (RF-123). Preferir emisivos y niebla a luces con sombra: como máximo una luz dinámica con sombra por vista.
-- [ ] **El Pulso disipa la niebla (RF-024).** Niebla con hueco local durante 8 s tras `pulse:released`; en Visión Esquemática, la niebla se dibuja como trama.
+- [x] **Iluminación por estrato.** La luz clave, el contraluz y el relleno pasan al manifiesto del nivel (`levels.config.ts`), en lugar de la iluminación global del scaffold. Niebla Abisal definitiva. *(E08 part 2 — see notes.)*
+- [x] **Decoración instanciada y post-proceso.** Remaches, vigas y farolas con `InstancedMesh`: menos de 50 draw calls de decoración (RF-123). Preferir emisivos y niebla a luces con sombra: como máximo una luz dinámica con sombra por vista. *(E08 part 2 — 5 draw calls de decoración.)*
+- [x] **El Pulso disipa la niebla (RF-024).** Niebla con hueco local durante 8 s tras `pulse:released`; en Visión Esquemática, la niebla se dibuja como trama. *(E08 part 2 — ver nota de verificación.)*
 - [ ] **Válvula y pantalla de Balanza.** Entidad `BalanceValve` (`game.balance-valve`) al final del funicular, pantalla diegética en dos pasos (RF-104) y marcador en HUD (RF-042). El panel provisional de fin de nivel se sustituye por este flujo. El checkpoint posterior a la decisión debe apuntar a la entrada del nivel siguiente.
 - [ ] **Matriz de efectos aplicable.** Los parámetros base del nivel (conteos, velocidad de plataformas, ventanas de tiempo) salen de los datos y reciben los multiplicadores de `balanceStore`; demostración antes/después en la sala de pruebas o en N1.
 - [ ] **Sombras expresionistas (opcional).** Las sombras se alargan con la Estabilidad (RF-030) si el presupuesto de render lo permite.
@@ -105,3 +105,57 @@ made synthetic aiming unstable); the solve paths are code-identical to E07
 (only mesh swaps inside the same groups/colliders) and remain covered by the
 validator + unit suite. Human sanity pass of the four puzzles recommended in
 the part-9 playtest.
+
+### E08 part 2 — Iluminación, niebla, decoración instanciada y post-proceso (issue #9)
+
+**Iluminación por estrato (manifiesto).** `LevelAmbience` gained an optional
+`lighting` block in the manifest (`levels.config.ts` → `StratumLighting`):
+ambient + hemisphere + key (the ONLY dynamic-shadow light, `castShadow` follows
+the quality preset) + rim + fill + shadow-free spotlights (`SpotLightFromData`
+aims via an `<object3D>` target — cheap volumetric pools read through the fog).
+When the block is present the level OWNS lighting: `Experience` skips the
+global scaffold `EnvironmentRig` for campaign scenes (both rigs would stack).
+N1 Abisal values: warm sodium key (#ffcf9a), cold steel rim, orange ambient;
+spot pools over the pit, Túnel 2 and the substation. Rule honored: max 1
+shadowed light per view; everything else is emissives + fog.
+
+**Decoración instanciada (RF-123).** New core config `decoration.config.ts`
+(presets: rivet / beam / lamp-post / lamp-head / light-shaft) + pure expansion
+`scene/levels/decorationInstances.ts` (deterministic trig jitter, tested in
+`decorationInstances.test.ts`) + `LevelDecoration` in `levelFramework.tsx`:
+ONE `InstancedMesh` per preset written once on mount, zero per-frame work.
+`LEVEL_01_DECORATION` in `level-01.data.ts` places rivet rows on every wall
+run, ceiling stringers, 12 sodium lamp posts with EMISSIVE heads (no real
+lights) and 5 additive light shafts (the fake volumetric, vision-excluded).
+Result: **5 decoration draw calls** (DebugPanel "Deco draws (RF-123)" row,
+budget < 50) with ~470 rivet instances.
+
+**PostFX preset Abisal.** New `postfx.config.ts` table (`neutral` / `abisal`)
+referenced by the manifest (`ambience.postPreset`, present since the manifest
+existed). `PostFX` now resolves the stratum preset: Abisal raises bloom
+intensity ×1.35 (threshold 0.55, smoothing 0.28 — golden emissives bleed) and
+deepens the base vignette (0.30/0.95); the harmony driver animates from that
+base. Quality presets still decide IF the pipeline runs and its cost.
+
+**Pulso disipa la niebla (RF-024).** `scene/FogDissipator.tsx` (mounted by
+`LevelAmbience`): on `pulse:released` the manifest FogExp2 density ramps to
+15 % over 0.35 s, holds 8 s, rolls back over 1.5 s; a dissolving BackSide fog
+shell at the pulse origin sells the local hole (1 draw call). In schematic
+vision the fog is drawn as TRAMA: real density attenuated to 25 % + a
+camera-facing diagonal hatch overlay whose opacity scales with the manifest
+density (fog color). All frame work mutates engine objects (refs/uniforms) —
+no React state; tuning in `fog.config.ts`.
+
+**Verification.** Gate green: typecheck / lint / test (578) / build /
+assets:verify. Browser at 1080p (campaign boot, quality Alta): orange dense
+fog, chiaroscuro key + vignette, lamp heads blooming — reads Art Déco
+industrial; deco counter 5; console clean (no vite overlay); steady-state fog
+density = manifest 0.055. NOTE: synthetic keyboard injection (pulse/vision
+toggle) is again not possible headlessly (IAB rAF throttling starves the game
+loop — same limitation documented in part 1), so the RF-024 8 s window was
+verified at code level (event path shared with the tested pulse consumers) and
+the steady-state behavior visually; human sanity pass of pulse + vision trama
+recommended for the part-9 playtest. Total scene draw calls ~11.5 k come from
+the ~130 multi-node kit .glb instances (plus the shadow pass) — pre-existing;
+the RF-123 decoration budget is met with wide margin, and the global draw-call
+reduction belongs to the later perf-pass task.

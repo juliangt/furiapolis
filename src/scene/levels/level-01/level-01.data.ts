@@ -1,5 +1,6 @@
 import type { FrequencyNodeProps, DamageVolumeKind } from '@/entities';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
+import type { DecorRun } from '../decorationInstances';
 import { LEVELS, SPAWN_CONFIG, type Band, type Vec3 } from '@/core/config';
 
 /**
@@ -218,6 +219,87 @@ export const LEVEL_01_FLOORS: LevelFloorSlab[] = [
   { position: [50, -0.4, 0], size: [20, 1, 16] },
   // ⑥ Funicular dock slab (x 60..76, z ±6).
   { position: [68, -0.4, 0], size: [16, 1, 12] },
+];
+
+// ---------------------------------------------------------------------------
+// Decoration (E08 part 2, RF-123) — instanced decoration runs: bronze rivets
+// along the brick walls, riveted ceiling stringers, sodium lamp posts with
+// emissive heads (NO real lights — emissive + fog carry the Abisal look) and
+// additive light shafts (the cheap "volumetric" over the puzzle rooms).
+// Expanded deterministically to ONE InstancedMesh per preset (5 draw calls
+// total, well under the RF-123 budget of 50).
+// ---------------------------------------------------------------------------
+
+export const LEVEL_01_DECORATION: DecorRun[] = [
+  // Rivet rows, tunnel walls (Túnel 1 + 2, two heights per wall).
+  ...[
+    [-2.25, 1],
+    [2.25, 1],
+    [-2.25, -1],
+    [2.25, -1],
+  ].flatMap(([z, dir]): DecorRun[] =>
+    [-14, 26].flatMap((x0): DecorRun[] => [
+      { preset: 'rivet', origin: [x0, 2.0, z + dir * 0.06], direction: [1, 0, 0], count: 15, spacing: 1, pitch: Math.PI / 2 },
+      { preset: 'rivet', origin: [x0, 3.4, z + dir * 0.06], direction: [1, 0, 0], count: 15, spacing: 1, pitch: Math.PI / 2 },
+    ]),
+  ),
+  // Rivet rows, andén walls (z ±7.25).
+  ...[-7.19, 7.19].flatMap((z): DecorRun[] => [
+    { preset: 'rivet', origin: [-35, 2.2, z], direction: [1, 0, 0], count: 19, spacing: 1, pitch: Math.PI / 2 },
+    { preset: 'rivet', origin: [-35, 3.6, z], direction: [1, 0, 0], count: 19, spacing: 1, pitch: Math.PI / 2 },
+  ]),
+  // Rivet rows, sala de vías walls (z ±10.25).
+  ...[-10.19, 10.19].flatMap((z): DecorRun[] => [
+    { preset: 'rivet', origin: [1, 2.2, z], direction: [1, 0, 0], count: 23, spacing: 1, pitch: Math.PI / 2 },
+    { preset: 'rivet', origin: [1, 3.8, z], direction: [1, 0, 0], count: 23, spacing: 1, pitch: Math.PI / 2 },
+  ]),
+  // Rivet rows, subestación walls (z ±8.25).
+  ...[-8.19, 8.19].flatMap((z): DecorRun[] => [
+    { preset: 'rivet', origin: [41, 2.2, z], direction: [1, 0, 0], count: 19, spacing: 1, pitch: Math.PI / 2 },
+    { preset: 'rivet', origin: [41, 3.6, z], direction: [1, 0, 0], count: 19, spacing: 1, pitch: Math.PI / 2 },
+  ]),
+  // Rivet rows, funicular dock walls (z ±6.25).
+  ...[-6.19, 6.19].flatMap((z): DecorRun[] => [
+    { preset: 'rivet', origin: [61, 2.0, z], direction: [1, 0, 0], count: 15, spacing: 1, pitch: Math.PI / 2 },
+    { preset: 'rivet', origin: [61, 3.4, z], direction: [1, 0, 0], count: 15, spacing: 1, pitch: Math.PI / 2 },
+  ]),
+
+  // Ceiling stringers along the tunnel vault crowns (crosswise to the run).
+  ...[
+    [-14, 0],
+    [26, 0],
+  ].flatMap(([x0]): DecorRun[] => [
+    { preset: 'beam', origin: [x0, 4.55, 0], direction: [1, 0, 0], count: 5, spacing: 3.5, yaw: Math.PI / 2 },
+  ]),
+  // Transverse stringers over the sala de vías and the subestación.
+  { preset: 'beam', origin: [4, 4.9, -9.5], direction: [0, 0, 1], count: 5, spacing: 4.75 },
+  { preset: 'beam', origin: [44, 4.9, -7.5], direction: [0, 0, 1], count: 4, spacing: 5 },
+
+  // Sodium lamp posts (instanced) + emissive heads — paired runs share x/z.
+  ...[
+    [-34, -6.5],
+    [-26, 6.5],
+    [-18, -6.5],
+    [3, -9],
+    [11, 9],
+    [19, -9],
+    [43, -7.5],
+    [51, 7.5],
+    [59, -7.5],
+    [62, 5.5],
+    [68, -5.5],
+    [74, 5.5],
+  ].flatMap(([x, z]): DecorRun[] => [
+    { preset: 'lamp-post', origin: [x, 1.6, z], count: 1 },
+    { preset: 'lamp-head', origin: [x, 3.2, z], count: 1 },
+  ]),
+
+  // Additive light shafts (cheap volumetric) over the set pieces.
+  { preset: 'light-shaft', origin: [-26, 2.6, 0], count: 1 },
+  { preset: 'light-shaft', origin: [7.5, 2.2, 0], count: 1 },
+  { preset: 'light-shaft', origin: [32, 2.6, 0], count: 1 },
+  { preset: 'light-shaft', origin: [52, 2.6, 0], count: 1 },
+  { preset: 'light-shaft', origin: [68, 2.6, 0], count: 1 },
 ];
 
 // ---------------------------------------------------------------------------

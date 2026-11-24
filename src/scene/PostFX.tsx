@@ -5,7 +5,7 @@ import { ToneMappingMode } from 'postprocessing';
 import type { ChromaticAberrationEffect, VignetteEffect } from 'postprocessing';
 import { Vector2 } from 'three';
 import type { QualityPreset } from '@/core/config';
-import { HARMONY_CONFIG } from '@/core/config';
+import { HARMONY_CONFIG, getPostPreset } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { useHarmonyStore, useSettingsStore, useVisionStore } from '@/core/store';
 import { SchematicOutline } from '@/scene/vision/SchematicOutline';
@@ -13,8 +13,6 @@ import { SchematicOutline } from '@/scene/vision/SchematicOutline';
 /** Strong tier index in `HARMONY_FEEDBACK_TIERS` (vignette pulses there). */
 const STRONG_TIER_INDEX = HARMONY_CONFIG.feedbackTiers.length - 1;
 
-/** Base vignette look (chiaroscuro, kept from the pre-harmony pipeline). */
-const BASE_VIGNETTE = { offset: 0.22, darkness: 0.85 } as const;
 /** Vignette targets at full harmony feedback intensity (tier 3 bottom). */
 const FULL_VIGNETTE = { offset: 0.06, darkness: 1 } as const;
 /** Peak aberration px during the "desarme armónico" placeholder spike. */
@@ -44,8 +42,11 @@ const DEATH_SPIKE_PX = 2.5;
  * whole point of vision mode and a pulsing vignette would fight it); the
  * death spike overrides vision so the disarm effect always reads.
  */
-export function PostFX({ preset }: { preset: QualityPreset }) {
+export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPresetId: string }) {
   const { bloom, multisampling } = preset.postProcessing;
+  // Stratum look (E08 part 2): the quality preset caps the budget (enabled/
+  // multisampling), the manifest-referenced stratum preset tunes the look.
+  const look = getPostPreset(postPresetId);
   const visionActive = useVisionStore((state) => state.visionActive);
   const vignetteRef = useRef<VignetteEffect>(null);
   const aberrationRef = useRef<ChromaticAberrationEffect>(null);
@@ -56,17 +57,21 @@ export function PostFX({ preset }: { preset: QualityPreset }) {
     <>
       <EffectComposer multisampling={multisampling} enableNormalPass={visionActive}>
         <Bloom
-          intensity={bloom.intensity}
-          luminanceThreshold={bloom.luminanceThreshold}
-          luminanceSmoothing={0.2}
+          intensity={bloom.intensity * look.bloom.intensityScale}
+          luminanceThreshold={look.bloom.luminanceThreshold}
+          luminanceSmoothing={look.bloom.luminanceSmoothing}
           mipmapBlur
         />
-        <Vignette ref={vignetteRef} offset={BASE_VIGNETTE.offset} darkness={BASE_VIGNETTE.darkness} />
+        <Vignette ref={vignetteRef} offset={look.vignette.offset} darkness={look.vignette.darkness} />
         <ChromaticAberration ref={aberrationRef} offset={aberrationOffset} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         {visionActive && <SchematicOutline />}
       </EffectComposer>
-      <HarmonyFeedbackDriver vignetteRef={vignetteRef} aberrationRef={aberrationRef} />
+      <HarmonyFeedbackDriver
+        vignetteRef={vignetteRef}
+        aberrationRef={aberrationRef}
+        baseVignette={look.vignette}
+      />
     </>
   );
 }
@@ -74,16 +79,18 @@ export function PostFX({ preset }: { preset: QualityPreset }) {
 interface HarmonyFeedbackDriverProps {
   vignetteRef: React.RefObject<VignetteEffect | null>;
   aberrationRef: React.RefObject<ChromaticAberrationEffect | null>;
+  /** Stratum base vignette (the harmony feedback animates toward full). */
+  baseVignette: { offset: number; darkness: number };
 }
 
 /**
  * Per-frame uniform writer (renders nothing). Reads the harmony feedback
  * snapshot, the vision flag and `reduceAberration` via `getState()` — all
  * frame-mutable reads, zero subscriptions, zero re-renders. Also owns the
- * 1.2 s "desarme armónico" visual spike (`harmony:desynced`): a decaying
+ * 1.2 s "harmonic disarm" visual spike (`harmony:desynced`): a decaying
  * vignette + aberration spike; the final Desynchronization screen is E19.
  */
-function HarmonyFeedbackDriver({ vignetteRef, aberrationRef }: HarmonyFeedbackDriverProps) {
+function HarmonyFeedbackDriver({ vignetteRef, aberrationRef, baseVignette }: HarmonyFeedbackDriverProps) {
   const size = useThree((state) => state.size);
   const deathSpikeRemainingS = useRef(0);
 
@@ -126,8 +133,8 @@ function HarmonyFeedbackDriver({ vignetteRef, aberrationRef }: HarmonyFeedbackDr
     const vignetteUniforms = vignette.uniforms;
     const offset = vignetteUniforms.get('offset');
     const darkness = vignetteUniforms.get('darkness');
-    if (offset) offset.value = BASE_VIGNETTE.offset + (FULL_VIGNETTE.offset - BASE_VIGNETTE.offset) * intensity;
-    if (darkness) darkness.value = BASE_VIGNETTE.darkness + (FULL_VIGNETTE.darkness - BASE_VIGNETTE.darkness) * intensity;
+    if (offset) offset.value = baseVignette.offset + (FULL_VIGNETTE.offset - baseVignette.offset) * intensity;
+    if (darkness) darkness.value = baseVignette.darkness + (FULL_VIGNETTE.darkness - baseVignette.darkness) * intensity;
 
     const aberrationPx = (visionAttenuation * feedback.aberrationPx + spike * DEATH_SPIKE_PX) * aberrationScale;
     // Uniform expects UV-space offset: px over the render height.

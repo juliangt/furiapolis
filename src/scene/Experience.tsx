@@ -1,7 +1,7 @@
 import { Physics } from '@react-three/rapier';
 import { BlenderAsset } from '@/assets-pipeline';
-import { PHYSICS_CONFIG, QUALITY_CONFIG, WORLD_PALETTE } from '@/core/config';
-import { useDebugStore, useGameStore, useSettingsStore } from '@/core/store';
+import { PHYSICS_CONFIG, QUALITY_CONFIG, WORLD_PALETTE, getLevelConfig } from '@/core/config';
+import { useCampaignStore, useDebugStore, useGameStore, useSettingsStore } from '@/core/store';
 import { BaseActor, InteractiveNode } from '@/entities';
 import { PhysicsStatsSampler } from './PhysicsStatsSampler';
 import { CameraRig } from './CameraRig';
@@ -60,7 +60,20 @@ export function Experience() {
   const quality = useSettingsStore((state) => state.quality);
   const physicsDebugVisible = useDebugStore((state) => state.physicsDebugVisible);
   const phase = useGameStore((state) => state.phase);
+  const levelId = useCampaignStore((state) => state.levelId);
   const preset = QUALITY_CONFIG[quality];
+
+  // Campaign scene = default branch (see flags below). Campaign levels own
+  // their lighting/fog via the manifest (`LevelAmbience`), so the global
+  // scaffold rig is skipped there — otherwise the two rigs would stack.
+  const CAMPAIGN_SCENE_ACTIVE =
+    !KIT_SCENE_ACTIVE && !FREQUENCY_SCENE_ACTIVE && !SANDBOX_ACTIVE && !DEMO_ACTIVE;
+
+  // Stratum postFX preset (E08 part 2): campaign levels reference it from
+  // the manifest; dev sandboxes keep the neutral scaffold look.
+  const postPresetId = CAMPAIGN_SCENE_ACTIVE
+    ? getLevelConfig(levelId).ambience.postPreset
+    : 'neutral';
 
   return (
     <>
@@ -71,7 +84,7 @@ export function Experience() {
       */}
       <GameClockDriver />
 
-      <EnvironmentRig />
+      {!CAMPAIGN_SCENE_ACTIVE && <EnvironmentRig />}
 
       {/*
         Schematic vision system (SPEC 04, E04 phase 1): mounted once for every
@@ -168,7 +181,7 @@ export function Experience() {
         </>
       )}
 
-      {preset.postProcessing.enabled && <PostFX preset={preset} />}
+      {preset.postProcessing.enabled && <PostFX preset={preset} postPresetId={postPresetId} />}
     </>
   );
 }

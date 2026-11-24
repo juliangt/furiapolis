@@ -43,14 +43,14 @@
 | RF-021 | En modo: geometría sólida → plano arquitectónico blanco/negro con líneas de contorno | Las siluetas de edificios y mecanismos son legibles sin texturas de color | P0 | hecho (E04) |
 | RF-022 | Se revelan: cables bajo suelo, tuberías dentro de muros y conos de visión de Autómatas | Cada capa revelada es seleccionable en opciones (activar/desactivar revelado individual) | P1 | parcial (E04). Capas `cables`, `pipes` y `vision-cone` (placeholder) hechas; sin interruptor por capa (E19); conos reales en E09 |
 | RF-023 | Elementos activos de frecuencia se colorean según banda, también en modo normal | Las bandas usan el mismo código cromático en ambos modos | P0 | hecho (E04) |
-| RF-024 | El Pulso de Resonancia disipa niebla densa; en Visión Esquemática la niebla se representa como trama | La zona disipada permite ver la geometría subyacente durante 8 s | P1 | pendiente (E08) |
+| RF-024 | El Pulso de Resonancia disipa niebla densa; en Visión Esquemática la niebla se representa como trama | La zona disipada permite ver la geometría subyacente durante 8 s | P1 | hecho (E08). `FogDissipator`: densidad del manifiesto a 15 % durante 8 s + concha local disuelta; en Visión, niebla atenuada y tramado en pantalla |
 | RF-025 | El modo no consume Estabilidad ni tiene cooldown | Se puede mantener indefinidamente sin penalización | P0 | hecho (E04) |
 
 ## 4. Estabilidad Armónica y progreso (RF-030…RF-037) — detalle en [SPEC 05](05-estabilidad-progreso.md)
 
 | ID | Requisito | Criterio de aceptación | Prio | Estado |
 | --- | --- | --- | --- | --- |
-| RF-030 | Estabilidad 0–100 (interno, sin números en pantalla); feedback: aberración cromática, viñeta, sombras alargadas, latido acelerado | Un observador externo percibe el estado de salud sin leer HUD numérico | P0 | parcial (E05). Viñeta, aberración y latido hechos; sombras alargadas sin implementar (E08) |
+| RF-030 | Estabilidad 0–100 (interno, sin números en pantalla); feedback: aberración cromática, viñeta, sombras alargadas, latido acelerado | Un observador externo percibe el estado de salud sin leer HUD numérico | P0 | parcial (E05). Viñeta, aberración y latido hechos; sombras alargadas sin implementar (la opción de hacerlas en E08 se descarta por presupuesto de render — ver plan E08; reevalúa con los reflectores de E13) |
 | RF-031 | Fuentes de daño con tasas fijas por tabla (vapor, descargas, haces, zonas desincronizadas) | Cada fuente aplica exactamente la tasa documentada ±5 % | P0 | hecho (E05) para vapor, zona desincronizada y descarga; haz de torreta y cono de Vigía son solo configuración (E09, E13) |
 | RF-032 | A 0 de Estabilidad: «Desincronización» → respawn en última Estación, Estabilidad 100 | El respawn conserva los puzles resueltos y reinicia a los enemigos en su patrulla inicial | P0 | hecho (E05); reinicio de enemigos en E09 |
 | RF-033 | Estación de Calibración (`E`): restaura a 100 y guarda partida (checkpoint) | Tras calibrar y cerrar el navegador, recargar restaura nivel, ranuras y Balanza | P0 | hecho (E05) |
@@ -164,7 +164,7 @@
 | RF-120 | Todos los assets .glb registrados en `src/assets-pipeline/registry.ts` con id estable | Ningún asset se carga por ruta suelta fuera del registry | P0 | hecho (E01, E06) |
 | RF-121 | Compresión Draco activa en assets pesados (> 200 KB) | Los .glb pesados pasan `npm run assets:verify` con Draco decodificando bien | P0 | parcial (E06). Las 20 piezas del kit van con Draco; el resto está pendiente de producirse |
 | RF-122 | Presupuestos de polígonos por clase de asset respetados (tabla en SPEC 02) | Cada .glb entregado cumple su presupuesto (chequeo en revisión) | P0 | hecho (E01). Lo exige `npm run assets:verify` |
-| RF-123 | Vegetación urbanística/remaches/vigas repetidas vía `InstancedMesh` (drei `Instances`) | Draw calls de decoración masiva < 50 por nivel | P1 | pendiente (E08) |
+| RF-123 | Vegetación urbanística/remaches/vigas repetidas vía `InstancedMesh` (drei `Instances`) | Draw calls de decoración masiva < 50 por nivel | P1 | hecho (E08). N1: remaches/vigas/farolas/velas de luz en 5 `InstancedMesh` (contador en el panel de diagnóstico) |
 | RF-124 | Nodos nombrados en los .glb para anclajes (`useNamedNode`) conforme a docs/blender | Cada asset jugable expone los nodos listados en su prompt de Blender | P0 | parcial (E06). Piezas del kit con nodos nombrados; sin props jugables todavía |
 
 ## 14. Física y simulación (RF-130…RF-139) — detalle en [SPEC 13](13-fisica-plataformas-peligros.md)

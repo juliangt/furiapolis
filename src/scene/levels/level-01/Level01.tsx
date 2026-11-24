@@ -8,6 +8,7 @@ import {
 } from '@/entities';
 import {
   LevelAmbience,
+  LevelDecoration,
   LevelDevBridge,
   LevelFloors,
   LevelFrequencySystems,
@@ -19,6 +20,7 @@ import {
 import {
   LEVEL_01,
   LEVEL_01_DAMAGE_VOLUMES,
+  LEVEL_01_DECORATION,
   LEVEL_01_FLOORS,
   LEVEL_01_KIT,
   LEVEL_01_KILL_VOLUMES,
@@ -57,6 +59,10 @@ export function Level01() {
 
       {/* Kit graybox purely from data. */}
       <LevelKit pieces={LEVEL_01_KIT} />
+
+      {/* Instanced decoration (RF-123, E08): rivets/beams/lamp posts/shafts
+          — 5 InstancedMeshes, < 50 decoration draw calls. */}
+      <LevelDecoration runs={LEVEL_01_DECORATION} />
 
       {/* FrequencyNodes (emitters + substation receivers) from data. */}
       {LEVEL_01_NODES.map((node) => (

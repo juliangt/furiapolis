@@ -27,7 +27,7 @@ Reglas transversales: cada nivel introduce **una** mecánica nueva con su puzle-
 
 Recorrido lineal de oeste a este (x de −37 a 76), sin cambios de cota en la ruta crítica (suelo a y = 0.1). Seis tramos: ① Andén · ② Túnel 1 · ③ Sala de vías con un foso de 7 m · ④ Túnel 2 · ⑤ Subestación · ⑥ Andén del funicular.
 
-- **Ambiente:** túneles de ladrillo (KIT-01…03), andén, placas de suelo; estrato Abisal: niebla naranja densa (`FogExp2` `#c2571e`, densidad 0.055), acentos cálidos. La iluminación global es todavía la del scaffold.
+- **Ambiente:** túneles de ladrillo (KIT-01…03), andén, placas de suelo; estrato Abisal: niebla naranja densa (`FogExp2` `#c2571e`, densidad 0.055), acentos cálidos. Iluminación por estrato en el manifiesto (E08): clave cálida única con sombra + contraluz frío + focos sin sombra; decoración instanciada (remaches, vigas, farolas emisivas, velas de luz) en 5 draw calls (RF-123); el Pulso disipa la niebla (RF-024).
 - **Puzles (tal como están construidos):**
   - `PUZ-01-A` — Absorber 40 Hz (media) de la turbina del andén (`em.n1.turbina`) e inyectar en el motor de tracción (`rx.n1.motor`): el vagón que cierra la boca del túnel sale a una vía muerta, fuera de la línea de paso. Enseña absorber, inyectar y el rechazo por banda (junto a la turbina hay un emisor de banda baja).
   - `PUZ-01-B` — Dos plataformas transportadoras cruzan el foso con ciclos espejo (4 m de recorrido a 1.15 m/s, 1.1 s de espera en cada extremo). La receptora oeste (`rx.n1.rot-oeste`) responde a fase normal; la este (`rx.n1.rot-este`) tiene la tabla invertida y exige `Q`. Sin resolver, quedan a 7.5 m (infranqueable); sincronizadas, se encuentran frente a frente. **Introduce Invertir Fase** (D-10) y el viaje en plataforma.

@@ -13,3 +13,6 @@ export * from './balance.config';
 export * from './audio.config';
 export * from './vision.config';
 export * from './levels.config';
+export * from './fog.config';
+export * from './postfx.config';
+export * from './decoration.config';
