@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Vector3, type Object3D, type SpotLight as ThreeSpotLight } from 'three';
+import { BlenderAsset, type NamedNodeMap } from '@/assets-pipeline';
 import { FrequencyNode, type FrequencyNodeProps } from '@/entities/FrequencyNode';
 import { getFrequencyNode } from '@/entities/frequencyNodeRuntime';
 import type { Band, LightFocusParams } from '@/core/config';
@@ -78,6 +79,8 @@ const COLOR_DEFAULT = '#ffe08a';
 const POLE_COLOR = '#2a2620';
 /** Spotlight target sits 5 m along the aim (three.js needs an Object3D). */
 const TARGET_AHEAD_M = 5;
+/** PROP-N5-01 joint node the game yaw is written onto (asset task, E13). */
+const YAW_JOINT_NODE = 'YawJoint';
 
 export interface ShadowCasterProps {
   config: ShadowCasterConfig;
@@ -87,7 +90,8 @@ export interface ShadowCasterProps {
 export function ShadowCaster({ config, frequency }: ShadowCasterProps) {
   const lightRef = useRef<ThreeSpotLight>(null);
   const targetRef = useRef<Object3D>(null);
-  const headRef = useRef<Object3D>(null);
+  // PROP-N5-01 asset joints (yaw driven per frame; pitch is baked in-data).
+  const nodesRef = useRef<NamedNodeMap | null>(null);
   // Initial values computed OUTSIDE the refs (react-hooks/refs: no ref
   // reads during render — same discipline as SearchlightTurret).
   const initialYaw = config.startYawRad ?? 0;
@@ -146,9 +150,10 @@ export function ShadowCaster({ config, frequency }: ShadowCasterProps) {
       config.origin[2] + aim[2] * TARGET_AHEAD_M,
     );
     targetRef.current?.position.copy(scratch.aim);
-    if (headRef.current) {
-      headRef.current.rotation.y = yaw;
-    }
+    // The asset's yaw joint reads the aim in-scene (front = glTF +Z at yaw 0,
+    // same convention as the turret's BaseYaw).
+    const yawJoint = nodesRef.current?.[YAW_JOINT_NODE];
+    if (yawJoint) yawJoint.rotation.y = yaw;
 
     // 4. Shadow-budget proximity rule (SPEC 09 §N5): only reflectors within
     //    `castShadowRadius` of the camera pay the shadow map.
@@ -211,11 +216,17 @@ export function ShadowCaster({ config, frequency }: ShadowCasterProps) {
           <meshStandardMaterial color={POLE_COLOR} roughness={0.7} metalness={0.4} />
         </mesh>
       )}
-      {/* Lamp head: yaws with the rotor (reads which way the beam points). */}
-      <mesh ref={headRef} position={config.origin}>
-        <boxGeometry args={[0.5, 0.3, 0.5]} />
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={2} />
-      </mesh>
+      {/* Lamp head: the PROP-N5-01 searchlight asset (tripod + yaw/pitch
+          joints + parabolic focus), seated on the pole top; the YawJoint node
+          yaws with the rotor so the aim reads in-scene. */}
+      <group position={config.origin}>
+        <BlenderAsset
+          asset="prop.n5.searchlight"
+          onNodesReady={(nodes) => {
+            nodesRef.current = nodes;
+          }}
+        />
+      </group>
       {/* The REAL shadow-casting spotlight along the live aim. */}
       <object3D ref={targetRef} />
       <spotLight

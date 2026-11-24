@@ -102,10 +102,15 @@ const LEVEL_04_MECHANISM_ASSETS = [
   'prop.n4.hydraulic-panel',
 ] as const;
 
-/** E13 part 3: N5 mounts the checkpoint altar only so far (the reflectors
-    are procedural scene components; PUZ-05-B/C props join with the puzzles —
-    the turret/tram assets come via kit or puzzle components then). */
-const LEVEL_05_MECHANISM_ASSETS = ['game.calibration-station'] as const;
+/** E13 part 3 + assets task: N5 mounts the checkpoint altar, the PROP-N5-01
+    searchlight visuals (mounted by every ShadowCaster) and the PROP-N5-04
+    tram station (kit placement at the avenue's east end). The PROP-N5-03
+    tram joins with PUZ-05-C (mounted inside its KinematicCarrier). */
+const LEVEL_05_MECHANISM_ASSETS = [
+  'game.calibration-station',
+  'prop.n5.searchlight',
+  'prop.n5.tram-station',
+] as const;
 
 /** Per-level asset id sets, keyed by manifest level id. Total vs `LEVELS`. */
 const LEVEL_ASSET_IDS: Readonly<Record<string, readonly ModelAssetId[]>> = {

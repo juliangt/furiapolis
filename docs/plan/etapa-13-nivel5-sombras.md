@@ -24,6 +24,8 @@ El nivel de sigilo: avenida monumental vigilada donde la sombra es herramienta (
 - [ ] Pase de rendimiento de sombras: solo proyectan sombras los reflectores a menos de 40 m de la cámara; presupuesto medido.
 - [ ] Playtest M2.
 
+**Assets PROP-N5 (issue #14, tareas de producción):** PROP-N5-01 `prop.n5.searchlight` (~2k tris, jerarquía `RoofPlate→TripodMount→YawJoint→PitchYoke→ParabolicFocus→LensNode` — cada ShadowCaster monta el asset y escribe el yaw vivo en el nodo `YawJoint`, sustituye a la cabeza de caja gris), PROP-N5-03 `prop.n5.tram` (~1k tris, `RailBogie`/`BellowsDoors` nombrados — se monta con PUZ-05-C) y PROP-N5-04 `prop.n5.tram-station` (~1.5k tris, andén 12 m con proxy sólido, colocado en x 118 mirando al oeste). `assets:verify` en verde (presupuestos de prompt como overrides), preload de N5 actualizado (searchlight + station; el tranvía entra con PUZ-05-C).
+
 ## Entregables
 
 - N5 completo: infiltración con sombras funcionales de punta a punta (M2).

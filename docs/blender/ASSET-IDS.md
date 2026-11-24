@@ -99,10 +99,10 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 | PROP-N4-01 | `prop.n4.iron-tank` | props/PROP-N4-01-tanque-fundido.md | Level prop | registered |
 | PROP-N4-02 | `prop.n4.pressure-chamber` | props/PROP-N4-02-camara-sellada.md | Level prop | registered |
 | PROP-N4-03 | `prop.n4.hydraulic-panel` | props/PROP-N4-03-panel-hidraulico.md | Level prop | registered |
-| PROP-N5-01 | `prop.n5.searchlight` | props/PROP-N5-01-reflector.md | Level prop | pending |
+| PROP-N5-01 | `prop.n5.searchlight` | props/PROP-N5-01-reflector.md | Level prop | registered (E13/#14 assets task — `scripts/blender/prop13_n5_searchlight.py`, ~2k tris, sin clips; jerarquía de nodos `RoofPlate→TripodMount→YawJoint→PitchYoke→ParabolicFocus→LensNode`; ShadowCaster monta el asset y escribe el yaw vivo en `YawJoint`) |
 | PROP-N5-02 | `prop.n5.stained-glass` | props/PROP-N5-02-vitral.md | Level prop | pending |
-| PROP-N5-03 | `prop.n5.tram` | props/PROP-N5-03-tranvia.md | Large vehicle/structure | pending |
-| PROP-N5-04 | `prop.n5.tram-station` | props/PROP-N5-04-estacion-tranvia.md | Level prop | pending |
+| PROP-N5-03 | `prop.n5.tram` | props/PROP-N5-03-tranvia.md | Large vehicle/structure | registered (E13/#14 assets task — `scripts/blender/prop14_n5_tram.py`, ~1k tris; `RailBogie` ancla al riel, `BellowsDoors` para el desembarco trasero; PUZ-05-C lo monta dentro de su KinematicCarrier) |
+| PROP-N5-04 | `prop.n5.tram-station` | props/PROP-N5-04-estacion-tranvia.md | Level prop | registered (E13/#14 assets task — `scripts/blender/prop15_n5_tram_station.py`, ~1.5k tris; andén 12 m con proxy sólido, colocado en x 118 de la avenida) |
 | PROP-N6-01 | `prop.n6.box-seat` | props/PROP-N6-01-palco-movil.md | Level prop | pending |
 | PROP-N6-02 | `prop.n6.resonator` | props/PROP-N6-02-resonador.md | Level prop | pending |
 | PROP-N6-03 | `prop.n6.stage-rig` | props/PROP-N6-03-tramoya.md | Level prop | pending |

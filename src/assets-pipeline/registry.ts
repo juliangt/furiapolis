@@ -599,6 +599,50 @@ export const MODEL_ASSETS = {
     // collider, so the mesh is visual only, like prop.n1.funicular.
     collider: { kind: 'none' },
   },
+  // E13 assets task — N5 hero props (PROP-N5-01/03/04), see docs/blender/props/.
+  'prop.n5.searchlight': {
+    url: '/models/props/n5-searchlight.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N5-01: the avenue reflector VISUAL mounted by ShadowCaster (tripod
+    // ~1.4 m under the lamp head; joint hierarchy RoofPlate → TripodMount →
+    // YawJoint → PitchYoke → ParabolicFocus → LensNode; the game yaw drives
+    // the YawJoint node per frame). Background rooftop fixture — the level
+    // walls/pole carry the physics, the mesh never collides (RF-131).
+    collider: { kind: 'none' },
+  },
+  'prop.n5.tram': {
+    url: '/models/props/n5-tram.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N5-03: the aerial tram CABIN (6 × 2.4 × 3.4 m incl. roof bogie,
+    // origin at the cabin-base center; RailBogie marks the rail anchor).
+    // PUZ-05-C: mounted INSIDE the KinematicCarrier — the carrier's deck
+    // CuboidCollider is the only collision (prop.n1.funicular convention,
+    // RF-131); BellowsDoors animate at the rear disembark.
+    collider: { kind: 'none' },
+  },
+  'prop.n5.tram-station': {
+    url: '/models/props/n5-tram-station.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N5-04: elevated boarding platform (12 m × 4 m deck top at 4 m,
+    // origin at the column-base center, front = glTF +Z). Solid proxies over
+    // the four support columns + the deck slab (fit: stairs/kiosk/marquise
+    // dressing stays walk-through-safe; the deck IS reachable — the tram
+    // disembarks there — so it must be solid, RF-131).
+    collider: {
+      kind: 'solid',
+      verify: 'fit',
+      shapes: [
+        { type: 'box', halfExtents: [6, 0.1, 2], offset: [0, 3.9, 0] },
+        { type: 'cylinder', radius: 0.3, halfHeight: 1.9, offset: [5.2, 1.9, 1.6] },
+        { type: 'cylinder', radius: 0.3, halfHeight: 1.9, offset: [5.2, 1.9, -1.6] },
+        { type: 'cylinder', radius: 0.3, halfHeight: 1.9, offset: [-5.2, 1.9, 1.6] },
+        { type: 'cylinder', radius: 0.3, halfHeight: 1.9, offset: [-5.2, 1.9, -1.6] },
+      ],
+    },
+  },
 } satisfies Record<string, ModelAssetDefinition>;
 
 export type ModelAssetId = keyof typeof MODEL_ASSETS;

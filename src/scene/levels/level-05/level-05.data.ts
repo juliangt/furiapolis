@@ -101,6 +101,14 @@ export const LEVEL_05_KIT: KitPiecePlacement[] = [
     asset: 'kit.lamp-monumental',
     position: [x, 0.1, x % 2 === 0 ? 6.5 : -6.5],
   })),
+  // PROP-N5-04 tram station (E13 assets task): elevated boarding platform at
+  // the avenue's east end — the PUZ-05-C disembark anchor (deck top at 4.1;
+  // front = glTF +Z turned WEST toward the arriving player).
+  {
+    asset: 'prop.n5.tram-station',
+    position: [118, 0.1, 0],
+    rotationY: -Math.PI / 2,
+  },
 ];
 
 // ---------------------------------------------------------------------------
