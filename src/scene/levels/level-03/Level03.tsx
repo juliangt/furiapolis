@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
 import {
   CalibrationStation,
+  DamageVolumeCoordinator,
   FrequencyNode,
   KillVolume,
   Player,
+  RailHound,
   TriggerVolume,
 } from '@/entities';
 import { MovingPlatform } from '@/scene/MovingPlatform';
@@ -25,10 +27,12 @@ import {
   LEVEL_03_FLOORS,
   LEVEL_03_GONDOLA,
   LEVEL_03_HOPS,
+  LEVEL_03_HOUND,
   LEVEL_03_KILL_VOLUMES,
   LEVEL_03_KIT,
   LEVEL_03_LANDMARKS,
   LEVEL_03_NODES,
+  LEVEL_03_RAILS,
   LEVEL_03_SIGNS,
   LEVEL_03_STATIONS,
   LEVEL_03_WATER_PLANES,
@@ -138,6 +142,32 @@ export function Level03() {
         position={LEVEL_03_HOPS.solveTrigger.position}
         size={LEVEL_03_HOPS.solveTrigger.size}
       />
+
+      {/* PUZ-03-D: the SABUESO DE RIEL on the north-quay rail (0 Hz brake
+          section + inverted-phase switch) + its graybox track. Mounted BEFORE
+          the damage coordinator so contact containment lands the same frame. */}
+      {LEVEL_03_RAILS.map((rail, index) => (
+        <group key={`rail-${index}`}>
+          {[-0.72, 0.72].map((offset) => (
+            <mesh
+              key={offset}
+              position={
+                rail.axis === 'x'
+                  ? [rail.position[0], rail.position[1], rail.position[2] + offset]
+                  : [rail.position[0] + offset, rail.position[1], rail.position[2]]
+              }
+              rotation-x={rail.axis === 'x' ? 0 : Math.PI / 2}
+            >
+              <boxGeometry args={rail.axis === 'x' ? [rail.length, 0.12, 0.08] : [0.08, 0.12, rail.length]} />
+              <meshStandardMaterial color="#6a7280" roughness={0.4} metalness={0.8} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      <RailHound id={LEVEL_03_HOUND.id} def={LEVEL_03_HOUND} />
+      {/* Electric discharge (hound contact + later the live rail) is applied
+          by the single harmony coordinator (mounted AFTER the sources). */}
+      <DamageVolumeCoordinator />
 
       {/* Calibration Stations (≥ 2 per level, SPEC 05 §2): muelle A + island. */}
       {LEVEL_03_STATIONS.map((station) => (

@@ -256,8 +256,10 @@ const LEVEL_03: LevelDefinition = {
   // delivers PUZ-03-B: freeze the 3 island gantry cranes aligned (one band
   // each) to release their suspended containers and clear the north passage.
   // Part 7 delivers PUZ-03-C: the timing-hop lane over the north river
-  // (gated by PUZ-03-B; a traversal puzzle — no frequency receiver).
-  puzzleIds: ['PUZ-03-A', 'PUZ-03-B', 'PUZ-03-C'],
+  // (gated by PUZ-03-B; a traversal puzzle — no frequency receiver). Part 8
+  // delivers PUZ-03-D: brake the Sabueso (0 Hz at the braking section) and
+  // divert it (inverted media at the aguja) to open the galpón route.
+  puzzleIds: ['PUZ-03-A', 'PUZ-03-B', 'PUZ-03-C', 'PUZ-03-D'],
 };
 
 /** Campaña en orden (SPEC 02 §2.5). Append level-03+ following the shape. */

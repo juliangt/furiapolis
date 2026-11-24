@@ -36,10 +36,12 @@ import {
   LEVEL_03_FLOORS,
   LEVEL_03_GONDOLA,
   LEVEL_03_HOPS,
+  LEVEL_03_HOUND,
   LEVEL_03_KILL_VOLUMES,
   LEVEL_03_KIT,
   LEVEL_03_MECHANISMS,
   LEVEL_03_NODES,
+  LEVEL_03_RAILS,
   LEVEL_03_SIGNS,
   LEVEL_03_STATIONS,
   SPAWN as SPAWN_03,
@@ -612,6 +614,9 @@ const level03: LevelDataInput = {
   puzzles: [
     { id: 'PUZ-03-A', receiverIds: [LEVEL_03_GONDOLA.receiverId] },
     { id: 'PUZ-03-B', receiverIds: LEVEL_03_CRANES.map((crane) => crane.receiverId) },
+    // PUZ-03-D: frequency-driven through BOTH rail receivers (0 Hz brake +
+    // media switch).
+    { id: 'PUZ-03-D', receiverIds: [LEVEL_03_HOUND.brakeReceiverId, LEVEL_03_HOUND.switchReceiverId] },
   ],
   stations: LEVEL_03_STATIONS,
   killVolumes: LEVEL_03_KILL_VOLUMES,
@@ -686,6 +691,7 @@ describe('validateLevelData — real LEVEL-03 data (E11 part 2)', () => {
     expect(level03.puzzles).toEqual([
       { id: 'PUZ-03-A', receiverIds: [LEVEL_03_GONDOLA.receiverId] },
       { id: 'PUZ-03-B', receiverIds: LEVEL_03_CRANES.map((crane) => crane.receiverId) },
+      { id: 'PUZ-03-D', receiverIds: [LEVEL_03_HOUND.brakeReceiverId, LEVEL_03_HOUND.switchReceiverId] },
     ]);
   });
 
@@ -706,6 +712,33 @@ describe('validateLevelData — real LEVEL-03 data (E11 part 2)', () => {
       // the river), never into the island's south disembark window.
       expect(crane.container.target[2]).toBeLessThan(crane.container.origin[2]);
     }
+  });
+
+  it('mounts the PUZ-03-D rail pair with a treated braking section (E11 part 8)', () => {
+    expect(LEVELS[2].puzzleIds).toContain('PUZ-03-D');
+    // Frequency-driven: both rail receivers are consumed by mechanisms.
+    expect(LEVEL_03_MECHANISMS[LEVEL_03_HOUND.brakeReceiverId]).toBe('brake-section');
+    expect(LEVEL_03_MECHANISMS[LEVEL_03_HOUND.switchReceiverId]).toBe('rail-switch');
+    // The brake receiver accepts ONLY the 0 Hz special sample (RF-017).
+    const brake = LEVEL_03_NODES.find((n) => n.id === LEVEL_03_HOUND.brakeReceiverId);
+    expect(brake?.bands).toEqual([]);
+    expect(brake?.acceptsZeroHz).toBe(true);
+    // The nullifier emitter stands beside the braking section (RF-017).
+    const nul = LEVEL_03_NODES.find((n) => n.id === 'em.n3.nulo');
+    expect(nul?.hz).toBe(0);
+    expect(nul?.bands).toEqual([]);
+    // Fairness geometry: the section sits ON the main rail lane; the switch
+    // spur (dead track) leaves the main lane and ends north of it.
+    expect(LEVEL_03_HOUND.brakeSection.axis).toBe('x');
+    expect(LEVEL_03_HOUND.brakeSection.from).toBeLessThan(LEVEL_03_HOUND.brakeSection.to);
+    expect(LEVEL_03_HOUND.divertedWaypoints[1][1]).toBeLessThan(-LEVEL_03_HOUND.divertedWaypoints[0][1] - 6);
+    // Main rail is a west↔east vaivén ON the north quay (z −26..−48).
+    for (const [x, z] of LEVEL_03_HOUND.waypoints) {
+      expect(z).toBe(-34);
+      expect(Math.abs(x)).toBeLessThan(44);
+    }
+    // Track visuals stay aligned with the patrol lane.
+    expect(LEVEL_03_RAILS[0].position[2]).toBe(-34);
   });
 
   it('mounts a fair PUZ-03-C hop lane (E11 part 7)', () => {

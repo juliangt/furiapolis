@@ -1,4 +1,5 @@
 import type { FrequencyNodeProps } from '@/entities';
+import type { RailHoundDef } from '@/core/config';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
 import type { DecorRun } from '../decorationInstances';
 import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
@@ -99,6 +100,18 @@ export const LEVEL_03_KIT: KitPiecePlacement[] = [
   { asset: 'kit.pipe-straight', position: [-20, 2.6, 44] },
   { asset: 'kit.pipe-straight', position: [-16, 2.6, 44] },
   { asset: 'kit.pipe-elbow', position: [-12, 2.6, 44] },
+
+  // ── North quay: GALPÓN graybox (PUZ-03-D destination, west end) + rail
+  //    dressing. The shed reads from the whole quay; its door faces east
+  //    toward the rail line. ──
+  { asset: 'kit.column-foundry', position: [-46.5, 0, -30] },
+  { asset: 'kit.column-foundry', position: [-46.5, 0, -38] },
+  { asset: 'kit.column-foundry', position: [-41.5, 0, -30] },
+  { asset: 'kit.column-foundry', position: [-41.5, 0, -38] },
+  { asset: 'kit.beam-riveted', position: [-44, 4.2, -30] },
+  { asset: 'kit.beam-riveted', position: [-44, 4.2, -38] },
+  { asset: 'kit.gear-large', position: [-41, 1.5, -34] }, // buffer stop, main rail end
+  { asset: 'kit.gear-medium', position: [38, 1.2, -34] }, // buffer stop, main rail east end
 
   // ── Island (muelle B) dressing ──
   { asset: 'kit.column-foundry', position: [-8, 0, -8] },
@@ -245,6 +258,18 @@ export const LEVEL_03_NODES: FrequencyNodeProps[] = [
   { id: 'rx.n3.grua-2', kind: 'receiver', bands: ['media'], effects: { media: { speedScale: 1 } }, position: [2.5, 1.2, 2], housing: 'coil' },
   { id: 'em.n3.grua-3', kind: 'emitter', bands: ['alta'], hz: 92, position: [9, 1.2, 1], housing: 'turbine' },
   { id: 'rx.n3.grua-3', kind: 'receiver', bands: ['alta'], effects: { alta: { speedScale: 1 } }, position: [8.5, 1.2, 3], housing: 'coil' },
+
+  // ── PUZ-03-D rail pairs (north quay, E11 part 8). The NULLIFIER emitter
+  //    (RF-017 / SPEC 03 §1.2: active, 0 Hz, no bands, reads white) stands
+  //    beside the BRAKING SECTION; its special sample is the only thing
+  //    `rx.n3.freno` accepts (bands [] + acceptsZeroHz — the braking rail
+  //    segment of the Sabueso). `rx.n3.aguja` (media) drives the rail
+  //    SWITCH: phase 1 → main route, inverted phase → dead track (the
+  //    RailHound entity consumes both injections from the bus — RF-017
+  //    keeps the 0 Hz effect table-free). ──
+  { id: 'em.n3.nulo', kind: 'emitter', bands: [], hz: 0, position: [-12, 1.2, -30.5], housing: 'turbine' },
+  { id: 'rx.n3.freno', kind: 'receiver', bands: [], acceptsZeroHz: true, effects: {}, position: [-12, 1.2, -33], housing: 'coil' },
+  { id: 'rx.n3.aguja', kind: 'receiver', bands: ['media'], effects: { media: { direction: 1 } }, position: [8, 1.2, -30.5], housing: 'coil' },
 ];
 
 /** Receiver → mechanism map (validator §12.3: every receiver is consumed). */
@@ -253,7 +278,63 @@ export const LEVEL_03_MECHANISMS: Record<string, string> = {
   'rx.n3.grua-1': 'crane',
   'rx.n3.grua-2': 'crane',
   'rx.n3.grua-3': 'crane',
+  'rx.n3.freno': 'brake-section',
+  'rx.n3.aguja': 'rail-switch',
 };
+
+// ---------------------------------------------------------------------------
+// PUZ-03-D (E11 part 8, SPEC 07 §2 + SPEC 09 §N3): the RAIL HOUND patrols
+// the main rail on the north quay (a west↔east vaivén at 8 m/s, rail top
+// 0.12) and its electrified track is the west passage's gatekeeper: the
+// GALPÓN sits at the west end, past the braking section and the switch.
+// Treating the rail opens the way:
+// - 0 Hz (from `em.n3.nulo`) injected into `rx.n3.freno` ARMS the braking
+//   section (x −14..−10, white legibility): the hound tripping it brakes,
+//   stalls 12 s and resumes at the cautious 2 m/s (SPEC 07 §2);
+// - media with INVERTED phase (RF-013) at `rx.n3.aguja` (the switch, x 8)
+//   diverts it to the DEAD TRACK spur (z −34 → −44) — PERMANENT (RF-087:
+//   PUZ-03-D latch) — clearing the main rail and opening the galpón route.
+// Contact = electric discharge 30 (1 s cooldown, SPEC 05 §1.1); the frontal
+// 30 m line gives fair warning (siren `alert` one-shot). Falls are the
+// river's problem; the quay route has no other hazards (checkpoint fair).
+// ---------------------------------------------------------------------------
+
+export const LEVEL_03_HOUND: RailHoundDef = {
+  id: 'hound.n3.1',
+  railY: 0.12,
+  waypoints: [
+    [-40, -34],
+    [36, -34],
+  ],
+  divertedWaypoints: [
+    [8, -34],
+    [8, -44],
+  ],
+  brakeReceiverId: 'rx.n3.freno',
+  brakeSection: { axis: 'x', from: -14, to: -10 },
+  switchReceiverId: 'rx.n3.aguja',
+};
+
+// ---------------------------------------------------------------------------
+// Rail track visuals (graybox): two steel rails per segment (gauge 1.435,
+// tops 0.12) + the switch spur to the dead track. Collision-free dressing —
+// the electrified-rail damage volumes (later part) and the hound carry the
+// gameplay.
+// ---------------------------------------------------------------------------
+
+export interface RailSegment {
+  /** Segment center (rails run along X for the main track, Z for the spur). */
+  position: Vec3;
+  /** Length along the run axis (m). */
+  length: number;
+  /** Run axis of the two rails. */
+  axis: 'x' | 'z';
+}
+
+export const LEVEL_03_RAILS: RailSegment[] = [
+  { position: [-2, 0.06, -34], length: 80, axis: 'x' }, // main rail, x −42..38
+  { position: [8, 0.06, -39], length: 10, axis: 'z' }, // dead-track spur, z −34..−44
+];
 
 // ---------------------------------------------------------------------------
 // PUZ-03-B (E11 part 6, SPEC 09 §N3): the 3 gantry cranes (MovingPlatform
@@ -513,6 +594,8 @@ export const LEVEL_03_SIGNS: LevelSignPlacement[] = [
   // Hop-lane plate at the PUZ-03-C takeoff (faces south, read from the island
   // strip before stepping onto the released container).
   { text: 'level-03.sign.salto', position: [2.4, 1.8, -10.6], rotationY: 0 },
+  // Galpón plate on the shed's east face (PUZ-03-D destination).
+  { text: 'level-03.sign.galpon', position: [-40.8, 1.8, -34], rotationY: Math.PI / 2 },
 ];
 
 // ---------------------------------------------------------------------------
@@ -537,6 +620,9 @@ export const LEVEL_03_LANDMARKS: readonly LevelLandmark[] = [
   { name: 'station-b', position: [5, 5], hint: 'st-n3-02 on the island + isla sign on the north edge' },
   { name: 'hops', position: [0, -12], hint: 'PUZ-03-C takeoff on released container 2 (needs PUZ-03-B) — hop the shuttle rhythm north' },
   { name: 'landing', position: [0, -28], hint: 'north quay landing window (tv.n3.salto solves PUZ-03-C)' },
+  { name: 'freno', position: [-12, -30], hint: 'braking section + em.n3.nulo (0 Hz) + rx.n3.freno — arm the Sabueso trap' },
+  { name: 'aguja', position: [8, -30], hint: 'rail switch rx.n3.aguja (media, invert phase → dead track)' },
+  { name: 'galpon', position: [-40, -34], hint: 'galpón graybox at the west end (PUZ-03-D opens this route)' },
 ];
 
 /**

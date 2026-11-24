@@ -198,6 +198,7 @@ export const ES_AR_DICTIONARY = {
   'level-03.sign.transbordador': 'TRANSBORDADOR: INYECTA MEDIA 45 HZ PARA RALENTIZAR LA BARQUILLA — EMBARCA EN LA VENTANA DE ATRACO',
   'level-03.sign.isla': 'MUELLE B — DIQUES NORTE. CUIDADO: EL RÍO NO SE CRUZA A PIE',
   'level-03.sign.salto': 'CRUCE DE CONTENEDORES: SALTA AL RITMO DE LOS GANCHOS. LA BALANZA MUEVE LOS TRANSPORTADORES',
+  'level-03.sign.galpon': 'GALPÓN 3 — RIEL ELECTRIFICADO. RIEL ACTIVO AL PASO: DETENÉ AL SABUESO CON 0 HZ Y DESVIÁ LA AGUJA',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

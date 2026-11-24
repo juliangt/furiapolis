@@ -74,6 +74,8 @@ Un Vigía detecta a Kael cuando se cumplen **las tres** condiciones:
 
 **FSM:** `patrol (riel) → braking (0 Hz) → stalled → patrol` · `patrol → diverted (aguja) → patrol (otro tramo)`.
 
+> **Implementación (E11 parte 8, issue #12):** asset `enemy.railhound` registrado (ENM-02, `scripts/blender/enm02_railhound.py`, 1368 tris, 6 clips in place con los nombres de hueso exactos del prompt); FSM pura en `core/systems/railhoundFsm.ts` + entidad `entities/RailHound.tsx` (patrón WatcherAutomaton, cinemático sin collider). La línea frontal de 30 m dispara el one-shot `alert`; contacto = fuente compartida `electric-discharge` (30/1 s, registro E05). El tramo de freno es un receptor solo-0 Hz (`rx.n3.freno`, RF-017): la inyección ARMA la sección (30 s, place-and-wait) y el paso del Sabueso la consume (brake 0.8 s + stall 12 s + reanudación a 2 m/s, tabla §5). La aguja (`rx.n3.aguja`, media): fase −1 desvía a la vía muerta (latch PUZ-03-D, RF-087) y fase 1 restaura; `diverted` es terminal en la FSM. Puente dev `__hounds[id]()`.
+
 **Colocación:** N3 (2 rieles de muelle) y N4 (riel interior). En N1 aparece uno inactivo como decoración didáctica (sin detección): hoy ese hueco es solo vestuario (engranajes y válvula); el modelo inactivo llega con el prompt ENM-02 en E11.
 
 ## 3. Torreta Reflectora (Ojo de la Junta) — `enemy.searchlight-turret`
