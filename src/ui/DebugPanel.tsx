@@ -3,6 +3,7 @@ import { gameEvents } from '@/core/events';
 import type { StoryBeat } from '@/core/systems/story';
 import {
   selectEntityCount,
+  useCampaignStore,
   useDebugStore,
   useGameStore,
   useSettingsStore,
@@ -83,15 +84,23 @@ function fireDevStoryBeat(who: 'clara' | 'vance'): void {
  * Dev-only interlude trigger (issue #41 part 5 verification): emits the
  * decision event the real valve flow produces — WITHOUT recording a
  * balance decision — so the Confitería interlude runs end to end (slot
- * grant, scripted camera, Clara line, persistence) without playing N1.
+ * grant, scripted camera, Clara line, persistence) without playing N2
+ * (index 2 = the Válvula #2 decision, the registry's only entry).
  */
 function fireDevInterlude(): void {
+  // The registry matches on the COMPOSED level id; the N2 entry is the only
+  // one, so aim the conductor at level-02 for this synchronous emit (dev-only
+  // bridge — the real flow runs inside level-02's composition) and restore
+  // immediately after.
+  const previous = useCampaignStore.getState().levelId;
+  useCampaignStore.setState({ levelId: 'level-02' });
   gameEvents.emit('balance:decision-confirmed', {
-    index: 1,
+    index: 2,
     side: 'cristal',
     cristal: 1,
     hierro: 0,
   });
+  useCampaignStore.setState({ levelId: previous });
 }
 
 /**

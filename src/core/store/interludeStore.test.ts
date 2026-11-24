@@ -25,7 +25,7 @@ const localStorageMock = {
 };
 vi.stubGlobal('localStorage', localStorageMock);
 
-const BEAT_ID = 'story.interlude.confiteria';
+const BEAT_ID = 'story.interlude.confiteria.n2';
 
 function readSave(): Record<string, unknown> {
   const raw = localStorageMock.getItem(SAVE_STORAGE_KEY);
@@ -35,7 +35,7 @@ function readSave(): Record<string, unknown> {
 beforeEach(() => {
   storage.clear();
   useInterludeStore.setState({ active: null });
-  useCampaignStore.setState({ levelId: 'level-01' });
+  useCampaignStore.setState({ levelId: 'level-02' });
   useSettingsStore.setState({ cameraModeId: 'orbit' });
   useSaveStore.setState({ lastCheckpoint: null, puzzlesSolved: [], storyBeatsFired: [] });
   useToolStore.setState({
@@ -53,22 +53,22 @@ describe('slot-upgrade interlude conductor', () => {
     const started: string[] = [];
     gameEvents.on('story:beat-started', ({ beatId }) => started.push(beatId));
 
-    useSaveStore.getState().requestCheckpoint('level-01', 'station-alpha');
+    useSaveStore.getState().requestCheckpoint('level-02', 'station-alpha');
 
     gameEvents.emit('balance:decision-confirmed', {
-      index: 1,
+      index: 2,
       side: 'cristal',
       cristal: 1,
       hierro: 0,
     });
 
-    // Slots granted (1 → 3) and persisted.
+    // Slots granted (1 → 2) and persisted.
     expect(useToolStore.getState().slots.map((s) => s.kind)).toEqual([
       'empty',
       'empty',
-      'empty',
+      'locked',
     ]);
-    expect(readSave()).toMatchObject({ slotsUnlocked: 3 });
+    expect(readSave()).toMatchObject({ slotsUnlocked: 2 });
 
     // Beat went through the REAL engine (unique latch + bus announce).
     expect(started).toEqual([BEAT_ID]);
@@ -78,14 +78,14 @@ describe('slot-upgrade interlude conductor', () => {
     // Card overlay state + scripted camera.
     expect(useInterludeStore.getState().active).toEqual({
       beatId: BEAT_ID,
-      grantedSlots: [2, 3],
+      grantedSlots: [2],
     });
     expect(useSettingsStore.getState().cameraModeId).toBe('confiteria');
   });
 
   it('restores the camera and closes the card when the line finishes (skip)', () => {
     gameEvents.emit('balance:decision-confirmed', {
-      index: 1,
+      index: 2,
       side: 'cristal',
       cristal: 1,
       hierro: 0,
@@ -100,7 +100,7 @@ describe('slot-upgrade interlude conductor', () => {
 
   it('skips advancing the beat when the player presses interact (full path)', () => {
     gameEvents.emit('balance:decision-confirmed', {
-      index: 1,
+      index: 2,
       side: 'cristal',
       cristal: 1,
       hierro: 0,
@@ -113,7 +113,7 @@ describe('slot-upgrade interlude conductor', () => {
   it('writes a fallback checkpoint when none exists so the grant restores', () => {
     // No requestCheckpoint first: the dev shortcut path (fresh save).
     gameEvents.emit('balance:decision-confirmed', {
-      index: 1,
+      index: 2,
       side: 'cristal',
       cristal: 1,
       hierro: 0,
@@ -122,7 +122,7 @@ describe('slot-upgrade interlude conductor', () => {
     // loadSave only applies checkpoint content with a non-null checkpointId
     // (SPEC 05 §4.1: never null) — the grant must survive the reload.
     expect(data.checkpointId).not.toBeNull();
-    expect(data.slotsUnlocked).toBe(3);
+    expect(data.slotsUnlocked).toBe(2);
   });
 
   it('never re-grants: the unique latch and the slot count gate replays', () => {
@@ -130,7 +130,7 @@ describe('slot-upgrade interlude conductor', () => {
     gameEvents.on('story:beat-started', ({ beatId }) => started.push(beatId));
 
     gameEvents.emit('balance:decision-confirmed', {
-      index: 1,
+      index: 2,
       side: 'cristal',
       cristal: 1,
       hierro: 0,
@@ -140,7 +140,7 @@ describe('slot-upgrade interlude conductor', () => {
 
     // Same decision again (restored save replaying the valve).
     gameEvents.emit('balance:decision-confirmed', {
-      index: 1,
+      index: 2,
       side: 'cristal',
       cristal: 1,
       hierro: 0,
@@ -154,10 +154,11 @@ describe('slot-upgrade interlude conductor', () => {
     const started: string[] = [];
     gameEvents.on('story:beat-started', ({ beatId }) => started.push(beatId));
 
+    useCampaignStore.setState({ levelId: 'level-01' });
     gameEvents.emit('balance:decision-confirmed', {
-      index: 2,
+      index: 1,
       side: 'hierro',
-      cristal: 1,
+      cristal: 0,
       hierro: 1,
     });
 

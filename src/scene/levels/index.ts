@@ -3,6 +3,8 @@ import { preloadAssets } from '@/assets-pipeline';
 import type { ModelAssetId } from '@/assets-pipeline/registry';
 import { LEVEL_01_KIT } from './level-01/level-01.data';
 import { Level01 } from './level-01/Level01';
+import { LEVEL_02_KIT } from './level-02/level-02.data';
+import { Level02 } from './level-02/Level02';
 
 /**
  * Campaign level registry (E07e part 3, SPEC 02 §2.5): maps manifest level
@@ -15,6 +17,7 @@ import { Level01 } from './level-01/Level01';
  */
 export const LEVEL_COMPONENTS: Readonly<Record<string, ComponentType>> = {
   'level-01': Level01,
+  'level-02': Level02,
 };
 
 // ---------------------------------------------------------------------------
@@ -62,9 +65,20 @@ const LEVEL_01_MECHANISM_ASSETS = [
   'game.balance-valve', // E08 part 4: BalanceValve console (entity-mounted)
 ] as const;
 
+/** E10 parts 1+7: N2 mounts the checkpoint altar plus the puzzle-component
+    props (piston decks ride inside the PUZ-02-A carriers; the master valve
+    body dresses PUZ-02-C). `prop.n2.boiler`/`prop.n2.turbine` come via the
+    kit array; `game.lift-platform` has no N2 consumer yet (not preloaded). */
+const LEVEL_02_MECHANISM_ASSETS = [
+  'game.calibration-station',
+  'prop.n2.piston',
+  'prop.n2.master-valve',
+] as const;
+
 /** Per-level asset id sets, keyed by manifest level id. Total vs `LEVELS`. */
 const LEVEL_ASSET_IDS: Readonly<Record<string, readonly ModelAssetId[]>> = {
   'level-01': levelAssetIds(LEVEL_01_KIT, [...LEVEL_01_MECHANISM_ASSETS]),
+  'level-02': levelAssetIds(LEVEL_02_KIT, [...LEVEL_02_MECHANISM_ASSETS]),
 };
 
 /**

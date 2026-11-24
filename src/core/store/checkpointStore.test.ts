@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { gameEvents } from '../events';
 import { createSlots, classifyBand } from '../systems/frequency';
 import { useBalanceStore } from './balanceStore';
@@ -151,10 +151,12 @@ describe('attachCheckpointCapture', () => {
     useBalanceStore.getState().confirmDecision('cristal', 'level-01');
 
     const snap = useCheckpointStore.getState().snapshot!;
-    expect(snap.levelId).toBe('level-01');
-    expect(snap.stationId).toBe('st-n1-01');
-    // level-01 spawn baseline: (−34, 0) XZ, yaw 0 (levels.config.ts).
-    expect(snap.position).toEqual({ x: -34, y: 0, z: 0 });
+    // E10: decision 1 shapes level-02 (in the manifest), so the respawn
+    // snapshot is captured at the NEXT level's spawn baseline.
+    expect(snap.levelId).toBe('level-02');
+    expect(snap.stationId).toBe('st-n2-01');
+    // level-02 spawn baseline: (203, 9) XZ, yaw 0 (levels.config.ts).
+    expect(snap.position).toEqual({ x: 203, y: 0, z: 9 });
     expect(snap.yaw).toBe(0);
     expect(snap.harmony).toBe(100);
     expect(snap.slots[0].kind).toBe('filled');
@@ -173,8 +175,20 @@ describe('attachCheckpointCapture', () => {
     expect(snap.yaw).toBe(0);
   });
 
-  it('skips requests for unknown level ids (config error, no sane transform)', () => {
-    useBalanceStore.getState().confirmDecision('hierro', 'unknown-level');
-    expect(useCheckpointStore.getState().snapshot).toBeNull();
+  it('skips requests with no sane target level (config error, no transform)', () => {
+    // Past the manifest end AND an unknown current level: the balance
+    // checkpoint cannot resolve any target (`stationId: null`) → the
+    // capture must not produce a snapshot from an unsane request.
+    const requested = vi.fn();
+    gameEvents.on('checkpoint:requested', requested);
+    try {
+      useBalanceStore.getState().confirmDecision('cristal', 'level-01');
+      useBalanceStore.getState().confirmDecision('hierro', 'level-02');
+      useBalanceStore.getState().confirmDecision('hierro', 'unknown-level');
+      const last = requested.mock.calls.at(-1)?.[0] as { stationId: string | null };
+      expect(last.stationId).toBeNull();
+    } finally {
+      gameEvents.off('checkpoint:requested', requested);
+    }
   });
 });

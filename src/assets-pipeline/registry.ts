@@ -471,6 +471,65 @@ export const MODEL_ASSETS = {
     // capsule/body over the BaseActor; the mesh never collides (RF-131).
     collider: { kind: 'none' },
   },
+  // E10 part 7 — N2 hero props (PROP-N2-01..04) + GAME-06, see docs/blender/.
+  'prop.n2.boiler': {
+    url: '/models/props/n2-boiler.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N2-01: monumental boiler (Ø6 × 9 m) placed as hall BACKDROP sunk
+    // into the north wall (x 203.5/209/214.5, z −12.5) — the same documented
+    // walk-through-sliver convention as the HITO-03 silhouette card it
+    // replaces; the functional PUZ-02-B boilers stay procedural gauges.
+    collider: { kind: 'none' },
+  },
+  'prop.n2.turbine': {
+    url: '/models/props/n2-turbine.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N2-02: 20 m turbine wheel (origin at the axis center, 10.5 m above
+    // the support base) against the north-east corner as backdrop. The wheel
+    // disc stays collider-free (sliver near the wall, mostly above the 8 m
+    // wall); the proxy covers ONLY the two support pillars (1.5×1.5×10 at
+    // y −5.6, z ±2.25 in local space) so Kael cannot clip through them.
+    collider: {
+      kind: 'solid',
+      verify: 'fit',
+      shapes: [
+        { type: 'box', halfExtents: [0.75, 5, 0.75], offset: [0, -5.6, -2.25] },
+        { type: 'box', halfExtents: [0.75, 5, 0.75], offset: [0, -5.6, 2.25] },
+      ],
+    },
+  },
+  'prop.n2.piston': {
+    url: '/models/props/n2-piston.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N2-03: PUZ-02-A piston platform (envelope deviation: deck 2×2×0.5
+    // at the carrier size, origin at deck center). Mounted INSIDE the
+    // KinematicCarrier body — the carrier's CuboidCollider (LEVEL_02_PISTONS
+    // .size) is the only collision; rod/railings are visual (RF-131).
+    collider: { kind: 'none' },
+  },
+  'prop.n2.master-valve': {
+    url: '/models/props/n2-master-valve.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N2-04: PUZ-02-C valve BODY dressing on the summit's north edge
+    // (front = +z at rotationY 0; the animated governor + alarm lamp stay
+    // procedural in MasterValve.tsx). Pure dressing, no collider (RF-131,
+    // same as the procedural body it replaces).
+    collider: { kind: 'none' },
+  },
+  'game.lift-platform': {
+    url: '/models/game/lift-platform.glb',
+    draco: true,
+    source: 'blender-export',
+    // GAME-06: generic lift/receiver platform (origin at the deck's TOP-face
+    // center). No N2 mechanism consumes it yet (SPEC 09 uses it from N8's
+    // elevators onward) — the consuming KinematicCarrier mounts its own deck
+    // collider, so the mesh is visual only, like prop.n1.funicular.
+    collider: { kind: 'none' },
+  },
 } satisfies Record<string, ModelAssetDefinition>;
 
 export type ModelAssetId = keyof typeof MODEL_ASSETS;

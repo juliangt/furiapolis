@@ -58,17 +58,28 @@ export const ES_AR_DICTIONARY = {
   'story.n1.vance.subestacion.2':
     'La Torre evalúa su rendimiento con interés. Continúe así y habrá más orden que repartir entre los suyos.',
 
+  // --- Beats de N2 (RF-091, SPEC 10 §3 / issue #11 parte 6): Clara advierte
+  // --- la presión de las calderas ("la Usina respira mal") — urgencia del
+  // --- timer de la Válvula Maestra ---------------------------------------
+  'story.n2.clara.presion.1':
+    '¿Lo sentís, Kael? La Usina respira mal. Cuatro calderas desafiladas y el vapor buscando salida por donde sea.',
+  'story.n2.clara.presion.2':
+    'Equiláralas antes de tocar la Válvula Maestra: media frecuencia, calibrando fase a fase según el medidor.',
+  'story.n2.clara.presion.3':
+    'Y cuando la válvula se arme, el tiempo corre: la Usina no aguanta noventa segundos más de desfase. Apúrate, pero no te apures.',
+
   // --- Interludio de mejora de ranura (RF-088, SPEC 10 §3 / issue #41
   // --- parte 5): tarjeta de la Confitería del Molino Aéreo + línea de
-  // --- Clara (el beat usa `story.interlude.confiteria.1`) -------------------
+  // --- Clara (el beat usa `story.interlude.confiteria.2`, tras la Válvula
+  // --- #2 de N2 — E10 parte 5; la entrada demo de N1 ya no existe) ---------
   'camera.mode.confiteria': 'Confitería',
   'interlude.card.kicker': 'INTERLUDIO — EL GREMIO INVITA',
   'interlude.card.title': 'CONFITERÍA DEL MOLINO AÉREO',
   'interlude.card.detail':
     'Bajo las aspas del viejo molino, el Gremio afina el Diapasón de Kael: las válvulas nuevas quedan a su nombre.',
   'interlude.card.slotGranted': 'Ranura {slot} desbloqueada',
-  'story.interlude.confiteria.1':
-    'Sentite a gusto, Kael. El Molino te presta sus alas: tenés dos ranuras más en el Diapasón. Cuidalas, que el vapor no perdona.',
+  'story.interlude.confiteria.2':
+    'La Usina respira otra vez, Kael. El Molino te abre su segunda ala: una ranura más en el Diapasón. Que la presión no te la llene de óxido.',
 
   // --- End-of-demo panel (E07e part 3: last level completed — E08's
   // --- valve/balance screen replaces it) ------------------------------------
@@ -166,6 +177,18 @@ export const ES_AR_DICTIONARY = {
   'level-01.sign.workshop': 'TALLER: FASE INVERTIDA {action:invertPhase} PARA ENGRANAJES CONTRARIOS',
   'level-01.sign.substation': 'SUBESTACIÓN: INYECTA LAS 3 BANDAS — ORDEN LIBRE',
   'level-01.sign.funicular': 'FUNICULAR: INYECTA MEDIA 40 HZ Y SUBE AL VAGÓN',
+
+  // --- Level 02 — meta (SPEC 09 N2) ----------------------------------------
+  'level-02.name': 'La Usina del Riachuelo',
+  'level-02.sign.cota': 'COTA −30 m',
+
+  // --- Level 02 — diegetic signs (SPEC 09 N2) -------------------------------
+  'level-02.sign.calderas': 'CALDERAS: SUBIDA POR EL ANILLO — NO CRUCE LOS CANALES',
+  'level-02.sign.cima': 'SALA DE CALDERAS — VÁLVULA MAESTRA MÁS ADELANTE',
+  'level-02.sign.pistones': 'PISTONES: INYECTA MEDIA 40 HZ — {action:invertPhase} INVIERTE LA FASE Y SUBE EL SEGUNDO PISTÓN',
+  'level-02.sign.presion': 'CALDERAS: IGUALA LAS 4 EN LA FRANJA — INYECTAR SUBE, {action:invertPhase} VENTA',
+  'level-02.sign.valvula': 'VÁLVULA MAESTRA: PISÁ LA PLACA Y ARRANCA EL CICLO — 90 S PARA SUBIR E INYECTAR MEDIA 40 HZ',
+  'level-02.sign.molino': 'VÁLVULA DE BALANZA — EL GREMIO TE ESPERA EN LA CONFITERÍA DEL MOLINO AÉREO',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

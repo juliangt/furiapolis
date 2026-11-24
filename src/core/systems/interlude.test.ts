@@ -12,20 +12,21 @@ import {
 } from './interlude';
 
 describe('interlude registry', () => {
-  it('finds the demo entry by level + decision index', () => {
-    const found = findSlotUpgradeInterlude('level-01', 1);
+  it('finds the N2 entry by level + decision index (SPEC 09: 2 after N2)', () => {
+    const found = findSlotUpgradeInterlude('level-02', 2);
     expect(found).not.toBeNull();
-    expect(found?.beatId).toBe('story.interlude.confiteria');
-    expect(found?.unlockedSlots).toBe(3);
+    expect(found?.beatId).toBe('story.interlude.confiteria.n2');
+    expect(found?.unlockedSlots).toBe(2);
   });
 
-  it('returns null for other decisions or unknown levels', () => {
-    expect(findSlotUpgradeInterlude('level-01', 2)).toBeNull();
-    expect(findSlotUpgradeInterlude('level-99', 1)).toBeNull();
+  it('returns null for other decisions or unknown levels (N1 grants nothing)', () => {
+    expect(findSlotUpgradeInterlude('level-02', 1)).toBeNull();
+    expect(findSlotUpgradeInterlude('level-01', 1)).toBeNull();
+    expect(findSlotUpgradeInterlude('level-99', 2)).toBeNull();
   });
 
   it('classifies its own beats', () => {
-    expect(isInterludeBeat('story.interlude.confiteria')).toBe(true);
+    expect(isInterludeBeat('story.interlude.confiteria.n2')).toBe(true);
     expect(isInterludeBeat('story.other')).toBe(false);
   });
 
@@ -33,7 +34,7 @@ describe('interlude registry', () => {
     const beat = interludeStoryBeat(SLOT_UPGRADE_INTERLUDES[0]);
     expect(beat.channel).toBe('clara-tube');
     expect(beat.unique).toBe(true);
-    expect(beat.levelId).toBe('level-01');
+    expect(beat.levelId).toBe('level-02');
     expect(beat.trigger).toEqual({
       kind: 'event',
       eventId: interludeTriggerEventId(beat.id),
@@ -56,18 +57,18 @@ describe('interlude registry', () => {
 });
 
 describe('expandUnlockedSlots', () => {
-  it('raises the unlocked count (1 → 3): locked slots become empty', () => {
-    const next = expandUnlockedSlots(createSlots(1), 3);
+  it('raises the unlocked count (1 → 2): locked slots become empty', () => {
+    const next = expandUnlockedSlots(createSlots(1), 2);
     expect(next).toEqual([
       { kind: 'empty' },
       { kind: 'empty' },
-      { kind: 'empty' },
+      { kind: 'locked' },
     ]);
   });
 
   it('never regresses the count (absolute target)', () => {
     const slots = createSlots(3);
-    expect(expandUnlockedSlots(slots, 1)).toBe(slots);
+    expect(expandUnlockedSlots(slots, 2)).toBe(slots);
   });
 
   it('preserves captured content while unlocking around it', () => {

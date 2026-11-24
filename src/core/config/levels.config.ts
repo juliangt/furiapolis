@@ -71,7 +71,14 @@ export interface LevelAmbience {
 }
 
 /** Puzles del nivel (SPEC 09: ids `PUZ-NN-X`, usados en guardado). */
-export type PuzzleId = 'PUZ-01-A' | 'PUZ-01-B' | 'PUZ-01-C' | 'PUZ-01-D';
+export type PuzzleId =
+  | 'PUZ-01-A'
+  | 'PUZ-01-B'
+  | 'PUZ-01-C'
+  | 'PUZ-01-D'
+  | 'PUZ-02-A'
+  | 'PUZ-02-B'
+  | 'PUZ-02-C';
 
 /** Un nivel de la campaña: orden + ambiente + ids declarativos. */
 export interface LevelDefinition {
@@ -137,8 +144,61 @@ const LEVEL_01: LevelDefinition = {
   puzzleIds: ['PUZ-01-A', 'PUZ-01-B', 'PUZ-01-C', 'PUZ-01-D'],
 };
 
-/** Campaña en orden (SPEC 02 §2.5). Only level-01 exists; append level-02+. */
-export const LEVELS: readonly LevelDefinition[] = [LEVEL_01];
+// ---------------------------------------------------------------------------
+// LEVEL 2 — La Usina del Riachuelo (cota −30 m) · SPEC 09 N2
+// Same Abisal stratum (one stratum higher), industrial cathedral ambience.
+// E10 part 1: LAYOUT ONLY — no puzzles yet (PUZ-02-A..C land in parts 2-4
+// and are appended to `puzzleIds` then; the validator only enforces manifest
+// puzzles, so an empty list keeps RF-139 green while the level is a shell).
+// ---------------------------------------------------------------------------
+
+const LEVEL_02: LevelDefinition = {
+  id: 'level-02',
+  name: t('level-02.name'),
+  cota: t('level-02.sign.cota'),
+  stratum: 'abisal',
+  ambience: {
+    // Same Abisal fog family as N1, a touch thinner and darker (higher
+    // stratum, bigger hall — the vertical volume must read through it).
+    fog: { color: '#b04a18', density: 0.045 },
+    accents: [
+      { color: '#ff8a3d', intensity: 26, distance: 30, decay: 2, position: [203, 6, 0] },
+      { color: '#ffb15e', intensity: 26, distance: 30, decay: 2, position: [218, 8, 0] },
+      { color: '#e8a94f', intensity: 20, distance: 30, decay: 2, position: [231, 6, 0] },
+      { color: '#ff6a2a', intensity: 30, distance: 24, decay: 2, position: [218, 7, 0] },
+    ],
+    // Abisal light rig (one shadowed key + cold rim + warm spots), aimed at
+    // the boiler hall: spots pool over the climb, the pit and the center top.
+    lighting: {
+      ambient: { color: '#38210f', intensity: 0.5 },
+      hemisphere: { sky: '#94542e', ground: '#150b06', intensity: 0.4 },
+      key: {
+        color: '#ffcf9a',
+        intensity: 2.4,
+        position: [218, 34, 18],
+        shadow: { bias: -0.0004, normalBias: 0.02, cameraExtent: 40 },
+      },
+      rim: { color: '#4a6a96', intensity: 1.4, position: [176, 20, -30] },
+      fill: { color: '#5c3624', intensity: 0.5, position: [252, 14, 30] },
+      spots: [
+        { color: '#ffb877', intensity: 190, position: [206, 9, 9], target: [206, 0, 9], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
+        { color: '#ffb877', intensity: 190, position: [227, 9, 7.5], target: [227, 1.6, 7.5], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
+        { color: '#ffc98f', intensity: 220, position: [218, 12, 0], target: [218, 6.1, 0], angle: 0.55, penumbra: 0.6, distance: 24, decay: 1.6 },
+        { color: '#ff9a4d', intensity: 170, position: [218, 9, -9], target: [218, -6.9, -9], angle: 0.5, penumbra: 0.7, distance: 24, decay: 1.6 },
+      ],
+    },
+    postPreset: 'abisal',
+  },
+  // Spawn on the ground ring, west side, facing east along the south lane.
+  spawn: { position: [203, 9], yaw: 0 },
+  stationIds: ['st-n2-01', 'st-n2-02'],
+  // E10 parts 2-4 deliver PUZ-02-A (alternating piston phase climb), PUZ-02-B
+  // (boiler pressure stabilization) and PUZ-02-C (master valve, 90 s cycle).
+  puzzleIds: ['PUZ-02-A', 'PUZ-02-B', 'PUZ-02-C'],
+};
+
+/** Campaña en orden (SPEC 02 §2.5). Append level-03+ following the shape. */
+export const LEVELS: readonly LevelDefinition[] = [LEVEL_01, LEVEL_02];
 
 /** Look up a level by id (throws on unknown id — config is compile-checked). */
 export function getLevelConfig(id: string): LevelDefinition {

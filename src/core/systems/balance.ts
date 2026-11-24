@@ -178,7 +178,8 @@ export function applyBalanceEffects(
  *   fog/steam density, the steam hazard's ON window and lamp emissive
  *   vigor ("las fugas de vapor arderán con más presión").
  * - `timer-window` applies to every timed window a consumer exposes (today:
- *   carrier dwell windows — the only timed windows in the game).
+ *   carrier dwell windows and puzzle countdown cycles — PUZ-02-C's master
+ *   valve scales its cycle duration at engage time, SPEC 09 §N2).
  */
 export interface BalanceConsumerScales {
   /** FogExp2 density / steam presence (steam-leaks). */

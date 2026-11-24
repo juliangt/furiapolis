@@ -85,13 +85,12 @@ describe('useBalanceStore.confirmDecision', () => {
         'timer-window': 0.9,
       },
     });
-    // Only level-01 exists (issue #9): the valve checkpoint falls back to the
-    // current level's entry so `checkpointId` is never null (issue #35).
-    expect(checkpoint).toHaveBeenCalledWith({ stationId: 'st-n1-01', levelId: 'level-01' });
+    // E10: level-02 IS in the manifest, so decision 1 (shaping level 2)
+    // checkpoints at the NEXT level's entrance (SPEC 05 §4.1).
+    expect(checkpoint).toHaveBeenCalledWith({ stationId: 'st-n2-01', levelId: 'level-02' });
   });
 
   it('checkpoint points at the NEXT level entry when it exists (SPEC 05 §4.1)', () => {
-    mockLevels.push({ ...mockLevels[0], id: 'level-02', stationIds: ['st-n2-01'] });
     const checkpoint = vi.fn();
     const off = gameEvents.on('checkpoint:requested', checkpoint);
     try {
@@ -100,7 +99,6 @@ describe('useBalanceStore.confirmDecision', () => {
       expect(checkpoint).toHaveBeenCalledWith({ stationId: 'st-n2-01', levelId: 'level-02' });
     } finally {
       off();
-      mockLevels.pop();
     }
   });
 
@@ -186,10 +184,11 @@ describe('balance save round-trip', () => {
     });
     useBalanceStore.getState().confirmDecision('cristal', 'level-01');
 
-    // The valve checkpoint is persisted with a REAL station id (never null).
+    // The valve checkpoint is persisted with a REAL station id (never null):
+    // it targets the NEXT level's entrance (level-02, E10).
     const stored = JSON.parse(storage.get('furiapolis.save.v1') as string);
-    expect(stored.levelId).toBe('level-01');
-    expect(stored.checkpointId).toBe('st-n1-01');
+    expect(stored.levelId).toBe('level-02');
+    expect(stored.checkpointId).toBe('st-n2-01');
 
     // Simulate the next boot: wipe the runtime state, then load.
     useBalanceStore.getState().reset();
@@ -198,8 +197,8 @@ describe('balance save round-trip', () => {
     useSaveStore.getState().loadSave();
 
     expect(useSaveStore.getState().lastCheckpoint).toEqual({
-      levelId: 'level-01',
-      checkpointId: 'st-n1-01',
+      levelId: 'level-02',
+      checkpointId: 'st-n2-01',
     });
     expect(useBalanceStore.getState().decisions).toEqual(['cristal']);
     expect(useHarmonyStore.getState().stability).toBe(100);

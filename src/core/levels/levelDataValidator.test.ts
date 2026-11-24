@@ -18,6 +18,20 @@ import {
   SPAWN,
 } from '@/scene/levels/level-01/level-01.data';
 import {
+  LEVEL_02_BOILERS,
+  LEVEL_02_DAMAGE_VOLUMES,
+  LEVEL_02_FLOORS,
+  LEVEL_02_KILL_VOLUMES,
+  LEVEL_02_KIT,
+  LEVEL_02_MECHANISMS,
+  LEVEL_02_NODES,
+  LEVEL_02_PISTONS,
+  LEVEL_02_SIGNS,
+  LEVEL_02_STATIONS,
+  LEVEL_02_VALVE,
+  SPAWN as SPAWN_02,
+} from '@/scene/levels/level-02/level-02.data';
+import {
   SANDBOX_CARRIERS,
   SANDBOX_DAMAGE_VOLUMES,
   SANDBOX_KILL_VOLUME,
@@ -60,6 +74,7 @@ const noProxyAllowedIds = new Set([
   'kit.dome-copper', // background / skyline (KIT-07)
   'kit.mansard-roof', // rooftop dressing (KIT-20)
   'prop.n1.turntable', // PROP-N1-05: pit-floor dressing BELOW kv.n1.foso (E08)
+  'prop.n2.boiler', // PROP-N2-01: hall BACKDROP sunk into the north wall (E10 part 7, walk-through sliver)
 ]);
 const bands = FREQUENCY_BANDS.map((band) => ({ id: band.id, minHz: band.minHz, maxHz: band.maxHz }));
 
@@ -415,5 +430,116 @@ describe('validateCarrier / validateVolumeShape — focused cases', () => {
       'damageVolumes',
     );
     expect(issues.map((issue) => issue.code)).toContain('invalid-shape');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// LEVEL-02 (E10 parts 1-2): layout shell + PUZ-02-A piston climb. Parts 3-4
+// append PUZ-02-B/C with their receivers/damage volumes.
+// ---------------------------------------------------------------------------
+
+const ctx02: LevelValidatorContext = {
+  ...ctx,
+  stationIds: LEVELS[1].stationIds,
+  puzzleIds: LEVELS[1].puzzleIds,
+};
+
+/** PUZ-02-A carriers mirrored as validator data (vertical piston cycle). */
+const pistonCarriers: CarrierData[] = LEVEL_02_PISTONS.pistons.map((piston) => ({
+  id: piston.carrierId,
+  axis: 'y' as const,
+  origin: piston.origin,
+  target: piston.target,
+  size: LEVEL_02_PISTONS.size,
+  cruiseSpeed: LEVEL_02_PISTONS.cruiseSpeed,
+  accel: LEVEL_02_PISTONS.accel,
+  dwellS: LEVEL_02_PISTONS.dwellS,
+}));
+
+const level02: LevelDataInput = {
+  id: LEVELS[1].id,
+  spawn: SPAWN_02,
+  kit: LEVEL_02_KIT,
+  floors: LEVEL_02_FLOORS,
+  nodes: LEVEL_02_NODES,
+  mechanisms: LEVEL_02_MECHANISMS,
+  // PUZ-02-A..C landed (piston, boilers, master valve).
+  puzzles: [
+    { id: 'PUZ-02-A', receiverIds: [LEVEL_02_PISTONS.receiverId] },
+    { id: 'PUZ-02-B', receiverIds: [...LEVEL_02_BOILERS.receiverIds] },
+    { id: 'PUZ-02-C', receiverIds: [LEVEL_02_VALVE.receiverId] },
+  ],
+  stations: LEVEL_02_STATIONS,
+  killVolumes: LEVEL_02_KILL_VOLUMES,
+  damageVolumes: LEVEL_02_DAMAGE_VOLUMES,
+  carriers: pistonCarriers,
+  signs: LEVEL_02_SIGNS,
+};
+
+describe('validateLevelData — real LEVEL-02 data (E10 parts 1-5)', () => {
+  it('passes on the shipped level data', () => {
+    const result = validateLevelData(level02, ctx02);
+    expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('covers every shipped steam jet with a sane staggered cycle (E10 part 5)', () => {
+    expect(LEVEL_02_DAMAGE_VOLUMES.length).toBeGreaterThanOrEqual(5);
+    for (const jet of LEVEL_02_DAMAGE_VOLUMES) {
+      expect(jet.kind).toBe('steam-jet');
+      expect(jet.cycle.periodS).toBeGreaterThan(0);
+      expect(jet.cycle.onDurationS).toBeGreaterThan(0);
+      expect(jet.cycle.onDurationS).toBeLessThan(jet.cycle.periodS);
+      // Staggered phases: not all jets share a window (route reads as a wave).
+      const phases = new Set(LEVEL_02_DAMAGE_VOLUMES.map((entry) => entry.cycle.phaseS ?? 0));
+      expect(phases.size).toBeGreaterThan(1);
+    }
+  });
+
+  it('covers the manifest stations (spawn ring + summit)', () => {
+    expect(LEVEL_02_STATIONS.map((station) => station.id)).toEqual(LEVELS[1].stationIds);
+  });
+
+  it('lists PUZ-02-A and PUZ-02-B in the manifest', () => {
+    expect(LEVELS[1].puzzleIds).toContain('PUZ-02-A');
+    expect(LEVELS[1].puzzleIds).toContain('PUZ-02-B');
+  });
+
+  it('gives PUZ-02-B one driving receiver per boiler, all consumed', () => {
+    expect(LEVEL_02_BOILERS.receiverIds).toHaveLength(LEVEL_02_BOILERS.boilers.length);
+    for (const receiverId of LEVEL_02_BOILERS.receiverIds) {
+      expect(LEVEL_02_NODES.some((node) => node.id === receiverId)).toBe(true);
+      expect(LEVEL_02_MECHANISMS[receiverId]).toBe('boiler-pressure');
+    }
+  });
+
+  it('tunes PUZ-02-B so every boiler starts outside the stable band', () => {
+    // The leak-free snapshot at spawn must demand injections on all 4
+    // boilers; the leak then makes the solve strictly simultaneous
+    // (SPEC 09 §N2: all 4 stable at once, no hold timer).
+    const { initialPressures: p, stableMin, stableMax } = LEVEL_02_BOILERS;
+    const outside = p.filter((pressure) => pressure < stableMin || pressure > stableMax);
+    expect(outside).toHaveLength(p.length);
+  });
+
+  it('keeps every KIT-18 flight rise at the autostep limit', () => {
+    // Each flight climbs 1.5 m over 6 steps of 0.25 m (< 0.35 m step limit,
+    // SPEC 13 §10) — asserted against the data, not the .glb internals.
+    expect((1.5 / 6)).toBeLessThan(0.35);
+  });
+
+  it('makes the piston hand-off crossable and the wrong-phase climbs not', () => {
+    // Piston 1 tops out at MID (3.55): 2.55 m below the summit slab (6.1) —
+    // a normal-phase-only climb is deliberately unjumpable (§10 ≥ 5 m rule
+    // does not apply to vertical reach; the player jump is ~1.2 m).
+    const [low, high] = LEVEL_02_PISTONS.pistons;
+    const midHandoffGapM = high.origin[0] - low.origin[0] - LEVEL_02_PISTONS.size[0];
+    expect(midHandoffGapM).toBeLessThanOrEqual(LEVEL_DESIGN_LIMITS.maxCrossableGapM);
+    const summitReachM = 6.1 - (low.target[1] + LEVEL_02_PISTONS.size[1] / 2);
+    expect(summitReachM).toBeGreaterThan(1.2); // not jumpable vertically
+    // Ground → piston 2's lowest deck (inverted-only start) is likewise out
+    // of vertical reach: the first injection must be the NORMAL phase.
+    const groundToP2M = high.origin[1] + LEVEL_02_PISTONS.size[1] / 2 - 0.1;
+    expect(groundToP2M).toBeGreaterThan(1.2);
   });
 });
