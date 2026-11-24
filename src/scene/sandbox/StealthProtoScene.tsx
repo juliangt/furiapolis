@@ -27,6 +27,7 @@ import { DamageVolumeCoordinator } from '@/entities/DamageVolume';
 import { Player } from '@/entities/Player';
 import { createOcclusionQuery } from '@/entities/detectionOcclusion';
 import { DetectionOccluder } from '@/entities/DetectionOccluder';
+import { WatcherCones } from '@/scene/vision/WatcherCones';
 import { HarmonyDeathSystem } from '@/scene/HarmonyDeathSystem';
 import { useHarmonyStore, useSettingsStore, useToolStore } from '@/core/store';
 import { WatcherAutomaton } from '@/entities';
@@ -321,6 +322,9 @@ export function StealthProtoScene() {
       <DamageVolumeCoordinator />
       {/* E09 part 4: desync death → `player:died` → all Watchers reset. */}
       <HarmonyDeathSystem />
+      {/* E09 part 5: the Watchers' detection cones drawn in Schematic Vision
+          (RF-065) — registered from the SAME detection params/pose. */}
+      <WatcherCones />
 
       {/* Zone reflector: pole + lamp head + real spotlight + lit-volume cone. */}
       <ZoneFocus active={focusActive} />

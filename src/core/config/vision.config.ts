@@ -161,6 +161,23 @@ export const VISION_CONFIG = {
     angle: Math.PI / 6,
     distance: 6,
   },
+
+  /**
+   * Watcher detection-cone layer (SPEC 04 §4, E09 part 5 — RF-065): the cone
+   * drawn in Vision is the DETECTION cone, registered by each Watcher in
+   * `core/systems/watcherCones.ts` (same `WATCHER_DETECTION_CONFIG` params +
+   * frame-side eye/yaw). Fill opacity reuses `reveal.coneOpacity`; these are
+   * the per-FSM-phase fill colors.
+   */
+  watcherCone: {
+    /** Neutral phase (patrol / search / stunned): the accent yellow. */
+    neutralColor: '#D8B84A',
+    /** Threat phase (alert / chase — acquired, SPEC 07 §1): warning orange. */
+    alertColor: '#E4572E',
+    /** Solid rim (line work over the 30% fill). */
+    rimColor: '#141414',
+    rimOpacity: 0.9,
+  },
 } as const;
 
 /** Known reveal layers (E04 phase 4). E09 reuses 'vision-cone' for FSM cones. */

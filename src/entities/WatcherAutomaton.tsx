@@ -37,6 +37,10 @@ import {
   type WatcherFsmState,
 } from '@/core/systems/watcherFsm';
 import { gameNowMs, getGameDelta } from '@/core/time';
+import {
+  registerWatcherCone,
+  type WatcherConeFrameState,
+} from '@/core/systems';
 import { BaseActor } from './BaseActor';
 import { playerRuntime } from './playerRuntime';
 import {
@@ -192,6 +196,27 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
     return () => unregisterDamageVolume(id);
   }, [id]);
 
+  // Schematic Vision cone registration (RF-065, E09 part 5): the drawn cone
+  // reads the SAME detection constants (`WATCHER_DETECTION_CONFIG`) and a
+  // mutable frame state written inside `onTick` from the very eye/yaw/FSM
+  // values the detection used — never a parallel approximation. Mount-time
+  // registration only; the scene's Vision layer renders it while active.
+  const coneFrameStateRef = useRef<WatcherConeFrameState>({
+    eyeX: route.waypoints[0][0],
+    eyeY: groundY + WATCHER_DETECTION_CONFIG.eyeHeight,
+    eyeZ: route.waypoints[0][1],
+    yaw: initialYaw,
+    state: initialFsm.state,
+  });
+  useEffect(() => {
+    return registerWatcherCone({
+      id,
+      angle: WATCHER_DETECTION_CONFIG.coneAngle,
+      distance: WATCHER_DETECTION_CONFIG.coneDistance,
+      state: coneFrameStateRef.current,
+    });
+  }, [id]);
+
   /** Resolves (and caches) the mixer action for a clip; null if not bound. */
   const ensureAction = (clip: WatcherClipDecision['clip']): AnimationAction | null => {
     const mixer = mixerRef.current;
@@ -316,6 +341,15 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
     debug.yaw = yawRef.current;
     debug.damaging = damaging;
     debug.shrieked = fsm.shrieked;
+
+    // Schematic Vision cone pose (RF-065): mirror the SAME detection inputs
+    // (eye anchor, yaw) + the FSM phase — mutated in place, no allocations.
+    const cone = coneFrameStateRef.current;
+    cone.eyeX = _eye.x;
+    cone.eyeY = _eye.y;
+    cone.eyeZ = _eye.z;
+    cone.yaw = yawRef.current;
+    cone.state = fsm.state;
   };
 
   if (import.meta.env.DEV) {

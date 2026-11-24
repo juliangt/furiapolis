@@ -57,6 +57,8 @@ Un Vigía detecta a Kael cuando se cumplen **las tres** condiciones:
 
 **Asset (E09 part 1):** `enemy.watcher` registrado (3.2k tris / 130 KB, Draco) con 6 clips in-place: `idle`, `patrol`, `alert`, `shriek`, `stunned`, `recover` (contrato en el registro, verificado por `assets:verify`). El prompt de ENM-01 lista además `chase` y `search`: quedan aplazados a la parte de FSM (variaciones de la marcha de `patrol`). El cono se proyecta desde el nodo-hueso `LampHead` (cabeza). Detalles y hallazgos (bug de keyframes de la ruta chr01) en el plan de E09.
 
+**Cono en Visión Esquemática (E09 part 5, issue #10 — RF-065):** cada Vigía registra su cono en el registro `core/systems/watcherCones.ts` al montarse: los MISMOS `WATCHER_DETECTION_CONFIG.coneAngle/coneDistance` que consume `isInsideCone` y un estado mutable por frame (`WatcherConeFrameState`: ojo, yaw, estado FSM) que el tick escribe desde los VALORES que acaba de pasar a `evaluateDetection` — el cono dibujado ES el volumen de detección por construcción, sin copia ni aproximación. La capa consumidora `scene/vision/WatcherCones` (montada por escena; `?scene=stealth`) dibuja el cono solo con Visión activa: geometría apex-en-ojo abierta según el yaw (misma construcción que `RevealCone`), relleno 30 % + borde sólido, color por fase FSM (amarillo `#D8B84A` en `patrol`/`search`/`stunned`, naranja `#E4572E` en `alert`/`chase`) escrito frame a fase sobre el material (sin React state). Con Visión apagada el coste es una comparación booleana por cono.
+
 ## 2. Sabueso de Riel (dron ferroviario) — `enemy.railhound`
 
 | Aspecto | Definición |

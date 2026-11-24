@@ -59,7 +59,7 @@ Costo cero apagada: con la Visión inactiva el efecto de contorno está desmonta
 | Mecanismos de banda Baja | Contorno + relleno ámbar `#E8A33D` |
 | Banda Media | Cian `#45C8D8` |
 | Banda Alta | Carmesí `#C84B5A` / Violeta `#8A4BC8` (gradiente según Hz dentro de la banda) |
-| Conos de Autómata | Volumen translúcido amarillo `#D8B84A` 30 % con borde sólido |
+| Conos de Autómata | Volumen translúcido amarillo `#D8B84A` 30 % con borde sólido; naranja de alerta `#E4572E` cuando el Vigía adquirió al objetivo (`alert`/`chase`, E09) |
 | Cables/tuberías reveladas | Líneas negras sobre material fantasma translúcido |
 | Kael | Contorno blanco + relleno negro (silueta de tinta) |
 
@@ -69,7 +69,7 @@ Costo cero apagada: con la Visión inactiva el efecto de contorno está desmonta
 
 - Toggle libre, sin costo ni cooldown (RF-025); el juego **no** se ralentiza.
 - En modo Visión la niebla del mundo se dibuja como **trama de puntos**; tras un Pulso, la zona disipada aparece limpia durante los 8 s (RF-024). **Pendiente (E08).**
-- Los conos de visión se calculan del FSM del Autómata: el MISMO dato que la detección (RF-065), nunca una aproximación decorativa. **Pendiente (E09).**
+- Los conos de visión se calculan del FSM del Autómata: el MISMO dato que la detección (RF-065), nunca una aproximación decorativa. **hecho (E09, issue #10):** cada Vigía registra su cono en `core/systems/watcherCones.ts` — los MISMOS `WATCHER_DETECTION_CONFIG.coneAngle/coneDistance` que usa `isInsideCone` más un estado mutable por frame (ojo/yaw/estado FSM, escritos en el tick desde los valores que consume `evaluateDetection`). La capa `scene/vision/WatcherCones` lo dibuja solo con Visión activa (relleno 30 % + borde sólido; amarillo neutro en `patrol`/`search`/`stunned`, naranja en `alert`/`chase`), con costo cero con Visión apagada.
 - Opciones de accesibilidad: activar/desactivar cada capa de revelado por separado (RF-022) y «reducir parpadeo» para reflectores estroboscópicos. **Pendiente (E19).**
 - FOV de la cámara en Visión: 55° (SPEC 06 §2). **Pendiente (P2).**
 
