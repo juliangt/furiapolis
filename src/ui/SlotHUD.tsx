@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { SLOT_CONFIG, TOOL_HUD_LABELS, bandColor } from '@/core/config';
-import { useToolStore, type ToolMode } from '@/core/store';
+import { SLOT_CONFIG, TOOL_HUD_LABELS, bandColor, bandPattern } from '@/core/config';
+import { useSettingsStore, useToolStore, type ToolMode } from '@/core/store';
 import type { SlotState } from '@/core/systems/frequency';
 import './ui.css';
 
@@ -19,10 +19,16 @@ interface SlotViewProps {
   slot: SlotState;
   index: number;
   active: boolean;
+  colorblind: boolean;
 }
 
-/** One slot cell (RF-011: exact Hz + band color always visible). */
-function SlotCell({ slot, index, active }: SlotViewProps) {
+/**
+ * One slot medallion (SPEC 11 §2: filled = band color; empty = outline;
+ * locked = dash pattern + reason; active = brass frame; inverted phase =
+ * rotated icon). The colorblind mode swaps the ring border style for the
+ * band's distinguishing pattern (SPEC 11 §4 / SPEC 04 §6).
+ */
+function SlotCell({ slot, index, active, colorblind }: SlotViewProps) {
   const classes = ['slot-hud__cell'];
   if (active) classes.push('slot-hud__cell--active');
   if (slot.kind === 'locked') classes.push('slot-hud__cell--locked');
@@ -34,49 +40,55 @@ function SlotCell({ slot, index, active }: SlotViewProps) {
 
   return (
     <div className={classes.join(' ')} data-slot={index}>
-      <span className="slot-hud__key">{index + 1}</span>
-      {slot.kind === 'filled' ? (
-        <>
+      <div className="slot-hud__medal">
+        <span className="slot-hud__key">{index + 1}</span>
+        {slot.kind === 'filled' && (
           <span
             className="slot-hud__band"
+            data-pattern={colorblind ? bandPattern(slot.sample.band) : undefined}
             style={{ background: bandColor(slot.sample.band) }}
             aria-hidden
           />
-          <span className="slot-hud__hz">
-            {slot.sample.hz}
-            {' '}
-            {TOOL_HUD_LABELS.hzUnit}
-          </span>
+        )}
+        {slot.kind === 'filled' && (
           <span
-            className="slot-hud__phase"
+            className="slot-hud__phase-glyph"
             title={inverted ? TOOL_HUD_LABELS.phaseInverted : TOOL_HUD_LABELS.phaseNormal}
-          >
-            {inverted ? TOOL_HUD_LABELS.phaseInverted : TOOL_HUD_LABELS.phaseNormal}
+          />
+        )}
+      </div>
+      <span className="slot-hud__caption">
+        {slot.kind === 'filled' ? (
+          <>
+            <span className="slot-hud__hz">
+              {slot.sample.hz} {TOOL_HUD_LABELS.hzUnit}
+            </span>
+            <span className={inverted ? 'slot-hud__phase slot-hud__phase--inverted' : 'slot-hud__phase'}>
+              {inverted ? TOOL_HUD_LABELS.phaseInverted : TOOL_HUD_LABELS.phaseNormal}
+            </span>
+          </>
+        ) : (
+          <span className="slot-hud__status">
+            {slot.kind === 'locked'
+              ? `${TOOL_HUD_LABELS.slotLocked} · ${TOOL_HUD_LABELS.slotLockedReason(milestone)}`
+              : TOOL_HUD_LABELS.slotEmpty}
           </span>
-        </>
-      ) : (
-        <span className="slot-hud__status">
-          {slot.kind === 'locked'
-            ? `${TOOL_HUD_LABELS.slotLocked} · ${TOOL_HUD_LABELS.slotLockedReason(milestone)}`
-            : TOOL_HUD_LABELS.slotEmpty}
-        </span>
-      )}
+        )}
+      </span>
     </div>
   );
 }
 
 /**
- * Diapasón slot HUD — RF-011 / RF-018 / RF-019 (issue #4 part 9, E03).
- *
- * Three slot cells (locked / empty / filled with band color + Hz + phase
- * indicator), active-slot highlight, mode strip and the channel progress bar
- * (absorb hold, reused for the pulse charge). Placeholder art — definitive
- * art lands in E19.
+ * Diapasón slot HUD — RF-011 / RF-018 / RF-019 (E03; first art pass E08
+ * part 6, issue #9 — SPEC 11 §2/§3: three Art Déco medallions, top right;
+ * active slot wears the brass frame; definitive art stays in E19).
  *
  * Subscription discipline (AGENTS.md rule 1): every reactive value is an
- * atomic selector (slots / activeSlotIndex / mode / lock), so React re-renders
- * only on real state changes. Channel progress is NOT React state — a rAF
- * loop throttled to ~10 Hz writes the bar width directly on the DOM node.
+ * atomic selector (slots / activeSlotIndex / mode / lock / colorblind), so
+ * React re-renders only on real state changes. Channel progress is NOT React
+ * state — a rAF loop throttled to ~10 Hz writes the bar width directly on the
+ * DOM node.
  *
  * While the Diapasón is locked by the Vigía screech (SPEC 03 §5 "Bloqueo"),
  * the HUD grays out and shows the `RUIDO` caption.
@@ -87,6 +99,7 @@ export function SlotHUD() {
   const activeSlotIndex = useToolStore((state) => state.activeSlotIndex);
   const mode = useToolStore((state) => state.mode);
   const locked = useToolStore((state) => state.lock.locked);
+  const colorblind = useSettingsStore((state) => state.colorblindMode);
 
   // Channeling visibility: React state flips only on the active→idle edges
   // of the capture / pulse-charge sessions, never per frame.
@@ -131,7 +144,13 @@ export function SlotHUD() {
     <div className={classes.join(' ')} aria-hidden>
       <div className="slot-hud__slots">
         {slots.map((slot, index) => (
-          <SlotCell key={index} slot={slot} index={index} active={index === activeSlotIndex} />
+          <SlotCell
+            key={index}
+            slot={slot}
+            index={index}
+            active={index === activeSlotIndex}
+            colorblind={colorblind}
+          />
         ))}
       </div>
       <div className="slot-hud__mode">

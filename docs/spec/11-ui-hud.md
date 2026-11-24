@@ -11,7 +11,7 @@
 | Componente | Estado a E07 | Etapa |
 | --- | --- | --- |
 | `Reticle` | hecho (E03): estados `idle`, `hovering`, `locked-in-range`, `rejected` con motivo; destellos de inversión y pulso | arte en E19 |
-| `SlotHUD` | hecho (E03): 3 ranuras, activa destacada, bloqueada con motivo, banda y fase, barra de canal | arte en E19 |
+| `SlotHUD` | hecho (E03): 3 ranuras, activa destacada, bloqueada con motivo, banda y fase, barra de canal. **Primer pase de arte (E08 parte 6):** tres medallones Art Déco arriba a la derecha (SPEC 11 §2), marco latón en la activa, trama daltónica por banda en el disco, icono de fase girado al invertir | arte definitiva en E19 |
 | Feedback de Estabilidad | hecho (E05) como viñeta y aberración; sin patrón de borde | E19 |
 | `HUD` (marco del scaffold) | marca, fase, botón de pausa, calidad, modos de cámara, botón de Depuración | se sustituye en E19 |
 | `LoadingScreen` | progreso real de `useProgress` sobre la precarga del nivel actual (no todo el registry, E07e parte 4); entrada con `Enter` o botón | E19 |
