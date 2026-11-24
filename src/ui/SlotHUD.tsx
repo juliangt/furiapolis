@@ -57,7 +57,7 @@ function SlotCell({ slot, index, active }: SlotViewProps) {
       ) : (
         <span className="slot-hud__status">
           {slot.kind === 'locked'
-            ? `${TOOL_HUD_LABELS.slotLocked} · ${TOOL_HUD_LABELS.slotLockedReasonPrefix} ${milestone}`
+            ? `${TOOL_HUD_LABELS.slotLocked} · ${TOOL_HUD_LABELS.slotLockedReason(milestone)}`
             : TOOL_HUD_LABELS.slotEmpty}
         </span>
       )}

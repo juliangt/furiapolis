@@ -356,6 +356,7 @@ function createPlateTexture(text: string): HTMLCanvasElement {
 }
 
 export interface LevelSignPlacement {
+  /** i18n catalog key (RF-109) — resolved to text via `t` at render. */
   text: string;
   position: Vec3;
   rotationY?: number;

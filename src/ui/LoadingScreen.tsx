@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useProgress } from '@react-three/drei';
 import { GAME_CONFIG } from '@/core/config';
+import { t } from '@/core/i18n';
 import { useGameStore } from '@/core/store';
 import './ui.css';
 
@@ -45,7 +46,7 @@ export function LoadingScreen() {
     <div className={fading ? 'loading-screen loading-screen--hidden' : 'loading-screen'}>
       <div className="loading-screen__burst" aria-hidden="true" />
       <div className="loading-screen__frame">
-        <p className="loading-screen__kicker">Archivo urbano Nº 7</p>
+        <p className="loading-screen__kicker">{t('loading.kicker')}</p>
         <h1 className="loading-screen__title">{GAME_CONFIG.title}</h1>
         <p className="loading-screen__tagline">{GAME_CONFIG.tagline}</p>
         <div
@@ -58,11 +59,11 @@ export function LoadingScreen() {
           <div className="loading-screen__bar-fill" style={{ width: `${percent}%` }} />
         </div>
         <p className="loading-screen__status">
-          {ready ? 'Sistemas listos' : `Montando la maquinaria… ${percent}%`}
+          {ready ? t('loading.ready') : t('loading.progress', { percent })}
         </p>
         {ready && (
           <button type="button" className="loading-screen__enter" onClick={enter}>
-            Entrar a la ciudad
+            {t('loading.enter')}
           </button>
         )}
       </div>

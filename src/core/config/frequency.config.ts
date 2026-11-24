@@ -8,6 +8,8 @@
  * stay leaf-level).
  */
 
+import { t } from '@/core/i18n';
+
 import type { TuningRange } from './player.config';
 
 /** Frequency bands (SPEC 03 §1.1). Derivation of `band` from `hz` is pure. */
@@ -166,30 +168,29 @@ export const SLOT_CONFIG = {
 } as const;
 
 /**
- * Spanish labels for the slot HUD (SPEC 03 §2 / §5 "Bloqueo"). Interim rule
- * (AGENTS.md): player-facing strings are centralized in `core/config/`
- * until the i18n layer exists.
+ * Slot HUD labels (SPEC 03 §2 / §5 "Bloqueo") — resolved from the i18n
+ * catalog (RF-109); the config API stays stable for its consumers.
  */
 export const TOOL_HUD_LABELS = {
   /** Operation-mode labels, keyed by `ToolMode`. */
   modes: {
-    absorb: 'Absorber',
-    inject: 'Inyectar',
-    invert: 'Invertir',
-    pulse: 'Pulso',
+    absorb: t('tool.mode.absorb'),
+    inject: t('tool.mode.inject'),
+    invert: t('tool.mode.invert'),
+    pulse: t('tool.mode.pulse'),
   },
   /** Locked slot caption + reason (`unlockAtNode` milestone, RF-019). */
-  slotLocked: 'Bloqueada',
-  slotLockedReasonPrefix: 'Requiere',
-  slotEmpty: 'Vacía',
+  slotLocked: t('tool.slot.locked'),
+  slotLockedReason: (milestone: string) => t('tool.slot.lockedReason', { milestone }),
+  slotEmpty: t('tool.slot.empty'),
   /** Phase indicator captions (RF-018 slot icon). */
-  phaseNormal: 'Fase normal',
-  phaseInverted: 'Fase invertida',
+  phaseNormal: t('tool.phase.normal'),
+  phaseInverted: t('tool.phase.inverted'),
   /** Channel progress caption (absorb / pulse hold). */
-  channeling: 'Canalizando',
+  channeling: t('tool.channeling'),
   /** Diapasón locked (Vigía screech) HUD caption. */
-  lockLabel: 'RUIDO',
-  hzUnit: 'Hz',
+  lockLabel: t('tool.lock.label'),
+  hzUnit: t('tool.hzUnit'),
 } as const;
 
 /** Aggregate frequency config, exported via the config barrel. */
@@ -215,21 +216,20 @@ export const FREQUENCY_SPEC_RANGES = {
 } as const;
 
 /**
- * Spanish labels for rejection feedback (SPEC 03 §3.2 / §5 "Rechazo").
- * Interim rule (AGENTS.md): player-facing strings are centralized in
- * `core/config/` until the i18n layer exists.
+ * Rejection feedback labels (SPEC 03 §3.2 / §5 "Rechazo") — resolved from
+ * the i18n catalog (RF-109); the config API stays stable.
  */
 export const REJECTION_REASON_LABELS: Record<string, string> = {
-  'not-emitter': 'No es un emisor',
-  'not-receptor': 'No es un receptor',
-  'inactive-emitter': 'Emisor inactivo',
-  busy: 'Ocupado',
-  'band-mismatch': 'Banda incompatible',
-  'out-of-range': 'Fuera de rango',
-  'empty-slot': 'Ranura vacía',
-  '0hz': '0 Hz',
-  'invalid-frequency': 'Frecuencia inválida',
-  'locked-diapason': 'Diapasón bloqueado',
-  'insufficient-stability': 'Estabilidad insuficiente',
-  blocked: 'Sin línea de visión',
+  'not-emitter': t('rejection.not-emitter'),
+  'not-receptor': t('rejection.not-receptor'),
+  'inactive-emitter': t('rejection.inactive-emitter'),
+  busy: t('rejection.busy'),
+  'band-mismatch': t('rejection.band-mismatch'),
+  'out-of-range': t('rejection.out-of-range'),
+  'empty-slot': t('rejection.empty-slot'),
+  '0hz': t('rejection.0hz'),
+  'invalid-frequency': t('rejection.invalid-frequency'),
+  'locked-diapason': t('rejection.locked-diapason'),
+  'insufficient-stability': t('rejection.insufficient-stability'),
+  blocked: t('rejection.blocked'),
 } as const;

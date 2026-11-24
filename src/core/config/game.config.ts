@@ -3,12 +3,14 @@
  * Este módulo NO depende de Three.js ni de React (núcleo puro).
  */
 
+import { t } from '@/core/i18n';
+
 /** Tupla numérica base usada por configs y entidades (independiente de Three.js). */
 export type Vec3 = [number, number, number];
 
 export const GAME_CONFIG = {
-  title: 'FURIAPOLIS',
-  tagline: 'Una metrópolis soñada por máquinas',
+  title: t('game.title'),
+  tagline: t('game.tagline'),
   version: '0.1.0',
 } as const;
 
@@ -22,8 +24,8 @@ export type GamePhase = 'loading' | 'menu' | 'playing' | 'paused';
  * interim i18n: sin strings nuevos hardcodeados fuera de core/config).
  */
 export const LEVEL_COMPLETE_CONFIG = {
-  title: 'NIVEL 01 COMPLETADO',
-  detail: 'El funicular avanza hacia el puerto. Fin del nivel — demo E07.',
+  title: t('levelComplete.title'),
+  detail: t('levelComplete.detail'),
 } as const;
 
 /**
@@ -43,7 +45,7 @@ export const GAME_CLOCK_CONFIG = {
 
 /**
  * Reticle frequency readout (RF-007, E07b phase 4): unit label rendered next
- * to the targeted emitter's Hz. Centralized here (interim i18n rule).
+ * to the targeted emitter's Hz (language-independent unit).
  */
 export const RETICLE_HZ_CONFIG = {
   /** Unit label, e.g. `42 Hz`. */
@@ -52,17 +54,16 @@ export const RETICLE_HZ_CONFIG = {
 
 /**
  * Player-facing interaction strings (RF-007 / RF-102, E07b phase 5):
- * prompts shown by `ui/InteractionPrompt`. Centralized here per the interim
- * i18n rule (AGENTS.md rule 4 — no new hardcoded player-facing strings
- * outside core/config). Interactables reference these at registration.
+ * prompts shown by `ui/InteractionPrompt`. Values resolve from the i18n
+ * catalog (RF-109); interactables reference these at registration.
  */
 export const INTERACTION_STRINGS = {
   /** Calibration Station display name + action verb (SPEC 05 §2). */
-  calibration: { name: 'Estación de Calibración', action: 'Calibrar' },
+  calibration: { name: t('interaction.calibration.name'), action: t('interaction.calibration.action') },
   /** Key glyph shown while the last input device is keyboard/mouse (SPEC 11 §4). */
-  keyGlyph: 'E',
+  keyGlyph: t('interaction.glyph.key'),
   /** Gamepad glyph shown while the last input device is gamepad (SPEC 11 §4, X). */
-  padGlyph: 'X',
+  padGlyph: t('interaction.glyph.pad'),
 } as const;
 
 /** Clases de entidad para registro/debug; sin semántica de género. */

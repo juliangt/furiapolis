@@ -143,7 +143,7 @@
 | RF-106 | Ajustes: calidad gráfica, sensibilidad cámara, volúmenes (maestra/ambiente/mecánica/UI), subtítulos ON/OFF, modo daltónico, reducir aberración | Cada ajuste persiste en localStorage y aplica sin recargar | P1 | pendiente (E19). `reduceAberration` existe pero no se persiste |
 | RF-107 | Pantalla de carga Art Déco alimentada por `useProgress` | Muestra progreso real, no fake | P1 | parcial (scaffold). Progreso real; sin rótulo de nivel (E19) |
 | RF-108 | Pantalla de Desincronización (muerte) con carga temática breve (< 2 s) y respawn automático | Sin botones obligatorios; flujo continuo | P1 | parcial (E05). Desarme de 1.2 s y respawn hechos; pantalla pendiente (E19) |
-| RF-109 | Todo texto de jugador (HUD, carteles, diálogos) sale de un catálogo de claves; ningún componente lo contiene escrito (SPEC 11 §6) | Una búsqueda de cadenas en español en `ui/` y `scene/` solo devuelve claves | P0 | pendiente (E07e) |
+| RF-109 | Todo texto de jugador (HUD, carteles, diálogos) sale de un catálogo de claves; ningún componente lo contiene escrito (SPEC 11 §6) | Una búsqueda de cadenas en español en `ui/` y `scene/` solo devuelve claves | P0 | **hecha (E07e parte 1)** — catálogo `core/i18n` + guardería `catalog.test.ts` |
 
 ## 12. Audio procedural (RF-110…RF-116) — detalle en [SPEC 12](12-audio-procedural.md)
 

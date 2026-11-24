@@ -1,3 +1,4 @@
+import { t } from '@/core/i18n';
 import type { Vec3 } from './game.config';
 
 /**
@@ -34,7 +35,7 @@ export type PuzzleId = 'PUZ-01-A' | 'PUZ-01-B' | 'PUZ-01-C' | 'PUZ-01-D';
 export interface LevelDefinition {
   /** Stable id used by save/checkpoint (`levelId`). */
   id: string;
-  /** Player-facing name (i18n layer migrates these — pending). */
+  /** Player-facing name (resolved from the i18n catalog, RF-109). */
   name: string;
   /** Depth plate, e.g. −60 m (diegetic sign at spawn). */
   cota: string;
@@ -56,8 +57,8 @@ export interface LevelDefinition {
 
 const LEVEL_01: LevelDefinition = {
   id: 'level-01',
-  name: 'Las Bóvedas del Subte Profundo',
-  cota: 'COTA −60 m',
+  name: t('level-01.name'),
+  cota: t('level-01.sign.cota'),
   stratum: 'abisal',
   ambience: {
     fog: { color: '#c2571e', density: 0.055 },

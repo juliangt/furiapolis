@@ -1,0 +1,95 @@
+/**
+ * es-AR dictionary — the single source of player-facing text (RF-109,
+ * SPEC 11 §6). Keys are stable, English and namespaced by domain; values
+ * are the es-AR strings rendered by `ui/`, `core/config` label tables and
+ * level-data consumers.
+ *
+ * Leaf module: imports nothing (dependency invariant — `core/` never
+ * imports upward; `core/i18n` sits below `core/config`).
+ *
+ * Interpolation: `{param}` tokens, replaced by `t(key, params)`. Player
+ * texts never hardcode device keys; action glyphs use the `{action:<name}>`
+ * token (resolved by `core/input` + UI in E07e task 2 — none of the current
+ * entries embed a key name).
+ */
+
+export const ES_AR_DICTIONARY = {
+  // --- Game identity -------------------------------------------------------
+  'game.title': 'FURIAPOLIS',
+  'game.tagline': 'Una metrópolis soñada por máquinas',
+
+  // --- Loading screen ------------------------------------------------------
+  'loading.kicker': 'Archivo urbano Nº 7',
+  'loading.ready': 'Sistemas listos',
+  'loading.progress': 'Montando la maquinaria… {percent}%',
+  'loading.enter': 'Entrar a la ciudad',
+
+  // --- HUD -----------------------------------------------------------------
+  'hud.pause': 'Pausa',
+  'hud.resume': 'Reanudar',
+  'hud.quality': 'Calidad: {label}',
+  'hud.debugToggle': 'Debug',
+
+  // --- Level-complete placeholder overlay (E07 part 6) ---------------------
+  'levelComplete.title': 'NIVEL 01 COMPLETADO',
+  'levelComplete.detail': 'El funicular avanza hacia el puerto. Fin del nivel — demo E07.',
+
+  // --- Quality presets -----------------------------------------------------
+  'quality.label.low': 'Baja',
+  'quality.label.medium': 'Media',
+  'quality.label.high': 'Alta',
+
+  // --- Camera modes --------------------------------------------------------
+  'camera.mode.orbit': 'Órbita libre',
+  'camera.mode.orbitPlayer': 'Órbita jugador',
+  'camera.mode.cinematic': 'Cinemática',
+  'camera.mode.surveillance': 'Vigilancia',
+
+  // --- Interaction prompts (RF-007 / RF-102) -------------------------------
+  'interaction.calibration.name': 'Estación de Calibración',
+  'interaction.calibration.action': 'Calibrar',
+  /** Device glyphs (SPEC 11 §4) — language-independent, kept in the catalog. */
+  'interaction.glyph.key': 'E',
+  'interaction.glyph.pad': 'X',
+
+  // --- Reticle / tool HUD (SPEC 03 §2, §3, §5) ------------------------------
+  'tool.hzUnit': 'Hz',
+  'tool.mode.absorb': 'Absorber',
+  'tool.mode.inject': 'Inyectar',
+  'tool.mode.invert': 'Invertir',
+  'tool.mode.pulse': 'Pulso',
+  'tool.slot.locked': 'Bloqueada',
+  'tool.slot.lockedReason': 'Requiere {milestone}',
+  'tool.slot.empty': 'Vacía',
+  'tool.phase.normal': 'Fase normal',
+  'tool.phase.inverted': 'Fase invertida',
+  'tool.channeling': 'Canalizando',
+  'tool.lock.label': 'RUIDO',
+
+  // --- Rejection reasons (SPEC 03 §3.2 / §5 "Rechazo") ----------------------
+  'rejection.not-emitter': 'No es un emisor',
+  'rejection.not-receptor': 'No es un receptor',
+  'rejection.inactive-emitter': 'Emisor inactivo',
+  'rejection.busy': 'Ocupado',
+  'rejection.band-mismatch': 'Banda incompatible',
+  'rejection.out-of-range': 'Fuera de rango',
+  'rejection.empty-slot': 'Ranura vacía',
+  'rejection.0hz': '0 Hz',
+  'rejection.invalid-frequency': 'Frecuencia inválida',
+  'rejection.locked-diapason': 'Diapasón bloqueado',
+  'rejection.insufficient-stability': 'Estabilidad insuficiente',
+  'rejection.blocked': 'Sin línea de visión',
+
+  // --- Level 01 — meta (SPEC 09 N1) ----------------------------------------
+  'level-01.name': 'Las Bóvedas del Subte Profundo',
+  'level-01.sign.cota': 'COTA −60 m',
+
+  // --- Level 01 — diegetic signs (SPEC 09 N1: five plates) ------------------
+  'level-01.sign.dock': 'FUNICULAR → PUERTO',
+  'level-01.sign.workshop': 'TALLER: FASE INVERTIDA [Q] PARA ENGRANAJES CONTRARIOS',
+  'level-01.sign.substation': 'SUBESTACIÓN: INYECTA LAS 3 BANDAS — ORDEN LIBRE',
+  'level-01.sign.funicular': 'FUNICULAR: INYECTA MEDIA 40 HZ Y SUBE AL VAGÓN',
+} as const;
+
+/** Catalog key union — `t` only accepts keys present in the dictionary. */
+export type TranslationKey = keyof typeof ES_AR_DICTIONARY;

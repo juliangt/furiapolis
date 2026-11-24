@@ -85,7 +85,9 @@
 
 ## 6. Capa de textos de jugador (RF-109, E07e)
 
-**Estado:** las cadenas en español están repartidas en tres sitios: componentes del scaffold con el texto escrito (`LoadingScreen`, `HUD`, `DebugPanel`), tablas de etiquetas en `core/config` (`TOOL_HUD_LABELS`, `REJECTION_REASON_LABELS`, `LEVEL_COMPLETE_CONFIG`, etiquetas de cámara) y carteles de nivel escritos en `scene/levels/level-01/level-01.data.ts`. La regla provisional de AGENTS.md es «no añadir cadenas nuevas fuera de `core/config`», y E07 ya la incumple con los carteles.
+**Estado (E07e, parte 1 — construido):** el catálogo existe en `core/i18n/` (`es-AR.ts` + `t(key, params)`, módulo hoja sin dependencias hacia arriba). Migrado: `LoadingScreen`, `HUD`, las tablas de `core/config` (`TOOL_HUD_LABELS`, `REJECTION_REASON_LABELS`, `LEVEL_COMPLETE_CONFIG`, `INTERACTION_STRINGS`, etiquetas de calidad y cámara, nombre/cota de nivel) y los cinco carteles de N1 — los datos de nivel guardan la clave (`level-01.sign.*`) y `Level01` la resuelve con `t` al renderizar; el validador de nivel (§13.12/RF-139) rechaza señales cuya clave no exista en el catálogo (`invalid-sign-key`). **Decisión documentada:** `DebugPanel` es diagnóstico de desarrollo, no texto de jugador — sus cadenas NO se migran y el archivo está en la allowlist de la guardería; ídem los `hint` de landmarks (bridge de debug) y llamadas `console.*`. Guardería: `src/core/i18n/catalog.test.ts` recorre `ui/` y `scene/`, quita comentarios y falla ante literales españoles (acentos/ñ + lista de palabras) fuera del catálogo.
+
+**Estado previo:** las cadenas en español estaban repartidas en tres sitios: componentes del scaffold con el texto escrito (`LoadingScreen`, `HUD`, `DebugPanel`), tablas de etiquetas en `core/config` (`TOOL_HUD_LABELS`, `REJECTION_REASON_LABELS`, `LEVEL_COMPLETE_CONFIG`, etiquetas de cámara) y carteles de nivel escritos en `scene/levels/level-01/level-01.data.ts`. La regla provisional de AGENTS.md es «no añadir cadenas nuevas fuera de `core/config`», y E07 ya la incumple con los carteles.
 
 **Regla:** ningún texto de jugador vive en un componente ni en datos de nivel. Todo sale de **un catálogo de claves**.
 

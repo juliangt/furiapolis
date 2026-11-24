@@ -32,6 +32,7 @@ import { WagonPuzzle } from './WagonPuzzle';
 import { RotatingPitPlatforms } from './RotatingPitPlatforms';
 import { SubstationPuzzle } from './SubstationPuzzle';
 import { FunicularPuzzle } from './FunicularPuzzle';
+import { t } from '@/core/i18n';
 
 /**
  * LEVEL 01 entry — "Las Bóvedas del Subte Profundo" (SPEC 09 N1, E07 part 2).
@@ -103,7 +104,7 @@ export function Level01() {
 
       {/* Diegetic depth plates (spawn + funicular dock). */}
       {LEVEL_01_SIGNS.map((sign, index) => (
-        <LevelSign key={index} {...sign} />
+        <LevelSign key={index} {...sign} text={t(sign.text)} />
       ))}
 
       {/* Dev-only traversal aid: window.__tpLandmark(name). */}

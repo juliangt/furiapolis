@@ -1,5 +1,6 @@
 import { CAMERA_CONFIG, GAME_CONFIG, QUALITY_CONFIG, type CameraModeId } from '@/core/config';
 import { useDebugStore, useGameStore, useSettingsStore } from '@/core/store';
+import { t } from '@/core/i18n';
 import { Reticle } from './Reticle';
 import { SlotHUD } from './SlotHUD';
 import { InteractionPrompt } from './InteractionPrompt';
@@ -41,7 +42,7 @@ export function HUD() {
       <LevelCompletedOverlay />
 
       <button type="button" className="hud__button hud__debug-toggle" onClick={togglePanel}>
-        Debug
+        {t('hud.debugToggle')}
       </button>
 
       <footer className="hud__controls">
@@ -53,11 +54,11 @@ export function HUD() {
               className="hud__button"
               onClick={() => setPhase(phase === 'paused' ? 'playing' : 'paused')}
             >
-              {phase === 'paused' ? 'Reanudar' : 'Pausa'}
+              {phase === 'paused' ? t('hud.resume') : t('hud.pause')}
             </button>
           )}
           <button type="button" className="hud__button" onClick={cycleQuality}>
-            Calidad: {QUALITY_CONFIG[quality].label}
+            {t('hud.quality', { label: QUALITY_CONFIG[quality].label })}
           </button>
         </div>
 
