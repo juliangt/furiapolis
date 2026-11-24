@@ -262,8 +262,63 @@ const LEVEL_03: LevelDefinition = {
   puzzleIds: ['PUZ-03-A', 'PUZ-03-B', 'PUZ-03-C', 'PUZ-03-D'],
 };
 
+// ---------------------------------------------------------------------------
+// LEVEL 4 — El Palacio de las Aguas y los Tanques (cota +25 m) · SPEC 09 N4
+// Portuario INTERIOR: the labyrinthine cast-iron palace. E12 part 2
+// (issue #13): LAYOUT ONLY — no puzzles yet (PUZ-04-A..C land in later parts
+// and are appended to `puzzleIds` as each mounts, same convention as the N2
+// part-1 shell). New mechanic arrives with PUZ-04-A: water level/pressure.
+// ---------------------------------------------------------------------------
+
+const LEVEL_04: LevelDefinition = {
+  id: 'level-04',
+  name: t('level-04.name'),
+  cota: t('level-04.sign.cota'),
+  stratum: 'portuario',
+  ambience: {
+    // Portuario INTERIOR (SPEC 09 N4): the same blue-grey family as N3 but
+    // thicker (sealed iron halls, no open sky) and dimmer — sodium accents +
+    // wet teal glints carry the "agua" read through the fog.
+    fog: { color: '#3c4854', density: 0.042 },
+    accents: [
+      { color: '#ffb15e', intensity: 22, distance: 26, decay: 2, position: [4, 6, 8] },
+      { color: '#ffb15e', intensity: 22, distance: 26, decay: 2, position: [22, 6, -8] },
+      { color: '#ffb15e', intensity: 20, distance: 26, decay: 2, position: [40, 6, 6] },
+      { color: '#4f8fa0', intensity: 16, distance: 24, decay: 2, position: [40, 3, -4] },
+    ],
+    // Interior light rig: one cold shadowed key high in the atrium vault,
+    // warm sodium rim/fill, sodium spot pools per room (atrium, galleries,
+    // tank hall).
+    lighting: {
+      ambient: { color: '#1e2830', intensity: 0.5 },
+      hemisphere: { sky: '#48586a', ground: '#10151b', intensity: 0.4 },
+      key: {
+        color: '#cdd6e2',
+        intensity: 1.7,
+        position: [10, 30, 10],
+        shadow: { bias: -0.0004, normalBias: 0.02, cameraExtent: 40 },
+      },
+      rim: { color: '#b87a3a', intensity: 1.0, position: [-20, 14, -24] },
+      fill: { color: '#2e3c4c', intensity: 0.45, position: [56, 12, 24] },
+      spots: [
+        { color: '#ffb877', intensity: 170, position: [6, 8, 8], target: [6, 0, 8], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
+        { color: '#ffb877', intensity: 170, position: [21, 8, 0], target: [21, 0, 0], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
+        { color: '#ffb877', intensity: 170, position: [40, 8, -4], target: [40, 0, -4], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
+      ],
+    },
+    postPreset: 'portuario',
+  },
+  // Spawn in the atrio (west end), facing east into the palace.
+  spawn: { position: [4, 8], yaw: 0 },
+  stationIds: ['st-n4-01', 'st-n4-02'],
+  // E12/#13: PUZ-04-A (sealed-chamber level puzzle) lands in the next part
+  // and is appended here; the empty list keeps the validator green while the
+  // level is a traversal shell (same convention as N2 part 1).
+  puzzleIds: [],
+};
+
 /** Campaña en orden (SPEC 02 §2.5). Append level-03+ following the shape. */
-export const LEVELS: readonly LevelDefinition[] = [LEVEL_01, LEVEL_02, LEVEL_03];
+export const LEVELS: readonly LevelDefinition[] = [LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04];
 
 /** Look up a level by id (throws on unknown id — config is compile-checked). */
 export function getLevelConfig(id: string): LevelDefinition {

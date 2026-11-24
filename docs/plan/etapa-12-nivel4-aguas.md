@@ -33,6 +33,15 @@ Puzles de presión y nivel de agua (mecánica nueva) dentro del laberinto funcio
 > `playerRuntime.wading` (puente dev `__player()` en la sala `?scene=water`); el salto NO se restringe y el agua
 > nunca daña (sin volúmenes de daño). Verificado en navegador: `wading` true con la lámina a +0.12 m sobre los
 > pies, false al vaciar; consola limpia.
+> **Notas de ejecución (parte 3, issue #13):** módulo `level-04` montado y unido a la campaña (manifest tras N3 →
+> la Válvula #3 avanza a N4). Layout interior en graybox: enfilada atrio → galerías de columnas → sala de tanques
+> (x 0..48, z −16..16, top 0.1), muros KIT-01 con dos dinteles ≥ 4 m (camino en S legible), laberinto de columnas
+> foundry (bloqueadores de línea de vista del futuro PUZ-04-C), estaciones st-n4-01/02, carteles, kill volume SOLO
+> global (el agua nunca daña — sin kill volumes de agua), decoración instanciada y landmarks dev. HITO-04
+> (`landmark.palacio-aguas`) NO producido aún: placeholder documentado en `level-04.data.ts` (convención N2 parte 1).
+> Sitio de PUZ-04-A reservado limpio (x 36..44, z −6..2). Manifest sin puzles (validador verde). Verificado en
+> navegador: `?level=level-04` arranca, recorrido spawn → north-door → galleries → south-door → station →
+> chamber-site estable, consola limpia.
 - [x] Regla del agua: láminas de ≤ 0.5 m vadeables (velocidad al 60 %, sin daño); depósitos profundos inaccesibles.
 - [ ] `PUZ-04-A` cámara de nivel: flotar una plataforma para subir, vaciar para revelar un paso inferior.
 - [ ] `PUZ-04-B` cruce de 3 válvulas con fallo amable (alarma + reset parcial, sin muerte).

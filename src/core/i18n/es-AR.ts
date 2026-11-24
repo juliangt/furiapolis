@@ -199,6 +199,14 @@ export const ES_AR_DICTIONARY = {
   'level-03.sign.isla': 'MUELLE B — DIQUES NORTE. CUIDADO: EL RÍO NO SE CRUZA A PIE',
   'level-03.sign.salto': 'CRUCE DE CONTENEDORES: SALTA AL RITMO DE LOS GANCHOS. LA BALANZA MUEVE LOS TRANSPORTADORES',
   'level-03.sign.galpon': 'GALPÓN 3 — RIEL ELECTRIFICADO. RIEL ACTIVO AL PASO: DETENÉ AL SABUESO CON 0 HZ Y DESVIÁ LA AGUJA',
+
+  // --- Level 04 — meta (SPEC 09 N4) ----------------------------------------
+  'level-04.name': 'El Palacio de las Aguas y los Tanques',
+  'level-04.sign.cota': 'COTA +25 m — PALACIO DE LAS AGUAS',
+
+  // --- Level 04 — diegetic signs (SPEC 09 N4) ------------------------------
+  'level-04.sign.atrio': 'ATRIO DEL PALACIO — EL AGUA ES HERRAMIENTA, NO PELIGRO. LOS TANQUES PROFUNDOS ESTÁN CERRADOS',
+  'level-04.sign.tanques': 'SALA DE TANQUES — PRESIÓN Y NIVEL. LAS CÁMARAS SELLADAS SUBEN Y BAJAN CON EL BOMBEO',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

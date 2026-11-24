@@ -1,0 +1,96 @@
+import { useEffect } from 'react';
+import { CalibrationStation, KillVolume, Player } from '@/entities';
+import { useSettingsStore } from '@/core/store';
+import {
+  LevelAmbience,
+  LevelDecoration,
+  LevelDevBridge,
+  LevelFloors,
+  LevelFrequencySystems,
+  LevelKit,
+  LevelSign,
+  LevelSpawn,
+  LevelToolBridge,
+} from '../levelFramework';
+import { formatActionTokens } from '@/core/input';
+import { t } from '@/core/i18n';
+import {
+  LEVEL_04,
+  LEVEL_04_DECORATION,
+  LEVEL_04_FLOORS,
+  LEVEL_04_KILL_VOLUMES,
+  LEVEL_04_KIT,
+  LEVEL_04_LANDMARKS,
+  LEVEL_04_SIGNS,
+  LEVEL_04_STATIONS,
+  SPAWN,
+} from './level-04.data';
+
+/**
+ * LEVEL 04 entry — "El Palacio de las Aguas y los Tanques" (SPEC 09 N4, E12
+ * part 2 / issue #13).
+ *
+ * THIN composition per the level framework pattern: the first PORTUARIO
+ * INTERIOR — sealed cast-iron enfilade (atrio → column galleries → tank
+ * hall), thicker blue-grey fog than N3's open port. NO puzzles yet (the
+ * manifest lists none while the level is a traversal shell, same convention
+ * as the N2 part-1 shell); PUZ-04-A (sealed water chamber) mounts in the
+ * reserved site (x 36..44, z −6..2) in the next part, PUZ-04-B..C later.
+ *
+ * Water rule (SPEC 09 §N4): water NEVER damages — no water kill volumes;
+ * the only kill volume is the global fall catcher. HITO-04 (`landmark.
+ * palacio-aguas`) is a documented placeholder (see level-04.data).
+ *
+ * Reached via the campaign flow (N3's Válvula advances through the manifest)
+ * or the dev `?level=level-04` bridge (main.tsx).
+ */
+
+export function Level04() {
+  // Interior scene: force the third-person player camera (campaign pattern).
+  const setCameraModeId = useSettingsStore((state) => state.setCameraModeId);
+  useEffect(() => {
+    setCameraModeId('orbit-player');
+  }, [setCameraModeId]);
+
+  return (
+    <>
+      <LevelSpawn level={LEVEL_04} position={SPAWN} />
+      {/* Portuario interior: thicker blue-grey fog + sodium/teal accents. */}
+      <LevelAmbience ambience={LEVEL_04.ambience} />
+
+      {/* Fixed physics floor: one slab under the whole palace. */}
+      <LevelFloors slabs={LEVEL_04_FLOORS} />
+
+      {/* Kit graybox purely from data (perimeter, dividers, column maze). */}
+      <LevelKit pieces={LEVEL_04_KIT} />
+
+      {/* Instanced decoration (RF-123): lamp posts, rivets, light shafts. */}
+      <LevelDecoration runs={LEVEL_04_DECORATION} />
+
+      {/* Diapasón frame pipeline (targeting/absorb/inject/invert/pulse). */}
+      <LevelFrequencySystems />
+
+      {/* Calibration Stations (≥ 2 per level, SPEC 05 §2): atrio + tank hall. */}
+      {LEVEL_04_STATIONS.map((station) => (
+        <CalibrationStation key={station.id} {...station} />
+      ))}
+
+      {/* Kill volume: the global fall catcher only (water never damages). */}
+      {LEVEL_04_KILL_VOLUMES.map((volume) => (
+        <KillVolume key={volume.id} {...volume} />
+      ))}
+
+      {/* Diegetic depth/route plates. */}
+      {LEVEL_04_SIGNS.map((sign, index) => (
+        <LevelSign key={index} {...sign} text={formatActionTokens(t(sign.text))} />
+      ))}
+
+      {/* Dev-only traversal aid: window.__tpLandmark(name). */}
+      <LevelDevBridge landmarks={LEVEL_04_LANDMARKS} />
+      {/* Dev-only tool bridges: __fillSlot / __setMode / __toolState / __die. */}
+      <LevelToolBridge />
+
+      <Player position={SPAWN} />
+    </>
+  );
+}
