@@ -555,6 +555,20 @@ export const LEVEL_03_CRANES: CraneConfig[] = [
   },
 ];
 
+
+export const LEVEL_03_BALANCE_VALVE = {
+  id: 'balance-valve.n3',
+  levelId: LEVEL_03.id,
+  /** 0-based slot: decision 3 of 8 (`balanceStore.decisions[2]`). */
+  decisionIndex: 2,
+  /** Console at the galpón door (the exit puzzle, west end of the north
+      quay); front faces the arriving player (east, local −Z rotated π/2). */
+  position: [-42.5, 0.1, -32.5] as Vec3,
+  rotationY: Math.PI / 2,
+  /** The exit latch arms the valve across sessions (same as N1/N2). */
+  armOnPuzzle: 'PUZ-03-D',
+} as const;
+
 // ---------------------------------------------------------------------------
 // Decoration (RF-123): sodium lamp posts along the south quay + the island,
 // rivet rows on the gate posts, additive light shafts over the embark zone

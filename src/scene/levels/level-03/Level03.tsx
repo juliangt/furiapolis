@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import {
+  BalanceValve,
   CalibrationStation,
   DamageVolumeCoordinator,
   FrequencyNode,
@@ -9,6 +10,7 @@ import {
   TriggerVolume,
 } from '@/entities';
 import { MovingPlatform } from '@/scene/MovingPlatform';
+import { PortRain } from '@/scene/PortRain';
 import { useSettingsStore } from '@/core/store';
 import {
   LevelAmbience,
@@ -28,6 +30,7 @@ import {
   LEVEL_03_GONDOLA,
   LEVEL_03_HOPS,
   LEVEL_03_HOUND,
+  LEVEL_03_BALANCE_VALVE,
   LEVEL_03_KILL_VOLUMES,
   LEVEL_03_KIT,
   LEVEL_03_LANDMARKS,
@@ -177,6 +180,15 @@ export function Level03() {
       {LEVEL_03_STATIONS.map((station) => (
         <CalibrationStation key={station.id} {...station} />
       ))}
+
+      {/* Válvula #3 (E11 part 10): the campaign-loop console at the galpón
+          door — arms on the PUZ-03-D latch, opens the same 2-step Balance
+          overlay, records decision 3. */}
+      <BalanceValve {...LEVEL_03_BALANCE_VALVE} />
+
+      {/* Portuario rain (E11 part 10): one capped instanced draw following
+          the player (SPEC 09 §N3 "lluvia fina"). */}
+      <PortRain />
 
       {/* Kill volumes: the annular river + the global fall catcher. */}
       {LEVEL_03_KILL_VOLUMES.map((volume) => (

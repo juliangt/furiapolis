@@ -60,3 +60,18 @@ export const LIGHTING_CONFIG: LightingConfig = {
     { color: '#e8a94f', intensity: 22, distance: 30, decay: 2, position: [-6, 2.4, -6] },
   ],
 };
+
+// ---------------------------------------------------------------------------
+// Port rain (E11 part 10, SPEC 09 §N3 "lluvia fina"): budget + follower box
+// for `scene/PortRain.tsx` — ONE capped instanced draw (RF-123 family).
+// ---------------------------------------------------------------------------
+export const PORT_RAIN_CONFIG = {
+  /** Streak count (CAPPED — never scale this up per level). */
+  count: 420,
+  /** Follower box half-extents around the player [x, y, z] (m). */
+  boxHalf: [18, 11, 18] as const,
+  /** Fall speed (m/s) — "lluvia fina": slow, angled drift. */
+  fallSpeedMps: 9,
+  /** Wind drift along +X inside the box (m/s). */
+  driftX: 1.2,
+} as const;

@@ -622,6 +622,15 @@ const level03: LevelDataInput = {
   stations: LEVEL_03_STATIONS,
   killVolumes: LEVEL_03_KILL_VOLUMES,
   damageVolumes: [],
+  // PUZ-03-C landing-window trigger (E11 part 7) — declared so the validator
+  // sees the complete level's zone inventory.
+  triggerVolumes: [
+    {
+      id: LEVEL_03_HOPS.solveTrigger.id,
+      position: LEVEL_03_HOPS.solveTrigger.position,
+      size: LEVEL_03_HOPS.solveTrigger.size,
+    },
+  ],
   carriers: [
     gondolaCarrier,
     // PUZ-03-B: rotor cranes (disc spin) + their released containers.
