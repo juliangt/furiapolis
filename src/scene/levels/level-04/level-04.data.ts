@@ -1,5 +1,5 @@
 import type { FrequencyNodeProps } from '@/entities';
-import type { DetectionOccluderDef, LightFocusParams, RailHoundDef, WatcherRouteDef } from '@/core/config';
+import type { DetectionOccluderDef, LightFocusParams, RailHoundDef, TurretDef, WatcherRouteDef } from '@/core/config';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
 import type { DecorRun } from '../decorationInstances';
 import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
@@ -453,15 +453,26 @@ export const LEVEL_04_RAILS: N4RailSegment[] = [
 // (floor, min 1) with cristal / ×1.25 (ceil, clamped to the 2 defined
 // routes) with hierro; turrets +1 with hierro (clamped to the 1 mount
 // below), 0 with cristal. The HOUND is not balance-gated (its route is the
-// consolidation set piece). The turret MOUNT is data-only SUPPORT: the
-// pedestal + inert placeholder render here, the BEHAVIOR arrives in E13
-// (avoid building it twice — SPEC 09 §N4 / plan note).
+// consolidation set piece). E13 (issue #14): the mount now holds a LIVE
+// `TurretDef` — Garrison04 renders the pedestal + the real
+// `SearchlightTurret` (FSM sweep / beam drain / absorbable motor) instead
+// of the inert E12 placeholder.
 // ---------------------------------------------------------------------------
 
-export const LEVEL_04_TURRET_MOUNTS: Array<{ id: string; position: Vec3; yaw: number }> = [
+export const LEVEL_04_TURRET_MOUNTS: TurretDef[] = [
   // Overlooking the tank hall's south lane (the valve crossing) from the
   // northeast corner: covers the stations and the hound rail approach.
-  { id: 'turret.n4.1', position: [46, 0.1, -10], yaw: Math.PI * 0.75 },
+  // Sits on the 1 m pedestal Garrison04 renders (asset base at y 1.0);
+  // yaw π·0.75 faces the crossing SW of the mount; ±60° sweep with a 0.3
+  // rad downtilt reaches the lane within a 30 m beam.
+  {
+    id: 'turret.n4.1',
+    position: [46, 1.0, -10],
+    yaw: Math.PI * 0.75,
+    sweepHalfArcRad: Math.PI / 3,
+    pitchDownRad: 0.3,
+    beamRangeM: 30,
+  },
 ];
 
 // ---------------------------------------------------------------------------
