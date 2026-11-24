@@ -272,7 +272,11 @@ def key_pose(action_name, tables, frames):
     act.use_fake_user = True
     A.animation_data_create()
     A.animation_data.action = act
-    all_bones = [b for b in tables[0].keys() if b != '__loc__']
+    # Union of the POSE BONE names across all tables (the tables themselves
+    # are keyed by frame NUMBER — deriving bones from tables[0].keys() would
+    # yield frame indices and key identity rotations, the defect shipped in
+    # the original E07d export, fixed here and re-exported during issue #10).
+    all_bones = sorted({b for t in tables for p in t.values() for b in p.keys() if b != '__loc__'})
     for frame in frames:
         scene.frame_set(frame)
         pose = None

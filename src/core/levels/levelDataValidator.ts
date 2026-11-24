@@ -34,6 +34,7 @@
  */
 
 import type { Band, Vec3 } from '@/core/config';
+import { WATCHER_FSM_CONFIG } from '@/core/config';
 import { isTranslationKey } from '@/core/i18n';
 
 // ---------------------------------------------------------------------------
@@ -87,6 +88,17 @@ export interface FrequencyNodeData {
   hz?: number;
   /** Node center (optional: entities default to the origin). */
   position?: Vec3;
+}
+
+/** Watcher patrol route declared in level data (mirrors `WatcherRouteDef`). */
+export interface WatcherRouteData {
+  id: string;
+  /** Patrol loop waypoints, XZ ground positions (world space). */
+  waypoints: ReadonlyArray<readonly [number, number]>;
+  /** Ground height for the body mount (optional; entity defaults 0). */
+  groundY?: number;
+  /** Initial facing yaw (rad; optional; entity defaults toward first leg). */
+  initialYaw?: number;
 }
 
 /** Kit piece placement (mirrors `KitPiecePlacement`). */
@@ -152,6 +164,8 @@ export interface TestRoomDataInput {
   damageVolumes?: readonly VolumeData[];
   triggerVolumes?: readonly VolumeData[];
   carriers?: readonly CarrierData[];
+  /** Watcher patrol routes (E09 part 6: stealth test rooms / levels). */
+  watcherRoutes?: readonly WatcherRouteData[];
 }
 
 /** Registry/band context the caller supplies (keeps `core` leaf-level). */
@@ -218,6 +232,7 @@ export type LevelIssueCode =
   | 'invalid-shape'
   | 'invalid-cycle'
   | 'invalid-carrier'
+  | 'invalid-route'
   | 'invalid-gap'
   | 'empty-sign'
   | 'invalid-sign-key';
@@ -632,5 +647,43 @@ export function validateTestRoomData(room: TestRoomDataInput): LevelValidationRe
   for (const volume of room.damageVolumes ?? []) errors.push(...validateVolumeShape(volume, 'damageVolumes'));
   for (const volume of room.triggerVolumes ?? []) errors.push(...validateVolumeShape(volume, 'triggerVolumes'));
   for (const carrier of room.carriers ?? []) errors.push(...validateCarrier(carrier));
+  for (const route of room.watcherRoutes ?? []) errors.push(...validateWatcherRoute(route, room.watcherRoutes ?? []));
   return { ok: errors.length === 0, errors };
+}
+
+/**
+ * Watcher route sanity (E09 part 6, SPEC 07 §5): unique id, at least TWO
+ * waypoints (the entity patrols them in a loop), every waypoint/height/yaw
+ * finite, and the FSM movement speeds they imply are positive (routes do
+ * not carry speeds — the entity moves at `WATCHER_FSM_CONFIG`
+ * patrol/chase speeds, so a non-positive constant would stall ANY route).
+ */
+export function validateWatcherRoute(
+  route: WatcherRouteData,
+  allRoutes: readonly WatcherRouteData[],
+): LevelIssue[] {
+  const errors: LevelIssue[] = [];
+  const duplicates = allRoutes.filter((other) => other.id === route.id);
+  if (duplicates.length > 1) {
+    errors.push(err('duplicate-id', `watcherRoutes[${route.id}]`, 'duplicate watcher route id'));
+  }
+  if (!Array.isArray(route.waypoints) || route.waypoints.length < 2) {
+    errors.push(err('invalid-route', `watcherRoutes[${route.id}]`, 'route needs at least 2 waypoints'));
+    return errors;
+  }
+  for (const [index, waypoint] of route.waypoints.entries()) {
+    if (!isFiniteTuple([...waypoint])) {
+      errors.push(err('not-finite', `watcherRoutes[${route.id}].waypoints[${index}]`, 'waypoint must be a finite [x, z] pair'));
+    }
+  }
+  if (route.groundY !== undefined && !Number.isFinite(route.groundY)) {
+    errors.push(err('not-finite', `watcherRoutes[${route.id}].groundY`, 'groundY must be finite'));
+  }
+  if (route.initialYaw !== undefined && !Number.isFinite(route.initialYaw)) {
+    errors.push(err('not-finite', `watcherRoutes[${route.id}].initialYaw`, 'initialYaw must be finite'));
+  }
+  if (WATCHER_FSM_CONFIG.patrolSpeedMps <= 0 || WATCHER_FSM_CONFIG.chaseSpeedMps <= 0) {
+    errors.push(err('invalid-route', 'WATCHER_FSM_CONFIG', 'patrol/chase speeds must be positive'));
+  }
+  return errors;
 }

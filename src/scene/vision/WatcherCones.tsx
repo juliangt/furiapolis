@@ -1,0 +1,153 @@
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useFrame } from '@react-three/fiber';
+import type { Group } from 'three';
+import {
+  BufferGeometry,
+  ConeGeometry,
+  Float32BufferAttribute,
+  LineBasicMaterial,
+  LineLoop,
+  MeshBasicMaterial,
+} from 'three';
+import { VISION_CONFIG } from '@/core/config';
+import { useVisionStore } from '@/core/store';
+import {
+  getWatcherConeRegistrations,
+  subscribeWatcherCones,
+  type WatcherConeRegistration,
+} from '@/core/systems';
+import { isWatcherAcquired } from '@/core/systems/watcherFsm';
+
+/**
+ * Watcher detection-cone layer of Schematic Vision (SPEC 04 §4, E09 part 5,
+ * issue #10 — RF-065: "el volumen exacto de detección coincide con el cono
+ * dibujado").
+ *
+ * Consumes the `core/systems/watcherCones` registry: each Watcher registers
+ * its cone with the SAME `WATCHER_DETECTION_CONFIG` angle/distance the
+ * detection uses and mutates a frame-state object (eye anchor + yaw + FSM
+ * state) from the very values fed to `evaluateDetection` — the drawn cone is
+ * the detection volume by construction, never a hand-copied approximation.
+ *
+ * Rendering: apex-at-eye cone opening +Z, yawed with the watcher (identical
+ * construction to `RevealCone`), 30% fill + solid rim line loop. The fill
+ * color shifts with the FSM phase (frame-side material writes, no React
+ * state per frame): neutral yellow in patrol/search/stunned, warning orange
+ * once acquired (alert/chase).
+ *
+ * Zero cost when Vision is off: the useFrame reads one boolean and skips
+ * everything (the meshes stay invisible; transforms are only written while
+ * Vision is active). React re-renders happen ONLY on registration changes
+ * (watcher mount/unmount — never per frame, AGENTS.md rule 1).
+ *
+ * Scene-composition only: imports core (config/store/systems), never
+ * entities/ or levels/ — the scene composes. Meshes are tagged
+ * `excludeVision` so the schematic material swap never touches them (this
+ * component owns their look entirely); with an empty registry it renders
+ * nothing, so scenes without Watchers carry no cost.
+ */
+export function WatcherCones() {
+  // Registration lifetime only (watcher mount/unmount fires the listener).
+  // External-store subscription (`useSyncExternalStore`): the registry is
+  // mutated by SIBLING effects (the Watchers' register effects fire their
+  // notify BEFORE this component's subscribe in tree order), so a plain
+  // render-time snapshot + effect subscription loses those notifications —
+  // the store hook re-reads the snapshot consistently around subscription,
+  // closing that mount-order race (StrictMode double-mount included).
+  const registrations = useSyncExternalStore(
+    subscribeWatcherCones,
+    getWatcherConeRegistrations,
+  );
+
+  return (
+    <>
+      {registrations.map((registration) => (
+        <WatcherCone key={registration.id} registration={registration} />
+      ))}
+    </>
+  );
+}
+
+/** One drawn cone bound to one registration (frame-side mutation only). */
+function WatcherCone({ registration }: { registration: WatcherConeRegistration }) {
+  const groupRef = useRef<Group>(null);
+
+  // Same pure derivation as `RevealCone` from the registered (detection) params:
+  // cone opening +Z with its APEX at the group origin; the frame loop sets the
+  // group's position to the eye anchor and rotation.y to the watcher yaw —
+  // exactly the `(sin yaw, 0, cos yaw)` forward the detection tests against.
+  const { geometry, rim, rimLoop, fillMaterial } = useMemo(() => {
+    const radius = registration.distance * Math.tan(registration.angle / 2);
+    const geometry = new ConeGeometry(radius, registration.distance, 32, 1, true);
+    geometry.translate(0, -registration.distance / 2, 0); // apex at origin, opens -Y
+    geometry.rotateX(-Math.PI / 2); // opens toward +Z
+
+    const rim = new BufferGeometry();
+    const segments = 64;
+    const points: number[] = [];
+    for (let i = 0; i < segments; i += 1) {
+      const theta = (i / segments) * Math.PI * 2;
+      points.push(Math.cos(theta) * radius, Math.sin(theta) * radius, registration.distance);
+    }
+    rim.setAttribute('position', new Float32BufferAttribute(points, 3));
+
+    const rimMaterial = new LineBasicMaterial({
+      color: VISION_CONFIG.watcherCone.rimColor,
+      transparent: true,
+      opacity: VISION_CONFIG.watcherCone.rimOpacity,
+      depthWrite: false,
+    });
+    const fillMaterial = new MeshBasicMaterial({
+      color: VISION_CONFIG.watcherCone.neutralColor,
+      transparent: true,
+      opacity: VISION_CONFIG.reveal.coneOpacity,
+      side: 2 /* DoubleSide — readable from outside and inside the volume */,
+      depthWrite: false,
+    });
+    return { geometry, rim, rimLoop: new LineLoop(rim, rimMaterial), fillMaterial };
+  }, [registration]);
+
+  // Dispose GPU resources on unmount (scene switches recreate the layer).
+  useEffect(() => {
+    return () => {
+      geometry.dispose();
+      rim.dispose();
+      rimLoop.material.dispose();
+      fillMaterial.dispose();
+    };
+  }, [geometry, rim, rimLoop, fillMaterial]);
+
+  useFrame(() => {
+    // Zero cost while Vision is off: one boolean compare, everything stays
+    // hidden and untouched.
+    const { visionActive } = useVisionStore.getState();
+    const group = groupRef.current;
+    if (!group) return;
+    if (!visionActive) {
+      if (group.visible) group.visible = false;
+      return;
+    }
+
+    // Frame-side pose from the SAME values the detection used this frame
+    // (entity-mutated registry state — no React involvement).
+    if (!group.visible) group.visible = true;
+    const { state } = registration;
+    group.position.set(state.eyeX, state.eyeY, state.eyeZ);
+    group.rotation.y = state.yaw;
+
+    // Color shifts with the FSM phase (material write, not React state).
+    fillMaterial.color.set(
+      isWatcherAcquired(state.state)
+        ? VISION_CONFIG.watcherCone.alertColor
+        : VISION_CONFIG.watcherCone.neutralColor,
+    );
+  });
+
+  return (
+    <group ref={groupRef} visible={false} userData={{ [VISION_CONFIG.excludeTag]: true }}>
+      <mesh geometry={geometry} material={fillMaterial} />
+      {/* Solid rim edge: line work over the 30% fill. */}
+      <primitive object={rimLoop} />
+    </group>
+  );
+}

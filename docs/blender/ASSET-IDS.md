@@ -55,7 +55,7 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 
 | Prompt id | Registry id | Source prompt file | Budget class | Status |
 | --- | --- | --- | --- | --- |
-| ENM-01 | `enemy.watcher` | enemigos/ENM-01-automata-vigia.md | Rigged enemy | pending |
+| ENM-01 | `enemy.watcher` | enemigos/ENM-01-automata-vigia.md | Rigged enemy | registered |
 | ENM-02 | `enemy.railhound` | enemigos/ENM-02-sabueso-riel.md | Rigged enemy | pending |
 | ENM-03 | `enemy.searchlight-turret` | enemigos/ENM-03-torreta-reflectora.md | Level prop (static w/ rotor) | pending |
 | ENM-04 | `enemy.spark-swarm` | enemigos/ENM-04-enjambre-chispa.md | Level prop (VFX core) | pending |
@@ -135,7 +135,7 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 | `test.monolith` | Dev fixture (`public/models/test/`) | registered |
 | `test.crate` | Dev fixture (`public/models/test/`) | registered |
 
-29 of 75 assets are registered. `npm run assets:verify` cross-checks this table against the registry and the disk.
+30 of 75 assets are registered. `npm run assets:verify` cross-checks this table against the registry and the disk.
 
 ## Count
 

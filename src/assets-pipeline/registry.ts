@@ -55,6 +55,13 @@ export interface ModelAssetDefinition {
    * .glb's real bounding box by scripts/verify-assets.mjs.
    */
   collider?: ColliderPreset;
+  /**
+   * glTF clip names the Blender prompt/plan fixes for this asset (in-place
+   * NLA actions). Documentation contract for consumers (AnimationMixer
+   * wiring) — `assets:verify` cross-checks the list against the .glb's
+   * actual clips.
+   */
+  animations?: readonly string[];
 }
 
 /** Definición de una textura suelta (no embebida en el .glb). */
@@ -449,6 +456,20 @@ export const MODEL_ASSETS = {
       verify: 'contains',
       shapes: [{ type: 'box', halfExtents: [2.0, 1.97, 0.45], offset: [0, -0.46, -0.44] }],
     },
+  },
+  // E09 part 1 — first enemy (ENM-01), see docs/blender/enemigos/.
+  'enemy.watcher': {
+    url: '/models/enemies/watcher.glb',
+    draco: true,
+    source: 'blender-export',
+    // ENM-01 v1 FSM clip set (issue #10 task list — 6 clips; the prompt's
+    // `chase`/`search` are deferred to the FSM part). In-place clips: the
+    // FSM drives translation. The detection cone projects from the
+    // `LampHead` bone node (head center, forward -Y at export).
+    animations: ['idle', 'patrol', 'alert', 'shriek', 'stunned', 'recover'],
+    // No proxy: the Watcher entity (E09 part 3) mounts its own kinematic
+    // capsule/body over the BaseActor; the mesh never collides (RF-131).
+    collider: { kind: 'none' },
   },
 } satisfies Record<string, ModelAssetDefinition>;
 

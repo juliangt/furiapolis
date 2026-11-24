@@ -14,6 +14,7 @@ import { SandboxScene } from './sandbox/SandboxScene';
 import { BalanceDemoScene } from './sandbox/BalanceDemoScene';
 import { FrequencyScene } from './sandbox/FrequencyScene';
 import { KitShowcase } from './sandbox/KitShowcase';
+import { StealthProtoScene } from './sandbox/StealthProtoScene';
 import { CampaignScene } from './CampaignScene';
 import { SchematicVision } from './vision/SchematicVision';
 import { forceInputDevice } from '@/core/input';
@@ -46,6 +47,14 @@ const DEMO_ACTIVE =
  */
 const BALANCE_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'balance';
+/**
+ * Stealth detection-model prototype room (SPEC 07 §0.1 D-17, E09 part 0,
+ * issue #10): `?scene=stealth` — three-condition prototype (cone + line of
+ * sight + illumination) with dev bridges (`__stealthProto`, `__tpTest`,
+ * `__setFocus`). Statically dev-gated like the other sandboxes.
+ */
+const STEALTH_SCENE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'stealth';
 
 /**
  * Dev-only glyph preview bridge (SPEC 11 §6, issue #40 E07e part 2):
@@ -80,7 +89,8 @@ export function Experience() {
     !FREQUENCY_SCENE_ACTIVE &&
     !SANDBOX_ACTIVE &&
     !DEMO_ACTIVE &&
-    !BALANCE_SCENE_ACTIVE;
+    !BALANCE_SCENE_ACTIVE &&
+    !STEALTH_SCENE_ACTIVE;
 
   // Stratum postFX preset (E08 part 2): campaign levels reference it from
   // the manifest; dev sandboxes keep the neutral scaffold look.
@@ -149,6 +159,11 @@ export function Experience() {
              ?decision= seed — carrier speed, steam cycle, fog density and
              lamp emissive all read the matrix-scaled params. */
           <BalanceDemoScene />
+        ) : STEALTH_SCENE_ACTIVE ? (
+          /* Stealth detection prototype (E09 part 0): graybox watcher sweeps
+             a 60°×20 m cone; detection = cone AND line of sight AND lit by
+             the zone reflector (SPEC 07 §0.1 D-17 validation room). */
+          <StealthProtoScene />
         ) : DEMO_ACTIVE ? (
           /* Scaffold demo (dev-only since E07e part 3): WorldBounds' solid
              floor + minimal physics fixtures demonstrating the physics →

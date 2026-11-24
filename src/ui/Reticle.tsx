@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { REJECTION_REASON_LABELS, RETICLE_HZ_CONFIG } from '@/core/config';
+import { REJECTION_REASON_LABELS, RETICLE_HZ_CONFIG, TOOL_HUD_LABELS } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { getTargetingSnapshot, subscribeTargeting, type TargetingSnapshot } from '@/core/systems/targeting';
 import './ui.css';
@@ -18,6 +18,11 @@ const FLASH_MS = 250;
  * Part 7: transient flashes on the typed tool events — invert phase
  * (RF-018, metallic click feedback) and resonance pulse (RF-019 success /
  * insufficient-stability rejection). Event-driven, never frame-driven.
+ *
+ * E09 part 4 (issue #10): a Watcher shriek lock (SPEC 03 §5 "Bloqueo") pins
+ * a persistent `reticle--tool-locked` state with the `RUIDO` caption for the
+ * whole 5 s — the reticle half of the mandatory dual feedback (the shriek
+ * sting on the mechanics bus is the audio half; the SlotHUD grays out too).
  */
 export function Reticle() {
   // Updated only on snapshot CHANGE (subscribeTargeting fires on change).
@@ -27,6 +32,17 @@ export function Reticle() {
   // Transient flash signal; a timeout ref clears it without leaking timers.
   const [flash, setFlash] = useState<'invert' | 'pulse' | 'pulse-failed' | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Watcher shriek lock edges (`tool:locked` / `tool:unlocked`, SPEC 03 §3.2).
+  const [toolLocked, setToolLocked] = useState(false);
+
+  useEffect(() => {
+    const offLock = gameEvents.on('tool:locked', () => setToolLocked(true));
+    const offUnlock = gameEvents.on('tool:unlocked', () => setToolLocked(false));
+    return () => {
+      offLock();
+      offUnlock();
+    };
+  }, []);
 
   useEffect(() => {
     const showFlash = (value: 'invert' | 'pulse' | 'pulse-failed') => {
@@ -65,12 +81,13 @@ export function Reticle() {
           : '';
 
   return (
-    <div className={`reticle ${bandClass} ${flashClass}`} aria-hidden>
+    <div className={`reticle ${bandClass} ${flashClass} ${toolLocked ? 'reticle--tool-locked' : ''}`} aria-hidden>
       <span
         className="reticle__ring"
         style={state === 'idle' ? undefined : { borderColor: snapshot.bandColorHex ?? undefined }}
       />
       <span className="reticle__dot" />
+      {toolLocked && <span className="reticle__reason reticle__reason--locked">{TOOL_HUD_LABELS.lockLabel}</span>}
       {state === 'rejected' && reason && (
         <span className="reticle__reason">{REJECTION_REASON_LABELS[reason] ?? reason}</span>
       )}

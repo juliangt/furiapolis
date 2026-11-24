@@ -175,6 +175,20 @@ export const STING_CONFIG = {
     partialRatios: [1, 2.02, 2.71, 4.09],
     gain: 0.7,
   } as const,
+  /**
+   * Watcher shriek (SPEC 07 §1, E09 part 4): a harsh metallic cry — two
+   * detuned saw voices gliding UP (the opposite contour of every other
+   * sting reads as an alarm, not a resolution), bright lowpass. Placeholder
+   * procedural sting; the definitive sample lands in E19.
+   */
+  watcherShriek: {
+    durationS: 0.9,
+    startHz: 620,
+    endHz: 1180,
+    detuneHz: 18,
+    filterHz: 2600,
+    gain: 0.7,
+  } as const,
 } as const;
 
 /**

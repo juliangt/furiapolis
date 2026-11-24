@@ -17,3 +17,4 @@ export * from './fog.config';
 export * from './postfx.config';
 export * from './decoration.config';
 export * from './story.config';
+export * from './enemies.config';

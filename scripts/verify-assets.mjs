@@ -493,6 +493,24 @@ for (const rel of glbFiles) {
     errors.push(`${label}: ${sizeKb} KB > ${budget.kb} KB budget (class ${classKey})`);
   }
 
+  // Clip contract: registry entries declaring `animations` must find every
+  // listed name among the .glb's actual glTF clips (ENM-01, chr rigs).
+  const declared = MODEL_ASSETS[registryId]?.animations;
+  let clipStatus = '';
+  if (declared) {
+    const actual = new Set(loaded.animations.map((a) => a.name));
+    const missing = declared.filter((name) => !actual.has(name));
+    if (missing.length > 0) {
+      errors.push(
+        `${label}: [${registryId}] missing declared clips: ${missing.join(', ')} ` +
+          `(found: ${[...actual].join(', ') || 'none'})`,
+      );
+      clipStatus = 'CLIPS-FAIL';
+    } else {
+      clipStatus = `${declared.length} clips`;
+    }
+  }
+
   rows.push({
     id: registryId,
     file: rel,
@@ -501,6 +519,7 @@ for (const rel of glbFiles) {
     sizeKb,
     budget: `${trisBudget} tris / ${budget.kb} KB`,
     proxy: proxyStatus,
+    clips: clipStatus,
     status,
   });
 }
@@ -537,9 +556,10 @@ for (const r of rows) {
       pad(r.classKey, 12) +
       pad(r.tris, 9) +
       pad(r.sizeKb, 10) +
-      pad(r.budget, 20) +
-      pad(r.proxy, 14) +
-      r.status,
+    pad(r.budget, 20) +
+    pad(r.proxy, 14) +
+    pad(r.clips, 12) +
+    r.status,
   );
 }
 console.log(

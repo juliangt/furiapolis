@@ -132,6 +132,16 @@ export interface GameEventMap {
   /** Pulse rejected: Stability below the cost (SPEC 03 §3.4). */
   'pulse:rejected': { reason: string };
   /**
+   * A Watcher shrieked (SPEC 07 §1, E09 part 4): emitted by
+   * `WatcherAutomaton` on its OWN confirmed detection (`patrol → alert` with
+   * `shrieked`) right after locking the Diapasón via `toolStore.lockTool`.
+   * Receivers: audio (the shriek sting), other Watchers (chain alert —
+   * `patrol → alert` without a shriek of their own while within
+   * `WATCHER_FSM_CONFIG.chainAlertRadiusM`). `origin` is structural xyz —
+   * `core/events` must not import three.js or entities.
+   */
+  'watcher:shrieked': { origin: { x: number; y: number; z: number } };
+  /**
    * Stability changed (SPEC 02 §2.3 `harmony:changed`). Emitted by the
    * minimal `harmonyStore` slice; `source` is a free-form origin tag.
    */
