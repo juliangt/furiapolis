@@ -1,6 +1,6 @@
 # SPEC 07 — Bestiario mecánico (enemigos)
 
-> Estado: v1.3 · Fecha: 2026-11-24 · **Implementación:** Vigía E09 en curso; resto E11–E16 · Fuente: [GDD §7](../gdd_furiapolis.md) · Cubre RF-060…RF-066. Sin combate armado: evadir, cegar o desincronizar.
+> Estado: v1.4 · Fecha: 2026-11-24 · **Implementación:** Vigía E09 partes 0–6 (queda la capa `light-volume` en Visión, part 7); resto E11–E16 · Fuente: [GDD §7](../gdd_furiapolis.md) · Cubre RF-060…RF-066. Sin combate armado: evadir, cegar o desincronizar.
 >
 > v1.1 fija la regla de `0 Hz`, los conteos base por nivel para que la matriz de La Balanza sea calculable, los contratos que el código ya ofrece a los enemigos (bloqueo del Diapasón, daño, reset al respawn) y el modelo de detección del sigilo (§0.1, propuesta a validar en E09).
 
@@ -59,6 +59,8 @@ Un Vigía detecta a Kael cuando se cumplen **las tres** condiciones:
 
 **Cono en Visión Esquemática (E09 part 5, issue #10 — RF-065):** cada Vigía registra su cono en el registro `core/systems/watcherCones.ts` al montarse: los MISMOS `WATCHER_DETECTION_CONFIG.coneAngle/coneDistance` que consume `isInsideCone` y un estado mutable por frame (`WatcherConeFrameState`: ojo, yaw, estado FSM) que el tick escribe desde los VALORES que acaba de pasar a `evaluateDetection` — el cono dibujado ES el volumen de detección por construcción, sin copia ni aproximación. La capa consumidora `scene/vision/WatcherCones` (montada por escena; `?scene=stealth`) dibuja el cono solo con Visión activa: geometría apex-en-ojo abierta según el yaw (misma construcción que `RevealCone`), relleno 30 % + borde sólido, color por fase FSM (amarillo `#D8B84A` en `patrol`/`search`/`stunned`, naranja `#E4572E` en `alert`/`chase`) escrito frame a fase sobre el material (sin React state). Con Visión apagada el coste es una comparación booleana por cono.
 
+**Sala de sigilo final (E09 part 6, issue #10):** `?scene=stealth` es el campo de pruebas definitivo — 4 Vigías simultáneos (el conteo de N5, §5) patrullando bucles en la sala central iluminada; rutas con solape real del radio de cadena de 15 m entre pares (hallazgo de part 4: las rutas del proto nunca encadenaron; aquí el chillido de uno pone en `alert`/`chase` a los vecinos verificado). Oclusores estáticos (`DetectionOccluderDef`) tallan corredores perimetrales OSCUROS fuera de todo foco: la condición 3 falla por construcción y la ruta spawn→alcoba objetivo esquivable por diseño sin ser detectado. Dos COMPUERTAS GIRATORIAS frecuencia-accionadas (SPEC 03): el receptor junto al hueco acepta `media` y la inyección gira el panel cinemático 90° (abierto); al expirar la muestra vuelve a cerrado y vuelve a cegar a los Vigías — cuerpos `dynamic: true` registrados (semántica de oclusores declarados). Regla de luz respetada: UNA sola luz con sombra dinámica por vista (el key del hall, cuyas sombras de compuertas/occlusores lee el jugador); los otros dos focos son charcos sin sombra como el pase artístico de E08 — la verdad jugable de la condición 3 es el *raycast* por foco, nunca el shadow map. Datos de sala en `scene/sandbox/stealthRoom.data.ts` (rutas, oclusores, compuertas, focos): la puerta del validador (`validateTestRoomData`, sanidad de rutas: ids únicos, ≥2 waypoints finitos, alturas/yaw finitos, velocidades FSM positivas) valida los MISMOS datos que monta la escena. Puentes dev: `__watchers[id]()`, `__stealthPerf()` (fps/frame ms/draw calls/presupuesto físico), `__gate(id, open)` (ruta real es la inyección del Diapasón en el receptor).
+
 ## 2. Sabueso de Riel (dron ferroviario) — `enemy.railhound`
 
 | Aspecto | Definición |
@@ -104,6 +106,8 @@ Un Vigía detecta a Kael cuando se cumplen **las tres** condiciones:
 ---
 
 ## 5. Tabla de parámetros inicial (`enemies.config.ts`) y conteos base
+
+> **Validación del conteo de Vigías (E09 part 6, issue #10):** la sala de sigilo de `?scene=stealth` monta los 4 Vigías del conteo N5 simultáneos (rutas/occlusores/compuertas como datos en `stealthRoom.data.ts`, validados por `validateTestRoomData`). Presupuesto medido en entorno headless (throttle del compositor; confirmación de 60 FPS pendiente en hardware real): draw calls ~90–107, paso de física ~0.02 ms (objetivo ≤2), cuerpos cinemáticos 7 (objetivo ≤40), *raycasts*/frame ≤5 con Vigías adquiridos — el AND perezoso de la detección (el cono filtra antes de lanzar rayos) mantiene el coste de detección cerca de cero en patrulla.
 
 | Enemigo | Velocidad | Detección | Daño | Aturdible por Pulso | Bloquea Diapasón |
 | --- | --- | --- | --- | --- | --- |

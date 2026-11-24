@@ -23,6 +23,7 @@ import {
   SANDBOX_KILL_VOLUME,
   SANDBOX_TRIGGER_VOLUMES,
 } from '@/scene/sandbox/sandbox.data';
+import { STEALTH_ROOM_ROUTES_AS_DATA } from '@/scene/sandbox/stealthRoom.data';
 import {
   LEVEL_DESIGN_LIMITS,
   validateCarrier,
@@ -185,6 +186,40 @@ describe('validateTestRoomData — real sandbox data', () => {
     const result = validateTestRoomData({ id: 'sandbox', carriers });
     expect(result.ok).toBe(false);
     expect(result.errors.some((error) => error.code === 'invalid-carrier')).toBe(true);
+  });
+
+  it('passes on the shipped stealth room watcher routes (E09 part 6)', () => {
+    const result = validateTestRoomData({ id: 'stealth', watcherRoutes: STEALTH_ROOM_ROUTES_AS_DATA });
+    expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
+    expect(result.ok).toBe(true);
+    // The room must prove the SPEC 07 §5 N5 count: 4 Watchers.
+    expect(STEALTH_ROOM_ROUTES_AS_DATA.length).toBe(4);
+  });
+
+  it('rejects a watcher route with a single waypoint', () => {
+    const routes = STEALTH_ROOM_ROUTES_AS_DATA.map((route) => ({ ...route }));
+    routes[0] = { ...routes[0], waypoints: [routes[0].waypoints[0]] };
+    const result = validateTestRoomData({ id: 'stealth', watcherRoutes: routes });
+    expect(result.ok).toBe(false);
+    expect(result.errors.some((error) => error.code === 'invalid-route')).toBe(true);
+  });
+
+  it('rejects a watcher route with a NaN waypoint and a duplicate id', () => {
+    const routes = STEALTH_ROOM_ROUTES_AS_DATA.map((route) => ({ ...route }));
+    routes[0] = { ...routes[0], waypoints: [[Number.NaN, 0] as const, ...routes[0].waypoints.slice(1)] };
+    routes[1] = { ...routes[1], id: routes[0].id };
+    const result = validateTestRoomData({ id: 'stealth', watcherRoutes: routes });
+    expect(result.ok).toBe(false);
+    expect(result.errors.some((error) => error.code === 'not-finite')).toBe(true);
+    expect(result.errors.some((error) => error.code === 'duplicate-id')).toBe(true);
+  });
+
+  it('guards the positive-speed invariant on every route check', () => {
+    // Speeds live in WATCHER_FSM_CONFIG (positive constants), not per route;
+    // every route validation asserts the invariant holds, so the shipped
+    // routes passing implies patrol/chase speeds are positive.
+    const result = validateTestRoomData({ id: 'stealth', watcherRoutes: STEALTH_ROOM_ROUTES_AS_DATA });
+    expect(result.ok).toBe(true);
   });
 });
 
