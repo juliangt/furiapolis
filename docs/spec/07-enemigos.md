@@ -48,6 +48,8 @@ Un Vigía detecta a Kael cuando se cumplen **las tres** condiciones:
 
 **FSM:** `patrol → alert → chase → search → patrol` · `patrol|alert|chase → stunned (pulso) → patrol`.
 
+**Asset (E09 part 1):** `enemy.watcher` registrado (3.2k tris / 130 KB, Draco) con 6 clips in-place: `idle`, `patrol`, `alert`, `shriek`, `stunned`, `recover` (contrato en el registro, verificado por `assets:verify`). El prompt de ENM-01 lista además `chase` y `search`: quedan aplazados a la parte de FSM (variaciones de la marcha de `patrol`). El cono se proyecta desde el nodo-hueso `LampHead` (cabeza). Detalles y hallazgos (bug de keyframes de la ruta chr01) en el plan de E09.
+
 ## 2. Sabueso de Riel (dron ferroviario) — `enemy.railhound`
 
 | Aspecto | Definición |

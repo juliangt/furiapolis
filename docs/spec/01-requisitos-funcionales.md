@@ -162,7 +162,7 @@
 | ID | Requisito | Criterio de aceptación | Prio | Estado |
 | --- | --- | --- | --- | --- |
 | RF-120 | Todos los assets .glb registrados en `src/assets-pipeline/registry.ts` con id estable | Ningún asset se carga por ruta suelta fuera del registry | P0 | hecho (E01, E06) |
-| RF-121 | Compresión Draco activa en assets pesados (> 200 KB) | Los .glb pesados pasan `npm run assets:verify` con Draco decodificando bien | P0 | parcial (E06). Las 20 piezas del kit van con Draco; el resto está pendiente de producirse |
+| RF-121 | Compresión Draco activa en assets pesados (> 200 KB) | Los .glb pesados pasan `npm run assets:verify` con Draco decodificando bien | P0 | parcial (E06, E07d, E09b). Kit (20), Kael, Diapasón, props N1 y el Vigía (`enemy.watcher`, E09 part 1) van con Draco; el resto está pendiente de producirse |
 | RF-122 | Presupuestos de polígonos por clase de asset respetados (tabla en SPEC 02) | Cada .glb entregado cumple su presupuesto (chequeo en revisión) | P0 | hecho (E01). Lo exige `npm run assets:verify` |
 | RF-123 | Vegetación urbanística/remaches/vigas repetidas vía `InstancedMesh` (drei `Instances`) | Draw calls de decoración masiva < 50 por nivel | P1 | hecho (E08). N1: remaches/vigas/farolas/velas de luz en 5 `InstancedMesh` (contador en el panel de diagnóstico) |
 | RF-124 | Nodos nombrados en los .glb para anclajes (`useNamedNode`) conforme a docs/blender | Cada asset jugable expone los nodos listados en su prompt de Blender | P0 | parcial (E06). Piezas del kit con nodos nombrados; sin props jugables todavía |

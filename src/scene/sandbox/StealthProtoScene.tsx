@@ -19,6 +19,7 @@ import {
 import { playerRuntime, requestTeleport } from '@/entities';
 import { Player } from '@/entities/Player';
 import { useSettingsStore } from '@/core/store';
+import { WatcherClipViewer } from './WatcherClipViewer';
 
 /**
  * Dev-only stealth DETECTION-MODEL prototype room (SPEC 07 §0.1, D-17;
@@ -190,6 +191,10 @@ export function StealthProtoScene() {
       </mesh>
 
       <ProtoWatcher stateRef={stateRef} fociRef={fociRef} />
+
+      {/* ENM-01 asset viewer (E09 part 1): six clips playable via
+          `__watcherClip(name)` — NW corner pedestal. */}
+      <WatcherClipViewer />
 
       {/* Zone reflector: pole + lamp head + real spotlight + lit-volume cone. */}
       <ZoneFocus active={focusActive} />
