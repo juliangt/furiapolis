@@ -1,10 +1,16 @@
-import { Fragment, useEffect, useMemo } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { CanvasTexture } from 'three';
 import { CuboidCollider, CylinderCollider, RigidBody, useRapier } from '@react-three/rapier';
 import { BlenderAsset } from '@/assets-pipeline';
 import { getColliderPreset } from '@/assets-pipeline/registry';
 import type { ColliderPreset, ColliderShape, ModelAssetId } from '@/assets-pipeline/registry';
-import type { LevelDefinition, LevelAmbience, Vec3 } from '@/core/config';
+import type { LevelDefinition, LevelAmbience as LevelAmbienceData, Vec3 } from '@/core/config';
+import { QUALITY_CONFIG, DECORATION_PRESETS } from '@/core/config';
+import type { InstancedMesh, Object3D } from 'three';
+import { AdditiveBlending, BoxGeometry, CylinderGeometry, Matrix4, MeshStandardMaterial, NormalBlending } from 'three';
+import { VISION_CONFIG } from '@/core/config';
+import { buildDecorInstanceGroups } from './decorationInstances';
+import type { DecorInstanceGroup, DecorRun } from './decorationInstances';
 import { gameEvents } from '@/core/events';
 import {
   useCheckpointStore,
@@ -22,6 +28,7 @@ import { AbsorbSystem } from '../AbsorbSystem';
 import { InjectSystem } from '../InjectSystem';
 import { InvertSystem } from '../InvertSystem';
 import { PulseSystem } from '../PulseSystem';
+import { FogDissipator } from '../FogDissipator';
 
 /**
  * ===========================================================================
@@ -63,18 +70,64 @@ import { PulseSystem } from '../PulseSystem';
  */
 
 // ---------------------------------------------------------------------------
-// LevelAmbience — per-stratum fog (FogExp2) + accent lights from config.
-// Mounted AFTER the global EnvironmentRig: the attaches below override the
-// scene's background/fog for the duration of the level (R3F attaches the
-// last-mounted value; unmounting the level restores the global rig).
+// LevelAmbience — per-stratum fog (FogExp2) + light rig FROM THE MANIFEST
+// (E08 part 1: ambient/hemisphere/key/rim/fill/spots moved out of the global
+// scaffold rig into `levels.config.ts`). When `ambience.lighting` is present
+// the level OWNS the lighting: `Experience` skips the global `EnvironmentRig`
+// for campaign scenes. Lighting rule: the `key` light is the ONLY one that
+// casts shadows (max 1 dynamic-shadow light per view); spots are cheap
+// volumetric pools (spotlight + fog), accents are shadow-free point lights.
+// A `FogDissipator` rides along so the manifest fog also gets the RF-024
+// pulse dissipation + schematic trama behavior.
 // ---------------------------------------------------------------------------
 
-export function LevelAmbience({ ambience }: { ambience: LevelAmbience }) {
+export function LevelAmbience({ ambience }: { ambience: LevelAmbienceData }) {
+  const quality = useSettingsStore((state) => state.quality);
+  const preset = QUALITY_CONFIG[quality];
+  const lighting = ambience.lighting;
+  const keyShadow = lighting?.key.shadow;
+
   return (
     <>
       <color attach="background" args={[ambience.fog.color]} />
       {/* Abisal (and per-stratum) fog: exponential, dense (SPEC 09 N1). */}
       <fogExp2 attach="fog" args={[ambience.fog.color, ambience.fog.density]} />
+      {/* RF-024: the Pulse dissipates this fog (8 s window) + vision trama. */}
+      <FogDissipator />
+
+      {lighting && (
+        <>
+          <ambientLight color={lighting.ambient.color} intensity={lighting.ambient.intensity} />
+          <hemisphereLight
+            color={lighting.hemisphere.sky}
+            groundColor={lighting.hemisphere.ground}
+            intensity={lighting.hemisphere.intensity}
+          />
+          {/* The stratum's single dynamic-shadow light (budget rule). */}
+          <directionalLight
+            castShadow={preset.shadows}
+            position={lighting.key.position}
+            color={lighting.key.color}
+            intensity={lighting.key.intensity}
+            shadow-mapSize-width={preset.shadowMapSize}
+            shadow-mapSize-height={preset.shadowMapSize}
+            shadow-camera-near={1}
+            shadow-camera-far={(keyShadow?.cameraExtent ?? 60) * 2.5}
+            shadow-camera-left={-(keyShadow?.cameraExtent ?? 60)}
+            shadow-camera-right={keyShadow?.cameraExtent ?? 60}
+            shadow-camera-top={keyShadow?.cameraExtent ?? 60}
+            shadow-camera-bottom={-(keyShadow?.cameraExtent ?? 60)}
+            shadow-bias={keyShadow?.bias ?? -0.0004}
+            shadow-normalBias={keyShadow?.normalBias ?? 0.02}
+          />
+          <directionalLight position={lighting.rim.position} color={lighting.rim.color} intensity={lighting.rim.intensity} />
+          <directionalLight position={lighting.fill.position} color={lighting.fill.color} intensity={lighting.fill.intensity} />
+          {lighting.spots.map((spot, index) => (
+            <SpotLightFromData key={index} {...spot} />
+          ))}
+        </>
+      )}
+
       {ambience.accents.map((accent, index) => (
         <pointLight
           key={index}
@@ -86,6 +139,152 @@ export function LevelAmbience({ ambience }: { ambience: LevelAmbience }) {
         />
       ))}
     </>
+  );
+}
+
+/**
+ * Shadow-free spotlight aimed via the manifest `target` (three requires the
+ * target as an Object3D in the scene — a group ref does the job). Pure look:
+ * no shadows, pools of light read through the fog = "volumétrico barato".
+ */
+function SpotLightFromData({
+  color,
+  intensity,
+  position,
+  target,
+  angle,
+  penumbra,
+  distance,
+  decay,
+}: {
+  color: string;
+  intensity: number;
+  position: Vec3;
+  target: Vec3;
+  angle: number;
+  penumbra: number;
+  distance: number;
+  decay: number;
+}) {
+  const lightRef = useRef<Object3D>(null);
+  const targetRef = useRef<Object3D>(null);
+
+  // Wire the aim point imperatively: spotlight.target must reference an
+  // Object3D that exists in the scene graph (three's convention).
+  useLayoutEffect(() => {
+    const light = lightRef.current as { target?: Object3D } | null;
+    if (light && targetRef.current) light.target = targetRef.current;
+  }, []);
+
+  return (
+    <>
+      <object3D ref={targetRef} position={target} />
+      <spotLight
+        ref={lightRef}
+        color={color}
+        intensity={intensity}
+        position={position}
+        angle={angle}
+        penumbra={penumbra}
+        distance={distance}
+        decay={decay}
+      />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// LevelDecoration — instanced decoration from data runs (RF-123, E08 part 2).
+// Each preset used by the level = ONE InstancedMesh (~5 draw calls per level
+// total, budget < 50). Geometries/materials come from `DECORATION_PRESETS`
+// (core/config); placement from per-level data (deterministic runs expanded
+// by `decorationInstances.ts`). Static: matrices are written once on mount —
+// zero per-frame work. Shadow-free by design (emissives + fog carry the look).
+// ---------------------------------------------------------------------------
+
+export interface LevelDecorationProps {
+  runs: DecorRun[];
+  /**
+   * Multiplier over every preset's `emissiveIntensity` (E08 part 5: La
+   * Balanza steam-leaks scale — "las fugas de vapor arden con más presión").
+   * Neutral = 1 (byte-identical to the unscaled art pass).
+   */
+  emissiveIntensityScale?: number;
+}
+
+/** Per-instance matrix scratch for the mount-time write. */
+const _decoMat = new Matrix4();
+
+export function LevelDecoration({ runs, emissiveIntensityScale = 1 }: LevelDecorationProps) {
+  const groups = useMemo(() => buildDecorInstanceGroups(runs), [runs]);
+
+  return (
+    <>
+      {groups.map((group) => (
+        <DecorInstancedMesh
+          key={group.preset}
+          group={group}
+          emissiveIntensityScale={emissiveIntensityScale}
+        />
+      ))}
+    </>
+  );
+}
+
+function DecorInstancedMesh({
+  group,
+  emissiveIntensityScale = 1,
+}: {
+  group: DecorInstanceGroup;
+  emissiveIntensityScale?: number;
+}) {
+  const meshRef = useRef<InstancedMesh>(null);
+  const preset = DECORATION_PRESETS[group.preset];
+
+  // Geometry + material (shared per preset) and the mount-time matrix write.
+  const { geometry, material } = useMemo(() => {
+    const [a, b, c] = preset.primitive.size;
+    const geo =
+      preset.primitive.shape === 'box'
+        ? new BoxGeometry(a, b, c)
+        : new CylinderGeometry(a, b, c, preset.primitive.segments ?? 8);
+    const mat = new MeshStandardMaterial({
+      color: preset.material.color,
+      roughness: preset.material.roughness,
+      metalness: preset.material.metalness,
+      emissive: preset.material.emissive ?? '#000000',
+      emissiveIntensity: (preset.material.emissiveIntensity ?? 0) * emissiveIntensityScale,
+      transparent: preset.material.additive,
+      blending: preset.material.additive ? AdditiveBlending : NormalBlending,
+      depthWrite: !preset.material.additive,
+      opacity: preset.material.additive ? 0.16 : 1,
+    });
+    return { geometry: geo, material: mat };
+  }, [preset, emissiveIntensityScale]);
+
+  useLayoutEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    for (let i = 0; i < group.matrices.length; i++) {
+      _decoMat.fromArray(group.matrices[i] as number[]);
+      mesh.setMatrixAt(i, _decoMat);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [group]);
+
+  return (
+    <instancedMesh
+      ref={meshRef}
+      args={[geometry, material, group.matrices.length]}
+      frustumCulled={false}
+      userData={{
+        decoInstance: group.preset,
+        ...(preset.material.additive
+          ? { [VISION_CONFIG.excludeCategoryTag]: (preset.visionExcludeCategory ?? 'particles') }
+          : {}),
+      }}
+    />
   );
 }
 

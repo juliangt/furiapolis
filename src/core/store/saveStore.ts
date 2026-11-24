@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { FREQUENCY_CONFIG, PLAYER_CAMERA_CONFIG } from '../config';
+import { DEFAULT_QUALITY, FREQUENCY_CONFIG, PLAYER_CAMERA_CONFIG, QUALITY_CONFIG } from '../config';
 import { gameEvents } from '../events';
 import { buildSaveBalance, restoreBalanceDecisions } from '../systems/balance';
 import { useBalanceStore } from './balanceStore';
@@ -155,7 +155,13 @@ function applyCheckpoint(data: SaveData): void {
 /** Apply a validated save's settings portion into the settings store. */
 function applySettings(settings: SavedSettings): void {
   const store = useSettingsStore.getState();
-  store.setQuality(settings.quality as Parameters<typeof store.setQuality>[0]);
+  // The validator only checks `typeof === 'string'`, so a corrupt/tampered
+  // save can carry an unknown quality id — guard against feeding it into
+  // `QUALITY_CONFIG` lookups (undefined preset = black screen at boot).
+  const quality = settings.quality in QUALITY_CONFIG
+    ? (settings.quality as Parameters<typeof store.setQuality>[0])
+    : DEFAULT_QUALITY;
+  store.setQuality(quality);
   store.setSubtitles(settings.subs);
   store.setColorblindMode(settings.colorblind);
   // Optional additive fields (issue #34): legacy schemaVersion-1 saves lack

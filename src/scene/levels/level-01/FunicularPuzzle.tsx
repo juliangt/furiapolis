@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'; // one-shot flips only
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider } from '@react-three/rapier';
-import type { Mesh } from 'three';
+import { BlenderAsset, useNamedNode } from '@/assets-pipeline';
+import type { Object3D } from 'three';
 import { isRidingCarrier } from '@/core/systems/carrier';
 import { bandColor, getNextLevelId } from '@/core/config';
 import { useSaveStore } from '@/core/store';
@@ -11,6 +12,7 @@ import { getFrequencyNode } from '@/entities/frequencyNodeRuntime';
 import { KinematicCarrier } from '@/entities/KinematicCarrier';
 import { playerRuntime } from '@/entities/playerRuntime';
 import { LEVEL_01, LEVEL_01_FUNICULAR } from './level-01.data';
+import { useBalanceScaledParams } from '../balanceParams';
 
 /**
  * PUZ-01-D mechanism — funicular + level exit (SPEC 09 N1 beat ⑥, E07 part
@@ -59,10 +61,16 @@ import { LEVEL_01, LEVEL_01_FUNICULAR } from './level-01.data';
 
 type RidePhase = 'docked' | 'boarding' | 'riding' | 'arrived';
 
-/** Car shell dressing riding INSIDE the carrier body (walls, door, lamps). */
+/**
+ * Car shell riding INSIDE the carrier body. E08 part 1: the graybox
+ * deck/walls/wheels are replaced by the PROP-N1-04 funicular .glb (origin at
+ * the deck-slab center, cage fitted to the gameplay envelope); the deck +
+ * interior wall colliders stay in the carrier (RF-131: the mesh never
+ * collides). The door is the model's named `DoorSlide` node, anchored via
+ * `useNamedNode` and slid UP by the same logic the graybox panel used.
+ */
 function FunicularBody({
   size,
-  topY,
   powered,
   door,
 }: {
@@ -71,46 +79,16 @@ function FunicularBody({
   powered: boolean;
   door: { openSpeed: number; openY: number };
 }) {
-  const halfLen = size[0] / 2;
   const halfWid = size[2] / 2;
-  const doorRef = useRef<Mesh>(null);
   const accent = bandColor('media');
-
-  // Door panel slide (visual-only; the blocking collider drops on power).
-  // Simulation delta (RF-137): the slide freezes while paused/hidden.
-  useFrame(() => {
-    const doorPanel = doorRef.current;
-    if (doorPanel && powered && doorPanel.position.y < door.openY) {
-      const delta = getGameDelta();
-      doorPanel.position.y = Math.min(door.openY, doorPanel.position.y + door.openSpeed * delta);
-    }
-  });
 
   return (
     <group>
-      {/* Car shell — open-top graybox panels matching the wall colliders below
-          (deck + side walls + front wall); interior stays walkable. */}
-      <mesh position={[0, topY - 0.1, 0]} castShadow receiveShadow>
-        <boxGeometry args={[size[0], 0.2, size[2]]} />
-        <meshStandardMaterial color="#3a4250" roughness={0.7} metalness={0.4} />
-      </mesh>
-      {[-1, 1].map((side) => (
-        <mesh key={side} position={[0, 0.95, side * (halfWid - 0.1)]} castShadow>
-          <boxGeometry args={[size[0], 1.8, 0.1]} />
-          <meshStandardMaterial color="#4a5568" roughness={0.6} metalness={0.4} />
-        </mesh>
-      ))}
-      <mesh position={[halfLen - 0.1, 0.95, 0]} castShadow>
-        <boxGeometry args={[0.1, 1.8, size[2]]} />
-        <meshStandardMaterial color="#4a5568" roughness={0.6} metalness={0.4} />
-      </mesh>
-      {/* West door panel (visual-only slide UP into the shell on power;
-          its blocking collider is dropped the same frame — push-free). */}
-      <mesh ref={doorRef} position={[-halfLen + 0.1, powered ? door.openY : 0.95, 0]} castShadow>
-        <boxGeometry args={[0.12, 1.8, size[2]]} />
-        <meshStandardMaterial color="#4a5568" roughness={0.6} metalness={0.4} />
-      </mesh>
-      {/* Media accent strips on both side walls. */}
+      {/* Real car shell (cage + deck + roof shed + wheels + tensioner). */}
+      <BlenderAsset asset="prop.n1.funicular">
+        <DoorSlideRunner powered={powered} door={door} />
+      </BlenderAsset>
+      {/* Media accent strips on both side walls (band feedback). */}
       {[-1, 1].map((side) => (
         <mesh
           key={side}
@@ -136,15 +114,41 @@ function FunicularBody({
           />
         </mesh>
       ))}
-      {/* Track wheels (graybox pairs). */}
-      {[-halfLen + 0.5, halfLen - 0.5].map((wx) => (
-        <mesh key={wx} position={[wx, topY - 0.28, 0]} rotation-x={Math.PI / 2}>
-          <cylinderGeometry args={[0.18, 0.18, size[2] - 0.6, 12]} />
-          <meshStandardMaterial color="#2a2620" roughness={0.8} metalness={0.2} />
-        </mesh>
-      ))}
     </group>
   );
+}
+
+/**
+ * Named-node anchor: slides the model's `DoorSlide` node up while powered
+ * (visual-only; the blocking west-door collider drops on power in the puzzle
+ * layer). Simulation delta (RF-137): the slide freezes while paused/hidden.
+ */
+function DoorSlideRunner({
+  powered,
+  door,
+}: {
+  powered: boolean;
+  door: { openSpeed: number; openY: number };
+}) {
+  const doorNode = useNamedNode('DoorSlide');
+  // Ref mirror of the node: the frame loop mutates the three.js object (same
+  // pattern as every other frame-driven transform in the codebase), and the
+  // lint immutability rule reads the mutation through the ref, not the
+  // context value.
+  const doorRef = useRef<Object3D | null>(null);
+  useEffect(() => {
+    doorRef.current = doorNode;
+  }, [doorNode]);
+
+  useFrame(() => {
+    const panel = doorRef.current;
+    if (panel && powered && panel.position.y < door.openY) {
+      const delta = getGameDelta();
+      panel.position.y = Math.min(door.openY, panel.position.y + door.openSpeed * delta);
+    }
+  });
+
+  return null;
 }
 
 export function FunicularPuzzle() {
@@ -163,6 +167,9 @@ export function FunicularPuzzle() {
     boardBand,
     rideBand,
   } = LEVEL_01_FUNICULAR;
+  // La Balanza scale (SPEC 05 §4.2, E08 part 5): ride cruise × platform-cycle.
+  const balanceScales = useBalanceScaledParams(1);
+  const scaledCruiseSpeed = cruiseSpeed * balanceScales.carrierSpeed;
 
   const halfLen = size[0] / 2;
   const halfWid = size[2] / 2;
@@ -292,7 +299,7 @@ export function FunicularPuzzle() {
         origin={origin}
         target={target}
         size={[size[0], deckThickness, size[2]]}
-        cruiseSpeed={cruiseSpeed}
+        cruiseSpeed={scaledCruiseSpeed}
         accel={accel}
         dwellS={0}
         initialDirection={1}

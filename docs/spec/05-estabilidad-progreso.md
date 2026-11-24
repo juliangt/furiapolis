@@ -15,7 +15,7 @@
 | 1.3 | Muerte y respawn | implementado | E02, E05 |
 | 2 | Estación de Calibración | implementado; visual *placeholder*, sin prompt | E05 → E07b, E08 |
 | 3 | Guardado | implementado | E05 |
-| 4.1–4.2 | Válvula, pantalla de Balanza y aplicación de la matriz | **pendiente** — solo existe la lógica pura | E08 |
+| 4.1–4.2 | Válvula, pantalla de Balanza y aplicación de la matriz | **parcial** — válvula + pantalla (E08 parte 4); matriz aplicada a los consumidores actuales vía `balanceConsumerScales` + sala demo A/B `?scene=balance` (E08 parte 5). Conteos de Vigías/torretas sin consumidor hasta E09/E13 | E08 |
 | 4.3 | Finales | lógica pura implementada | E05 → E17 |
 
 ---
@@ -98,7 +98,7 @@ Consecuencia para el diseño de niveles: una muestra absorbida después de la ú
 
 ## 4. La Balanza de Furiápolis
 
-### 4.1 Mecánica (pendiente de interfaz, E08)
+### 4.1 Mecánica (válvula + pantalla v1 implementadas en E08 parte 4; composición diegética definitiva en E19)
 
 - Al final de cada nivel, la **Válvula de Distribución Principal** (`game.balance-valve`) abre la pantalla de decisión (RF-104): dos palancas con las consecuencias resumidas del nivel siguiente y el cómputo actual. Confirmación en dos pasos. Irreversible (RF-044): el store no expone ninguna forma de revertir una decisión.
 - Registro: `balance[n] = 'cristal' | 'hierro'`, n = 1..8. La decisión n moldea el nivel n+1; el nivel 1 es neutro.
@@ -117,7 +117,7 @@ Consecuencia para el diseño de niveles: una muestra absorbida después de la ú
 - Sin decisión previa: parámetros neutros (identidad).
 - Redondeo: Vigías y fugas de vapor redondean hacia abajo con Cristal y hacia arriba con Hierro, nunca por debajo de 1; las torretas no bajan de 0. Ejemplo en N4 con base 2 Vigías y 0 torretas: Cristal → 1 Vigía y 0 torretas; Hierro → 3 Vigías y 1 torreta.
 - Los spawns definidos por nivel son el máximo: la Balanza activa o desactiva unidades de la lista, nunca crea otras ([SPEC 07 §6](07-enemigos.md)).
-- La matriz se aplica como multiplicadores o incrementos sobre los parámetros base del nivel y nunca rompe la completabilidad (los timers mínimos garantizan la solución). La aplicación efectiva está pendiente (E08).
+- La matriz se aplica como multiplicadores o incrementos sobre los parámetros base del nivel y nunca rompe la completabilidad (los timers mínimos garantizan la solución). Aplicación (E08 parte 5): el mapeo único matriz→consumidores vive en `balanceConsumerScales` (`core/systems/balance.ts`) — velocidad de plataformas (`platform-cycle`), ventanas de tiempo/dwell (`timer-window`), y hasta que existan conteos reales de fugas, los proxy de presencia de vapor: densidad de niebla, ventana ON de los chorros y emisivo de farolas (`steam-leaks`); Vigías y torretas esperan a E09/E13. Verifiable en la sala demo dev-only `?scene=balance&decision=cristal|hierro`.
 
 ### 4.3 Finales (resolución al derrotar al jefe)
 

@@ -1,11 +1,36 @@
 import { CAMERA_CONFIG, GAME_CONFIG, QUALITY_CONFIG, type CameraModeId } from '@/core/config';
-import { useDebugStore, useGameStore, useSettingsStore } from '@/core/store';
+import {
+  useDebugStore,
+  useGameStore,
+  useSettingsStore,
+  useBalanceStore,
+} from '@/core/store';
 import { t } from '@/core/i18n';
 import { Reticle } from './Reticle';
 import { SlotHUD } from './SlotHUD';
 import { InteractionPrompt } from './InteractionPrompt';
 import { LevelCompletedOverlay } from './LevelCompletedOverlay';
+import { BalanceOverlay } from './BalanceOverlay';
 import './ui.css';
+
+/**
+ * Balance tally marker (RF-042 / SPEC 05 §5): the running "2 Cristal · 1
+ * Hierro" computation, always visible during gameplay. Reads the decision
+ * registry — one store subscription, zero per-frame work.
+ */
+function BalanceMarker() {
+  // Subscribe to the decisions ARRAY (stable reference between decisions —
+  // a fresh-object selector here would loop useSyncExternalStore), derive
+  // the tally outside the store.
+  const decisions = useBalanceStore((state) => state.decisions);
+  const cristal = decisions.filter((side) => side === 'cristal').length;
+  const hierro = decisions.length - cristal;
+  return (
+    <div className="balance-marker" role="status">
+      {t('balance.tally', { cristal, hierro })}
+    </div>
+  );
+}
 
 const CAMERA_MODE_ORDER = Object.keys(CAMERA_CONFIG.modes) as CameraModeId[];
 
@@ -36,10 +61,16 @@ export function HUD() {
       {phase === 'playing' && <SlotHUD />}
       {/* Interaction prompt (RF-007/RF-102): gameplay only. */}
       {phase === 'playing' && <InteractionPrompt />}
+      {/* Balance tally marker (RF-042): gameplay only. */}
+      {phase === 'playing' && <BalanceMarker />}
 
-      {/* End-of-demo panel (E07e part 3; E08/E19 deliver the real
-          valve/balance screen). Shown on `level:completed` only when no
-          next level exists in the manifest. */}
+      {/* Balance decision screen (RF-104, E08 part 4): opened by the
+          level-end BalanceValve via `balanceUiStore`. */}
+      <BalanceOverlay />
+
+      {/* End-of-demo panel (E07e part 3; since E08 part 4 it shows only
+          AFTER the valve decision is recorded — the valve flow replaces the
+          provisional panel as the immediate end-of-level screen). */}
       <LevelCompletedOverlay />
 
       <button type="button" className="hud__button hud__debug-toggle" onClick={togglePanel}>

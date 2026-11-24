@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
+import { BlenderAsset } from '@/assets-pipeline';
 import type { Group } from 'three';
 import { bandColor } from '@/core/config';
 import { useSaveStore } from '@/core/store';
@@ -164,24 +165,23 @@ export function SubstationPuzzle() {
         </mesh>
       </group>
 
-      {/* Exit-arch gate: fixed body while closed; the collider drops on solve
-          and the panel slides up (visual-only, away from the player). */}
-      <RigidBody
-        type="fixed"
-        colliders={solved ? false : undefined}
-        position={gate.position}
-      >
+      {/* Exit-arch gate (E08 part 3): the graybox panel is now the registered
+          `game.floodgate` (GAME-05), scaled to the arch envelope — model panel
+          6 wide x 3 high x 0.6 thick (base origin) → 4 wide (arch z) x 3.6
+          high x 0.7 thick: scale [0.667, 1.2, 1.167], rotated π/2 so the
+          model X width maps onto the arch's z span. The RigidBody already
+          sits at gate.position (panel center y 1.9); the model is dropped by
+          1.8 so the panel BASE lands on the floor tops (y 0.1) and the
+          scaled panel center stays on the collider. */}
+      <RigidBody type="fixed" colliders={false} position={gate.position}>
         {solved ? null : <CuboidCollider args={[gate.size[0] / 2, gate.size[1] / 2, gate.size[2] / 2]} />}
         <group ref={gateGroupRef}>
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={gate.size} />
-            <meshStandardMaterial color="#4a5568" roughness={0.6} metalness={0.5} />
-          </mesh>
-          {/* Hazard stripes facing the substation (west face). */}
-          <mesh position={[-gate.size[0] / 2 - 0.02, 0, 0]} rotation-y={-Math.PI / 2}>
-            <planeGeometry args={[gate.size[2] * 0.85, 0.3]} />
-            <meshStandardMaterial color="#d8b45a" emissive="#d8b45a" emissiveIntensity={0.5} />
-          </mesh>
+          <BlenderAsset
+            asset="game.floodgate"
+            position={[0, -1.8, 0]}
+            rotation-y={Math.PI / 2}
+            scale={[4 / 6, 3.6 / 3, 0.7 / 0.6]}
+          />
         </group>
       </RigidBody>
     </>

@@ -1,5 +1,6 @@
 import type { FrequencyNodeProps, DamageVolumeKind } from '@/entities';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
+import type { DecorRun } from '../decorationInstances';
 import { LEVELS, SPAWN_CONFIG, type Band, type Vec3 } from '@/core/config';
 
 /**
@@ -113,8 +114,12 @@ export const LEVEL_01_KIT: KitPiecePlacement[] = [
   { asset: 'kit.column-foundry', position: [2, 0, 8] },
   { asset: 'kit.column-foundry', position: [22, 0, -8] },
   { asset: 'kit.column-foundry', position: [22, 0, 8] },
-  // Rotating-track dressing (PROP-N1-05 mechanisms land in part 4): riveted
-  // track segments lying on the floor beside the pit approach.
+  // Rotating-track dressing (E08 part 1): the PROP-N1-05 turntable disc sits
+  // at the PIT BOTTOM (top plate protrudes 0.1 above the pit floor slab —
+  // y -6.0), visible through the pit opening as the PUZ-01-B mechanism bed.
+  // Inside kv.n1.foso: decorative only, no proxy (registry preset 'none').
+  { asset: 'prop.n1.turntable', position: [7.5, -6.1, 0] },
+  // Riveted track segments lying on the floor beside the pit approach.
   { asset: 'kit.beam-riveted', position: [13, 0.35, -6] },
   { asset: 'kit.beam-riveted', position: [13, 0.35, 6] },
   { asset: 'kit.gear-large', position: [7.5, -2.5, -9.8] },
@@ -166,6 +171,15 @@ export const LEVEL_01_KIT: KitPiecePlacement[] = [
   // Inactive Sabueso seed (SPEC 09 N1 "siembra decorativa"): gears + valve.
   { asset: 'kit.gear-medium', position: [-31, 1, -5] },
   { asset: 'kit.gear-large', position: [-31, 2.5, -5] },
+  // ── E08 part 1 hero props ──────────────────────────────────────────────
+  // PROP-N1-02 locomotive (decorative): parked on the andén siding, clear of
+  // the wagon track strip and the walking line (registry solid proxy).
+  { asset: 'prop.n1.locomotive', position: [-26, 0, -4.8] },
+  // PROP-N1-03 substation panel: receiver housing BEHIND the PUZ-01-C row
+  // (receivers at x 52 stay untouched); rotated so its 6 m run follows the
+  // row's Z axis and the front face looks west at the player (logic-free
+  // dressing mounted through LevelKit with its registry proxy).
+  { asset: 'prop.n1.substation', position: [53, 0, 0], rotationY: Math.PI / 2 },
 ];
 
 // ---------------------------------------------------------------------------
@@ -205,6 +219,91 @@ export const LEVEL_01_FLOORS: LevelFloorSlab[] = [
   { position: [50, -0.4, 0], size: [20, 1, 16] },
   // ⑥ Funicular dock slab (x 60..76, z ±6).
   { position: [68, -0.4, 0], size: [16, 1, 12] },
+  // ⑦ Balanza vestibule (E08 part 4): end-of-track platform past the
+  // exit arch — the parked funicular car (center x 86) and the Balance
+  // Valve console stand here. Top stays level with the deck (y 0.1).
+  { position: [85, -0.4, 0], size: [18, 1, 10] },
+];
+
+// ---------------------------------------------------------------------------
+// Decoration (E08 part 2, RF-123) — instanced decoration runs: bronze rivets
+// along the brick walls, riveted ceiling stringers, sodium lamp posts with
+// emissive heads (NO real lights — emissive + fog carry the Abisal look) and
+// additive light shafts (the cheap "volumetric" over the puzzle rooms).
+// Expanded deterministically to ONE InstancedMesh per preset (5 draw calls
+// total, well under the RF-123 budget of 50).
+// ---------------------------------------------------------------------------
+
+export const LEVEL_01_DECORATION: DecorRun[] = [
+  // Rivet rows, tunnel walls (Túnel 1 + 2, two heights per wall).
+  ...[
+    [-2.25, 1],
+    [2.25, 1],
+    [-2.25, -1],
+    [2.25, -1],
+  ].flatMap(([z, dir]): DecorRun[] =>
+    [-14, 26].flatMap((x0): DecorRun[] => [
+      { preset: 'rivet', origin: [x0, 2.0, z + dir * 0.06], direction: [1, 0, 0], count: 15, spacing: 1, pitch: Math.PI / 2 },
+      { preset: 'rivet', origin: [x0, 3.4, z + dir * 0.06], direction: [1, 0, 0], count: 15, spacing: 1, pitch: Math.PI / 2 },
+    ]),
+  ),
+  // Rivet rows, andén walls (z ±7.25).
+  ...[-7.19, 7.19].flatMap((z): DecorRun[] => [
+    { preset: 'rivet', origin: [-35, 2.2, z], direction: [1, 0, 0], count: 19, spacing: 1, pitch: Math.PI / 2 },
+    { preset: 'rivet', origin: [-35, 3.6, z], direction: [1, 0, 0], count: 19, spacing: 1, pitch: Math.PI / 2 },
+  ]),
+  // Rivet rows, sala de vías walls (z ±10.25).
+  ...[-10.19, 10.19].flatMap((z): DecorRun[] => [
+    { preset: 'rivet', origin: [1, 2.2, z], direction: [1, 0, 0], count: 23, spacing: 1, pitch: Math.PI / 2 },
+    { preset: 'rivet', origin: [1, 3.8, z], direction: [1, 0, 0], count: 23, spacing: 1, pitch: Math.PI / 2 },
+  ]),
+  // Rivet rows, subestación walls (z ±8.25).
+  ...[-8.19, 8.19].flatMap((z): DecorRun[] => [
+    { preset: 'rivet', origin: [41, 2.2, z], direction: [1, 0, 0], count: 19, spacing: 1, pitch: Math.PI / 2 },
+    { preset: 'rivet', origin: [41, 3.6, z], direction: [1, 0, 0], count: 19, spacing: 1, pitch: Math.PI / 2 },
+  ]),
+  // Rivet rows, funicular dock walls (z ±6.25).
+  ...[-6.19, 6.19].flatMap((z): DecorRun[] => [
+    { preset: 'rivet', origin: [61, 2.0, z], direction: [1, 0, 0], count: 15, spacing: 1, pitch: Math.PI / 2 },
+    { preset: 'rivet', origin: [61, 3.4, z], direction: [1, 0, 0], count: 15, spacing: 1, pitch: Math.PI / 2 },
+  ]),
+
+  // Ceiling stringers along the tunnel vault crowns (crosswise to the run).
+  ...[
+    [-14, 0],
+    [26, 0],
+  ].flatMap(([x0]): DecorRun[] => [
+    { preset: 'beam', origin: [x0, 4.55, 0], direction: [1, 0, 0], count: 5, spacing: 3.5, yaw: Math.PI / 2 },
+  ]),
+  // Transverse stringers over the sala de vías and the subestación.
+  { preset: 'beam', origin: [4, 4.9, -9.5], direction: [0, 0, 1], count: 5, spacing: 4.75 },
+  { preset: 'beam', origin: [44, 4.9, -7.5], direction: [0, 0, 1], count: 4, spacing: 5 },
+
+  // Sodium lamp posts (instanced) + emissive heads — paired runs share x/z.
+  ...[
+    [-34, -6.5],
+    [-26, 6.5],
+    [-18, -6.5],
+    [3, -9],
+    [11, 9],
+    [19, -9],
+    [43, -7.5],
+    [51, 7.5],
+    [59, -7.5],
+    [62, 5.5],
+    [68, -5.5],
+    [74, 5.5],
+  ].flatMap(([x, z]): DecorRun[] => [
+    { preset: 'lamp-post', origin: [x, 1.6, z], count: 1 },
+    { preset: 'lamp-head', origin: [x, 3.2, z], count: 1 },
+  ]),
+
+  // Additive light shafts (cheap volumetric) over the set pieces.
+  { preset: 'light-shaft', origin: [-26, 2.6, 0], count: 1 },
+  { preset: 'light-shaft', origin: [7.5, 2.2, 0], count: 1 },
+  { preset: 'light-shaft', origin: [32, 2.6, 0], count: 1 },
+  { preset: 'light-shaft', origin: [52, 2.6, 0], count: 1 },
+  { preset: 'light-shaft', origin: [68, 2.6, 0], count: 1 },
 ];
 
 // ---------------------------------------------------------------------------
@@ -214,15 +313,15 @@ export const LEVEL_01_FLOORS: LevelFloorSlab[] = [
 // ---------------------------------------------------------------------------
 
 export const LEVEL_01_NODES: FrequencyNodeProps[] = [
-  { id: 'em.n1.turbina', kind: 'emitter', bands: ['media'], hz: 40, position: [-30, 1.2, 3.5] },
-  { id: 'em.n1.aux', kind: 'emitter', bands: ['baja'], hz: 18.5, position: [-28, 1.2, 3.5] },
+  { id: 'em.n1.turbina', kind: 'emitter', bands: ['media'], hz: 40, position: [-30, 1.2, 3.5], housing: 'turbine', housingRotationY: Math.PI },
+  { id: 'em.n1.aux', kind: 'emitter', bands: ['baja'], hz: 18.5, position: [-28, 1.2, 3.5], housing: 'turbine', housingRotationY: Math.PI },
   // High-band emitter feed for the substation (vapor section).
-  { id: 'em.n1.vapor', kind: 'emitter', bands: ['alta'], hz: 92, position: [44, 1.2, -5] },
+  { id: 'em.n1.vapor', kind: 'emitter', bands: ['alta'], hz: 92, position: [44, 1.2, -5], housing: 'turbine', housingRotationY: -Math.PI / 2 },
   // PUZ-01-C substation source panel (E07 part 5): baja/media emitters beside
   // st-n1-02 so the room is SELF-CONTAINED (beat ③) — with em.n1.vapor the
   // player can absorb all 3 bands here and feed the receivers in free order.
-  { id: 'em.n1.sub-baja', kind: 'emitter', bands: ['baja'], hz: 18.5, position: [44, 1.2, -6.6] },
-  { id: 'em.n1.sub-media', kind: 'emitter', bands: ['media'], hz: 40, position: [44, 1.2, -3.4] },
+  { id: 'em.n1.sub-baja', kind: 'emitter', bands: ['baja'], hz: 18.5, position: [44, 1.2, -6.6], housing: 'turbine', housingRotationY: -Math.PI / 2 },
+  { id: 'em.n1.sub-media', kind: 'emitter', bands: ['media'], hz: 40, position: [44, 1.2, -3.4], housing: 'turbine', housingRotationY: -Math.PI / 2 },
   // PUZ-01-A traction-motor receiver: mounted on a pedestal on the andén,
   // right beside the wagon parked at the Túnel 1 mouth (see LEVEL_01_WAGON).
   {
@@ -231,6 +330,8 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     bands: ['media'],
     effects: { media: { targetState: 'wagon.depart', speedScale: 1 } },
     position: [-17.4, 1.2, 2.5],
+    housing: 'coil',
+    housingRotationY: -Math.PI / 2,
   },
   // PUZ-01-B pit-platform receivers (E07 part 4), both on the WEST pit edge
   // so the player can feed both from safety before boarding. The west
@@ -245,6 +346,8 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     bands: ['media'],
     effects: { media: { speedScale: 1, direction: 1 } },
     position: [2.6, 1.2, 2.2],
+    housing: 'coil',
+    housingRotationY: -Math.PI / 2,
   },
   {
     id: 'rx.n1.rot-este',
@@ -252,6 +355,8 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     bands: ['media'],
     effects: { media: { speedScale: 1, direction: -1 } },
     position: [2.6, 1.2, -2.2],
+    housing: 'coil',
+    housingRotationY: -Math.PI / 2,
   },
   // Substation receivers (PUZ-01-C), row facing the west entrance. Each takes
   // ONE band (baja/media/alta, free order — any accepted injection latches);
@@ -263,6 +368,8 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     bands: ['baja'],
     effects: { baja: { speedScale: 1 } },
     position: [52, 1.2, -2],
+    housing: 'coil',
+    housingRotationY: -Math.PI / 2,
   },
   {
     id: 'rx.n1.sub-2',
@@ -270,6 +377,8 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     bands: ['media'],
     effects: { media: { speedScale: 1 } },
     position: [52, 1.2, 0],
+    housing: 'coil',
+    housingRotationY: -Math.PI / 2,
   },
   {
     id: 'rx.n1.sub-3',
@@ -277,6 +386,8 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     bands: ['alta'],
     effects: { alta: { speedScale: 1 } },
     position: [52, 1.2, 2],
+    housing: 'coil',
+    housingRotationY: -Math.PI / 2,
   },
   // PUZ-01-D funicular receiver (E07 part 6) on a pedestal beside the docked
   // car. MEDIA 40 Hz like every other mechanism in the level (the substation
@@ -289,6 +400,8 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     bands: ['media'],
     effects: { media: { targetState: 'funicular.depart', speedScale: 1 } },
     position: [63.5, 1.2, 2.6],
+    housing: 'coil',
+    housingRotationY: -Math.PI / 2,
   },
 ];
 
@@ -565,6 +678,27 @@ export const LEVEL_01_SIGNS: LevelSignPlacement[] = [
 ];
 
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// E08 part 4 — Balance Valve (SPEC 05 §4.1, RF-104): the Main Distribution
+// Valve console at the END of the funicular track. Interacting opens the
+// diegetic 2-step Balance overlay; confirming records decision balance[1]
+// (decisionIndex 0) in `balanceStore` — irreversible, persisted via the
+// checkpoint the confirm emits (E05 save schema, no schema change).
+// ---------------------------------------------------------------------------
+export const LEVEL_01_BALANCE_VALVE = {
+  id: 'balance-valve.n1',
+  levelId: 'level-01',
+  decisionIndex: 0,
+  /** Vestibule console position (east of the parked car, west face at 88.5). */
+  position: [90, 0, 0] as Vec3,
+  /** Console front faces the arriving player (west, −X). */
+  rotationY: Math.PI / 2,
+  /** A save restored past the exit latch arms the valve without a new
+      `level:completed` (the ride is one-shot per session). */
+  armOnPuzzle: 'PUZ-01-D',
+};
+
 // Navigation landmarks — dev bridge `__tpLandmark(name)` teleports through
 // these for headless traversal checks (rAF throttling makes synthetic input
 // coarse). The ordered list IS the documented start → dock walk.
@@ -590,4 +724,5 @@ export const LEVEL_01_LANDMARKS: readonly LevelLandmark[] = [
   { name: 'dock', position: [66, 0], hint: 'funicular dock' },
   { name: 'funicular-stub', position: [74, 0], hint: 'track stub rails, exit arch east' },
   { name: 'funicular-board', position: [68, 0], hint: 'PUZ-01-D car interior — inject MEDIA 40 Hz at rx.n1.funicular (63.5, 2.6) first' },
+  { name: 'balanza', position: [90, 0], hint: 'E08 Balance Valve — interact (E) to open the 2-step decision overlay' },
 ];

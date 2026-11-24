@@ -11,7 +11,7 @@
 | Componente | Estado a E07 | Etapa |
 | --- | --- | --- |
 | `Reticle` | hecho (E03): estados `idle`, `hovering`, `locked-in-range`, `rejected` con motivo; destellos de inversión y pulso | arte en E19 |
-| `SlotHUD` | hecho (E03): 3 ranuras, activa destacada, bloqueada con motivo, banda y fase, barra de canal | arte en E19 |
+| `SlotHUD` | hecho (E03): 3 ranuras, activa destacada, bloqueada con motivo, banda y fase, barra de canal. **Primer pase de arte (E08 parte 6):** tres medallones Art Déco arriba a la derecha (SPEC 11 §2), marco latón en la activa, trama daltónica por banda en el disco, icono de fase girado al invertir | arte definitiva en E19 |
 | Feedback de Estabilidad | hecho (E05) como viñeta y aberración; sin patrón de borde | E19 |
 | `HUD` (marco del scaffold) | marca, fase, botón de pausa, calidad, modos de cámara, botón de Depuración | se sustituye en E19 |
 | `LoadingScreen` | progreso real de `useProgress` sobre la precarga del nivel actual (no todo el registry, E07e parte 4); entrada con `Enter` o botón | E19 |
@@ -57,10 +57,10 @@
 | **Carga** | Progreso real de `useProgress` sobre los assets del nivel actual (E07e parte 4) + rótulo del nivel y su cota | RF-107 | parcial |
 | **Pausa** | Reanudar / Ajustes / Volver al menú | Congela física **y** toda la simulación (RF-105) | pendiente |
 | **Ajustes** | Calidad, sensibilidad, 4 volúmenes, subtítulos y tamaño, modo daltónico, reducir aberración | Persiste al instante (RF-106) | pendiente |
-| **Balanza** | Válvula en primer plano + dos palancas con consecuencias + cómputo; confirmación en dos pasos | RF-104 | pendiente |
+| **Balanza** | Válvula en primer plano + dos palancas con consecuencias + cómputo; confirmación en dos pasos | RF-104 | v1 hecho (E08: placa a dos pasos abierta por la Válvula; composición de cámara definitiva en E19) |
 | **Desincronización** | Desarme armónico + recarga breve (< 2 s) → respawn automático | RF-108 | efecto hecho; pantalla pendiente |
 | **Final** | Escena + rótulo + resumen de la Balanza + créditos | 3 variantes | pendiente |
-| **Fin de nivel (provisional)** | Panel que confirma `level:completed` | Sustituido por la Válvula en E08 | provisional |
+| **Fin de nivel (provisional)** | Panel que confirma `level:completed` | Sustituido por la Válvula en E08: solo aparece tras confirmar la decisión | provisional |
 
 ---
 

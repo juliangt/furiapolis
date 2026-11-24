@@ -124,6 +124,25 @@ export function balanceEffectsForLevel(
 }
 
 /**
+ * Effect-set PREVIEW for the valve's consequence step (RF-104, SPEC 11 §3):
+ * what `balanceEffectsForLevel(decisions + [side], decisions.length + 2)`
+ * would resolve to if `side` were confirmed as the NEXT decision. Neutral
+ * when the registry is full (the decision would be rejected anyway).
+ */
+export function previewBalanceEffects(
+  decisions: readonly BalanceSide[],
+  side: BalanceSide,
+): Record<BalanceEffectParamId, number> {
+  const effects = { ...BALANCE_CONFIG.neutralEffects };
+  if (decisions.length >= BALANCE_CONFIG.totalDecisions) return effects;
+  for (const id of BALANCE_CONFIG.effectParamIds) {
+    const entry = BALANCE_CONFIG.effectMatrix[id];
+    effects[id] = side === 'cristal' ? entry.cristal : entry.hierro;
+  }
+  return effects;
+}
+
+/**
  * Apply the effect set to the next level's base parameters, returning NEW
  * values: `scale` entries multiply, `add` entries add. Keys not present in
  * the base object are ignored; the base object is never mutated.
@@ -139,6 +158,55 @@ export function applyBalanceEffects(
     result[id] = entry.kind === 'add' ? value + effects[id] : value * effects[id];
   }
   return result;
+}
+
+// ---------------------------------------------------------------------------
+// Gameplay consumer scales (SPEC 05 §4.2 application, E08 part 5)
+// ---------------------------------------------------------------------------
+
+/**
+ * Per-consumer scale factors derived from a resolved effect set. This is the
+ * SINGLE mapping from matrix parameters to the gameplay/visual consumers a
+ * level can have today; scene code multiplies its base values by these
+ * factors and never re-implements the matrix.
+ *
+ * Interim notes (until the E09/E13 enemies and level-02+ land):
+ * - `watcher-patrols` / `turrets` have no consumers yet (they only scale
+ *   spawn-list activation, SPEC 05 §4.2) — deliberately absent here.
+ * - `steam-leaks` is a COUNT multiplier by spec; until level data defines
+ *   actual leak counts, its consumers are the steam presence proxies:
+ *   fog/steam density, the steam hazard's ON window and lamp emissive
+ *   vigor ("las fugas de vapor arderán con más presión").
+ * - `timer-window` applies to every timed window a consumer exposes (today:
+ *   carrier dwell windows — the only timed windows in the game).
+ */
+export interface BalanceConsumerScales {
+  /** FogExp2 density / steam presence (steam-leaks). */
+  steamDensity: number;
+  /** KinematicCarrier cruise + orbit speeds (platform-cycle). */
+  carrierSpeed: number;
+  /** Timed windows: carrier dwell etc. (timer-window). */
+  timedWindow: number;
+  /** Steam hazard ON-window duration (steam-leaks). */
+  steamWindow: number;
+  /** Decorative lamp-head emissive intensity (steam-leaks interim). */
+  lampEmissive: number;
+}
+
+/**
+ * Resolve the consumer scales for an effect set (pure). Neutral effects give
+ * identity on every factor, so un-decided levels render byte-identical.
+ */
+export function balanceConsumerScales(
+  effects: Readonly<Record<BalanceEffectParamId, number>>,
+): BalanceConsumerScales {
+  return {
+    steamDensity: effects['steam-leaks'],
+    carrierSpeed: effects['platform-cycle'],
+    timedWindow: effects['timer-window'],
+    steamWindow: effects['steam-leaks'],
+    lampEmissive: effects['steam-leaks'],
+  };
 }
 
 // ---------------------------------------------------------------------------

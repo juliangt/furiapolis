@@ -34,17 +34,37 @@ interface AssetBearer {
 
 /**
  * Deduplicated asset id set for one level: every distinct kit piece the
- * level data places + the player assets. Pure — exported for tests.
+ * level data places + the player assets + any mechanism props the puzzle
+ * components mount directly (E08 part 1: the wagon and the funicular live in
+ * `WagonPuzzle` / `FunicularPuzzle`, not in the kit array). Pure — exported
+ * for tests.
  */
-export function levelAssetIds(kit: readonly AssetBearer[]): ModelAssetId[] {
+export function levelAssetIds(
+  kit: readonly AssetBearer[],
+  mechanismAssets: readonly ModelAssetId[] = [],
+): ModelAssetId[] {
   const ids = new Set<ModelAssetId>(PLAYER_ASSET_IDS);
   for (const piece of kit) ids.add(piece.asset);
+  for (const id of mechanismAssets) ids.add(id);
   return [...ids];
 }
 
+/** Puzzle-component/entity props per level (E08 parts 1 + 3), included in
+    the preload set: puzzle-mounted props (wagon, funicular), the checkpoint
+    altar (CalibrationStation) and the FrequencyNode housings + gate mesh. */
+const LEVEL_01_MECHANISM_ASSETS = [
+  'prop.n1.wagon',
+  'prop.n1.funicular',
+  'game.calibration-station',
+  'game.node-turbine',
+  'game.node-coil',
+  'game.floodgate',
+  'game.balance-valve', // E08 part 4: BalanceValve console (entity-mounted)
+] as const;
+
 /** Per-level asset id sets, keyed by manifest level id. Total vs `LEVELS`. */
 const LEVEL_ASSET_IDS: Readonly<Record<string, readonly ModelAssetId[]>> = {
-  'level-01': levelAssetIds(LEVEL_01_KIT),
+  'level-01': levelAssetIds(LEVEL_01_KIT, [...LEVEL_01_MECHANISM_ASSETS]),
 };
 
 /**

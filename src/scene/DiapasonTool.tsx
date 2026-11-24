@@ -62,6 +62,11 @@ export function DiapasonTool(props: ThreeElements['group']) {
   return (
     <BlenderAsset
       asset="tool.diapason"
+      // Perf (#46): the tool is a wrist-mounted prop — its shadow is invisible
+      // noise, so it skips the shadow pass entirely (11 merged meshes stay
+      // out of the key light's shadow map).
+      castShadow={false}
+      receiveShadow={false}
       onNodesReady={(nodes) => {
         nodesRef.current = nodes;
       }}

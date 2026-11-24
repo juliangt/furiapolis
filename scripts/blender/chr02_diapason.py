@@ -211,16 +211,56 @@ scene.collection.objects.link(root)
 for node in (bracelet_root, body_root):
     node.parent = root
 
-# ---------------------------------------------------------------- export
-bpy.ops.object.select_all(action='DESELECT')
-
-
 def walk(o):
     yield o
     for c in o.children:
         yield from walk(c)
 
 
+# ---------------------------------------------------------------- merge pass
+# Perf (#46): the runtime drew ~40 rigid meshes per pass (coil turns, rivets,
+# straps, diaphragm holes...). Only the animated subtrees need separate
+# meshes: each `IndicatorSlot{i}` pivot (frame + crystal) and the
+# `ActiveSlotFlag` pointer. Everything else is static relative to the root —
+# merge those meshes BY MATERIAL into one mesh per material (glTF splits
+# multi-material meshes into primitives per material anyway, so joining
+# across materials buys nothing at runtime).
+ANIMATED_PREFIXES = ('IndicatorSlot', 'ActiveSlotFlag')
+
+
+def under_animated(o):
+    p = o
+    while p is not None:
+        if p.name.startswith(ANIMATED_PREFIXES):
+            return True
+        p = p.parent
+    return False
+
+
+mergeable = [o for o in walk(root) if o.type == 'MESH' and not under_animated(o)]
+by_material = {}
+for o in mergeable:
+    slot = o.data.materials[0].name if o.data.materials else 'default'
+    by_material.setdefault(slot, []).append(o)
+
+bpy.ops.object.select_all(action='DESELECT')
+for mat_name, objs in sorted(by_material.items()):
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.join()
+    merged = bpy.context.active_object
+    merged.name = f'DiapasonStatic_{mat_name}'
+    # Bake the world transform into the mesh and re-parent to the root.
+    bpy.ops.object.select_all(action='DESELECT')
+    merged.select_set(True)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    merged.parent = root
+    print(f'merge pass: {len(objs)} meshes -> 1 ({mat_name})')
+
+bpy.ops.object.select_all(action='DESELECT')
+
+# ---------------------------------------------------------------- export
 for o in walk(root):
     o.select_set(True)
 

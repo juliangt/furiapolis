@@ -83,11 +83,11 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 
 | Prompt id | Registry id | Source prompt file | Budget class | Status |
 | --- | --- | --- | --- | --- |
-| PROP-N1-01 | `prop.n1.wagon` | props/PROP-N1-01-vagon.md | Large vehicle/structure | pending |
-| PROP-N1-02 | `prop.n1.locomotive` | props/PROP-N1-02-locomotora.md | Large vehicle/structure | pending |
-| PROP-N1-03 | `prop.n1.substation` | props/PROP-N1-03-subestacion.md | Level prop | pending |
-| PROP-N1-04 | `prop.n1.funicular` | props/PROP-N1-04-funicular.md | Large vehicle/structure | pending |
-| PROP-N1-05 | `prop.n1.turntable` | props/PROP-N1-05-via-giratoria.md | Level prop | pending |
+| PROP-N1-01 | `prop.n1.wagon` | props/PROP-N1-01-vagon.md | Large vehicle/structure | registered |
+| PROP-N1-02 | `prop.n1.locomotive` | props/PROP-N1-02-locomotora.md | Large vehicle/structure | registered |
+| PROP-N1-03 | `prop.n1.substation` | props/PROP-N1-03-subestacion.md | Level prop | registered |
+| PROP-N1-04 | `prop.n1.funicular` | props/PROP-N1-04-funicular.md | Large vehicle/structure | registered |
+| PROP-N1-05 | `prop.n1.turntable` | props/PROP-N1-05-via-giratoria.md | Level prop | registered |
 | PROP-N2-01 | `prop.n2.boiler` | props/PROP-N2-01-caldera.md | Level prop | pending |
 | PROP-N2-02 | `prop.n2.turbine` | props/PROP-N2-02-turbina.md | Level prop | pending |
 | PROP-N2-03 | `prop.n2.piston` | props/PROP-N2-03-piston.md | Level prop | pending |
@@ -119,11 +119,11 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 
 | Prompt id | Registry id | Source prompt file | Budget class | Status |
 | --- | --- | --- | --- | --- |
-| GAME-01 | `game.calibration-station` | sistemas/GAME-01-estacion-calibracion.md | Level prop | pending |
-| GAME-02 | `game.balance-valve` | sistemas/GAME-02-valvula-balanza.md | Level prop | pending |
-| GAME-03 | `game.node-turbine` | sistemas/GAME-03-nodo-turbina.md | Level prop | pending |
-| GAME-04 | `game.node-coil` | sistemas/GAME-04-nodo-bobina.md | Level prop | pending |
-| GAME-05 | `game.floodgate` | sistemas/GAME-05-compuerta.md | Level prop | pending |
+| GAME-01 | `game.calibration-station` | sistemas/GAME-01-estacion-calibracion.md | Level prop | done (E08 part 3) |
+| GAME-02 | `game.balance-valve` | sistemas/GAME-02-valvula-balanza.md | Level prop | done (E08 part 4) |
+| GAME-03 | `game.node-turbine` | sistemas/GAME-03-nodo-turbina.md | Level prop | done (E08 part 3) |
+| GAME-04 | `game.node-coil` | sistemas/GAME-04-nodo-bobina.md | Level prop | done (E08 part 3) |
+| GAME-05 | `game.floodgate` | sistemas/GAME-05-compuerta.md | Level prop | done (E08 part 3) |
 | GAME-06 | `game.lift-platform` | sistemas/GAME-06-plataforma-ascensor.md | Level prop | pending |
 
 ## Already registered
@@ -131,10 +131,11 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 | Registry id | Source | Status |
 | --- | --- | --- |
 | `kit.*` (20 ids, table above) | Blender export via `scripts/blender/kitNN_*.py` (E06, PR #27) | registered |
+| `prop.n1.*` (5 ids, table above) | Blender export via `scripts/blender/prop0N_*.py` (E08 part 1, issue #9) | registered |
 | `test.monolith` | Dev fixture (`public/models/test/`) | registered |
 | `test.crate` | Dev fixture (`public/models/test/`) | registered |
 
-22 of 75 assets are registered. `npm run assets:verify` cross-checks this table against the registry and the disk.
+27 of 75 assets are registered. `npm run assets:verify` cross-checks this table against the registry and the disk.
 
 ## Count
 

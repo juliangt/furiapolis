@@ -324,6 +324,104 @@ export const MODEL_ASSETS = {
       shapes: [{ type: 'box', halfExtents: [0.5, 2.24, 0.25], offset: [0.22, 2.24, 0] }],
     },
   },
+  // E08 part 1 — N1 hero props (PROP-N1-01..05), see docs/blender/props/.
+  'prop.n1.wagon': {
+    url: '/models/props/n1-wagon.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N1-01: PUZ-01-A gate — WagonPuzzle mounts the mesh INSIDE its own
+    // RigidBody (explicit CuboidCollider from LEVEL_01_WAGON.size, dropped on
+    // departure); the mesh itself never collides (RF-131).
+    collider: { kind: 'none' },
+  },
+  'prop.n1.locomotive': {
+    url: '/models/props/n1-locomotive.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N1-02: decorative parked machine on the andén siding — solid box
+    // over the real bbox (bumper chains dip to y -0.06; pantograph shoes top
+    // at 3.64; bumper beams reach x 3.22).
+    collider: {
+      kind: 'solid',
+      verify: 'contains',
+      shapes: [{ type: 'box', halfExtents: [3.25, 1.88, 1.45], offset: [0, 1.82, 0] }],
+    },
+  },
+  'prop.n1.substation': {
+    url: '/models/props/n1-substation.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N1-03: receiver housing panel (6 long x 3.44 tall x 0.9 deep incl.
+    // bus bars + ground plate) behind the PUZ-01-C row; injected from the open
+    // west side, so the panel itself is the only solid.
+    collider: {
+      kind: 'solid',
+      verify: 'contains',
+      shapes: [{ type: 'box', halfExtents: [3.03, 1.72, 0.46], offset: [0, 1.72, 0.02] }],
+    },
+  },
+  'prop.n1.funicular': {
+    url: '/models/props/n1-funicular.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N1-04: PUZ-01-D carrier deck — the KinematicCarrier owns the deck
+    // + interior wall colliders (FunicularPuzzle); the cage mesh is visual
+    // only and must stay walkable-through (RF-131).
+    collider: { kind: 'none' },
+  },
+  'prop.n1.turntable': {
+    url: '/models/props/n1-turntable.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N1-05: pit-floor dressing below the kill volume (kv.n1.foso) —
+    // unreachable decoration, no proxy (SPEC 13 §2.1).
+    collider: { kind: 'none' },
+  },
+  // E08 part 3 — N1 game-system housings (GAME-01/03/04/05), see
+  // docs/blender/sistemas/.
+  'game.calibration-station': {
+    url: '/models/game/calibration-station.glb',
+    draco: true,
+    source: 'blender-export',
+    // GAME-01: checkpoint altar — the CalibrationStation entity mounts its own
+    // fixed cylinder proxy (r 0.75) over the pedestal; the mesh never collides.
+    collider: { kind: 'none' },
+  },
+  'game.node-turbine': {
+    url: '/models/game/node-turbine.glb',
+    draco: true,
+    source: 'blender-export',
+    // GAME-03: emitter housing mounted by FrequencyNode at the node spot —
+    // the previous placeholder disc had no collision and the puzzle paths
+    // must stay identical, so the housing stays walk-through decoration.
+    collider: { kind: 'none' },
+  },
+  'game.node-coil': {
+    url: '/models/game/node-coil.glb',
+    draco: true,
+    source: 'blender-export',
+    // GAME-04: receiver housing, same rule as node-turbine.
+    collider: { kind: 'none' },
+  },
+  'game.floodgate': {
+    url: '/models/game/floodgate.glb',
+    draco: true,
+    source: 'blender-export',
+    // GAME-05: PUZ-01-C exit-arch gate — SubstationPuzzle owns the explicit
+    // CuboidCollider (LEVEL_01_SUBSTATION.gate.size) that drops on solve; the
+    // mesh is visual only and mounts scaled to the arch envelope.
+    collider: { kind: 'none' },
+  },
+  'game.balance-valve': {
+    url: '/models/game/balance-valve.glb',
+    draco: true,
+    source: 'blender-export',
+    // GAME-02: level-end decision console (La Balanza, SPEC 05 §4.1) — the
+    // BalanceValve entity mounts a fixed box proxy over the desk/cabinet so
+    // Kael cannot walk through it (RF-131 spirit, same route as GAME-01);
+    // the mesh never collides.
+    collider: { kind: 'none' },
+  },
 } satisfies Record<string, ModelAssetDefinition>;
 
 export type ModelAssetId = keyof typeof MODEL_ASSETS;

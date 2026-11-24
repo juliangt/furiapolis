@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FREQUENCY_CONFIG, PLAYER_CAMERA_CONFIG } from '../config';
+import { DEFAULT_QUALITY, FREQUENCY_CONFIG, PLAYER_CAMERA_CONFIG } from '../config';
 import {
   parseSave,
   restoreSlots,
@@ -208,6 +208,21 @@ describe('saveStore round-trip', () => {
     // Defaults: aberration reduction off, sensitivity back to config value.
     expect(useSettingsStore.getState().reduceAberration).toBe(false);
     expect(useSettingsStore.getState().cameraSensitivity).toBe(PLAYER_CAMERA_CONFIG.sensitivity);
+  });
+
+  it('falls back to the default quality on an unknown quality id (corrupt save guard)', () => {
+    // The validator only checks `typeof === 'string'`; an unknown id must not
+    // reach QUALITY_CONFIG lookups (undefined preset = black screen at boot).
+    const corrupt: SaveData = {
+      ...validSave,
+      settings: { ...validSave.settings, quality: 'alta' },
+    };
+    storage.set(SAVE_STORAGE_KEY, serializeSave(corrupt));
+
+    useSaveStore.getState().loadSave();
+
+    expect(useSaveStore.getState().discardedReason).toBeNull();
+    expect(useSettingsStore.getState().quality).toBe(DEFAULT_QUALITY);
   });
 });
 

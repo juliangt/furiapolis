@@ -1,11 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CylinderCollider, RigidBody } from '@react-three/rapier';
-import type { Group, MeshStandardMaterial } from 'three';
+import { BlenderAsset } from '@/assets-pipeline';
+import type { NamedNodeMap } from '@/assets-pipeline/loaders/types';
+import type { MeshStandardMaterial, Object3D } from 'three';
 import {
   HARMONY_CONFIG,
   INTERACTION_STRINGS,
-  WORLD_PALETTE,
   type Vec3,
 } from '@/core/config';
 import { gameEvents } from '@/core/events';
@@ -25,10 +26,13 @@ import {
 import { getPlayerControllerStatePin, setPlayerControllerState } from './playerRuntime';
 
 /**
- * PLACEHOLDER VISUALS (issue #6 part 4): graybox brass-ish primitives — the
- * `game.calibration-station` altar asset ("altar de bronce con diapasón
- * maestro", SPEC 05 §2) arrives later through the asset registry. Do not add
- * unregistered assets here.
+ * VISUALS (E08 part 3, issue #9): the registered `game.calibration-station`
+ * altar (docs/blender/sistemas/GAME-01) replaces the issue-#6 placeholder
+ * primitives. The mesh is driven through its named nodes — `GlowNode`
+ * (per-instance cloned emissive material: channel progress + completion
+ * pulse), `DialNeedle` (spins while channeling) and `Chimes` (ambient sway) —
+ * and never collides (the fixed cylinder proxy below stays the only body).
+ * Materials are cloned per instance so two stations glow independently.
  */
 
 export interface CalibrationStationProps {
@@ -83,14 +87,30 @@ export function CalibrationStation({ id, levelId, position = [0, 0, 0] }: Calibr
   const registerEntity = useGameStore((state) => state.registerEntity);
   const unregisterEntity = useGameStore((state) => state.unregisterEntity);
 
-  const coreMaterialRef = useRef<MeshStandardMaterial>(null);
-  const ringRef = useRef<Group>(null);
+  const glowMaterialRef = useRef<MeshStandardMaterial | null>(null);
+  const needleRef = useRef<Object3D | null>(null);
+  const chimesRef = useRef<Object3D | null>(null);
 
   const channelRef = useRef<CalibrationChannel | null>(null);
   const ownsPinRef = useRef(false);
   const pulseRef = useRef(0);
 
   const durationS = HARMONY_CONFIG.calibration.channelDurationS;
+
+  // Grab the driveable nodes from the altar clone and clone ONLY the glow
+  // material (the emissive is mutated per frame; brass/stone stay shared).
+  const handleNodesReady = useCallback((nodes: NamedNodeMap) => {
+    const glow = nodes['GlowNode'];
+    glow?.traverse((child) => {
+      const mesh = child as { isMesh?: boolean; material?: MeshStandardMaterial };
+      if (mesh.isMesh && mesh.material) {
+        glowMaterialRef.current = mesh.material.clone();
+        mesh.material = glowMaterialRef.current;
+      }
+    });
+    needleRef.current = nodes['DialNeedle'] ?? null;
+    chimesRef.current = nodes['Chimes'] ?? null;
+  }, []);
 
   useEffect(() => {
     registerEntity(id, 'interactive');
@@ -156,15 +176,19 @@ export function CalibrationStation({ id, levelId, position = [0, 0, 0] }: Calibr
     if (pulseRef.current > 0) pulseRef.current = Math.max(0, pulseRef.current - gameDelta * 0.8);
     const visualChannel = channelRef.current;
     const visualProgress = visualChannel ? visualChannel.elapsed / durationS : 0;
-    if (coreMaterialRef.current) {
-      coreMaterialRef.current.emissiveIntensity =
-        0.35 + visualProgress * 1.4 + pulseRef.current * 2.5 + Math.sin(t * 2) * 0.08;
+    if (glowMaterialRef.current) {
+      glowMaterialRef.current.emissiveIntensity =
+        0.25 + visualProgress * 1.4 + pulseRef.current * 2.5 + Math.sin(t * 2) * 0.08;
     }
-    if (ringRef.current) {
-      // The master-diapasón ring spins faster while channeling (placeholder
-      // for the 2 s "Kael apoya el Diapasón" animation).
-      ringRef.current.rotation.y += delta * (visualChannel ? 4 + visualProgress * 6 : 0.4);
-      ringRef.current.position.y = 1.15 + (visualChannel ? visualProgress * 0.25 : Math.sin(t * 1.4) * 0.05);
+    if (needleRef.current) {
+      // The harmony-dial needle spins while channeling (placeholder for the
+      // 2 s "Kael apoya el Diapasón" animation) and ticks ambiently.
+      needleRef.current.rotation.y += delta * (visualChannel ? 4 + visualProgress * 6 : 0.4);
+    }
+    if (chimesRef.current) {
+      // Hanging chimes sway gently; the sway quickens while channeling.
+      const sway = visualChannel ? 0.18 : 0.05;
+      chimesRef.current.rotation.x = Math.sin(t * (visualChannel ? 5 : 1.3)) * sway;
     }
 
     const station = getCalibrationStation(id);
@@ -236,33 +260,15 @@ export function CalibrationStation({ id, levelId, position = [0, 0, 0] }: Calibr
       <RigidBody type="fixed" colliders={false}>
         <CylinderCollider args={[0.5, 0.75]} position={[0, 0.5, 0]} />
       </RigidBody>
-      {/* Brass pedestal (placeholder primitive; asset comes via registry). */}
-      <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.65, 0.8, 1, 12]} />
-        <meshStandardMaterial color="#6b5a35" roughness={0.45} metalness={0.75} />
-      </mesh>
-      <mesh position={[0, 1.05, 0]} castShadow>
-        <cylinderGeometry args={[0.5, 0.65, 0.1, 12]} />
-        <meshStandardMaterial color="#7d6b40" roughness={0.35} metalness={0.85} />
-      </mesh>
-      {/* Emissive ring: stays visible under the schematic swap (SPEC 05 §2
-          "en Visión Esquemática se marcan con icono de contorno propio" —
-          the outline icon lands with the real asset; for now the exclusion
-          tag keeps the emissive brass readable in Vision mode, same
-          mechanism as the band mechanisms). */}
-      <group ref={ringRef} position={[0, 1.15, 0]} userData={{ excludeVision: true }}>
-        <mesh castShadow>
-          <torusGeometry args={[0.38, 0.05, 8, 24]} />
-          <meshStandardMaterial
-            ref={coreMaterialRef}
-            color={WORLD_PALETTE.accentGold}
-            emissive={WORLD_PALETTE.accentGold}
-            emissiveIntensity={0.35}
-            roughness={0.3}
-            metalness={0.6}
-          />
-        </mesh>
-      </group>
+      {/* Altar asset (registered `game.calibration-station`, GAME-01): the
+          named nodes GlowNode/DialNeedle/Chimes carry the feedback above.
+          excludeVision keeps the emissive bowl readable under the schematic
+          swap (SPEC 05 §2, same mechanism as the band mechanisms). */}
+      <BlenderAsset
+        asset="game.calibration-station"
+        onNodesReady={handleNodesReady}
+        userData={{ excludeVision: true }}
+      />
     </group>
   );
 }
