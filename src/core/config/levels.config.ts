@@ -83,7 +83,9 @@ export type PuzzleId =
   | 'PUZ-03-B'
   | 'PUZ-03-C'
   | 'PUZ-03-D'
-  | 'PUZ-04-A';
+  | 'PUZ-04-A'
+  | 'PUZ-04-B'
+  | 'PUZ-04-C';
 
 /** Un nivel de la campaña: orden + ambiente + ids declarativos. */
 export interface LevelDefinition {
@@ -314,7 +316,9 @@ const LEVEL_04: LevelDefinition = {
   stationIds: ['st-n4-01', 'st-n4-02'],
   // E12/#13 part 4 delivers PUZ-04-A: the sealed-chamber level puzzle —
   // float the deck up (climb latch) and drain to reveal the lower passage.
-  puzzleIds: ['PUZ-04-A'],
+  // Part 5 delivers PUZ-04-B: the 3-valve crossing — operate them in order;
+  // wrong/late = kind failure (alarm + partial reset, never death).
+  puzzleIds: ['PUZ-04-A', 'PUZ-04-B'],
 };
 
 /** Campaña en orden (SPEC 02 §2.5). Append level-03+ following the shape. */

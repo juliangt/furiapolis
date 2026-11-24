@@ -63,7 +63,31 @@ Puzles de presión y nivel de agua (mecánica nueva) dentro del laberinto funcio
 > decisión 4 desde un nivel desconocido.
 - [x] Regla del agua: láminas de ≤ 0.5 m vadeables (velocidad al 60 %, sin daño); depósitos profundos inaccesibles.
 - [x] `PUZ-04-A` cámara de nivel: flotar una plataforma para subir, vaciar para revelar un paso inferior.
-- [ ] `PUZ-04-B` cruce de 3 válvulas con fallo amable (alarma + reset parcial, sin muerte).
+- [x] `PUZ-04-B` cruce de 3 válvulas con fallo amable (alarma + reset parcial, sin muerte).
+
+> **Notas de ejecución (parte 5, issue #13):** PUZ-04-B montado en
+> `scene/levels/level-04/ValveCrossing.tsx` (escena) + datos en `level-04.data.ts`
+> (`LEVEL_04_PUZZLE_B`) + regla PURA en `core/systems/valveSequence.ts` (con tests).
+> Cruce hidráulico en la franja sur de la sala de tanques (x 32..47, z 9..15): TRES
+> estaciones de válvula (`rx.n4.valvula.1..3`, media 45 Hz) numeradas 1→3 oeste→este
+> bajo la tubería; el cruce ARRANCA con la placa-piso `tv.n4.cruce` (nada corre antes
+> del compromiso del jugador, convención PUZ-02-C). Ventana GENEROSA de 30 s por paso
+> en el reloj de juego (RF-137, pausa la congela); operación CORRECTA → acorde de paso
+> y ventana fresca; la ÚLTIMA resuelve con latch RF-087 (`PUZ-04-B` en el manifest,
+> persiste tras recargar). FALLO AMABLE (SPEC 09 §N4): estación EQUIVOCADA o TARDÍA →
+> lámpara de alarma roja (parpadeo 3 s) + acorde disonante + RESET PARCIAL
+> (`keepStepsOnFailure: 1` — el primer paso completado sobrevive; configurable) y los
+> efectos pendientes se limpian (arranque fresco) — NUNCA muerte: sin ruta de daño ni
+> `player:fell`. Progreso de la secuencia JAMÁS persiste (remount/muerte → idle).
+> Legibilidad: lámpara ámbar parpadeante en la estación esperada, color de banda en las
+> completadas, cartel diegético `level-04.sign.cruce`. Puentes dev `__n4Valve()`,
+> `__n4ValveEngage()`, `__n4ValveOperate(id)` (misma escritura que la inyección
+> aceptada). Fixture del validador ampliado (PUZ-04-B + 3 receptores →
+> `valve-crossing` + trigger) y tests: fallo conserva la cabeza configurada, clamp
+> bajo completado, ventana ≥ 20 s. Verificado en navegador: fallo equivocado → idle en
+> nextIndex 0; mantener el paso 1 + fallo → nextIndex 1 conservado; re-engage no
+> cuenta efectos rancios; solve → latch persistente tras recargar (RF-087); consola
+> limpia.
 - [ ] `PUZ-04-C` sala de columnas con 2 Vigías, compuertas que cortan la línea de visión y columnas de vapor.
 - [ ] Sabueso de riel interior (consolida `0 Hz`).
 - [ ] Guarnición según la Balanza: Vigías ×2 base, con el redondeo de SPEC 07 §6. **Torreta:** colocar solo su soporte; el comportamiento llega en E13 (evita construir dos veces).

@@ -3,6 +3,7 @@ import { CalibrationStation, FrequencyNode, KillVolume, Player, TriggerVolume } 
 import { useSettingsStore } from '@/core/store';
 import { WaterChamber, FloatingPlatform } from '@/scene/WaterChamber';
 import { ChamberShell, Puzzle04A, WaterMarks } from './Puzzle04A';
+import { ValveCrossing } from './ValveCrossing';
 import {
   LevelAmbience,
   LevelDecoration,
@@ -102,6 +103,10 @@ export function Level04() {
       </WaterChamber>
       <WaterMarks />
       <Puzzle04A />
+
+      {/* PUZ-04-B: the valve crossing in the south lane — 3 stations in
+          order, kind failure (alarm + partial reset, NEVER death). */}
+      <ValveCrossing />
       {LEVEL_04_TRIGGER_VOLUMES.map((volume) => (
         <TriggerVolume key={volume.id} id={volume.id} position={volume.position} size={volume.size} />
       ))}

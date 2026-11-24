@@ -14,6 +14,7 @@ export * from './railhoundFsm';
 export * from './story';
 export * from './targeting';
 export * from './timer';
+export * from './valveSequence';
 export * from './volumeShapes';
 export * from './watcherCones';
 export * from './wadeRegistry';

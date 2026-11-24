@@ -116,8 +116,10 @@ export const LEVEL_04_KIT: KitPiecePlacement[] = [
   // ── Sala de tanques (x 30..48): pressure-hall dressing. The PUZ-04-A
   //    chamber footprint (x 36..44, z −6..2 + the lower passage) stays CLEAR
   //    of kit pieces — the sealed WaterChamber + shell mount exactly there.
-  //    Iron tank stand-ins (pipes + giant valves) dress the south/east flanks. ──
-  { asset: 'kit.valve-giant', position: [33, 0, 12] },
+  //    Iron tank stand-ins (pipes + giant valves) dress the south/east flanks.
+  //    The south lane (z 9..15) hosts the PUZ-04-B valve crossing, so its
+  //    dressing pieces stay NORTH/against the walls of that lane. ──
+  { asset: 'kit.valve-giant', position: [45, 0, 5] },
   { asset: 'kit.pipe-straight', position: [38, 2.6, 14.4] },
   { asset: 'kit.pipe-straight', position: [42, 2.6, 14.4] },
   { asset: 'kit.pipe-elbow', position: [46, 2.6, 14.4] },
@@ -244,6 +246,8 @@ export const LEVEL_04_SIGNS: LevelSignPlacement[] = [
   // Lower-passage plate INSIDE the tank (on the south wall, at the drained
   // floor — read once inside, facing the chamber).
   { text: 'level-04.sign.paso', position: [40, -1.5, 1.9], rotationY: Math.PI },
+  // PUZ-04-B crossing plate at the lane entrance (faces west, the approach).
+  { text: 'level-04.sign.cruce', position: [36, 1.8, 15.6], rotationY: Math.PI },
 ];
 
 // ---------------------------------------------------------------------------
@@ -389,9 +393,53 @@ export const LEVEL_04_PUZZLE_A = {
 } as const;
 
 // ---------------------------------------------------------------------------
-// PUZ-04-A frequency nodes: emitter on the hall floor beside the tank entry;
+// PUZ-04-B (E12 part 5, SPEC 09 §N4): the VALVE CROSSING — redirect the flow
+// at a 3-valve junction WITHOUT flooding the lower level. South lane of the
+// tank hall (x 32..47, z 9..15, walk top 0.1): three valve stations under
+// the pressure pipe run, numbered 1→3 WEST→EAST (plates + pipe-flow marks).
+//
+// The run ENGAGES on a floor plate (`tv.n4.cruce`) — nothing times before
+// the player commits (PUZ-02-C convention). While engaged each station's
+// receiver accepts an injection; operating them IN ORDER solves:
+//   - CORRECT station → step chord, the NEXT window starts fresh.
+//   - WRONG station or LATE (window expiry) → KIND failure: alarm lamp +
+//     alarm chord + PARTIAL reset (the first `keepStepsOnFailure` completed
+//     steps survive) — NEVER death (no damage path exists; the water rule
+//     holds: the player should smile, not rage). Generous 30 s per step.
+// - RF-087: the solve latches in the save registry; sequence progress NEVER
+//   persists (remount/death always resets to idle, PUZ-02-C convention).
+// ---------------------------------------------------------------------------
+
+export const LEVEL_04_PUZZLE_B = {
+  /** Save-registry puzzle id (RF-087 persistence). */
+  puzzleId: 'PUZ-04-B' as const,
+  /** Band every station accepts (the junction machinery is media-banded). */
+  band: 'media' as const,
+  hz: 45,
+  /**
+   * Stations IN OPERATION ORDER (west → east under the pipe run). `id` is
+   * the FrequencyNode receiver the player injects at that station.
+   */
+  stations: [
+    { id: 'rx.n4.valvula.1', position: [36, 1.2, 12] as Vec3 },
+    { id: 'rx.n4.valvula.2', position: [41, 1.2, 12] as Vec3 },
+    { id: 'rx.n4.valvula.3', position: [46, 1.2, 12] as Vec3 },
+  ],
+  /** Seconds granted per step (generous — failure is legible, never a gotcha). */
+  stepWindowS: 30,
+  /** Completed steps that SURVIVE a wrong/late operation (partial reset). */
+  keepStepsOnFailure: 1,
+  /** Engagement floor plate at the west end of the crossing lane. */
+  engageTrigger: { id: 'tv.n4.cruce', position: [32.5, 0.9, 12] as Vec3, size: [3, 1.4, 6] as Vec3 },
+  /** Junction master ALARM lamp (blinks on failure; band color when solved). */
+  alarmLampPosition: [41, 4.6, 12] as Vec3,
+} as const;
+
+// ---------------------------------------------------------------------------
+// PUZ-04-A/B frequency nodes: emitter on the hall floor beside the tank entry;
 // receiver INSIDE the tank (on a pedestal stub at the drained floor level)
-// so both pump directions stay operable from within the chamber.
+// so both pump directions stay operable from within the chamber; the three
+// PUZ-04-B valve-station receivers along the crossing lane.
 // ---------------------------------------------------------------------------
 
 export const LEVEL_04_NODES: FrequencyNodeProps[] = [
@@ -411,15 +459,29 @@ export const LEVEL_04_NODES: FrequencyNodeProps[] = [
     position: [37.5, -1.7, 0.5],
     housing: 'coil',
   },
+  ...LEVEL_04_PUZZLE_B.stations.map((station) => ({
+    id: station.id,
+    kind: 'receiver' as const,
+    bands: [LEVEL_04_PUZZLE_B.band],
+    hz: LEVEL_04_PUZZLE_B.hz,
+    effects: { [LEVEL_04_PUZZLE_B.band]: { direction: 1 as const } },
+    position: [station.position[0], station.position[1] - 0.7, station.position[2]] as Vec3,
+    housing: 'coil' as const,
+    housingRotationY: Math.PI / 2,
+  })),
 ];
 
 /** Receiver → mechanism map (validator §12.3). */
 export const LEVEL_04_MECHANISMS: Record<string, string> = {
   'rx.n4.bomba': 'water-chamber',
+  [LEVEL_04_PUZZLE_B.stations[0].id]: 'valve-crossing',
+  [LEVEL_04_PUZZLE_B.stations[1].id]: 'valve-crossing',
+  [LEVEL_04_PUZZLE_B.stations[2].id]: 'valve-crossing',
 };
 
-/** PUZ-04-A zone triggers (validator §12.1 inventory). */
+/** PUZ-04-A/B zone triggers (validator §12.1 inventory). */
 export const LEVEL_04_TRIGGER_VOLUMES = [
   LEVEL_04_PUZZLE_A.climbTrigger,
   LEVEL_04_PUZZLE_A.passageTrigger,
+  LEVEL_04_PUZZLE_B.engageTrigger,
 ];

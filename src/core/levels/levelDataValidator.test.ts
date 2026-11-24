@@ -55,6 +55,7 @@ import {
   LEVEL_04_MECHANISMS,
   LEVEL_04_NODES,
   LEVEL_04_PUZZLE_A,
+  LEVEL_04_PUZZLE_B,
   LEVEL_04_SIGNS,
   LEVEL_04_STATIONS,
   LEVEL_04_TRIGGER_VOLUMES,
@@ -851,7 +852,10 @@ const level04: LevelDataInput = {
   floors: LEVEL_04_FLOORS,
   nodes: LEVEL_04_NODES,
   mechanisms: LEVEL_04_MECHANISMS,
-  puzzles: [{ id: LEVEL_04_PUZZLE_A.puzzleId, receiverIds: [LEVEL_04_PUZZLE_A.receiverId] }],
+  puzzles: [
+    { id: LEVEL_04_PUZZLE_A.puzzleId, receiverIds: [LEVEL_04_PUZZLE_A.receiverId] },
+    { id: LEVEL_04_PUZZLE_B.puzzleId, receiverIds: LEVEL_04_PUZZLE_B.stations.map((s) => s.id) },
+  ],
   stations: LEVEL_04_STATIONS,
   killVolumes: LEVEL_04_KILL_VOLUMES,
   damageVolumes: [],
@@ -873,6 +877,21 @@ describe('validateLevelData — real LEVEL-04 data (E12 part 4)', () => {
   it('manifests PUZ-04-A driven by the pump receiver (RF-087 latches)', () => {
     expect(LEVELS[3].puzzleIds).toContain('PUZ-04-A');
     expect(LEVEL_04_MECHANISMS[LEVEL_04_PUZZLE_A.receiverId]).toBe('water-chamber');
+  });
+
+  it('manifests PUZ-04-B driven by the three valve-station receivers (kind failure)', () => {
+    expect(LEVELS[3].puzzleIds).toContain('PUZ-04-B');
+    // Three stations in order, all mapped to the crossing mechanism.
+    expect(LEVEL_04_PUZZLE_B.stations).toHaveLength(3);
+    for (const station of LEVEL_04_PUZZLE_B.stations) {
+      expect(LEVEL_04_NODES.some((node) => node.id === station.id)).toBe(true);
+      expect(LEVEL_04_MECHANISMS[station.id]).toBe('valve-crossing');
+    }
+    // Kind failure contract (SPEC 09 §N4): generous window + partial reset,
+    // NEVER death — the level keeps mounting no damage volumes at all.
+    expect(LEVEL_04_PUZZLE_B.stepWindowS).toBeGreaterThanOrEqual(20);
+    expect(LEVEL_04_PUZZLE_B.keepStepsOnFailure).toBeGreaterThanOrEqual(1);
+    expect(level04.damageVolumes).toHaveLength(0);
   });
 
   it('keeps the chamber shell walls finite and the two step triggers distinct', () => {
