@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | 1 | Controlador de Kael | implementado (cápsula sin modelo) | E02 |
 | 1.1 | Parámetros de motor y tope de caída | hecho (E07b) — velocidad terminal de 30 m/s | E07b |
-| 1.3 | Kael riggeado, Diapasón y animación | **en curso** (E07d) — assets `char.kael` y `tool.diapason` hechos y montados; resolver puro hecho (`core/systems/animation.ts`, con tests); integración del `AnimationMixer` en el jugador hecha (E07d parte 4: `entities/KaelModel.tsx`, fundidos 0.15–0.25 s del resolver, detección de aterrizaje, `hurt` como capa de 0.5 s sin tocar la locomoción, Diapasón en `ForkMount` con corrección de −90° en X); faltan sin patinado afinado y Visión Esquemática | E07d |
+| 1.3 | Kael riggeado, Diapasón y animación | **en curso** (E07d) — assets `char.kael` y `tool.diapason` hechos y montados; resolver puro hecho (`core/systems/animation.ts`, con tests); integración del `AnimationMixer` en el jugador hecha (E07d partes 4–5: `entities/KaelModel.tsx`, fundidos 0.15–0.25 s del resolver, detección de aterrizaje, `hurt` como capa de 0.5 s sin tocar la locomoción, Diapasón en `ForkMount` con corrección de −90° en X, stridesync de `walk`/`run` con la velocidad horizontal real medida por frame; canalización en movimiento reproduce la locomoción sincronizada — desviación documentada: `absorb` solo en canal parado); falta Visión Esquemática | E07d |
 | 2 | Cámara orbital: seguimiento y colisión | implementado | E02 |
 | 2.1 | Esquema de entrada de cámara | hecho (E07b) (D-04: *pointer lock* + respaldo de arrastre central) | E07b |
 | 3 | Mapa de input | hecho (E07b) — conflicto Correr/Inyectar corregido (D-05); *rebinding* en E19 | E02 → E07b |
@@ -83,7 +83,7 @@
 
 - `hurt` se reproduce con `harmony:damaged` sin alterar la prioridad del desplazamiento (capa aditiva si el clip se exporta así; si no, 0.5 s por encima de las prioridades 8–12).
 - Transiciones con fundido de 0.15–0.25 s.
-- **Sin patinado:** la velocidad de reproducción de `walk` y `run` es `velocidad real / velocidad de referencia del clip` (3.2 y 6.0 m/s), acotada a 0.6–1.4.
+- **Sin patinado:** la velocidad de reproducción de `walk` y `run` es `velocidad real / velocidad de referencia del clip` (3.2 y 6.0 m/s), acotada a 0.6–1.4. Nota E07d parte 5: los clips autoriales son pasos más lentos (FK medida: zancada de 0.542 m/ciclo en `walk`, 1.013 m/ciclo en `run` → pasos nativos de 0.45 y 1.45 m/s), así que el acotado del spec impide el no-patinado absoluto; las referencias se igualan a las velocidades de crucero para que la reproducción sea 1.0 en crucero y proporcional en todo el rango. La canalización en movimiento (40 % de velocidad, §1.2) reproduce la locomoción sincronizada en lugar de `absorb` (pose plantada que deslizaría); desviación documentada de la tabla §1.3.
 - Diapasón: sus nodos `IndicatorSlot0..2` giran hacia la ranura activa. Opcional: `VisorMonocle` abatido al activar la Visión Esquemática.
 - En Visión Esquemática, Kael recibe contorno blanco y relleno negro (SPEC 04 §3).
 - LOD1 (≤ 20.000 tris) queda para E20.

@@ -73,11 +73,32 @@ describe('resolveAnimation — exhaustive state mapping', () => {
     expect(d.priority).toBe(9);
   });
 
-  it('channeling → absorb (priority 6, loop)', () => {
+  it('channeling + stationary → absorb (priority 6, loop)', () => {
     const d = resolveAnimation(baseInput({ controllerState: 'channeling' }));
     expect(d.clip).toBe('absorb');
     expect(d.mode).toBe('loop');
     expect(d.priority).toBe(6);
+    expect(d.speed).toBe(1);
+  });
+
+  // E07d part 5: `absorb` is a planted-legs pose, so a mobile channel
+  // (SPEC 06 §1.2: 40% speed) plays stride-synced locomotion instead.
+  it('channeling + moving → walk (priority 6, stride-synced)', () => {
+    const d = resolveAnimation(
+      baseInput({ controllerState: 'channeling', horizontalSpeedMps: 2.5 }),
+    );
+    expect(d.clip).toBe('walk');
+    expect(d.priority).toBe(6);
+    expect(d.speed).toBeCloseTo(2.5 / ANIMATION_CONFIG.walkReferenceSpeedMps, 10);
+  });
+
+  it('channeling + at/above run speed → run (priority 6, stride-synced)', () => {
+    const d = resolveAnimation(
+      baseInput({ controllerState: 'channeling', horizontalSpeedMps: ANIMATION_CONFIG.runReferenceSpeedMps }),
+    );
+    expect(d.clip).toBe('run');
+    expect(d.priority).toBe(6);
+    expect(d.speed).toBeCloseTo(1, 10);
   });
 
   it('interacting → calibrate (priority 3, once)', () => {

@@ -13,7 +13,7 @@
  *   3  pin `interacting`     → calibrate once
  *   4  pulse released        → pulse    once
  *   5  inject cast active    → inject   once
- *   6  pin `channeling`      → absorb   loop
+ *   6  pin `channeling`      → absorb   loop (stride-synced walk/run while moving — E07d part 5 deviation)
  *   7  landing edge          → land     once (never blocks movement)
  *   8  airborne, rising      → jump     once
  *   9  airborne, falling     → fall     loop
@@ -116,8 +116,19 @@ export interface AnimationDecision {
 
 /**
  * Playback speed that keeps the feet under the body: real speed divided by
- * the clip's reference speed (walk 3.2, run 6.0 m/s), clamped to 0.6–1.4
- * so extreme speeds only squash the stride instead of breaking it.
+ * the clip's reference speed, clamped to 0.6–1.4 so extreme speeds only
+ * squash the stride instead of breaking it (SPEC 06 §1.3).
+ *
+ * Reference speeds equal the MOVEMENT_CONFIG cruise speeds (3.2 / 6.0 m/s)
+ * so playback is 1.0 at cruise and strictly proportional everywhere else.
+ * NOTE (E07d part 5 stride math): the authored clips are much slower gaits —
+ * FK measurement of `chr01_kael.py` gives walk 0.542 m per 1.2 s cycle
+ * (native 0.45 m/s) and run 1.013 m per 0.7 s cycle (native 1.45 m/s).
+ * Matching those natively would need playback of 7.1x / 4.1x at cruise,
+ * far outside the spec clamp, so absolute no-slide is unreachable with
+ * these clips; the sync still keeps the rate proportional (no sliding
+ * changes with speed) and playback 1.0 at cruise. Fixing it fully means
+ * re-authoring clip cadence (part 1), not tuning this config.
  */
 export function strideSyncSpeed(speedMps: number, referenceMps: number): number {
   const { min, max } = ANIMATION_CONFIG.playbackSpeedClamp;
@@ -160,8 +171,25 @@ export function resolveAnimation(input: AnimationInput): AnimationDecision {
   if (input.injectActive) {
     return decision('inject', 'once', 5, crossfade, input);
   }
-  // Priority 6 — absorb channeling pin: loop.
+  // Priority 6 — absorb channeling pin: loop. SPEC 06 §1.2 keeps the player
+  // mobile at 40% speed while channeling, but `absorb` is authored as a
+  // standing pose with planted legs: translating it would slide and no
+  // playback rate can fix that (E07d part 5, documented deviation from the
+  // §1.3 table). While channeling AND moving, the stride-synced locomotion
+  // clip plays instead; the stationary channel keeps `absorb`.
   if (controllerState === 'channeling') {
+    if (horizontalSpeedMps >= RUN_THRESHOLD_MPS) {
+      return {
+        ...decision('run', 'loop', 6, crossfade, input),
+        speed: strideSyncSpeed(horizontalSpeedMps, ANIMATION_CONFIG.runReferenceSpeedMps),
+      };
+    }
+    if (horizontalSpeedMps > 0) {
+      return {
+        ...decision('walk', 'loop', 6, crossfade, input),
+        speed: strideSyncSpeed(horizontalSpeedMps, ANIMATION_CONFIG.walkReferenceSpeedMps),
+      };
+    }
     return decision('absorb', 'loop', 6, crossfade, input);
   }
 
