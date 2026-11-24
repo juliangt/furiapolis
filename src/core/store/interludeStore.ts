@@ -19,8 +19,8 @@ import { useToolStore } from './toolStore';
  *
  * Trigger: a Balanza decision confirmed at a level whose registry entry
  * declares an interlude (`core/systems/interlude.ts` data — end of N2 and
- * N5 in the full campaign; the N1 demo entry stands in for the first one
- * and grants both remaining slots). Flow:
+ * N5 in the full campaign; since E10 part 5 the N1 demo entry is gone and
+ * the N2 entry is the real one: decision 2 → 2 slots, SPEC 09/03). Flow:
  *
  * 1. Switch to the scripted `confiteria` camera mode (CameraRig consumes
  *    it from settings — the previous mode is restored on finish; the
