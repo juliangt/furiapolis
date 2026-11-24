@@ -4,6 +4,7 @@ import {
   FrequencyNode,
   KillVolume,
   Player,
+  TriggerVolume,
 } from '@/entities';
 import { MovingPlatform } from '@/scene/MovingPlatform';
 import { useSettingsStore } from '@/core/store';
@@ -23,6 +24,7 @@ import {
   LEVEL_03_DECORATION,
   LEVEL_03_FLOORS,
   LEVEL_03_GONDOLA,
+  LEVEL_03_HOPS,
   LEVEL_03_KILL_VOLUMES,
   LEVEL_03_KIT,
   LEVEL_03_LANDMARKS,
@@ -34,6 +36,7 @@ import {
 } from './level-03.data';
 import { GondolaPuzzle } from './GondolaPuzzle';
 import { GantryCranes } from './GantryCranes';
+import { TimingHops } from './TimingHops';
 import { formatActionTokens } from '@/core/input';
 import { t } from '@/core/i18n';
 
@@ -125,6 +128,16 @@ export function Level03() {
           strip). Mounted BEFORE <Player> so its carriers' per-frame carry
           deltas land in the same frame (same pattern as the gondola). */}
       <GantryCranes />
+
+      {/* PUZ-03-C: the timing-hop lane over the north river (gated by the
+          PUZ-03-B flag; Balanza platform-cycle re-times the rhythm) + its
+          landing-window trigger on the north quay. Same mount order. */}
+      <TimingHops />
+      <TriggerVolume
+        id={LEVEL_03_HOPS.solveTrigger.id}
+        position={LEVEL_03_HOPS.solveTrigger.position}
+        size={LEVEL_03_HOPS.solveTrigger.size}
+      />
 
       {/* Calibration Stations (≥ 2 per level, SPEC 05 §2): muelle A + island. */}
       {LEVEL_03_STATIONS.map((station) => (

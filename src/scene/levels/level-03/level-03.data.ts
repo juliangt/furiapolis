@@ -71,7 +71,10 @@ function railingRunZ(zs: readonly number[], x: number, y: number): KitPiecePlace
 /** Inner quay edge (river side) — solid railings, jumpable but legible. */
 const QUAY_EDGE_Y = 0.1;
 const southQuayRails = railingRunX([-25, -23, -21, -19, -17, -15, -13, -11, -9, -7, -5, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25], 25.9, QUAY_EDGE_Y);
-const northQuayRails = railingRunX([-25, -23, -21, -19, -17, -15, -13, -11, -9, -7, -5, -3, -1, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25], -25.9, QUAY_EDGE_Y);
+// The NORTH edge leaves x −2..2 OPEN: the PUZ-03-C landing window (the last
+// hop shuttle parks flush over this opening; a fall there still hits the river
+// kill volume, so the opening is fair).
+const northQuayRails = railingRunX([-25, -23, -21, -19, -17, -15, -13, -11, -9, -7, -5, -3, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25], -25.9, QUAY_EDGE_Y);
 const eastQuayRails = railingRunZ([-25, -23, -21, -19, -17, -15, -13, -11, -9, -7, -5, -3, -1, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25], 25.9, QUAY_EDGE_Y);
 const westQuayRails = railingRunZ([-25, -23, -21, -19, -17, -15, -13, -11, -9, -7, -5, -3, -1, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25], -25.9, QUAY_EDGE_Y);
 
@@ -306,6 +309,70 @@ export interface CraneConfig {
 /** Seconds a freezing injection stays active before the retry clears it. */
 export const LEVEL_03_CRANE_HOLD_S = 3;
 
+// ---------------------------------------------------------------------------
+// PUZ-03-C (E11 part 7, SPEC 09 §N3): TIMING HOPS over the north river. With
+// PUZ-03-B solved, the released crane container 2 (x 0, center z −14, deck
+// top 2.6) becomes the takeoff for a lane of two oscillating shuttle
+// containers crossing to the north quay (inner edge z −26). The shuttles are
+// linear carriers on z with dwell 0.6 s at both extremes: the rhythm (visual
+// gold strip + mechanical tick at every snap) opens and closes each jump
+// window. Fairness (§10 / §N3, proven in `core/systems/timingJumps.test.ts`
+// against these exact numbers): every hop's gap ≤ 3.5 m when legal, window
+// ≥ 0.25 s at every Balanza `platform-cycle` speed (cristal 1.15× / hierro
+// 0.85× — the matrix DEMONSTRABLY changes the rhythm via
+// `useBalanceScaledParams(3).carrierSpeed`, the FunicularPuzzle wiring).
+// Far extremes deliberately exceed the crossable gap: the windows open
+// periodically, no constant-state solution. Falls hit the river kill volume
+// (checkpoint respawn — no soft-lock: the lane is stateless, the gate is the
+// PUZ-03-B flag). SOLVE: the trigger plate on the north quay landing window
+// (`tv.n3.salto`) marks PUZ-03-C solved (RF-087 persistence).
+// ---------------------------------------------------------------------------
+
+export interface HopShuttleConfig {
+  carrierId: string;
+  /** Deck center at the NEAR extreme (island side) and FAR extreme. */
+  nearCenter: Vec3;
+  farCenter: Vec3;
+  size: Vec3;
+  cruiseSpeed: number;
+  accel: number;
+  dwellS: number;
+  /** Initial travel direction (anti-phase starts keep the rhythm staggered). */
+  initialDirection: 1 | -1;
+}
+
+export const LEVEL_03_HOPS = {
+  /** Save-registry puzzle id (traversal puzzle — no frequency receiver). */
+  puzzleId: 'PUZ-03-C' as const,
+  /** Gate flag: the lane only runs once PUZ-03-B released the containers. */
+  gateFlag: 'PUZ-03-B' as const,
+  /** Trigger plate on the north quay landing window (solves the puzzle). */
+  solveTrigger: { id: 'tv.n3.salto', position: [0, 1.3, -27.5] as Vec3, size: [6, 2.6, 3] as Vec3 },
+  /** Shuttle containers (tops flush with the released container's 2.6). */
+  shuttles: [
+    {
+      carrierId: 'carrier.n3.salto-1',
+      nearCenter: [0, 1.3, -18.2] as Vec3,
+      farCenter: [0, 1.3, -20.8] as Vec3,
+      size: [2.6, 2.6, 2.6] as Vec3,
+      cruiseSpeed: 1.4,
+      accel: 3,
+      dwellS: 0.6,
+      initialDirection: 1 as const,
+    },
+    {
+      carrierId: 'carrier.n3.salto-2',
+      nearCenter: [0, 1.3, -23.7] as Vec3,
+      farCenter: [0, 1.3, -25.9] as Vec3,
+      size: [2.6, 2.6, 2.6] as Vec3,
+      cruiseSpeed: 1.4,
+      accel: 3,
+      dwellS: 0.6,
+      initialDirection: -1 as const,
+    },
+  ] as HopShuttleConfig[],
+} as const;
+
 export const LEVEL_03_CRANES: CraneConfig[] = [
   {
     id: 'grua-1',
@@ -443,6 +510,9 @@ export const LEVEL_03_SIGNS: LevelSignPlacement[] = [
   { text: 'level-03.sign.transbordador', position: [0, 1.8, 27.2], rotationY: 0 },
   // Island plate on muelle B's north edge (faces the arriving player).
   { text: 'level-03.sign.isla', position: [0, 1.8, -8.6], rotationY: 0 },
+  // Hop-lane plate at the PUZ-03-C takeoff (faces south, read from the island
+  // strip before stepping onto the released container).
+  { text: 'level-03.sign.salto', position: [2.4, 1.8, -10.6], rotationY: 0 },
 ];
 
 // ---------------------------------------------------------------------------
@@ -465,6 +535,8 @@ export const LEVEL_03_LANDMARKS: readonly LevelLandmark[] = [
   { name: 'ride', position: [0, 19], hint: 'mid-crossing over the annular river (kill volume below)' },
   { name: 'island', position: [0, 8], hint: 'disembark on muelle B — deck flush with the island edge' },
   { name: 'station-b', position: [5, 5], hint: 'st-n3-02 on the island + isla sign on the north edge' },
+  { name: 'hops', position: [0, -12], hint: 'PUZ-03-C takeoff on released container 2 (needs PUZ-03-B) — hop the shuttle rhythm north' },
+  { name: 'landing', position: [0, -28], hint: 'north quay landing window (tv.n3.salto solves PUZ-03-C)' },
 ];
 
 /**

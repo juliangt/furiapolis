@@ -35,6 +35,7 @@ import {
   LEVEL_03_CRANES,
   LEVEL_03_FLOORS,
   LEVEL_03_GONDOLA,
+  LEVEL_03_HOPS,
   LEVEL_03_KILL_VOLUMES,
   LEVEL_03_KIT,
   LEVEL_03_MECHANISMS,
@@ -638,6 +639,17 @@ const level03: LevelDataInput = {
         dwellS: crane.container.dwellS,
       },
     ]),
+    // PUZ-03-C: the two hop-lane shuttles (linear z oscillators).
+    ...LEVEL_03_HOPS.shuttles.map((shuttle): CarrierData => ({
+      id: shuttle.carrierId,
+      axis: 'z',
+      origin: shuttle.nearCenter,
+      target: shuttle.farCenter,
+      size: shuttle.size,
+      cruiseSpeed: shuttle.cruiseSpeed,
+      accel: shuttle.accel,
+      dwellS: shuttle.dwellS,
+    })),
   ],
   signs: LEVEL_03_SIGNS,
   designGaps: [
@@ -646,6 +658,14 @@ const level03: LevelDataInput = {
       id: 'gaps.n3.canal',
       widthM: LEVEL_03_GONDOLA.origin[2] + LEVEL_03_GONDOLA.size[2] / 2 - (LEVEL_03_GONDOLA.target[2] - LEVEL_03_GONDOLA.size[2] / 2),
       crossable: false,
+    },
+    {
+      // PUZ-03-C hop lane: crossable exactly at the §10 limit (the widest
+      // legal hop window opens at 3.5 m; the shuttles' far extremes exceed it
+      // deliberately — the timing read).
+      id: 'gaps.n3.salto',
+      widthM: 3.5,
+      crossable: true,
     },
   ],
 };
@@ -686,6 +706,27 @@ describe('validateLevelData — real LEVEL-03 data (E11 part 2)', () => {
       // the river), never into the island's south disembark window.
       expect(crane.container.target[2]).toBeLessThan(crane.container.origin[2]);
     }
+  });
+
+  it('mounts a fair PUZ-03-C hop lane (E11 part 7)', () => {
+    // The traversal puzzle manifests without a frequency receiver: the
+    // fixture's `puzzles` array lists FREQUENCY-driven puzzles only (§12.1
+    // semantics) — PUZ-03-C's fairness is proven right here on the shipped
+    // numbers, Balanza extremes included (SPEC 09 §N3: windows ≥ 0.25 s).
+    expect(LEVELS[2].puzzleIds).toContain('PUZ-03-C');
+    expect(level03.puzzles.map((p) => p.id)).not.toContain('PUZ-03-C');
+    expect(LEVEL_03_HOPS.gateFlag).toBe('PUZ-03-B');
+    expect(LEVEL_03_HOPS.shuttles).toHaveLength(2);
+    for (const shuttle of LEVEL_03_HOPS.shuttles) {
+      expect(shuttle.dwellS).toBeGreaterThanOrEqual(0.25);
+    }
+    // Deck tops flush with the released takeoff container (top 2.6).
+    for (const shuttle of LEVEL_03_HOPS.shuttles) {
+      expect(shuttle.nearCenter[1] + shuttle.size[1] / 2).toBeCloseTo(2.6, 6);
+    }
+    // Solve trigger sits on the north quay landing window.
+    expect(LEVEL_03_HOPS.solveTrigger.position[2]).toBeLessThan(-26);
+    expect(LEVEL_03_HOPS.solveTrigger.id).toBe('tv.n3.salto');
   });
 
   it('makes the river crossing deliberately unjumpable (gondola-only)', () => {

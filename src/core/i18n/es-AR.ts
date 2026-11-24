@@ -197,6 +197,7 @@ export const ES_AR_DICTIONARY = {
   // --- Level 03 — diegetic signs (SPEC 09 N3) -------------------------------
   'level-03.sign.transbordador': 'TRANSBORDADOR: INYECTA MEDIA 45 HZ PARA RALENTIZAR LA BARQUILLA — EMBARCA EN LA VENTANA DE ATRACO',
   'level-03.sign.isla': 'MUELLE B — DIQUES NORTE. CUIDADO: EL RÍO NO SE CRUZA A PIE',
+  'level-03.sign.salto': 'CRUCE DE CONTENEDORES: SALTA AL RITMO DE LOS GANCHOS. LA BALANZA MUEVE LOS TRANSPORTADORES',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

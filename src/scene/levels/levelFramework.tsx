@@ -14,6 +14,7 @@ import type { DecorInstanceGroup, DecorRun } from './decorationInstances';
 import { gameEvents } from '@/core/events';
 import {
   useCheckpointStore,
+  useSaveStore,
   useSettingsStore,
   useToolStore,
   type ToolMode,
@@ -683,8 +684,16 @@ export function LevelToolBridge() {
       console.info('[level] desync death (player:died → checkpoint respawn)');
       gameEvents.emit('player:died', { sourceId: 'dev' });
     };
+    // Dev-only puzzle latch (headless verification of gated scene logic —
+    // same contract as MasterValve's level-02 bridge): latches a puzzle for
+    // this session so its consumers react through their real save-registry
+    // subscriptions (RF-087 paths).
+    bridge.__devSolvePuzzle = (id: string) => {
+      useSaveStore.getState().markPuzzleSolved(id);
+      console.info(`[level] puzzle latched (dev): ${id}`);
+    };
     console.info(
-      '[level] tool bridge: __fillSlot(hz), __setMode(mode), __toolState(), __toolEvents(), __die(), __fall()',
+      '[level] tool bridge: __fillSlot(hz), __setMode(mode), __toolState(), __toolEvents(), __die(), __fall(), __devSolvePuzzle(id)',
     );
     return () => {
       for (const off of offEvents) off();
@@ -694,6 +703,7 @@ export function LevelToolBridge() {
       delete bridge.__toolState;
       delete bridge.__fall;
       delete bridge.__die;
+      delete bridge.__devSolvePuzzle;
     };
   }, []);
   return null;
