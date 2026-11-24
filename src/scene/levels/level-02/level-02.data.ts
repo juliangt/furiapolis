@@ -1,5 +1,6 @@
 import type { DamageVolumeKind, FrequencyNodeProps } from '@/entities';
 import type { HazardCycleConfig } from '@/core/systems/hazardCycle';
+import type { StoryBeat } from '@/core/systems/story';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
 import type { DecorRun } from '../decorationInstances';
 import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
@@ -600,6 +601,40 @@ export const LEVEL_02_VALVE = {
   valveBase: [218, 6.1, -2.3] as Vec3,
   rotationY: 0,
 } as const;
+
+// ---------------------------------------------------------------------------
+// E10 part 6 — narrative (SPEC 10 §3/§6, RF-091/RF-094): the mandatory N2
+// beat — Clara warns about the boiler pressure ("la Usina respira mal") —
+// fires on a zone trigger at the ENTRY to the boiler row (the south ground
+// lane, just before the SE-corner caldera-1 and the S1 climb base). The spawn
+// (x 203) stays far OUTSIDE the volume so the beat fires on approach, not on
+// load. UNIQUE: latched into the save at start, never replayed on re-entry,
+// death or reload (same semantics as N1's beats). Lines are catalog keys only
+// (RF-109) — the Spanish content lives in `core/i18n/es-AR.ts` (`story.n2.*`).
+// ---------------------------------------------------------------------------
+
+/** Clara zone trigger: box across the south ground lane, east half. */
+export const LEVEL_02_TRIGGER_VOLUMES: Array<{ id: string; position: Vec3; size: Vec3 }> = [
+  // x 224..232, z 8.5..12.5: spans the walkable outer lane (z 9..12) so the
+  // player cannot walk past caldera-1 without crossing it; spawn far west.
+  { id: 'zone.n2.calderas', position: [228, 1.2, 10.5], size: [8, 3, 4] },
+];
+
+/** N2 story beats (SPEC 10 §3 — la Usina respira mal; urgencia del timer). */
+export const LEVEL_02_STORY_BEATS: StoryBeat[] = [
+  {
+    id: 'beat.n2.clara-calderas',
+    levelId: LEVEL_02.id,
+    channel: 'clara-tube',
+    trigger: { kind: 'zone', volumeId: 'zone.n2.calderas' },
+    lines: [
+      'story.n2.clara.presion.1',
+      'story.n2.clara.presion.2',
+      'story.n2.clara.presion.3',
+    ],
+    unique: true,
+  },
+];
 
 /** PUZ-02-C pad trigger placement (Level02 mounts the generic TriggerVolume). */
 export const LEVEL_02_VALVE_TRIGGER = {

@@ -33,6 +33,8 @@ import {
   LEVEL_02_NODES,
   LEVEL_02_SIGNS,
   LEVEL_02_STATIONS,
+  LEVEL_02_STORY_BEATS,
+  LEVEL_02_TRIGGER_VOLUMES,
   LEVEL_02_VALVE_TRIGGER,
   SPAWN,
 } from './level-02.data';
@@ -80,8 +82,9 @@ function BoilerSilhouettes() {
  * PUZ-02-A piston climb (E10 part 2), the PUZ-02-B boiler gauges (part 3),
  * the PUZ-02-C master valve with its 90 s in-scene cycle (part 4) and the
  * part-5 systems layer: intermittent steam jets along the route, the
- * Válvula #2 console on the summit (decision 2 → slot-2 interlude).
- * Story beats land with the narrative part. Reached via the campaign flow
+ * Válvula #2 console on the summit (decision 2 → slot-2 interlude) and the
+ * N2 story beats (E10 part 6: Clara's boiler-pressure warning). Reached via
+ * the campaign flow
  * (the N1 exit advances through the manifest) or the dev `?level=level-02`
  * bridge (main.tsx).
  */
@@ -95,11 +98,11 @@ export function Level02() {
     fog: { ...LEVEL_02.ambience.fog, density: LEVEL_02.ambience.fog.density * scales.steamDensity },
   };
 
-  // Narrative registry (E09b part 6): no N2 beats yet — they land with the
-  // E10 narrative part. Declaring an empty set keeps the conductor state
-  // clean between levels.
+  // Narrative registry (E09b part 6, SPEC 10 §6): declare the level's beats
+  // on mount — the conductor re-seeds the engine from the save so latched
+  // uniques never replay. Cleared on unmount (nothing fires between levels).
   useEffect(() => {
-    useStoryStore.getState().setStoryLevel(LEVEL_02.id, []);
+    useStoryStore.getState().setStoryLevel(LEVEL_02.id, LEVEL_02_STORY_BEATS);
     return () => useStoryStore.getState().setStoryLevel(null, []);
   }, []);
 
@@ -180,6 +183,12 @@ export function Level02() {
       <LevelDevBridge landmarks={LEVEL_02_LANDMARKS} />
       {/* Dev-only tool bridges: __fillSlot / __setMode / __toolState / __die. */}
       <LevelToolBridge />
+
+      {/* Narrative zone triggers (E10 part 6): Clara's calderas warning fires
+          on entering the south-lane volume beside caldera-1 (excludes spawn). */}
+      {LEVEL_02_TRIGGER_VOLUMES.map((volume) => (
+        <TriggerVolume key={volume.id} id={volume.id} position={volume.position} size={volume.size} />
+      ))}
 
       <Player position={SPAWN} />
     </>

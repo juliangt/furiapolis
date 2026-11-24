@@ -58,6 +58,16 @@ export const ES_AR_DICTIONARY = {
   'story.n1.vance.subestacion.2':
     'La Torre evalúa su rendimiento con interés. Continúe así y habrá más orden que repartir entre los suyos.',
 
+  // --- Beats de N2 (RF-091, SPEC 10 §3 / issue #11 parte 6): Clara advierte
+  // --- la presión de las calderas ("la Usina respira mal") — urgencia del
+  // --- timer de la Válvula Maestra ---------------------------------------
+  'story.n2.clara.presion.1':
+    '¿Lo sentís, Kael? La Usina respira mal. Cuatro calderas desafiladas y el vapor buscando salida por donde sea.',
+  'story.n2.clara.presion.2':
+    'Equiláralas antes de tocar la Válvula Maestra: media frecuencia, calibrando fase a fase según el medidor.',
+  'story.n2.clara.presion.3':
+    'Y cuando la válvula se arme, el tiempo corre: la Usina no aguanta noventa segundos más de desfase. Apúrate, pero no te apures.',
+
   // --- Interludio de mejora de ranura (RF-088, SPEC 10 §3 / issue #41
   // --- parte 5): tarjeta de la Confitería del Molino Aéreo + línea de
   // --- Clara (el beat usa `story.interlude.confiteria.2`, tras la Válvula
