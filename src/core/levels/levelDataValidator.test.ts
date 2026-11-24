@@ -32,6 +32,7 @@ import {
   SPAWN as SPAWN_02,
 } from '@/scene/levels/level-02/level-02.data';
 import {
+  LEVEL_03_CRANES,
   LEVEL_03_FLOORS,
   LEVEL_03_GONDOLA,
   LEVEL_03_KILL_VOLUMES,
@@ -607,11 +608,37 @@ const level03: LevelDataInput = {
   floors: LEVEL_03_FLOORS,
   nodes: LEVEL_03_NODES,
   mechanisms: LEVEL_03_MECHANISMS,
-  puzzles: [{ id: 'PUZ-03-A', receiverIds: [LEVEL_03_GONDOLA.receiverId] }],
+  puzzles: [
+    { id: 'PUZ-03-A', receiverIds: [LEVEL_03_GONDOLA.receiverId] },
+    { id: 'PUZ-03-B', receiverIds: LEVEL_03_CRANES.map((crane) => crane.receiverId) },
+  ],
   stations: LEVEL_03_STATIONS,
   killVolumes: LEVEL_03_KILL_VOLUMES,
   damageVolumes: [],
-  carriers: [gondolaCarrier],
+  carriers: [
+    gondolaCarrier,
+    // PUZ-03-B: rotor cranes (disc spin) + their released containers.
+    ...LEVEL_03_CRANES.flatMap((crane): CarrierData[] => [
+      {
+        id: crane.crane.carrierId,
+        axis: 'orbit',
+        origin: crane.crane.center,
+        target: crane.crane.center,
+        size: [crane.crane.diameter, crane.crane.thickness, crane.crane.diameter],
+        orbitAngularSpeed: crane.crane.angularSpeed,
+      },
+      {
+        id: crane.container.carrierId,
+        axis: 'z',
+        origin: crane.container.origin,
+        target: crane.container.target,
+        size: crane.container.size,
+        cruiseSpeed: crane.container.cruiseSpeed,
+        accel: crane.container.accel,
+        dwellS: crane.container.dwellS,
+      },
+    ]),
+  ],
   signs: LEVEL_03_SIGNS,
   designGaps: [
     {
@@ -638,7 +665,27 @@ describe('validateLevelData — real LEVEL-03 data (E11 part 2)', () => {
     expect(LEVELS[2].puzzleIds).toContain('PUZ-03-A');
     expect(level03.puzzles).toEqual([
       { id: 'PUZ-03-A', receiverIds: [LEVEL_03_GONDOLA.receiverId] },
+      { id: 'PUZ-03-B', receiverIds: LEVEL_03_CRANES.map((crane) => crane.receiverId) },
     ]);
+  });
+
+  it('mounts 3 PUZ-03-B cranes, one per band, with a legal alignment window (E11 part 6)', () => {
+    expect(LEVEL_03_CRANES).toHaveLength(3);
+    expect(LEVEL_03_CRANES.map((crane) => crane.band)).toEqual(['baja', 'media', 'alta']);
+    for (const crane of LEVEL_03_CRANES) {
+      // Every band represented → 2 unlocked slots cannot hold all three at
+      // once (slot management). Receivers exist and are consumed (§12.3).
+      expect(LEVEL_03_NODES.some((node) => node.id === crane.receiverId)).toBe(true);
+      expect(LEVEL_03_NODES.some((node) => node.id === crane.emitterId)).toBe(true);
+      expect(LEVEL_03_MECHANISMS[crane.receiverId]).toBe('crane');
+      // Alignment window ≥ 0.25 s at the crane's spin rate (SPEC 09 §N3
+      // fairness family): window rad = 2×tolerance, seconds = rad / |ω|.
+      const windowS = (2 * crane.toleranceRad) / Math.abs(crane.crane.angularSpeed);
+      expect(windowS).toBeGreaterThanOrEqual(0.25);
+      // Containers park ON the island and clear it sliding NORTH (out over
+      // the river), never into the island's south disembark window.
+      expect(crane.container.target[2]).toBeLessThan(crane.container.origin[2]);
+    }
   });
 
   it('makes the river crossing deliberately unjumpable (gondola-only)', () => {

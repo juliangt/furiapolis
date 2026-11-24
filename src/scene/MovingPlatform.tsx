@@ -75,6 +75,11 @@ export interface MovingPlatformConfig {
   active?: boolean;
   /** Fired once when a linear cycle snaps to an extreme (one-way rides). */
   onArrive?: (extreme: 'origin' | 'target') => void;
+  /**
+   * Rotor/ring mirror (PUZ-03-B crane alignment): invoked each tick with the
+   * live spin angle (rad). Read-only.
+   */
+  onOrbitTick?: (angleRad: number) => void;
 }
 
 /** Frequency governance binding (RF-016): receiver effect slows the cycle. */
@@ -131,6 +136,7 @@ export function MovingPlatform({ config, frequency }: MovingPlatformProps) {
       color={config.color}
       active={config.active}
       onArrive={config.onArrive}
+      onOrbitTick={config.onOrbitTick}
     />
   );
 }

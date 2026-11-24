@@ -33,6 +33,7 @@ import {
   SPAWN,
 } from './level-03.data';
 import { GondolaPuzzle } from './GondolaPuzzle';
+import { GantryCranes } from './GantryCranes';
 import { formatActionTokens } from '@/core/input';
 import { t } from '@/core/i18n';
 
@@ -119,6 +120,11 @@ export function Level03() {
       />
       {/* PUZ-03-A: the slowdown latch (solve = accepted MEDIA injection). */}
       <GondolaPuzzle />
+
+      {/* PUZ-03-B: the 3 gantry cranes + suspended containers (island north
+          strip). Mounted BEFORE <Player> so its carriers' per-frame carry
+          deltas land in the same frame (same pattern as the gondola). */}
+      <GantryCranes />
 
       {/* Calibration Stations (≥ 2 per level, SPEC 05 §2): muelle A + island. */}
       {LEVEL_03_STATIONS.map((station) => (

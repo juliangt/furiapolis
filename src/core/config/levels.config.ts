@@ -252,8 +252,10 @@ const LEVEL_03: LevelDefinition = {
   stationIds: ['st-n3-01', 'st-n3-02'],
   // E11/#12 part 5 delivers PUZ-03-A: inject a MEDIA sample into
   // `rx.n3.barquilla` to slow the gondola to 25 % — the slowdown LATCHES
-  // (RF-087 persistence) instead of the interim effect-hold timer.
-  puzzleIds: ['PUZ-03-A'],
+  // (RF-087 persistence) instead of the interim effect-hold timer. Part 6
+  // delivers PUZ-03-B: freeze the 3 island gantry cranes aligned (one band
+  // each) to release their suspended containers and clear the north passage.
+  puzzleIds: ['PUZ-03-A', 'PUZ-03-B'],
 };
 
 /** Campaña en orden (SPEC 02 §2.5). Append level-03+ following the shape. */

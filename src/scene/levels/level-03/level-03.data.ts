@@ -229,12 +229,166 @@ export const LEVEL_03_NODES: FrequencyNodeProps[] = [
     housing: 'coil',
     housingRotationY: Math.PI / 2,
   },
+
+  // ── PUZ-03-B crane governance pairs (one band per crane: baja / media /
+  //    alta — 2 unlocked slots mean the player CANNOT hold all three at
+  //    once: the slot-management lesson of the puzzle). Receivers sit on
+  //    fixed floor spots clear of every rotor deck (radius 3); the effect
+  //    content is a placeholder — the governance binding reads only its
+  //    PRESENCE and freezes the rotor (slowSpeedScale 0).
+  { id: 'em.n3.grua-1', kind: 'emitter', bands: ['baja'], hz: 18, position: [-9, 1.2, 1], housing: 'turbine' },
+  { id: 'rx.n3.grua-1', kind: 'receiver', bands: ['baja'], effects: { baja: { speedScale: 1 } }, position: [-8.5, 1.2, 3], housing: 'coil' },
+  { id: 'em.n3.grua-2', kind: 'emitter', bands: ['media'], hz: 45, position: [-3, 1.2, 4], housing: 'turbine' },
+  { id: 'rx.n3.grua-2', kind: 'receiver', bands: ['media'], effects: { media: { speedScale: 1 } }, position: [2.5, 1.2, 2], housing: 'coil' },
+  { id: 'em.n3.grua-3', kind: 'emitter', bands: ['alta'], hz: 92, position: [9, 1.2, 1], housing: 'turbine' },
+  { id: 'rx.n3.grua-3', kind: 'receiver', bands: ['alta'], effects: { alta: { speedScale: 1 } }, position: [8.5, 1.2, 3], housing: 'coil' },
 ];
 
 /** Receiver → mechanism map (validator §12.3: every receiver is consumed). */
 export const LEVEL_03_MECHANISMS: Record<string, string> = {
   'rx.n3.barquilla': 'gondola',
+  'rx.n3.grua-1': 'crane',
+  'rx.n3.grua-2': 'crane',
+  'rx.n3.grua-3': 'crane',
 };
+
+// ---------------------------------------------------------------------------
+// PUZ-03-B (E11 part 6, SPEC 09 §N3): the 3 gantry cranes (MovingPlatform
+// ROTOR mode) on muelle B's north strip. Each crane spins at its own pace;
+// injecting its band FREEZES the rotor (RF-016 governance, slowSpeedScale 0
+// — one band per crane: baja / media / alta, so holding all three at once is
+// impossible with 2 slots = slot management). A crane is ALIGNED when frozen
+// with the spin angle inside `toleranceRad` of `targetAngle` (the boom points
+// at its suspended container): it then LATCHES (RF-087 flag
+// `PUZ-03-B.grua-i`) and its container slides out north over the river,
+// clearing the blocked north passage. All 3 latched = PUZ-03-B solved.
+// Alignment legibility: each crane's deck carries an off-center gold marker
+// (KinematicCarrier default) and a fixed floor plate marks the target angle.
+// ---------------------------------------------------------------------------
+
+export interface CraneConfig {
+  /** Crane index label (1..3). */
+  id: string;
+  /** RF-087 per-crane latch flag (save registry, mid-puzzle step). */
+  flagId: string;
+  /** Governance pair: freezing receiver + its band emitter. */
+  receiverId: string;
+  emitterId: string;
+  band: 'baja' | 'media' | 'alta';
+  emitterHz: number;
+  /** Rotor disc (MovingPlatform `rotor` mode, deck top flush 0.1). */
+  crane: {
+    carrierId: string;
+    /** Disc CENTER (y = deck-top − thickness/2 for a flush 0.1 top). */
+    center: Vec3;
+    /** Disc diameter + thickness (m). */
+    diameter: number;
+    thickness: number;
+    /** Signed spin speed rad/s and mount angle. */
+    angularSpeed: number;
+    startAngle: number;
+  };
+  /** Alignment window: target spin angle (rad) + tolerance (rad). */
+  targetAngle: number;
+  toleranceRad: number;
+  /** Suspended container (linear carrier, slides north when latched). */
+  container: {
+    carrierId: string;
+    origin: Vec3;
+    target: Vec3;
+    size: Vec3;
+    cruiseSpeed: number;
+    accel: number;
+    dwellS: number;
+  };
+}
+
+/** Seconds a freezing injection stays active before the retry clears it. */
+export const LEVEL_03_CRANE_HOLD_S = 3;
+
+export const LEVEL_03_CRANES: CraneConfig[] = [
+  {
+    id: 'grua-1',
+    flagId: 'PUZ-03-B.grua-1',
+    receiverId: 'rx.n3.grua-1',
+    emitterId: 'em.n3.grua-1',
+    band: 'baja',
+    emitterHz: 18,
+    crane: {
+      carrierId: 'carrier.n3.grua-1',
+      center: [-5, -0.1, -2],
+      diameter: 6,
+      thickness: 0.4,
+      angularSpeed: 0.55,
+      startAngle: 0,
+    },
+    targetAngle: Math.atan2(-4, -3), // boom points at its container (SW)
+    toleranceRad: 0.2,
+    container: {
+      carrierId: 'carrier.n3.contenedor-1',
+      origin: [-8, 1.3, -6],
+      target: [-8, 1.3, -14],
+      size: [3, 2.6, 3],
+      cruiseSpeed: 1.4,
+      accel: 3,
+      dwellS: 0,
+    },
+  },
+  {
+    id: 'grua-2',
+    flagId: 'PUZ-03-B.grua-2',
+    receiverId: 'rx.n3.grua-2',
+    emitterId: 'em.n3.grua-2',
+    band: 'media',
+    emitterHz: 45,
+    crane: {
+      carrierId: 'carrier.n3.grua-2',
+      center: [0, -0.1, -2],
+      diameter: 6,
+      thickness: 0.4,
+      angularSpeed: -0.5, // opposite spin: the timing read stays fresh
+      startAngle: Math.PI,
+    },
+    targetAngle: -Math.PI / 2, // boom points straight at its container (S→N lane)
+    toleranceRad: 0.2,
+    container: {
+      carrierId: 'carrier.n3.contenedor-2',
+      origin: [0, 1.3, -6],
+      target: [0, 1.3, -14],
+      size: [3, 2.6, 3],
+      cruiseSpeed: 1.4,
+      accel: 3,
+      dwellS: 0,
+    },
+  },
+  {
+    id: 'grua-3',
+    flagId: 'PUZ-03-B.grua-3',
+    receiverId: 'rx.n3.grua-3',
+    emitterId: 'em.n3.grua-3',
+    band: 'alta',
+    emitterHz: 92,
+    crane: {
+      carrierId: 'carrier.n3.grua-3',
+      center: [5, -0.1, -2],
+      diameter: 6,
+      thickness: 0.4,
+      angularSpeed: 0.6,
+      startAngle: Math.PI / 2,
+    },
+    targetAngle: Math.atan2(-4, 3), // boom points at its container (SE)
+    toleranceRad: 0.2,
+    container: {
+      carrierId: 'carrier.n3.contenedor-3',
+      origin: [8, 1.3, -6],
+      target: [8, 1.3, -14],
+      size: [3, 2.6, 3],
+      cruiseSpeed: 1.4,
+      accel: 3,
+      dwellS: 0,
+    },
+  },
+];
 
 // ---------------------------------------------------------------------------
 // Decoration (RF-123): sodium lamp posts along the south quay + the island,

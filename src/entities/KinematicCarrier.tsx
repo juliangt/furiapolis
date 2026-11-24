@@ -118,6 +118,11 @@ export interface KinematicCarrierProps {
    * each tick with the pure cycle state. Read-only — mutate nothing.
    */
   onCycleTick?: (state: Readonly<CarrierCycleState>) => void;
+  /**
+   * Orbit-mode mirror (PUZ-03-B crane alignment): invoked each tick with the
+   * live spin angle (rad). Read-only — mutate nothing.
+   */
+  onOrbitTick?: (angleRad: number) => void;
 }
 
 /** +Y unit axis for the spin quaternion (module constant, no allocation). */
@@ -145,6 +150,7 @@ export function KinematicCarrier({
   children,
   onArrive,
   onCycleTick,
+  onOrbitTick,
 }: KinematicCarrierProps) {
   const isOrbit = axis === 'orbit';
 
@@ -204,6 +210,7 @@ export function KinematicCarrier({
         rideMarginXZ,
         rideBandAbove,
         quat: spinQuatRef.current,
+        onOrbitTick,
       });
       return;
     }
@@ -394,6 +401,8 @@ interface OrbitTickArgs {
   rideMarginXZ: [number, number];
   rideBandAbove: number;
   quat: Quaternion;
+  /** Orbit-mode mirror (PUZ-03-B): invoked per tick with the spin angle. */
+  onOrbitTick?: (angleRad: number) => void;
 }
 
 /**
@@ -483,7 +492,9 @@ function tickOrbit(body: RapierRigidBody, a: OrbitTickArgs): void {
     });
   }
 
-  // Dev-only telemetry for headless verification (read `__carriers()`).
+  // Per-frame angle mirror for puzzle logic (PUZ-03-B crane alignment) and
+  // dev telemetry (read `__carriers()`).
+  a.onOrbitTick?.(a.state.angle);
   writeTelemetry(a.id, {
     angle: +a.state.angle.toFixed(3),
     omega,
