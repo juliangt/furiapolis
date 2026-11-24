@@ -31,6 +31,8 @@ export {
 export { FrequencyNode } from './FrequencyNode';
 export { KinematicCarrier } from './KinematicCarrier';
 export type { KinematicCarrierProps } from './KinematicCarrier';
+export { WatcherAutomaton } from './WatcherAutomaton';
+export type { WatcherAutomatonProps } from './WatcherAutomaton';
 export { bandPatternTexture } from './bandPatternTexture';
 export type { FrequencyNodeProps } from './FrequencyNode';
 export type { FrequencyNodeRuntime } from './frequencyNodeRuntime';

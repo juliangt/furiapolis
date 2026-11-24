@@ -10,6 +10,7 @@ import {
   WORLD_PALETTE,
   type LightFocusParams,
   type Vec3,
+  type WatcherRouteDef,
 } from '@/core/config';
 import {
   evaluateDetection,
@@ -19,7 +20,24 @@ import {
 import { playerRuntime, requestTeleport } from '@/entities';
 import { Player } from '@/entities/Player';
 import { useSettingsStore } from '@/core/store';
+import { WatcherAutomaton } from '@/entities';
 import { WatcherClipViewer } from './WatcherClipViewer';
+
+/**
+ * Part 2 (issue #10): the REAL Watcher Automaton patrols this route (east
+ * loop, lit by focus F1/F2) and drives the full FSM — watch it transition
+ * patrol → alert → chase → search via `__watchers['watcher.proto']()`.
+ */
+const WATCHER_ROUTE: WatcherRouteDef = {
+  id: 'watcher.proto',
+  waypoints: [
+    [4, -4],
+    [12, -4],
+    [12, 6],
+    [4, 6],
+  ],
+  groundY: 0,
+};
 
 /**
  * Dev-only stealth DETECTION-MODEL prototype room (SPEC 07 §0.1, D-17;
@@ -118,7 +136,9 @@ export function StealthProtoScene() {
   }, [setCameraModeId]);
 
   // Room-level mutable focus params (toggled by __setFocus; read per frame).
-  const fociRef = useRef<LightFocusParams[]>(FOCI_BASE.map((f) => ({ ...f })));
+  // Stable array identity so the Watcher FSM reads the same live flags.
+  const foci = useMemo<LightFocusParams[]>(() => FOCI_BASE.map((f) => ({ ...f })), []);
+  const fociRef = useRef<LightFocusParams[]>(foci);
   // Visual mirror of the focus flag, event-driven (dev bridge only — NEVER
   // touched in useFrame; AGENTS rule 1 concerns per-frame state).
   const [focusActive, setFocusActive] = useState(FOCI_BASE[0].active);
@@ -195,6 +215,9 @@ export function StealthProtoScene() {
       {/* ENM-01 asset viewer (E09 part 1): six clips playable via
           `__watcherClip(name)` — NW corner pedestal. */}
       <WatcherClipViewer />
+
+      {/* E09 part 2: ENM-01 with the real FSM, patrolling the east loop. */}
+      <WatcherAutomaton id={WATCHER_ROUTE.id} route={WATCHER_ROUTE} foci={foci} />
 
       {/* Zone reflector: pole + lamp head + real spotlight + lit-volume cone. */}
       <ZoneFocus active={focusActive} />
