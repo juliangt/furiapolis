@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useDebugStore, useVisionStore } from '@/core/store';
 import { TimeWindowAverage } from './frameTimeStats';
@@ -21,18 +21,50 @@ const VISION_STATS_WINDOW_S = 1;
 export function StatsSampler() {
   const reportStats = useDebugStore((state) => state.reportStats);
   const gl = useThree((state) => state.gl);
+  const scene = useThree((state) => state.scene);
+  // DEV telemetry (E07d review session): take over info resetting so the
+  // sampled counts are exact per rendered frame (autoReset resets at render
+  // start, which the sampler cannot observe). Prod builds keep autoReset.
+  const lastFrameCalls = useRef(0);
   const accumulator = useRef({ frames: 0, time: 0, maxDrawCalls: 0, elapsed: 0 });
   const visionOnFrameMs = useRef(new TimeWindowAverage(VISION_STATS_WINDOW_S));
   const visionOffFrameMs = useRef(new TimeWindowAverage(VISION_STATS_WINDOW_S));
   const lastDrawCalls = useRef({ on: 0, off: 0 });
 
+  // DEV telemetry: the sampler owns the info reset in dev builds (see below).
+  // Imperative three.js interop: the compiler's immutability rule does not
+  // apply to engine objects (same pattern as CameraRig).
+  /* eslint-disable react-hooks/immutability */
+  useEffect(() => {
+    if (import.meta.env.DEV) gl.info.autoReset = false;
+  }, [gl]);
+  /* eslint-enable react-hooks/immutability */
+
   useFrame((_, delta) => {
+    // DEV telemetry (E07d review session): per-frame renderer info (draw
+    // calls + triangles on screen) for cost measuring. The sampler resets
+    // the info itself (autoReset off) so the numbers below are the totals of
+    // the LAST fully rendered frame. Prod builds strip this branch entirely.
+    if (import.meta.env.DEV) {
+      lastFrameCalls.current = gl.info.render.calls;
+      const bridge = window as unknown as Record<string, unknown>;
+      bridge.__renderInfo = {
+        calls: gl.info.render.calls,
+        triangles: gl.info.render.triangles,
+      };
+      bridge.__scene = scene;
+      gl.info.reset();
+    }
     const acc = accumulator.current;
     acc.frames += 1;
     acc.time += delta;
     acc.elapsed += delta;
-    // gl.info.render.calls se reinicia por frame: guardamos el máximo de la ventana.
-    acc.maxDrawCalls = Math.max(acc.maxDrawCalls, gl.info.render.calls);
+    // gl.info.render.calls se reinicia por frame: guardamos el máximo de la
+    // ventana (en DEV el sampler resetea la info: usamos el total del frame anterior).
+    acc.maxDrawCalls = Math.max(
+      acc.maxDrawCalls,
+      import.meta.env.DEV ? lastFrameCalls.current : gl.info.render.calls,
+    );
     if (acc.time < 0.5) return;
 
     const frameMs = (acc.time / acc.frames) * 1000;

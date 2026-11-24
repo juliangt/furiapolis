@@ -1,5 +1,6 @@
 import type { PlayerControllerState } from '@/core/config';
 import { SPAWN_CONFIG } from '@/core/config';
+import type { DeathCause } from '@/core/systems/animation';
 import { resolveCarrierRide, type CarrierRideOffer } from '@/core/systems/carrier';
 
 /**
@@ -11,6 +12,13 @@ import { resolveCarrierRide, type CarrierRideOffer } from '@/core/systems/carrie
 export const playerRuntime = {
   state: 'grounded' as PlayerControllerState,
   grounded: true,
+  /**
+   * Cause of the current `dead` pin (`fall` | `desync`, SPEC 06 §1.3). The
+   * animation resolver needs it to pick priority 1 (`death`) vs 2 (`fall`).
+   * Written when the respawn machine pins `dead`; read by the player's
+   * animation model.
+   */
+  deadCause: 'fall' as DeathCause,
   position: { x: SPAWN_CONFIG.position[0], y: SPAWN_CONFIG.position[1], z: SPAWN_CONFIG.position[2] },
   velocity: { x: 0, y: 0, z: 0 },
   yaw: SPAWN_CONFIG.yaw,

@@ -294,6 +294,24 @@ export const MODEL_ASSETS = {
       }),
     },
   },
+  // E07d part 1 — first rigged character (CHR-01), see docs/blender/personajes/.
+  'char.kael': {
+    url: '/models/chars/kael.glb',
+    draco: true,
+    source: 'blender-export',
+    // No proxy: the playable body is a Rapier kinematic capsule driven by the
+    // character controller (SPEC 13 §1); the mesh must never collide.
+    collider: { kind: 'none' },
+  },
+  // E07d part 2 — Kael's tool (CHR-02), see docs/blender/personajes/.
+  'tool.diapason': {
+    url: '/models/chars/diapason.glb',
+    draco: true,
+    source: 'blender-export',
+    // No proxy: it mounts on Kael's ForkMount anchor (attached prop); the
+    // player capsule already carries the collision.
+    collider: { kind: 'none' },
+  },
   'kit.lamp-monumental': {
     url: '/models/kit/lamp-monumental.glb',
     draco: true,

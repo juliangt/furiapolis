@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { IUniform, Material, Mesh, Scene } from 'three';
-import { Color, MeshLambertMaterial } from 'three';
+import { BackSide, Color, MeshBasicMaterial, MeshLambertMaterial } from 'three';
 import { VISION_CONFIG } from '@/core/config';
 import { useVisionStore } from '@/core/store';
 import { getGameDelta } from '@/core/time';
@@ -12,11 +12,16 @@ import { collectSchematicCandidates, type VisionTagNames } from './schematicCand
  * Saved material state per eligible mesh, so deactivation restores the
  * exact original materials (single or array), plus the original base color
  * used as the `uOriginalColor` crossfade endpoint while the mix ramp runs.
+ * Ink-silhouette meshes (`visionTreatment` tag, E07d phase 6) additionally
+ * carry the inverted-hull outline shell spawned for the swap, removed on
+ * restore.
  */
 interface SavedMaterial {
   material: Material | Material[];
   /** `material.color` of the first saved material (schematic solid as fallback). */
   color: Color;
+  /** White contour shell added while swapped (ink-silhouette meshes only). */
+  shell?: Mesh;
 }
 
 /** Tag names passed to the pure candidate filter (kept in sync with `VISION_CONFIG`). */
@@ -24,6 +29,7 @@ const VISION_TAGS: VisionTagNames = {
   exclude: VISION_CONFIG.excludeTag,
   category: VISION_CONFIG.excludeCategoryTag,
   reveal: VISION_CONFIG.revealTag,
+  treatment: VISION_CONFIG.treatmentTag,
 };
 
 /**
@@ -59,24 +65,60 @@ function originalColor(material: Material | Material[], out: Color): Color {
  * needed; their saved base color feeds the per-draw `uOriginalColor` via
  * `onBeforeRender`.
  *
- * Selection (eligibility + known-set diff) is delegated to the pure
- * `collectSchematicCandidates` helper (unit-tested without three.js).
+ * Selection (eligibility + known-set diff + inherited `visionTreatment`)
+ * is delegated to the pure `collectSchematicCandidates` helper (unit-tested
+ * without three.js).
+ *
+ * Ink-silhouette treatment (E07d phase 6, SPEC 04 §3 Kael row): meshes tagged
+ * (directly or via an ancestor) with `visionTreatment: 'ink-silhouette'` get
+ * the shared BLACK schematic material and an inverted-hull white contour
+ * shell (a clone of the mesh with the outline material on back faces, grown
+ * along normals) so the player reads as an ink silhouette. The shell is a
+ * child of its mesh, tagged `excludeVision` so the re-scan never picks it up,
+ * and is removed verbatim on restore. SkinnedMesh clones share the original
+ * skeleton, so the contour deforms with the animation.
  */
 function swapEligibleMeshes(
   root: Scene,
   saved: Map<Mesh, SavedMaterial>,
-  schematicMaterial: Material,
+  materials: {
+    schematic: Material;
+    ink: Material;
+    shell: Material;
+  },
 ): void {
   const candidates = collectSchematicCandidates(root, saved, VISION_TAGS);
-  for (const candidate of candidates) {
+  for (const { node: candidate, treatment } of candidates) {
     const mesh = candidate as Mesh;
+    const shell =
+      treatment === 'ink-silhouette' ? buildInkShell(mesh, materials.shell) : undefined;
     saved.set(mesh, {
       material: mesh.material,
       color: originalColor(mesh.material, new Color()),
+      shell,
     });
-    mesh.material = schematicMaterial;
+    mesh.material = treatment === 'ink-silhouette' ? materials.ink : materials.schematic;
   }
 }
+
+/**
+ * Builds the inverted-hull contour shell for an ink-silhouette mesh: a clone
+ * sharing geometry (and, for skinned meshes, the SAME skeleton instance) with
+ * the back-face white outline material, added as a child so it follows the
+ * mesh transform. Tagged `excludeVision` so the vision re-scan ignores it.
+ * Shared GPU resources are never disposed per shell (geometry/material are
+ * owned elsewhere) — removing it from the parent is the full teardown.
+ */
+function buildInkShell(mesh: Mesh, shellMaterial: Material): Mesh {
+  const shell = mesh.clone();
+  shell.material = shellMaterial;
+  shell.castShadow = false;
+  shell.receiveShadow = false;
+  shell.userData = { [VISION_CONFIG.excludeTag]: true };
+  mesh.add(shell);
+  return shell;
+}
+
 
 /**
  * Schematic vision (SPEC 04 / issue #5, E04 phases 1–3).
@@ -200,8 +242,88 @@ export function SchematicVision() {
     return material;
   }, []);
 
-  // Free GPU resource on unmount (dev-only scene switch recreates this).
-  useEffect(() => () => schematicMaterial.dispose(), [schematicMaterial]);
+  // Ink-silhouette fill (E07d phase 6, SPEC 04 §3 Kael row): same shared,
+  // ramp-crossfaded swap as the bone-white solid, but in ink black — the
+  // player reads as a silhouette instead of architecture. Shader patch and
+  // per-draw color refresh are duplicated from the bone-white material above
+  // (kept inline: the two fills share the SAME uniform objects, so the ramp
+  // and per-mesh crossfade stay perfectly in sync).
+  const inkMaterial = useMemo(() => {
+    const material = new MeshLambertMaterial({
+      color: VISION_CONFIG.palette.ink,
+      // Flat near-black: the lambert light rig barely shades it, keeping the
+      // silhouette read (slight shading helps the pose stay legible).
+    });
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uVisionMix = mixUniformRef.current;
+      shader.uniforms.uOriginalColor = originalColorUniformRef.current;
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          'void main() {',
+          [
+            'uniform float uVisionMix;',
+            'uniform vec3 uOriginalColor;',
+            'void main() {',
+          ].join('\n'),
+        )
+        .replace(
+          '#include <color_fragment>',
+          [
+            '#include <color_fragment>',
+            'diffuseColor.rgb = mix(uOriginalColor, diffuseColor.rgb, uVisionMix);',
+          ].join('\n'),
+        );
+    };
+    material.onBeforeRender = (_renderer, _scene, _camera, _geometry, object) => {
+      const saved = savedRef.current.get(object as Mesh);
+      if (saved) originalColorUniformRef.current.value.copy(saved.color);
+    };
+    return material;
+  }, []);
+
+  // Ink-silhouette contour (SPEC 04 §3: white outline): inverted-hull shell
+  // material — back faces of a clone grown along vertex normals by
+  // `uInkOutlineWidth * uVisionMix`, so only the rim around the black fill
+  // shows as a constant-width white contour. Unlit (basic) so the line stays
+  // pure white; the same `uVisionMix` ramp grows the shell in with the rest
+  // of the transition.
+  const inkShellMaterial = useMemo(() => {
+    const material = new MeshBasicMaterial({
+      color: VISION_CONFIG.palette.playerOutline,
+      side: BackSide,
+    });
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uVisionMix = mixUniformRef.current;
+      shader.uniforms.uInkOutlineWidth = { value: VISION_CONFIG.inkSilhouette.outlineWidthM };
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          'void main() {',
+          ['uniform float uVisionMix;', 'uniform float uInkOutlineWidth;', 'void main() {'].join(
+            '\n',
+          ),
+        )
+        .replace(
+          '#include <begin_vertex>',
+          [
+            '#include <begin_vertex>',
+            // Offset BEFORE morphtarget/skinning chunks, so the shell is
+            // deformed by the skeleton together with the fill mesh.
+            'transformed += normal * uInkOutlineWidth * uVisionMix;',
+          ].join('\n'),
+        );
+    };
+    return material;
+  }, []);
+
+  // Free GPU resources on unmount (dev-only scene switch recreates this).
+  useEffect(
+    () => () => {
+      schematicMaterial.dispose();
+      inkMaterial.dispose();
+      inkShellMaterial.dispose();
+    },
+    [schematicMaterial, inkMaterial, inkShellMaterial],
+  );
 
   useFrame((_state) => {
     // NOTE: the `vision` toggle edge is consumed in the Player tick (the only
@@ -223,13 +345,19 @@ export function SchematicVision() {
     if (visionMixState.mix > 0 && !swappedRef.current) {
       // One-shot scene walk: swap every eligible mesh to the shared material.
       savedRef.current.clear();
-      swapEligibleMeshes(scene, savedRef.current, schematicMaterial);
+      swapEligibleMeshes(scene, savedRef.current, {
+        schematic: schematicMaterial,
+        ink: inkMaterial,
+        shell: inkShellMaterial,
+      });
       swappedRef.current = true;
     } else if (visionMixState.mix === 0 && swappedRef.current) {
       // Restore originals exactly as captured (single or array) — including
-      // meshes mounted mid-vision and caught by the re-scan below.
+      // meshes mounted mid-vision and caught by the re-scan below. Ink meshes
+      // also drop their contour shells.
       for (const [mesh, saved] of savedRef.current) {
         mesh.material = saved.material;
+        saved.shell?.removeFromParent();
       }
       savedRef.current.clear();
       swappedRef.current = false;
@@ -245,7 +373,11 @@ export function SchematicVision() {
       rescanTimerRef.current += getGameDelta();
       if (rescanTimerRef.current >= VISION_CONFIG.rescanIntervalS) {
         rescanTimerRef.current = 0;
-        swapEligibleMeshes(scene, savedRef.current, schematicMaterial);
+        swapEligibleMeshes(scene, savedRef.current, {
+          schematic: schematicMaterial,
+          ink: inkMaterial,
+          shell: inkShellMaterial,
+        });
       }
     }
 
