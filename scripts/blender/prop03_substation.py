@@ -169,6 +169,13 @@ for i, sx in enumerate((-1.8, 0.0, 1.8)):
     node = empty(f'InjectionNode_{i + 1:02d}', (sx, D / 2 + 0.5, 1.4))
     node.parent = root
 
+# FIX (E12 props pass): the five group nodes were never parented to the root,
+# so the root-only selection exported a 28-tri stub instead of the panel —
+# the registered RF-131 'contains' proxy never matched the real bbox (surfaced
+# when verify-assets gained norm-based registry lookup). Parent them now.
+for group in (body, switches, meters, bars, ground):
+    group.parent = root
+
 # ------------------------------------------------------------- export
 def walk(o):
     yield o

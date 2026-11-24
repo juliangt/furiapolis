@@ -137,6 +137,10 @@ const ASSET_OVERRIDES = {
   'prop.n2-piston': { tris: 8000 }, // PROP-N2-03 prompt: 8k
   'prop.n2-master-valve': { tris: 7000 }, // PROP-N2-04 prompt: 7k
   'game.lift-platform': { tris: 5000 }, // GAME-06 prompt: 5k
+  // E12 props task — N4 prop prompts (docs/blender/props/)
+  'prop.n4-iron-tank': { tris: 8000 }, // PROP-N4-01 prompt: 8k
+  'prop.n4-pressure-chamber': { tris: 12000 }, // PROP-N4-02 prompt: 12k (= class)
+  'prop.n4-hydraulic-panel': { tris: 6000 }, // PROP-N4-03 prompt: 6k
 };
 
 // Registry id -> budget class key (from docs/blender/ASSET-IDS.md).
@@ -420,6 +424,9 @@ function checkColliderProxy(preset, box, label) {
 // ---------------------------------------------------------------------------
 const loader = new GLTFLoader();
 loader.setDRACOLoader(dracoLoader);
+const NORM_MODEL_ASSETS = new Map(
+  Object.entries(MODEL_ASSETS).map(([id, def]) => [norm(id), def]),
+);
 const rows = [];
 const errors = [];
 const warnings = [];
@@ -456,8 +463,12 @@ for (const rel of glbFiles) {
   const { registryId, classKey, budget, warning } = classify(rel);
   if (warning) warnings.push(`${label}: ${warning}`);
 
-  // RF-131: collider proxy preset vs the real .glb bounding box.
-  const preset = MODEL_ASSETS[registryId]?.collider;
+  // RF-131: collider proxy preset vs the real .glb bounding box. Lookup is
+  // norm-based: file-stem ids like `prop.n4-iron-tank` map onto the dotted
+  // registry ids (`prop.n4.iron-tank`) — dots/hyphens stripped.
+  const preset =
+    MODEL_ASSETS[registryId]?.collider ??
+    NORM_MODEL_ASSETS.get(norm(registryId))?.collider;
   let proxyStatus = '';
   if (preset && preset.kind === 'solid') {
     const box = new Box3().setFromObject(loaded.scene);

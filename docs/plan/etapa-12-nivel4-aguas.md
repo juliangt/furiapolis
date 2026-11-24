@@ -166,7 +166,44 @@ Puzles de presión y nivel de agua (mecánica nueva) dentro del laberinto funcio
 > escena). Verificado en navegador: decisiones vacías (neutro) → 2 Vigías +
 > 0 torretas montadas, Sabueso intacto; consola limpia. La variante hierro
 > queda cubierta por los tests unitarios del redondeo.
-- [ ] Tanques de hierro fundido y ornamento cerámicos (props `prop.n4.iron-tank`, `prop.n4.pressure-chamber`, `prop.n4.hydraulic-panel`).
+- [x] Tanques de hierro fundido y ornamento cerámicos (props `prop.n4.iron-tank`, `prop.n4.pressure-chamber`, `prop.n4.hydraulic-panel`).
+
+> **Notas de ejecución (parte 10, issue #13 — tarea PROP-N4-01..03):** los tres
+> assets PRODUCIDOS EN LA ETAPA (misma convención que E10 con PROP-N2-01..04;
+> la nota de aplazamiento al art pass queda reemplazada por esta). Scripts
+> Blender (`scripts/blender/prop10_n4_iron_tank.py` / `prop11_n4_pressure_
+> chamber.py` / `prop12_n4_hydraulic_panel.py`), export GLB Draco 7:
+> `prop.n4.iron-tank` 3.780 tris / 179 KB (presupuesto prompt 8k) ·
+> `prop.n4.pressure-chamber` 1.880 tris / 102 KB (12k) ·
+> `prop.n4.hydraulic-panel` 2.072 tris / 74 KB (6k). Registro con colliders
+> E07c (tanque: sólido conservativo 'fit'; cámara: 'none' — la colisión sigue
+> en los CuboidColliders del puzle; panel: sólido conservativo 'fit') +
+> overrides de presupuesto en `scripts/verify-assets.mjs`; filas de
+> ASSET-IDS.md a «registered». COLOCACIÓN: tanques ×3 (uno apilado) contra los
+> flancos norte/este de la sala de tanques (`LEVEL_04_KIT`); el panel hidráulico
+> viste las 3 estaciones de PUZ-04-B en `ValveCrossing.tsx` (grupo rotado −π/2
+> hacia el oeste — receptores, lámpara y bucle de run INTACTOS); el
+> `prop.n4.pressure-chamber` REEMPLAZA el graybox de `ChamberShell` como
+> INTERCAMBIO VISUAL: reconstruye las mismas cajas de `LEVEL_04_CHAMBER_WALLS`
+> caja a caja (origen en (40, −3, −2)), colisión/agua/raycasts idénticos.
+> DESVIACIONES del prompt (documentadas en los docstrings de los scripts):
+> (1) la cámara sellada es CUADRADA en vez del cilindro Ø8 — la colisión
+> cuadrada del puzle manda y el visual se le ajusta; sin campana/columnas
+> interiores/compuertas (las aberturas talladas SON las compuertas del puzle y
+> la cubierta flota por la puerta norte); conserva espejos, anillos de
+> refuerzo, remaches exteriores y válvulas de bombeo con manómetros +
+> empties `WaterPlaneNode`/`FloatNode`/`PumpValve_01/02`; (2) las tapas
+> esféricas del tanque son cúpulas cónicas suavizadas para que la base quede
+> en z 0; (3) remaches hexagonales low-poly. Extra del pase: el proxy
+> 'contains' de `prop.n1.substation` no contenía la bbox real (el GLB en
+> disco era un stub de 28 tris — los grupos nunca se parentaban al root en
+> `prop03_substation.py`); export regenerado + proxy de profundidad corregida,
+> visible ahora porque `verify-assets.mjs` resuelve registry ids por
+> normalización (puntos/guiones). Preload de N4 ampliado
+> (`LEVEL_04_MECHANISM_ASSETS`). Verificado en navegador: props en anclas,
+> PUZ-04-A resoluble en ambos sentidos (llenado con delta exacto + vaciado y
+> paso inferior), fixture del validador sin cambios, consola limpia;
+> `assets:verify` 46 assets / 0 errores.
 - [x] Válvula #4 + estaciones st-n4-01/02 + validador de datos de nivel.
 
 > **Notas de ejecución (parte 9, issue #13):** VÁLVULA #4 montada — consola
@@ -183,12 +220,9 @@ Puzles de presión y nivel de agua (mecánica nueva) dentro del laberinto funcio
 > consola de salida (decisionIndex + armOnPuzzle ∈ manifest — test nuevo).
 > Verificado en navegador: consola montada y armada tras latch PUZ-04-B
 > (`__devSolvePuzzle` + `__tp(46,6)`), overlay compartido N1..N3 sin errores,
-> consola limpia.
-> **Nota de la tarea de PROPS (PROP-N4-01..03):** los tres assets
-> (`prop.n4.iron-tank`, `prop.n4.pressure-chamber`, `prop.n4.hydraulic-panel`)
-> siguen PENDING en docs/blender/ASSET-IDS.md — producción de arte fuera de
-> esta etapa de código; la sala ya viste con KIT (tuberías, válvula gigante,
-> columnas) y la tarea queda abierta para el art pass, igual que HITO-04.
+> consola limpia. (La nota de aplazamiento de la tarea de PROPS que cerraba
+> esta parte quedó REEMPLAZADA por las notas de ejecución de la parte 10 —
+> los tres assets se produjeron en la etapa.)
 
 ## Entregables
 

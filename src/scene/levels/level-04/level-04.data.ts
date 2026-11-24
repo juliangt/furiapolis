@@ -117,10 +117,18 @@ export const LEVEL_04_KIT: KitPiecePlacement[] = [
   // ── Sala de tanques (x 30..48): pressure-hall dressing. The PUZ-04-A
   //    chamber footprint (x 36..44, z −6..2 + the lower passage) stays CLEAR
   //    of kit pieces — the sealed WaterChamber + shell mount exactly there.
-  //    Iron tank stand-ins (pipes + giant valves) dress the south/east flanks.
+  //    Iron tanks (PROP-N4-01 props, north/east flanks) + pipes/giant valves
+//    dress the hall.
   //    The south lane (z 9..15) hosts the PUZ-04-B valve crossing, so its
   //    dressing pieces stay NORTH/against the walls of that lane. ──
   { asset: 'kit.valve-giant', position: [45, 0, 5] },
+  // PROP-N4-01 iron tanks (E12 props task): the lab-maze dressing the tank
+  // hall is named for — one pair against the west divider / north wall and a
+  // stacked pair sunk into the NE corner (stackable per the prompt). Solid
+  // registry proxies; clear of the chamber footprint, the lane and the hound.
+  { asset: 'prop.n4.iron-tank', position: [32.5, 0.1, -14] },
+  { asset: 'prop.n4.iron-tank', position: [46.2, 0.1, -14.2] },
+  { asset: 'prop.n4.iron-tank', position: [46.2, 6.2, -14.2] },
   { asset: 'kit.pipe-straight', position: [38, 2.6, 14.4] },
   { asset: 'kit.pipe-straight', position: [42, 2.6, 14.4] },
   { asset: 'kit.pipe-elbow', position: [46, 2.6, 14.4] },

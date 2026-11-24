@@ -89,10 +89,14 @@ const LEVEL_03_MECHANISM_ASSETS = [
   'game.node-coil',
 ] as const;
 
-/** E12 part 2: N4 is a traversal shell — only the checkpoint altar mounts
-    (no nodes/puzzles yet; the PUZ-04-A chamber is procedural graybox). */
+/** E12 part 2 + props task: N4 mounts the checkpoint altar, the PUZ-04-A
+    sealed-chamber VISUAL (collision stays on the puzzle's CuboidColliders)
+    and the PUZ-04-B valve-station panels (mounted in ValveCrossing).
+    `prop.n4.iron-tank` comes via the kit array. */
 const LEVEL_04_MECHANISM_ASSETS = [
   'game.calibration-station',
+  'prop.n4.pressure-chamber',
+  'prop.n4.hydraulic-panel',
 ] as const;
 
 /** Per-level asset id sets, keyed by manifest level id. Total vs `LEVELS`. */

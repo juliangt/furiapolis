@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
+import { BlenderAsset } from '@/assets-pipeline';
 import { useSaveStore } from '@/core/store';
 import { gameEvents } from '@/core/events';
 import { getGameDelta } from '@/core/time';
@@ -109,21 +110,22 @@ export function Puzzle04A() {
 }
 
 // ---------------------------------------------------------------------------
-// ChamberShell — the sealed tank's fixed collision boxes + graybox meshes,
-// purely from `LEVEL_04_CHAMBER_WALLS` (openings carved in the data). No
-// per-frame work: static rigid bodies.
+// ChamberShell — the sealed tank's fixed collision boxes, purely from
+// `LEVEL_04_CHAMBER_WALLS` (openings carved in the data). E12 props task:
+// the graybox wall MESHES were replaced by `prop.n4.pressure-chamber`, which
+// rebuilds the same wall boxes box-for-box (origin at the base center,
+// world (40, −3, −2)) — pure visual swap: the CuboidColliders, water
+// behavior and raycast results are untouched, so the proxy is collider-free
+// (RF-131). No per-frame work: static rigid bodies.
 // ---------------------------------------------------------------------------
 
 export function ChamberShell() {
   return (
     <>
+      <BlenderAsset asset="prop.n4.pressure-chamber" position={[40, -3, -2]} />
       {LEVEL_04_CHAMBER_WALLS.map((wall, index) => (
         <RigidBody key={index} type="fixed" colliders={false} position={wall.position}>
           <CuboidCollider args={[wall.size[0] / 2, wall.size[1] / 2, wall.size[2] / 2]} friction={0.9} />
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={wall.size} />
-            <meshStandardMaterial color="#3a3f47" roughness={0.6} metalness={0.5} />
-          </mesh>
         </RigidBody>
       ))}
     </>

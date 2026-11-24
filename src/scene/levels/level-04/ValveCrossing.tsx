@@ -260,10 +260,13 @@ export function ValveCrossing() {
 
   return (
     <>
-      {/* Valve stations: pedestal + giant valve body + status lamp. */}
+      {/* Valve stations: PROP-N4-03 hydraulic control panel (the 3 handwheels
+          read as the puzzle's receptors) on its pedestal + status lamp. The
+          group faces the lane approach (west, where the run is engaged); the
+          receivers, lamp material wiring and the run loop are untouched. */}
       {stations.map((station, index) => (
-        <group key={station.id} position={station.position}>
-          <BlenderAsset asset="kit.valve-giant" scale={0.8} />
+        <group key={station.id} position={station.position} rotation-y={-Math.PI / 2}>
+          <BlenderAsset asset="prop.n4.hydraulic-panel" position={[0, -1.1, 0]} />
           <mesh position={[0, -1.1, 0]} castShadow receiveShadow>
             <boxGeometry args={[1.6, 0.3, 1.6]} />
             <meshStandardMaterial color="#3a3f47" roughness={0.6} metalness={0.5} />

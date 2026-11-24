@@ -358,13 +358,15 @@ export const MODEL_ASSETS = {
     url: '/models/props/n1-substation.glb',
     draco: true,
     source: 'blender-export',
-    // PROP-N1-03: receiver housing panel (6 long x 3.44 tall x 0.9 deep incl.
+    // PROP-N1-03: receiver housing panel (6 long x 3.44 tall x 1.22 deep incl.
     // bus bars + ground plate) behind the PUZ-01-C row; injected from the open
-    // west side, so the panel itself is the only solid.
+    // west side, so the panel itself is the only solid. (E12 props pass: the
+    // exported panel is 1.22 deep — the stub-era proxy undersold the depth and
+    // surfaced when verify-assets gained norm-based registry lookup.)
     collider: {
       kind: 'solid',
       verify: 'contains',
-      shapes: [{ type: 'box', halfExtents: [3.03, 1.72, 0.46], offset: [0, 1.72, 0.02] }],
+      shapes: [{ type: 'box', halfExtents: [3.03, 1.72, 0.62], offset: [0, 1.72, -0.14] }],
     },
   },
   'prop.n1.funicular': {
@@ -533,6 +535,45 @@ export const MODEL_ASSETS = {
     // procedural in MasterValve.tsx). Pure dressing, no collider (RF-131,
     // same as the procedural body it replaces).
     collider: { kind: 'none' },
+  },
+  // E12 props task — N4 hero props (PROP-N4-01..03), see docs/blender/props/.
+  'prop.n4.iron-tank': {
+    url: '/models/props/n4-iron-tank.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N4-01: cast-iron pressure tank (Ø4 × 6 m, origin at the base
+    // center) — tank-hall lab-maze dressing against the north/east walls
+    // (two ground tanks + one stacked). Solid conservative box proxy (RF-131).
+    collider: {
+      kind: 'solid',
+      verify: 'fit',
+      shapes: [{ type: 'box', halfExtents: [2, 3.1, 2], offset: [0, 3.1, 0] }],
+    },
+  },
+  'prop.n4.pressure-chamber': {
+    url: '/models/props/n4-pressure-chamber.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N4-02: the PUZ-04-A sealed chamber VISUAL — rebuilds the exact
+    // LEVEL_04_CHAMBER_WALLS boxes (square shell + three carved openings; the
+    // prompt's Ø8 cylinder is a documented deviation, see the Blender script).
+    // Collision stays on the puzzle's CuboidColliders (visual swap only —
+    // water behavior and raycast results untouched), so no proxy (RF-131).
+    collider: { kind: 'none' },
+  },
+  'prop.n4.hydraulic-panel': {
+    url: '/models/props/n4-hydraulic-panel.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N4-03: PUZ-04-B valve-station control panel (2.4 × 0.7 × 2.2 m,
+    // origin at the base center, front = glTF +Z at rotationY 0). Mounted at
+    // the three stations (facing the lane approach); the run-loop lamp and
+    // the receivers stay procedural. Solid conservative box proxy (RF-131).
+    collider: {
+      kind: 'solid',
+      verify: 'fit',
+      shapes: [{ type: 'box', halfExtents: [1.2, 1.0, 0.32], offset: [0, 1.0, 0.02] }],
+    },
   },
   'game.lift-platform': {
     url: '/models/game/lift-platform.glb',
