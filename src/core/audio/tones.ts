@@ -248,3 +248,28 @@ export function calibrationBellSpec(): ToneSpec {
     gain,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Watcher shriek (SPEC 07 §1, E09 part 4)
+// ---------------------------------------------------------------------------
+
+/**
+ * Watcher shriek: two detuned SAW voices gliding UP (an alarm contour —
+ * every other sting resolves downward) through a bright lowpass. Plays on
+ * the mechanics bus from the `watcher:shrieked` event (the same moment the
+ * Diapasón lock lands, so the double feedback reads as fair).
+ */
+export function watcherShriekSpec(): ToneSpec {
+  const { durationS, startHz, endHz, detuneHz, filterHz, gain } = STING_CONFIG.watcherShriek;
+  return {
+    voices: [
+      { type: 'sawtooth', freqHz: startHz, gain: 1, glideToHz: endHz },
+      { type: 'sawtooth', freqHz: startHz + detuneHz, gain: 0.8, glideToHz: endHz + detuneHz },
+    ],
+    durationS,
+    attackS: 0.01,
+    releaseS: durationS - 0.05,
+    filterHz,
+    gain,
+  };
+}

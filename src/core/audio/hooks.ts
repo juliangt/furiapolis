@@ -45,6 +45,7 @@ import {
   injectSuccessSpec,
   invertBlipSpec,
   pulseBoomSpec,
+  watcherShriekSpec,
 } from './tones';
 
 /** Wiring options (tests inject a fake engine / bare event target). */
@@ -140,6 +141,12 @@ export function attachAudio(
     }),
     gameEvents.on('pulse:released', () => {
       engine.playTone(pulseBoomSpec(), 'mechanics');
+    }),
+    // Watcher shriek (SPEC 07 §1, E09 part 4): the alarm cry that lands the
+    // Diapasón lock — the audio half of the mandatory dual feedback (the
+    // reticle/HUD gray-out is the visual half).
+    gameEvents.on('watcher:shrieked', () => {
+      engine.playTone(watcherShriekSpec(), 'mechanics');
     }),
     // Calibration Station completed (SPEC 05 §2, issue #6 part 4): the low
     // bell is the station's single audio signature, on the mechanics bus

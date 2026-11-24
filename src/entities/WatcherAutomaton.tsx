@@ -17,7 +17,10 @@ import {
   type WatcherRouteDef,
 } from '@/core/config';
 import type { WatcherPoint } from '@/core/systems/watcherFsm';
+import { isWatcherAcquired } from '@/core/systems/watcherFsm';
 import { gameEvents } from '@/core/events';
+import { useToolStore } from '@/core/store';
+
 import {
   createHysteresisState,
   evaluateDetection,
@@ -33,9 +36,14 @@ import {
   type WatcherClipDecision,
   type WatcherFsmState,
 } from '@/core/systems/watcherFsm';
-import { getGameDelta } from '@/core/time';
+import { gameNowMs, getGameDelta } from '@/core/time';
 import { BaseActor } from './BaseActor';
 import { playerRuntime } from './playerRuntime';
+import {
+  registerDamageVolume,
+  setDamageVolumeInside,
+  unregisterDamageVolume,
+} from './damageVolumeRuntime';
 
 /**
  * Watcher Automaton (ENM-01) — SPEC 07 §1, E09 part 2 (issue #10).
@@ -53,7 +61,12 @@ import { playerRuntime } from './playerRuntime';
  *    `chaseSpeedMps`, clamped to `patrolZoneRadiusM` around the route
  *    anchor; search = walk to the last-seen spot and sweep the head), and
  * 4. drives one AnimationMixer from the FSM clip mapping (frame-side
- *    mutation only — no React state in the frame loop, AGENTS.md rule 1).
+ *    mutation only — no React state in the frame loop, AGENTS.md rule 1),
+ * 5. on its OWN confirmed detection shrieks: `shriek` clip + Diapasón lock
+ *    (`toolStore.lockTool`, 5 s game clock) + chain-alert broadcast
+ *    (`watcher:shrieked` — other Watchers within 15 m enter `alert`), and
+ * 6. feeds the shared damage registry while the cone holds the player in
+ *    alert/chase (E05 harmony path, `watcher-cone` 15/s).
  *
  * The movement body mounts NO collider (SPEC 07 §0: enemies never push
  * Kael; blocking a passage is a separate fixed collider from level data).
@@ -107,6 +120,8 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
   const waypointIndexRef = useRef(0);
   const yawRef = useRef(initialYaw);
   const pulseRef = useRef<{ origin: WatcherPoint; radius: number } | null>(null);
+  /** Latest chain-alert shriek origin (consumed once inside the tick). */
+  const chainShriekRef = useRef<WatcherPoint | null>(null);
   const debugRef = useRef<WatcherDebugState>({
     fsm: initialFsm,
     inCone: false,
@@ -117,6 +132,9 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
     targetVisible: false,
     waypointIndex: 0,
     yaw: initialYaw,
+    damaging: false,
+    shrieked: false,
+    shriekCount: 0,
   });
 
   const groundY = route.groundY ?? 0;
@@ -156,6 +174,23 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
       }),
     [],
   );
+  // Chain alert (SPEC 07 §1 "al detectar… alerta a Vigías en 15 m"): latch
+  // the shriek origin; the tick resolves the radius against THIS body's
+  // position (an edge input to the FSM — chained watchers never re-shriek).
+  useEffect(
+    () =>
+      gameEvents.on('watcher:shrieked', ({ origin }) => {
+        chainShriekRef.current = { x: origin.x, y: origin.y, z: origin.z };
+      }),
+    [],
+  );
+  // Watcher-cone damage (SPEC 05 §1.1 `watcher-cone` / SPEC 07 §0): reuse
+  // the E05 damage registry so the single DamageVolumeCoordinator ticks the
+  // harmony store exactly once per frame with everyone else's sources.
+  useEffect(() => {
+    registerDamageVolume(id, 'watcher-cone');
+    return () => unregisterDamageVolume(id);
+  }, [id]);
 
   /** Resolves (and caches) the mixer action for a clip; null if not bound. */
   const ensureAction = (clip: WatcherClipDecision['clip']): AnimationAction | null => {
@@ -214,13 +249,40 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
     const stunned =
       pulse !== null && Math.hypot(pulse.origin.x - pos.x, pulse.origin.z - pos.z) <= pulse.radius;
 
+    // Chain-alert edge: a shriek heard within `chainAlertRadiusM` (XZ) turns
+    // this watcher alert — only honored from patrol, per the pure table.
+    const chainShriek = chainShriekRef.current;
+    chainShriekRef.current = null;
+    const chainAlerted =
+      chainShriek !== null &&
+      fsmRef.current.state === 'patrol' &&
+      Math.hypot(chainShriek.x - pos.x, chainShriek.z - pos.z) <=
+        WATCHER_FSM_CONFIG.chainAlertRadiusM;
+
     // 2. FSM STEP (pure, unit-tested transition table).
+    const previousFsm = fsmRef.current;
     fsmRef.current = stepWatcherFsm(
       fsmRef.current,
-      { detected: hyst.detected, targetVisible, stunned },
+      { detected: hyst.detected, targetVisible, stunned, chainAlerted },
       delta,
     );
     const fsm = fsmRef.current;
+
+    // Shriek edge (SPEC 07 §1): THIS watcher confirmed the detection itself
+    // (`shrieked` set by the table) → shriek clip + Diapasón lock (5 s, game
+    // clock — RF-008) + chain-alert broadcast. `lockTool` is idempotent while
+    // locked, so several simultaneous shrieks never extend the lock.
+    if (fsm.state === 'alert' && previousFsm.state !== 'alert' && fsm.shrieked) {
+      useToolStore.getState().lockTool(gameNowMs());
+      gameEvents.emit('watcher:shrieked', { origin: { x: pos.x, y: groundY, z: pos.z } });
+      debugRef.current.shriekCount += 1;
+    }
+
+    // Damage window (SPEC 07 §1 "15/s mientras el cono mantiene al jugador
+    // en alerta o persecución"): acquired state + cone + line of sight.
+    // Written into the shared damage registry; the coordinator applies it.
+    const damaging = isWatcherAcquired(fsm.state) && targetVisible;
+    setDamageVolumeInside(id, damaging);
 
     // Refresh the last-seen anchor while the chase can see the target.
     if (fsm.state === 'chase' && targetVisible) {
@@ -252,6 +314,8 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
     debug.targetVisible = targetVisible;
     debug.waypointIndex = waypointIndexRef.current;
     debug.yaw = yawRef.current;
+    debug.damaging = damaging;
+    debug.shrieked = fsm.shrieked;
   };
 
   if (import.meta.env.DEV) {
@@ -291,6 +355,12 @@ interface WatcherDebugState {
   targetVisible: boolean;
   waypointIndex: number;
   yaw: number;
+  /** Cone damage currently applied (acquired + cone + LOS, SPEC 07 §1). */
+  damaging: boolean;
+  /** This watcher's alert came from its own detection (shriek owner). */
+  shrieked: boolean;
+  /** How many shriek edges this watcher has fired (dev telemetry). */
+  shriekCount: number;
 }
 
 // ---------------------------------------------------------------------------

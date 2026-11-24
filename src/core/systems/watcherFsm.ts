@@ -14,6 +14,9 @@
  *   chase  → search    vision lost for 3 s (grace) OR chase budget (8 s) spent
  *   search → chase     target re-acquired (cone + line of sight)
  *   search → patrol    search timer expires (6 s)
+ *   patrol → alert     CHAIN ALERT edge (another Watcher shrieked within 15 m,
+ *                      E09 part 4) — enters `alert` WITHOUT a shriek of its
+ *                      own (`shrieked: false`)
  *   patrol|alert|chase|search → stunned   pulse edge (5 s) — highest priority
  *   stunned → patrol   stun timer expires
  *
@@ -60,6 +63,12 @@ export interface WatcherFsmState {
   lostVisionS: number;
   /** Last seen target position (chase/search anchor; null until acquired). */
   lastSeen: WatcherPoint | null;
+  /**
+   * True when THIS watcher entered `alert` via its own confirmed detection
+   * (E09 part 4): it owns the shriek — `shriek` clip + Diapasón lock +
+   * chain-alert broadcast. Chain-alerted watchers enter `alert` silently.
+   */
+  shrieked: boolean;
 }
 
 /** Per-frame inputs gathered by the entity. */
@@ -78,11 +87,17 @@ export interface WatcherFsmInputs {
   targetVisible: boolean;
   /** Pulse stun EDGE this frame (one frame only; entity latches the bus). */
   stunned: boolean;
+  /**
+   * Chain-alert EDGE this frame (E09 part 4): another Watcher's shriek was
+   * heard within `chainAlertRadiusM`. Only honored in `patrol` — already
+   * acquired watchers keep their state, `alert` is never restarted.
+   */
+  chainAlerted: boolean;
 }
 
 /** Initial FSM state (mount / respawn). */
 export function createWatcherFsmState(): WatcherFsmState {
-  return { state: 'patrol', stateTimeS: 0, lostVisionS: 0, lastSeen: null };
+  return { state: 'patrol', stateTimeS: 0, lostVisionS: 0, lastSeen: null, shrieked: false };
 }
 
 /** Respawn reset (SPEC 07 §0: all Watchers return to patrol on respawn). */
@@ -112,23 +127,26 @@ export function stepWatcherFsm(
 ): WatcherFsmState {
   // Stun overrides EVERYTHING (SPEC 07 §0: pulse → stunned 5 s).
   if (inputs.stunned && current.state !== 'stunned') {
-    return { state: 'stunned', stateTimeS: 0, lostVisionS: 0, lastSeen: current.lastSeen };
+    return { state: 'stunned', stateTimeS: 0, lostVisionS: 0, lastSeen: current.lastSeen, shrieked: false };
   }
 
   switch (current.state) {
     case 'stunned': {
       const t = current.stateTimeS + deltaS;
-      if (t >= STUN_S) return { state: 'patrol', stateTimeS: 0, lostVisionS: 0, lastSeen: null };
+      if (t >= STUN_S) return { state: 'patrol', stateTimeS: 0, lostVisionS: 0, lastSeen: null, shrieked: false };
       return { ...current, stateTimeS: t };
     }
 
     case 'patrol': {
-      if (inputs.detected) {
+      // Own confirmed detection wins over a chain alert (the watcher that
+      // SEES the player shrieks; a chain-alerted one only turns alert).
+      if (inputs.detected || inputs.chainAlerted) {
         return {
           state: 'alert',
           stateTimeS: 0,
           lostVisionS: 0,
           lastSeen: current.lastSeen,
+          shrieked: inputs.detected,
         };
       }
       return current;
@@ -136,7 +154,9 @@ export function stepWatcherFsm(
 
     case 'alert': {
       const t = current.stateTimeS + deltaS;
-      if (t >= ALERT_S) return { state: 'chase', stateTimeS: 0, lostVisionS: 0, lastSeen: current.lastSeen };
+      // Carry `shrieked` into chase: the shriek clip spans the 0.6 s alert
+      // phase plus the first tail of the chase (clip is 1.2 s).
+      if (t >= ALERT_S) return { state: 'chase', stateTimeS: 0, lostVisionS: 0, lastSeen: current.lastSeen, shrieked: current.shrieked };
       return { ...current, stateTimeS: t };
     }
 
@@ -144,10 +164,10 @@ export function stepWatcherFsm(
       const lost = inputs.targetVisible ? 0 : current.lostVisionS + deltaS;
       const t = current.stateTimeS + deltaS;
       if (lost >= LOSE_S) {
-        return { state: 'search', stateTimeS: 0, lostVisionS: lost, lastSeen: current.lastSeen };
+        return { state: 'search', stateTimeS: 0, lostVisionS: lost, lastSeen: current.lastSeen, shrieked: false };
       }
       if (t >= CHASE_S) {
-        return { state: 'search', stateTimeS: 0, lostVisionS: 0, lastSeen: current.lastSeen };
+        return { state: 'search', stateTimeS: 0, lostVisionS: 0, lastSeen: current.lastSeen, shrieked: false };
       }
       return { ...current, stateTimeS: t, lostVisionS: lost };
     }
@@ -156,10 +176,10 @@ export function stepWatcherFsm(
       // Re-acquire: cone + line of sight (acquired mode) is enough — no new
       // 0.3 s confirm, the target is already known (memory from part 0).
       if (inputs.targetVisible) {
-        return { state: 'chase', stateTimeS: 0, lostVisionS: 0, lastSeen: current.lastSeen };
+        return { state: 'chase', stateTimeS: 0, lostVisionS: 0, lastSeen: current.lastSeen, shrieked: false };
       }
       const t = current.stateTimeS + deltaS;
-      if (t >= SEARCH_S) return { state: 'patrol', stateTimeS: 0, lostVisionS: 0, lastSeen: null };
+      if (t >= SEARCH_S) return { state: 'patrol', stateTimeS: 0, lostVisionS: 0, lastSeen: null, shrieked: false };
       return { ...current, stateTimeS: t };
     }
   }
@@ -180,9 +200,13 @@ export function isWatcherAcquired(state: WatcherFsmStateId): boolean {
  * ones (documented deviation, SPEC 07 §1):
  *
  * - patrol  → `patrol` looped at 1×
- * - alert   → `alert` looped (the 0.8 s clip loops over the 0.6 s phase)
+ * - alert   → `shriek` ONCE when the alert came from this watcher's own
+ *             detection (`shrieked`, E09 part 4 — the 1.2 s clip spans the
+ *             0.6 s alert phase and the first tail of the chase); a
+ *             chain-alerted alert loops `alert` instead (silent turn)
  * - chase   → `patrol` looped FASTER (speed = chase/patrol speed ratio — the
- *             march reads as a run when the body moves at chase speed)
+ *             march reads as a run when the body moves at chase speed),
+ *             after the shriek tail
  * - search  → `alert` looped SLOWER (0.75× — a slow head/lamp sweep reads as
  *             looking around)
  * - stunned → `stunned` once (clamped), then `recover` once for the tail of
@@ -205,12 +229,19 @@ export function resolveWatcherClip(
   recoverWindowS: number = 1.0,
 ): WatcherClipDecision {
   const remainingS = WATCHER_FSM_CONFIG.stunDurationS - state.stateTimeS;
+  // The `shriek` clip (1.2 s) plays over the 0.6 s alert phase and the same
+  // tail into chase (clip length minus alert — keeps the whole cry on screen).
+  const SHRIEK_CLIP_TAIL_S = 0.6;
   switch (state.state) {
     case 'patrol':
       return { clip: 'patrol', mode: 'loop', speed: 1, crossfadeS: 0.2 };
     case 'alert':
+      if (state.shrieked) return { clip: 'shriek', mode: 'once', speed: 1, crossfadeS: 0.1 };
       return { clip: 'alert', mode: 'loop', speed: 1, crossfadeS: 0.1 };
     case 'chase':
+      if (state.shrieked && state.stateTimeS < SHRIEK_CLIP_TAIL_S) {
+        return { clip: 'shriek', mode: 'once', speed: 1, crossfadeS: 0.1 };
+      }
       return {
         clip: 'patrol',
         mode: 'loop',

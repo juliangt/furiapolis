@@ -17,6 +17,7 @@ import {
   injectSuccessSpec,
   invertBlipSpec,
   pulseBoomSpec,
+  watcherShriekSpec,
   type ToneSpec,
 } from './tones';
 
@@ -123,6 +124,19 @@ describe('sting specs (SPEC 12 §5 subset)', () => {
     const spec = pulseBoomSpec();
     expect(spec.voices[0].freqHz).toBe(AUDIO_CONFIG.stings.pulseBoom.startHz);
     expect(spec.voices[0].glideToHz).toBe(AUDIO_CONFIG.stings.pulseBoom.endHz);
+  });
+
+  it('watcher shriek is two detuned saws gliding UP (alarm contour, E09)', () => {
+    const spec = watcherShriekSpec();
+    const cfg = AUDIO_CONFIG.stings.watcherShriek;
+    expect(spec.voices).toHaveLength(2);
+    expect(spec.voices[0].type).toBe('sawtooth');
+    expect(spec.voices[0].freqHz).toBe(cfg.startHz);
+    expect(spec.voices[0].glideToHz).toBe(cfg.endHz);
+    // Alarm contour: the glide goes UP (opposite of the disarm sting).
+    expect(cfg.endHz).toBeGreaterThan(cfg.startHz);
+    expect(spec.voices[1].freqHz - spec.voices[0].freqHz).toBe(cfg.detuneHz);
+    expect(spec.durationS).toBe(cfg.durationS);
   });
 });
 

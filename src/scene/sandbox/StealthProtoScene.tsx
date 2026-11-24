@@ -5,6 +5,7 @@ import { ConeGeometry, Quaternion, Vector3 } from 'three';
 import type { RapierRigidBody } from '@react-three/rapier';
 import { CuboidCollider, RigidBody, useRapier } from '@react-three/rapier';
 import { registerDetectionOccluder } from '@/core/systems';
+import { gameEvents } from '@/core/events';
 import {
   SPAWN_CONFIG,
   WATCHER_DETECTION_CONFIG,
@@ -22,10 +23,12 @@ import {
   type HysteresisState,
 } from '@/core/systems/detection';
 import { playerRuntime, requestTeleport } from '@/entities';
+import { DamageVolumeCoordinator } from '@/entities/DamageVolume';
 import { Player } from '@/entities/Player';
 import { createOcclusionQuery } from '@/entities/detectionOcclusion';
 import { DetectionOccluder } from '@/entities/DetectionOccluder';
-import { useSettingsStore } from '@/core/store';
+import { HarmonyDeathSystem } from '@/scene/HarmonyDeathSystem';
+import { useHarmonyStore, useSettingsStore, useToolStore } from '@/core/store';
 import { WatcherAutomaton } from '@/entities';
 import { WatcherClipViewer } from './WatcherClipViewer';
 
@@ -41,6 +44,22 @@ const WATCHER_ROUTE: WatcherRouteDef = {
     [12, -4],
     [12, 6],
     [4, 6],
+  ],
+  groundY: 0,
+};
+
+/**
+ * Second Watcher (E09 part 4): patrols the west loop ~10 m from the east one
+ * — within `chainAlertRadiusM` (15 m), so a shriek from either chains the
+ * other to `alert`. Also a second damage/cone demo source.
+ */
+const WATCHER_ROUTE_WEST: WatcherRouteDef = {
+  id: 'watcher.proto.west',
+  waypoints: [
+    [-13, -4],
+    [-7, -4],
+    [-7, 6],
+    [-13, 6],
   ],
   groundY: 0,
 };
@@ -77,6 +96,9 @@ const WATCHER_ROUTE: WatcherRouteDef = {
  * - `__teleport(x, z, y?)` → same player teleport as the other sandboxes.
  * - `__tpTest(inCone, lit, occluded)` → teleports to the matching probe
  *   spot (see PROBE_SPOTS) for repeatable three-condition checks.
+ * - `__die()` → desync death (E09 part 4): `player:died` resets BOTH
+ *   Watchers to patrol and respawns the player; `__watchers[id]()` reads
+ *   each Watcher FSM (`damaging` = cone damage currently applied).
  *
  * Visual feedback: the Watcher's eye glows dim slate normally and switches
  * to bright amber while `detected`; its physical cone is always visible.
@@ -217,12 +239,42 @@ export function StealthProtoScene() {
             : PROBE_SPOTS.unlit;
       requestTeleport(spot[0], spot[2], spot[1]);
     };
+    // E09 part 4: desync death through the REAL pipeline — HarmonyDeathSystem
+    // emits `player:died` → every Watcher resets to patrol + player respawns.
+    bridge.__die = () => {
+      console.info('[stealth-proto] desync death (player:died → watcher reset + respawn)');
+      useHarmonyStore.getState().setStability(0, 'debug');
+    };
+    // E09 part 4: release a Resonance Pulse at the player's position (same
+    // typed event PulseSystem emits on a real hold) — watcher stun probe
+    // (the real input path needs the charged hold, not drivable headless).
+    bridge.__pulse = () => {
+      const p = playerRuntime.position;
+      console.info('[stealth-proto] pulse:released @', p.x.toFixed(1), p.z.toFixed(1));
+      gameEvents.emit('pulse:released', { origin: { x: p.x, y: p.y, z: p.z }, radius: 8 });
+    };
+    // E09 part 4: Diapasón lock observability (RF-060/RF-008) + a small bus
+    // event log for the watcher/tool channels.
+    bridge.__tool = () => {
+      const { lock } = useToolStore.getState();
+      return { lock, events: toolEventLog };
+    };
+    const toolEventLog: string[] = [];
+    const offs = [
+      gameEvents.on('tool:locked', (p) => toolEventLog.push(`tool:locked ${JSON.stringify(p)}`)),
+      gameEvents.on('tool:unlocked', () => toolEventLog.push('tool:unlocked')),
+      gameEvents.on('watcher:shrieked', (p) => toolEventLog.push(`watcher:shrieked ${JSON.stringify(p)}`)),
+    ];
     return () => {
+      for (const off of offs) off();
       delete bridge.__stealthProto;
       delete bridge.__teleport;
       delete bridge.__setFocus;
       delete bridge.__setGate;
       delete bridge.__tpTest;
+      delete bridge.__die;
+      delete bridge.__pulse;
+      delete bridge.__tool;
     };
   }, []);
 
@@ -261,6 +313,14 @@ export function StealthProtoScene() {
 
       {/* E09 part 2: ENM-01 with the real FSM, patrolling the east loop. */}
       <WatcherAutomaton id={WATCHER_ROUTE.id} route={WATCHER_ROUTE} foci={foci} />
+      {/* E09 part 4: second Watcher (west loop, within the 15 m chain-alert
+          radius) + the harmony coordinator that applies `watcher-cone`
+          damage from the shared damage registry. Mounted AFTER the watchers
+          so the coordinator reads this frame's containment writes. */}
+      <WatcherAutomaton id={WATCHER_ROUTE_WEST.id} route={WATCHER_ROUTE_WEST} foci={foci} />
+      <DamageVolumeCoordinator />
+      {/* E09 part 4: desync death → `player:died` → all Watchers reset. */}
+      <HarmonyDeathSystem />
 
       {/* Zone reflector: pole + lamp head + real spotlight + lit-volume cone. */}
       <ZoneFocus active={focusActive} />

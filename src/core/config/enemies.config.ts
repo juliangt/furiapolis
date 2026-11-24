@@ -108,6 +108,12 @@ export const WATCHER_FSM_CONFIG = {
   patrolZoneRadiusM: 25,
   /** Waypoint reach radius (m): closer than this counts as arrived. */
   waypointReachRadiusM: 0.4,
+  /**
+   * Chain-alert radius (m, E09 part 4 / SPEC 07 §1 "al detectar"): a
+   * Watcher's shriek puts every OTHER Watcher within this XZ distance into
+   * `alert` (no shriek of their own).
+   */
+  chainAlertRadiusM: 15,
 } as const;
 
 /**
