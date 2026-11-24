@@ -422,6 +422,34 @@ export const MODEL_ASSETS = {
     // the mesh never collides.
     collider: { kind: 'none' },
   },
+  // E09b part 1 — narrative diegetic channels (CHR-04/05), see
+  // docs/blender/personajes/.
+  'prop.voice-tube': {
+    url: '/models/props/voice-tube.glb',
+    draco: true,
+    source: 'blender-export',
+    // CHR-04: solid box over the real bbox (horn mouth Ø0.28 -> x ±0.14;
+    // lip ring reaches y 0.726; socket rim tops at z 0.945). Origin at the
+    // wall-bracket base, facing +Y.
+    collider: {
+      kind: 'solid',
+      verify: 'contains',
+      shapes: [{ type: 'box', halfExtents: [0.15, 0.48, 0.37], offset: [0, 0.47, -0.36] }],
+    },
+  },
+  'prop.vance-screen': {
+    url: '/models/props/vance-screen.glb',
+    draco: true,
+    source: 'blender-export',
+    // CHR-05: solid box over the real bbox (4 m panel fitting the KIT-19
+    // facade module; projector pods hang to z -2.43 and reach y 0.885).
+    // Origin at the center of the back face, facing +Y.
+    collider: {
+      kind: 'solid',
+      verify: 'contains',
+      shapes: [{ type: 'box', halfExtents: [2.0, 1.97, 0.45], offset: [0, -0.46, -0.44] }],
+    },
+  },
 } satisfies Record<string, ModelAssetDefinition>;
 
 export type ModelAssetId = keyof typeof MODEL_ASSETS;

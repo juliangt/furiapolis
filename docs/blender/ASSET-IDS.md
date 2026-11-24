@@ -48,8 +48,8 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 | CHR-01 | `char.kael` | personajes/CHR-01-kael.md | Rigged character | registered |
 | CHR-02 | `tool.diapason` | personajes/CHR-02-diapason.md | Level prop | registered |
 | CHR-03 | `char.varga` | personajes/CHR-03-varga.md | Rigged character (NPC, 25k) | pending |
-| CHR-04 | `prop.voice-tube` | personajes/CHR-04-tubo-acustico.md | Level prop | pending |
-| CHR-05 | `prop.vance-screen` | personajes/CHR-05-pantalla-vance.md | Level prop | pending |
+| CHR-04 | `prop.voice-tube` | personajes/CHR-04-tubo-acustico.md | Level prop | registered |
+| CHR-05 | `prop.vance-screen` | personajes/CHR-05-pantalla-vance.md | Level prop | registered |
 
 ## Enemies (4) → `enemy.*`
 
@@ -135,7 +135,7 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 | `test.monolith` | Dev fixture (`public/models/test/`) | registered |
 | `test.crate` | Dev fixture (`public/models/test/`) | registered |
 
-27 of 75 assets are registered. `npm run assets:verify` cross-checks this table against the registry and the disk.
+29 of 75 assets are registered. `npm run assets:verify` cross-checks this table against the registry and the disk.
 
 ## Count
 

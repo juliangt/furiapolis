@@ -13,7 +13,7 @@ Construir el sistema que reproduce la historia: los tubos acústicos de Clara, l
 
 ## Tareas (una por parte, en orden)
 
-- [ ] **Assets.** `prop.voice-tube` y `prop.vance-screen` según sus prompts; registro y `assets:verify`.
+- [x] **Assets.** `prop.voice-tube` y `prop.vance-screen` según sus prompts; registro y `assets:verify`.
 - [ ] **Reglas de beats.** Datos de `story` (id, nivel, canal, disparador, líneas por clave, único o repetible) y el motor de disparo en `core`, con tests de antirrebote.
 - [ ] **Subtítulos.** `Subtitles.tsx`: nombre del canal, duración mínima de 2 s + 1 s por cada 15 caracteres, salto con la acción de interactuar; escucha solo el bus.
 - [ ] **Firma sonora por personaje.** Murmullo sintético bajo cada línea (grave para Vance, cálido para Clara), sin voces grabadas.
@@ -36,3 +36,30 @@ Construir el sistema que reproduce la historia: los tubos acústicos de Clara, l
 
 - **Scope narrativo:** el texto final se escribe por nivel. Aquí solo la estructura, dos beats de N1 y la herramienta; el resto llega con cada nivel (SPEC 10 §3).
 - **Solapado de líneas:** dos disparadores seguidos deben encolar, no pisarse. Probarlo en el andén de N1.
+
+## Notas
+
+### Parte 1 — Assets (canales diegéticos)
+
+- Scripts: `scripts/blender/chr04_voice_tube.py` (964 tris, 12 KB) y
+  `scripts/blender/chr05_vance_screen.py` (1828 tris, 19 KB), misma ruta
+  headless que `chr02_diapason.py` (Draco nivel 7, merge estático por
+  material, raíz única `FUR_CHR_04_VoiceTube` / `FUR_CHR_05_VanceScreen`).
+- Nodos exactos del prompt presentes: `WallBracket/Horn/TubeRun/OpenLever/
+  GuildPlate/VoiceNode` y `ScreenSurface/FrameDeco/BackTruss/ProjectorPods/
+  StatusLamps/ScreenNode` (los grupos quedan como empties; el motor ancla
+  audio/glow en `VoiceNode` y el material de Vance sobre `ScreenSurface`,
+  cuya malla conserva el nombre `ScreenGlass`).
+- Desviaciones de prompt, menores:
+  - CHR-04 decía `draco: false` si < 200 KB; se exporta siempre con Draco 7
+    (ruta del pipeline) y el registro queda `draco: true`.
+  - El anillo de labio de la bocina deja la profundidad real del .glb en
+    0.726 m (prompt pedía ~0.6 "con el tubo").
+  - Los focos de proyección cuelgan ~0.93 m por debajo del panel (bbox z
+    -2.43..1.51 en espacio glTF); el panel 4×3 encaja en KIT-19 sin ajustes.
+- Colliders (E07c): proxy caja sólida `contains` sobre el bbox real de cada
+  .glb (`prop.voice-tube` 0.3×0.96×0.74; `prop.vance-screen` 4×3.94×0.9),
+  ambos en `src/assets-pipeline/registry.ts`; overrides de presupuesto
+  (4k/6k tris) en `scripts/verify-assets.mjs`. ASSET-IDS.md: 29/75.
+- Preload de N1 se deja para la parte 6 (beats de N1); aquí solo registro +
+  verify + colocables.
