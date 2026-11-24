@@ -27,6 +27,7 @@ import {
   stepDetectionHysteresis,
   type HysteresisState,
 } from '@/core/systems/detection';
+import { collectIlluminationFoci } from '@/core/systems/reflectorFocus';
 import { createOcclusionQuery } from './detectionOcclusion';
 import {
   createWatcherFsmState,
@@ -121,6 +122,13 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
   const initialYaw = route.initialYaw ?? initialYawToFirstWaypoint(route);
   const fsmRef = useRef<WatcherFsmState>(createWatcherFsmState());
   const hysteresisRef = useRef<HysteresisState>(createHysteresisState());
+  /**
+   * Condition-3 scratch: the scene's static foci PLUS the live reflector
+   * foci registered in `core/systems/reflectorFocus` (E13 part 2 — D-17: a
+   * reflector is a light source with LOS). Rebuilt in place each tick —
+   * no per-frame allocation (AGENTS rule 1).
+   */
+  const illuminationFociRef = useRef<LightFocusParams[]>([]);
   const waypointIndexRef = useRef(0);
   const yawRef = useRef(initialYaw);
   const pulseRef = useRef<{ origin: WatcherPoint; radius: number } | null>(null);
@@ -255,7 +263,13 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
     _forward.set(Math.sin(yawRef.current), 0, Math.cos(yawRef.current));
     _target.set(playerRuntime.position.x, playerRuntime.position.y, playerRuntime.position.z);
 
-    const detection = evaluateDetection(_eye, _forward, _target, foci, isBlocked);
+    const detection = evaluateDetection(
+      _eye,
+      _forward,
+      _target,
+      collectIlluminationFoci(foci, illuminationFociRef.current),
+      isBlocked,
+    );
     const hyst = stepDetectionHysteresis(
       hysteresisRef.current,
       detection.conditionsMet,

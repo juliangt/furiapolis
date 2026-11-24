@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useBalanceStore } from '@/core/store';
 import { balanceEffectsForLevel } from '@/core/systems/balance';
 import { garrisonTurretCount, garrisonWatcherCount } from '@/core/systems';
-import { WatcherAutomaton } from '@/entities';
+import { WatcherAutomaton, SearchlightTurret } from '@/entities';
 import { LEVEL_04_FOCI, LEVEL_04_TURRET_MOUNTS, LEVEL_04_WATCHER_ROUTES } from './level-04.data';
 
 /**
@@ -17,9 +17,9 @@ import { LEVEL_04_FOCI, LEVEL_04_TURRET_MOUNTS, LEVEL_04_WATCHER_ROUTES } from '
  *   counts are "el máximo que el nivel define").
  * - turrets add −1/+1 (cristal/hierro) over the 0 base: 0 with cristal,
  *   1 with hierro — clamped to the 1 mount in `LEVEL_04_TURRET_MOUNTS`.
- *   The mount renders the SUPPORT ONLY (pedestal + inert graybox
- *   placeholder); the turret's behavior is E13 scope (SPEC 09 §N4: avoid
- *   building it twice). No detection, no damage, no collider yet.
+ *   E13 (issue #14): the mount is LIVE — Garrison04 renders the pedestal
+ *   plus the real `SearchlightTurret` (sweep FSM, beam drain, absorbable
+ *   motor, RF-063 frozen latch), replacing the inert E12 placeholder.
  *
  * The HOUND is deliberately NOT balance-gated: its service rail is the
  * 0 Hz consolidation set piece (part 7).
@@ -47,23 +47,16 @@ export function Garrison04() {
       {LEVEL_04_WATCHER_ROUTES.slice(0, watcherCount).map((route) => (
         <WatcherAutomaton key={route.id} id={route.id} route={route} foci={LEVEL_04_FOCI} />
       ))}
-      {/* Turret SUPPORT ONLY (behavior = E13): pedestal + inert placeholder. */}
-      {LEVEL_04_TURRET_MOUNTS.slice(0, turretCount).map((mount) => (
-        <group key={mount.id} position={mount.position} rotation-y={mount.yaw}>
-          {/* Pedestal (fixed stand-in — the collider arrives with E13). */}
-          <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
+      {/* Live turret (E13): pedestal + SearchlightTurret (FSM / beam /
+          absorbable motor; the frozen latch restores across sessions). */}
+      {LEVEL_04_TURRET_MOUNTS.slice(0, turretCount).map((def) => (
+        <group key={def.id}>
+          {/* Pedestal (fixed stand-in under the asset base). */}
+          <mesh position={[def.position[0], 0.5, def.position[2]]} castShadow receiveShadow>
             <cylinderGeometry args={[0.6, 0.7, 1, 12]} />
             <meshStandardMaterial color="#3a3f47" roughness={0.6} metalness={0.5} />
           </mesh>
-          {/* Inert turret placeholder: body + barrel, no behavior. */}
-          <mesh position={[0, 1.25, 0]} castShadow>
-            <boxGeometry args={[0.7, 0.5, 0.7]} />
-            <meshStandardMaterial color="#4a5560" roughness={0.5} metalness={0.6} />
-          </mesh>
-          <mesh position={[0, 1.25, 0.55]} castShadow>
-            <boxGeometry args={[0.16, 0.16, 0.9]} />
-            <meshStandardMaterial color="#2e343b" roughness={0.4} metalness={0.7} />
-          </mesh>
+          <SearchlightTurret id={def.id} def={def} />
         </group>
       ))}
     </>

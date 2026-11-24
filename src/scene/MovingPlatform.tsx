@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { KinematicCarrier } from '@/entities/KinematicCarrier';
 import { getFrequencyNode } from '@/entities/frequencyNodeRuntime';
@@ -97,9 +97,15 @@ export interface MovingPlatformFrequency {
 export interface MovingPlatformProps {
   config: MovingPlatformConfig;
   frequency?: MovingPlatformFrequency;
+  /**
+   * Optional visual mounted INSIDE the carrier's moving group (PUZ-05-C: the
+   * prop.n5.tram cabin rides its own carrier — prop.n1.funicular convention:
+   * the mesh is walk-through visual, the carrier deck is the collision).
+   */
+  children?: ReactNode;
 }
 
-export function MovingPlatform({ config, frequency }: MovingPlatformProps) {
+export function MovingPlatform({ config, frequency, children }: MovingPlatformProps) {
   // Governance factor (frame-mutable, rule 1): mutated only when the
   // receiver's effect presence changes — an injection event, never a
   // per-frame occurrence. The carrier reads `.current` inside its own tick,
@@ -137,7 +143,9 @@ export function MovingPlatform({ config, frequency }: MovingPlatformProps) {
       active={config.active}
       onArrive={config.onArrive}
       onOrbitTick={config.onOrbitTick}
-    />
+    >
+      {children}
+    </KinematicCarrier>
   );
 }
 

@@ -80,6 +80,8 @@ export const ES_AR_DICTIONARY = {
   'interlude.card.slotGranted': 'Ranura {slot} desbloqueada',
   'story.interlude.confiteria.2':
     'La Usina respira otra vez, Kael. El Molino te abre su segunda ala: una ranura más en el Diapasón. Que la presión no te la llene de óxido.',
+  'story.interlude.confiteria.5':
+    'La Avenida te dejó pasar entre sus sombras, y eso el Gremio no lo olvida. Tercera ranura del Diapasón, Kael: ahora el Molino suena con vos.',
 
   // --- End-of-demo panel (E07e part 3: last level completed — E08's
   // --- valve/balance screen replaces it) ------------------------------------
@@ -213,6 +215,15 @@ export const ES_AR_DICTIONARY = {
   'level-04.sign.galerias': 'SALA DE COLUMNAS: LOS VIGÍAS PATRULLAN LENTO — MIRÁ EL RELOJ DEL PISO Y CRUZA CUANDO LA AGUJA NO TE MIRE. EL VAPOR CORTA SU MIRADA: INYECTA MEDIA EN LA COLUMNA PARA SOLTARLO',
   'level-04.sign.riel': 'RIEL DE SERVICIO: SABUESO EN VAIVÉN. ARMÁ EL FRENO CON 0 HZ (EMISOR NULO) Y CRUZÁ DURANTE LA DETENCIÓN — COMO EN LOS DIQUES',
   'level-04.sign.salida': 'VÁLVULA #4 — LA SALIDA DEL PALACIO. CON EL CRUCE HIDRÁULICO RESUELTO, LA CONSOLA QUEDA ARMADA: LA DECISIÓN ES TUYA',
+
+  // --- Level 05 — meta (SPEC 09 N5) ----------------------------------------
+  'level-05.name': 'Las Galerías de la Avenida Colosal',
+  'level-05.sign.cota': 'COTA +60 m — AVENIDA COLOSAL',
+
+  // --- Level 05 — diegetic signs (SPEC 09 N5) ------------------------------
+  'level-05.sign.avenida': 'AVENIDA COLOSAL — TRES ZONAS VIGILADAS. LOS REFLECTORES ANTIAÉREOS ILUMINAN DE VERDAD: TU SOMBRA ES TU ÚNICO ESCUDO',
+  'level-05.sign.sombras': 'REFLECTORES: DONDE HAY LUZ TE VEN. LOS QUIOSCOS Y LAS GALERÍAS PROYECTAN SOMBRA — CRUZA POR ELLA O GIRA EL REFLECTOR CON INYECCIÓN',
+  'level-05.sign.estacion': 'ESTACIÓN DE COMUNICACIONES — LA ENTRADA ESTÁ ARRIBA. EL TRANVÍA AÉREO ES LA OTRA RUTA',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

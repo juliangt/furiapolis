@@ -19,14 +19,23 @@ describe('interlude registry', () => {
     expect(found?.unlockedSlots).toBe(2);
   });
 
+  it('finds the N5 entry by level + decision index (SPEC 09 §N5: 3 after N5)', () => {
+    const found = findSlotUpgradeInterlude('level-05', 5);
+    expect(found).not.toBeNull();
+    expect(found?.beatId).toBe('story.interlude.confiteria.n5');
+    expect(found?.unlockedSlots).toBe(3);
+  });
+
   it('returns null for other decisions or unknown levels (N1 grants nothing)', () => {
     expect(findSlotUpgradeInterlude('level-02', 1)).toBeNull();
     expect(findSlotUpgradeInterlude('level-01', 1)).toBeNull();
+    expect(findSlotUpgradeInterlude('level-05', 4)).toBeNull();
     expect(findSlotUpgradeInterlude('level-99', 2)).toBeNull();
   });
 
   it('classifies its own beats', () => {
     expect(isInterludeBeat('story.interlude.confiteria.n2')).toBe(true);
+    expect(isInterludeBeat('story.interlude.confiteria.n5')).toBe(true);
     expect(isInterludeBeat('story.other')).toBe(false);
   });
 
