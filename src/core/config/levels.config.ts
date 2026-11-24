@@ -85,7 +85,10 @@ export type PuzzleId =
   | 'PUZ-03-D'
   | 'PUZ-04-A'
   | 'PUZ-04-B'
-  | 'PUZ-04-C';
+  | 'PUZ-04-C'
+  | 'PUZ-05-A'
+  | 'PUZ-05-B'
+  | 'PUZ-05-C';
 
 /** Un nivel de la campaña: orden + ambiente + ids declarativos. */
 export interface LevelDefinition {
@@ -324,8 +327,67 @@ const LEVEL_04: LevelDefinition = {
   puzzleIds: ['PUZ-04-A', 'PUZ-04-B', 'PUZ-04-C'],
 };
 
+// ---------------------------------------------------------------------------
+// LEVEL 5 — Las Galerías de la Avenida Colosal (cota +60 m) · SPEC 09 N5
+// FIRST COLOSAL-stratum level: open civic exterior. E13 part 3 (issue #14):
+// LAYOUT ONLY — the monumental avenue with 3 surveillance zones, each with a
+// DESIGNED shadow corridor (see level-05.data for the light/shadow plan).
+// PUZ-05-A..C land in later parts and are appended to `puzzleIds` as each
+// mounts (N2 part-1 shell convention). New mechanic: shadow manipulation
+// (reflectors + real shadows break detection, SPEC 07 §0.1).
+// ---------------------------------------------------------------------------
+
+export const LEVEL_05: LevelDefinition = {
+  id: 'level-05',
+  name: t('level-05.name'),
+  cota: t('level-05.sign.cota'),
+  stratum: 'colosal',
+  ambience: {
+    // Colosal (SPEC 09 N5): open monumental avenue at night — the thinnest
+    // fog so far (the Obelisco backdrop must read down the whole avenue),
+    // cold night base + sodium façade accents. Contrast matters twice here:
+    // artistically (Art Déco) and MECHANICALLY — "iluminado vs en sombra"
+    // must be readable without opening Visión (plan risk #2).
+    fog: { color: '#2e3644', density: 0.02 },
+    accents: [
+      { color: '#ffb15e', intensity: 24, distance: 34, decay: 2, position: [20, 7, 10] },
+      { color: '#ffb15e', intensity: 24, distance: 34, decay: 2, position: [55, 7, -10] },
+      { color: '#ffb15e', intensity: 24, distance: 34, decay: 2, position: [90, 7, 10] },
+      { color: '#4f8fa0', intensity: 18, distance: 40, decay: 2, position: [120, 10, 0] },
+    ],
+    // Colosal light rig: one cold MOON key (the only shadow light — it gives
+    // the avenue its ambient shadow structure), sodium rim/fill, warm spot
+    // pools per zone plaza.
+    lighting: {
+      ambient: { color: '#1c2430', intensity: 0.45 },
+      hemisphere: { sky: '#3e4e64', ground: '#10141b', intensity: 0.4 },
+      key: {
+        color: '#b8c4d6',
+        intensity: 1.6,
+        position: [30, 50, 30],
+        shadow: { bias: -0.0004, normalBias: 0.02, cameraExtent: 70 },
+      },
+      rim: { color: '#b87a3a', intensity: 1.0, position: [-40, 20, -36] },
+      fill: { color: '#2a3546', intensity: 0.45, position: [150, 18, 36] },
+      spots: [
+        { color: '#ffb877', intensity: 170, position: [25, 10, 8], target: [25, 0, 4], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
+        { color: '#ffb877', intensity: 170, position: [60, 10, -8], target: [60, 0, -4], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
+        { color: '#ffb877', intensity: 170, position: [95, 10, 8], target: [95, 0, 4], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
+      ],
+    },
+    postPreset: 'portuario',
+  },
+  // Spawn at the west mouth of the avenue (boca de calle), facing east.
+  spawn: { position: [4, 4], yaw: 0 },
+  stationIds: ['st-n5-01', 'st-n5-02'],
+  // PUZ-05-A (rotate 3 reflectors, free order), PUZ-05-B (absorb 2 turret
+  // motors at the safe moment) and PUZ-05-C (aerial tram landing) mount in
+  // later parts and append here (shell convention, N2 part 1).
+  puzzleIds: [],
+};
+
 /** Campaña en orden (SPEC 02 §2.5). Append level-03+ following the shape. */
-export const LEVELS: readonly LevelDefinition[] = [LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04];
+export const LEVELS: readonly LevelDefinition[] = [LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04, LEVEL_05];
 
 /** Look up a level by id (throws on unknown id — config is compile-checked). */
 export function getLevelConfig(id: string): LevelDefinition {

@@ -67,6 +67,21 @@ import {
   SPAWN as SPAWN_04,
 } from '@/scene/levels/level-04/level-04.data';
 import {
+  LEVEL_05_FLOORS,
+  LEVEL_05_KILL_VOLUMES,
+  LEVEL_05_KIT,
+  LEVEL_05_NODES,
+  LEVEL_05_OCCLUDERS,
+  LEVEL_05_REFLECTORS,
+  LEVEL_05_REFLECTOR_SHADOW_YAW,
+  LEVEL_05_ALIGN_TOLERANCE_RAD,
+  LEVEL_05_SIGNS,
+  LEVEL_05_STATIONS,
+  LEVEL_05_WATCHER_ROUTES,
+  LEVEL_05_MECHANISMS,
+  SPAWN as SPAWN_05,
+} from '@/scene/levels/level-05/level-05.data';
+import {
   SANDBOX_CARRIERS,
   SANDBOX_DAMAGE_VOLUMES,
   SANDBOX_KILL_VOLUME,
@@ -979,5 +994,101 @@ describe('validateLevelData — real LEVEL-04 data (E12 part 4)', () => {
       expect(x).toBeGreaterThanOrEqual(30);
       expect(x).toBeLessThanOrEqual(48);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// LEVEL-05 data (E13 part 3, issue #14): the monumental avenue layout shell —
+// 3 surveillance zones with the DESIGNED shadow corridors. PUZ-05-A..C land
+// in later parts (manifest lists no puzzles yet — N2 part-1 convention).
+// ---------------------------------------------------------------------------
+
+const ctx05: LevelValidatorContext = {
+  ...ctx,
+  stationIds: LEVELS[4].stationIds,
+  puzzleIds: LEVELS[4].puzzleIds,
+};
+
+const level05: LevelDataInput = {
+  id: LEVELS[4].id,
+  spawn: SPAWN_05,
+  kit: LEVEL_05_KIT,
+  floors: LEVEL_05_FLOORS,
+  nodes: LEVEL_05_NODES,
+  mechanisms: LEVEL_05_MECHANISMS,
+  puzzles: [],
+  stations: LEVEL_05_STATIONS,
+  killVolumes: LEVEL_05_KILL_VOLUMES,
+  damageVolumes: [],
+  watcherRoutes: LEVEL_05_WATCHER_ROUTES,
+  signs: LEVEL_05_SIGNS,
+};
+
+describe('validateLevelData — real LEVEL-05 data (E13 part 3)', () => {
+  it('passes on the shipped level data', () => {
+    const result = validateLevelData(level05, ctx05);
+    expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('covers the manifest stations (boca de calle + before the station)', () => {
+    expect(LEVEL_05_STATIONS.map((station) => station.id)).toEqual(LEVELS[4].stationIds);
+  });
+
+  it('mounts exactly the 3 designed surveillance reflectors, parked ACROSS the avenue', () => {
+    expect(LEVEL_05_REFLECTORS).toHaveLength(3);
+    // Parked aim = across (±Z, the crossing lane lit); the SHADOW yaw target
+    // is ±90° off every parked aim (the whole lane goes dark when aligned).
+    for (const reflector of LEVEL_05_REFLECTORS) {
+      const shadowYaw = LEVEL_05_REFLECTOR_SHADOW_YAW[reflector.id];
+      expect(shadowYaw).toBeDefined();
+      const offAngle = Math.abs(
+        Math.atan2(Math.sin(shadowYaw - (reflector.startYawRad ?? 0)), Math.cos(shadowYaw - (reflector.startYawRad ?? 0))),
+      );
+      expect(offAngle).toBeCloseTo(Math.PI / 2, 5);
+      // One crossing sweep: the focus reach spans the full 18 m avenue width
+      // (focus slant ≥ the z −9..9 distance from a sidewalk-mounted origin).
+      expect(reflector.focusDistanceM).toBeGreaterThanOrEqual(18);
+      // PUZ-05-A fairness: a 90° rotation at the rotor rate stays short
+      // (≤ 6 s of held injection per reflector).
+      expect(Math.PI / 2 / reflector.angularSpeedRadS).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it('places one head-covering kiosk per zone BETWEEN the parked beam and its shadow pocket', () => {
+    expect(LEVEL_05_OCCLUDERS).toHaveLength(3);
+    for (const kiosk of LEVEL_05_OCCLUDERS) {
+      // Head-covering height (both capsule samples, SPEC 07 §0.1).
+      expect(kiosk.size[1]).toBeGreaterThanOrEqual(2.5);
+      // Mid-avenue: the kiosk stands inside the reflector's crossing beam
+      // band (|z| < 6), so a pocket always exists behind it.
+      expect(Math.abs(kiosk.position[2])).toBeLessThan(6);
+      // Each kiosk x matches one reflector x (zone pairing).
+      expect(LEVEL_05_REFLECTORS.some((r) => Math.abs(r.origin[0] - kiosk.position[0]) < 0.5)).toBe(true);
+    }
+  });
+
+  it('patrols the base Vigía ×4 garrison with three avenue crossers', () => {
+    expect(LEVEL_05_WATCHER_ROUTES).toHaveLength(4);
+    // alpha/beta/gamma cross through the middle (through the lit lane and
+    // the pockets); delta beats a sidewalk. Every route validates.
+    for (const route of LEVEL_05_WATCHER_ROUTES.slice(0, 3)) {
+      const [a, b] = route.waypoints;
+      // Crossing = the legs sweep the avenue center.
+      expect(Math.min(Math.abs(a[1]), Math.abs(b[1]))).toBeLessThan(3);
+    }
+    // Level walk tops: groundY matches the avenue slab top (0.1).
+    for (const route of LEVEL_05_WATCHER_ROUTES) {
+      expect(route.groundY).toBeCloseTo(0.1, 5);
+    }
+  });
+
+  it('ships the shell convention: no manifest puzzles yet, no nodes yet', () => {
+    expect(LEVELS[4].puzzleIds).toEqual([]);
+    expect(level05.puzzles).toEqual([]);
+    expect(LEVEL_05_NODES).toHaveLength(0);
+    // PUZ-05-A alignment tolerance is a legible parking window (~±0.12 rad).
+    expect(LEVEL_05_ALIGN_TOLERANCE_RAD).toBeGreaterThan(0);
+    expect(LEVEL_05_ALIGN_TOLERANCE_RAD).toBeLessThan(0.3);
   });
 });

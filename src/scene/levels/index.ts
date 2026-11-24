@@ -9,6 +9,8 @@ import { LEVEL_03_KIT } from './level-03/level-03.data';
 import { Level03 } from './level-03/Level03';
 import { LEVEL_04_KIT } from './level-04/level-04.data';
 import { Level04 } from './level-04/Level04';
+import { LEVEL_05_KIT } from './level-05/level-05.data';
+import { Level05 } from './level-05/Level05';
 
 /**
  * Campaign level registry (E07e part 3, SPEC 02 §2.5): maps manifest level
@@ -24,6 +26,7 @@ export const LEVEL_COMPONENTS: Readonly<Record<string, ComponentType>> = {
   'level-02': Level02,
   'level-03': Level03,
   'level-04': Level04,
+  'level-05': Level05,
 };
 
 // ---------------------------------------------------------------------------
@@ -99,12 +102,18 @@ const LEVEL_04_MECHANISM_ASSETS = [
   'prop.n4.hydraulic-panel',
 ] as const;
 
+/** E13 part 3: N5 mounts the checkpoint altar only so far (the reflectors
+    are procedural scene components; PUZ-05-B/C props join with the puzzles —
+    the turret/tram assets come via kit or puzzle components then). */
+const LEVEL_05_MECHANISM_ASSETS = ['game.calibration-station'] as const;
+
 /** Per-level asset id sets, keyed by manifest level id. Total vs `LEVELS`. */
 const LEVEL_ASSET_IDS: Readonly<Record<string, readonly ModelAssetId[]>> = {
   'level-01': levelAssetIds(LEVEL_01_KIT, [...LEVEL_01_MECHANISM_ASSETS]),
   'level-02': levelAssetIds(LEVEL_02_KIT, [...LEVEL_02_MECHANISM_ASSETS]),
   'level-03': levelAssetIds(LEVEL_03_KIT, [...LEVEL_03_MECHANISM_ASSETS]),
   'level-04': levelAssetIds(LEVEL_04_KIT, [...LEVEL_04_MECHANISM_ASSETS]),
+  'level-05': levelAssetIds(LEVEL_05_KIT, [...LEVEL_05_MECHANISM_ASSETS]),
 };
 
 /**
