@@ -2,6 +2,7 @@ export * from './absorb';
 export * from './animation';
 export * from './balance';
 export * from './carrier';
+export * from './detection';
 export * from './calibration';
 export * from './frequency';
 export * from './harmony';

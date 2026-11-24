@@ -16,7 +16,7 @@
 - **Chillido del Vigía → bloqueo del Diapasón:** llamar `toolStore.lockTool(now)`; el bloqueo dura 5 s y expira solo si `tickLock` corre cada frame con el reloj de juego ([SPEC 13 §11](13-fisica-plataformas-peligros.md), E07b). Feedback doble obligatorio: HUD en gris con «RUIDO» y chillido.
 - Los enemigos no desplazan a Kael: sus cuerpos no llevan collider que empuje; si bloquean el paso, es con un collider fijo aparte.
 
-### 0.1 Modelo de detección del sigilo (D-17, propuesta a validar en E09)
+### 0.1 Modelo de detección del sigilo (D-17, validado en E09 part 0)
 
 Un Vigía detecta a Kael cuando se cumplen **las tres** condiciones:
 
@@ -30,7 +30,7 @@ Un Vigía detecta a Kael cuando se cumplen **las tres** condiciones:
 - El vapor y las compuertas cortan la línea de visión (condición 2). Una torreta encendida es a la vez foco (condición 3) y daño.
 - La Visión Esquemática añade la capa revelada `light-volume`, con el volumen iluminado de cada foco activo, para que el jugador lea dónde hay sombra ([SPEC 04 §2](04-vision-esquematica.md)).
 - **Por qué:** la spec v1.0 pedía «sombras reales que rompen la detección» y un N5 de corredores de sombra creados girando reflectores, sin decir cómo entra la luz en la fórmula. Con visión puramente geométrica, girar reflectores no cambia nada.
-- **Validación:** E09 lo prototipa antes de construir el Vigía. Si no convence, la alternativa es la detección puramente geométrica y N5 rediseña sus puzles de sombra antes de E13.
+- **Validación (E09 part 0, issue #10 — CONFIRMADA):** prototipada en la sala dev `?scene=stealth` con matemática pura en `core/systems/detection.ts` (cono, línea de visión e iluminación como AND perezoso + histéresis de 0.3 s con reset). Las tres condiciones se verificaron en navegador: detectar requiere cono **y** línea libre **y** algún foco activo con línea hasta Kael; el corredor oscuro y el oclusor anulan la detección, y apagar los focos vacía la sala de amenazas. La alternativa puramente geométrica queda descartada; N5 conserva sus puzles de sombra. Notas de implementación y hallazgos (memoria de persecución frente al barrido, *raycast* por foco) en la plan de E09.
 
 ---
 
