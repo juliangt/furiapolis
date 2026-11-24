@@ -16,6 +16,7 @@ import { FrequencyScene } from './sandbox/FrequencyScene';
 import { KitShowcase } from './sandbox/KitShowcase';
 import { StealthProtoScene } from './sandbox/StealthProtoScene';
 import { MovingPlatformRoom } from './sandbox/MovingPlatformRoom';
+import { WaterChamberRoom } from './sandbox/WaterChamberRoom';
 import { CampaignScene } from './CampaignScene';
 import { SchematicVision } from './vision/SchematicVision';
 import { forceInputDevice } from '@/core/input';
@@ -66,6 +67,15 @@ const PLATFORMS_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'platforms';
 
 /**
+ * WaterChamber verification room (E12 N4, issue #13 part 1):
+ * `?scene=water` — sealed chamber with a pump-driven animated water level
+ * (rx.n4.bomba: phase +1 fills, phase −1 drains) and floating platforms
+ * riding the SPEC 13 §5 carry contract. Statically dev-gated.
+ */
+const WATER_SCENE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'water';
+
+/**
  * Dev-only glyph preview bridge (SPEC 11 §6, issue #40 E07e part 2):
  * `?device=gamepad` forces the last-device state so pad glyphs (LB, X…)
  * render without hardware; `?device=keyboard` forces key names. Production
@@ -100,7 +110,8 @@ export function Experience() {
     !DEMO_ACTIVE &&
     !BALANCE_SCENE_ACTIVE &&
     !STEALTH_SCENE_ACTIVE &&
-    !PLATFORMS_SCENE_ACTIVE;
+    !PLATFORMS_SCENE_ACTIVE &&
+    !WATER_SCENE_ACTIVE;
 
   // Stratum postFX preset (E08 part 2): campaign levels reference it from
   // the manifest; dev sandboxes keep the neutral scaffold look.
@@ -178,6 +189,10 @@ export function Experience() {
           /* MovingPlatform verification room (E11 N3 / issue #12 part 1):
              linear barquilla + rotor + ring, frequency-governed slowdown. */
           <MovingPlatformRoom />
+        ) : WATER_SCENE_ACTIVE ? (
+          /* WaterChamber verification room (E12 N4 / issue #13 part 1):
+             sealed chamber, pump-driven water level, floating platforms. */
+          <WaterChamberRoom />
         ) : DEMO_ACTIVE ? (
           /* Scaffold demo (dev-only since E07e part 3): WorldBounds' solid
              floor + minimal physics fixtures demonstrating the physics →

@@ -13,7 +13,18 @@ Puzles de presión y nivel de agua (mecánica nueva) dentro del laberinto funcio
 
 ## Tareas (una por parte, en orden)
 
-- [ ] Cámara sellada con nivel de agua animado (sube y baja por frecuencia de bombeo y fase) y plataformas flotantes sobre `KinematicCarrier`.
+- [x] Cámara sellada con nivel de agua animado (sube y baja por frecuencia de bombeo y fase) y plataformas flotantes sobre `KinematicCarrier`.
+
+> **Notas de ejecución (parte 1, issue #13):** sistema de agua entregado como familia reutilizable.
+> Matemática pura en `core/systems/waterLevel.ts` (`tickWaterLevel` con límite de tasa y clamp, `floatDeckCenterY`,
+> constantes de vadeo `WADE_MAX_DEPTH_M` 0.5 m / `WADE_SPEED_SCALE` 0.6 + tests); escena en `scene/WaterChamber.tsx`
+> (`WaterChamber` + `FloatingPlatform`: nivel animado por el efecto del receptor de bombeo — fase +1 llena, fase −1
+> vacía, sin efecto = nivel —, plano de agua translúcido SIN simulación, y boyas cinemáticas rígidas que siguen el
+> nivel con el contrato de transporte SPEC 13 §5: delta exacto por frame, sin deslizamiento). Tunelado: el nivel es
+> rate-limitado (2 cm/frame a 1.2 m/s y 60 Hz) y el delta ofrecido al jugador IGUALA al del deck — verificado en
+> `?scene=water` (sala dev, puentes `__pump`/`__waterChambers`). Defaults en `WATER_CONFIG` (`core/config/water.config.ts`).
+> La REGLA del agua (vadeo ≤ 0.5 m al 60 %, depósitos profundos inaccesibles) es tarea 2 del plan: constantes ya
+> definidas, integración en movimiento con esa parte.
 - [ ] Regla del agua: láminas de ≤ 0.5 m vadeables (velocidad al 60 %, sin daño); depósitos profundos inaccesibles.
 - [ ] `PUZ-04-A` cámara de nivel: flotar una plataforma para subir, vaciar para revelar un paso inferior.
 - [ ] `PUZ-04-B` cruce de 3 válvulas con fallo amable (alarma + reset parcial, sin muerte).
