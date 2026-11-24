@@ -229,6 +229,19 @@ export interface GameEventMap {
    * observable on the bus. Payload is structural (ids only).
    */
   'level:completed': { levelId: string; nextLevelId: string | null };
+  /**
+   * Story beat STARTED (SPEC 10 §6 / RF-094, issue #41). Emitted by the
+   * narrative runtime when the pure story engine starts a beat; the
+   * subtitle layer listens to the bus ONLY (ui/ ↔ scene/ never import
+   * each other). `channel` mirrors `StoryChannel` (kept as a plain union
+   * so `core/events` stays structural).
+   */
+  'story:beat-started': {
+    beatId: string;
+    channel: 'clara-tube' | 'vance-screen' | 'varga-speaker';
+  };
+  /** Story beat finished (completed or skipped — SPEC 10 §1.1). */
+  'story:beat-completed': { beatId: string };
   'debug:panel-toggled': { enabled: boolean };
 }
 

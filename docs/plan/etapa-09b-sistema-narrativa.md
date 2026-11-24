@@ -14,7 +14,7 @@ Construir el sistema que reproduce la historia: los tubos acústicos de Clara, l
 ## Tareas (una por parte, en orden)
 
 - [x] **Assets.** `prop.voice-tube` y `prop.vance-screen` según sus prompts; registro y `assets:verify`.
-- [ ] **Reglas de beats.** Datos de `story` (id, nivel, canal, disparador, líneas por clave, único o repetible) y el motor de disparo en `core`, con tests de antirrebote.
+- [x] **Reglas de beats.** Datos de `story` (id, nivel, canal, disparador, líneas por clave, único o repetible) y el motor de disparo en `core`, con tests de antirrebote.
 - [ ] **Subtítulos.** `Subtitles.tsx`: nombre del canal, duración mínima de 2 s + 1 s por cada 15 caracteres, salto con la acción de interactuar; escucha solo el bus.
 - [ ] **Firma sonora por personaje.** Murmullo sintético bajo cada línea (grave para Vance, cálido para Clara), sin voces grabadas.
 - [ ] **Interludio de mejora de ranura.** Escena genérica con la Confitería del Molino de fondo (`landmark.molino-aereo` o tarjeta), cámara scripted y una línea de Clara; actualiza `slotsUnlocked` y guarda.
@@ -63,3 +63,33 @@ Construir el sistema que reproduce la historia: los tubos acústicos de Clara, l
   (4k/6k tris) en `scripts/verify-assets.mjs`. ASSET-IDS.md: 29/75.
 - Preload de N1 se deja para la parte 6 (beats de N1); aquí solo registro +
   verify + colocables.
+
+### Parte 2 — Reglas de beats (motor puro)
+
+- `src/core/systems/story.ts`: motor puro (sin three.js/React/Stores, patrón
+  `carrier.ts`). Datos: `StoryBeat` (`id`, `levelId`, `channel`
+  `clara-tube|vance-screen|varga-speaker`, `trigger` de zona `volumeId` o de
+  evento `eventId` por convención `<bus-event>:<id>`, `lines` = claves del
+  catálogo, `unique` + `cooldownS` para repetibles). API: `feedStoryEvents`
+  (entra lote de eventos `zone-entered`/`gameplay`, devuelve beats arrancados),
+  `finishStoryBeat` (completa O salta — ambos sueltan la cola, SPEC 10 §1.1),
+  `createStoryEngineState`/`setStoryEngineLevel`/`markStoryBeatsFired`/
+  `getFiredStoryBeatIds`, y `findInvalidStoryBeats` (guarda RF-109, acepta
+  key-set propio para tests).
+- Antirrebote (RF-094): un beat único se marca disparado AL EMPEZAR, no al
+  terminar; no se repite por re-entrada, muerte/respawn ni recarga. Los
+  repetibles se rearman por cooldown aplicado al terminar.
+- Encolado: disparos con otro beat en curso encolan FIFO (sin duplicados en
+  cola); nunca se pierden (riesgo del plan: solapado en el andén de N1).
+- Persistencia: campo aditivo opcional `storyBeatsFired` en `SaveData`
+  (SPEC 02 §4 regla de cambio aditivo: `schemaVersion` sigue en 1, guardados
+  legacy cargan con registro vacío). `saveStore.markStoryBeatFired` sigue el
+  patrón latch de `markPuzzleFlag` (persistencia inmediata e idempotente) y
+  `loadSave` lo restaura.
+- Bus: eventos `story:beat-started {beatId, channel}` y `story:beat-completed
+  {beatId}` añadidos a `GameEventMap` (SPEC 10 §6) para la capa de subtítulos
+  de la parte 3.
+- Tests: `story.test.ts` (22 casos: disparo por zona/evento, filtro por
+  nivel, antirrebote con re-entrada/respawn/guardado, cooldown, cola FIFO,
+  validación de claves) + 2 casos nuevos en `saveStore.test.ts` (latch de
+  beat y carga legacy).

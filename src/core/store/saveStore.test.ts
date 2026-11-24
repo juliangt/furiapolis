@@ -139,7 +139,8 @@ describe('saveStore round-trip', () => {
       'PUZ-01-C.rx.n1.sub-2',
     ]);
     const stored = JSON.parse(storage.get(SAVE_STORAGE_KEY)!) as SaveData;
-    // The saved shape is EXACTLY the SPEC 02 §4 v1 schema (no extra fields).
+    // The saved shape is the SPEC 02 §4 v1 schema (plus the optional
+    // additive `storyBeatsFired` extension, RF-094 — schemaVersion stays 1).
     expect(Object.keys(stored).sort()).toEqual(
       [
         'schemaVersion',
@@ -151,6 +152,7 @@ describe('saveStore round-trip', () => {
         'balance',
         'puzzlesSolved',
         'settings',
+        'storyBeatsFired',
       ].sort(),
     );
     expect(stored.puzzlesSolved).toEqual(['PUZ-01-C.rx.n1.sub-1', 'PUZ-01-C.rx.n1.sub-2']);
@@ -161,6 +163,29 @@ describe('saveStore round-trip', () => {
       'PUZ-01-C.rx.n1.sub-1',
       'PUZ-01-C.rx.n1.sub-2',
     ]);
+  });
+
+  it('persists fired unique story beats (RF-094, additive optional field)', () => {
+    useSaveStore.setState({ lastCheckpoint: null, puzzlesSolved: [], storyBeatsFired: [] });
+    useSaveStore.getState().markStoryBeatFired('N1.clara.platform');
+    // Idempotent.
+    useSaveStore.getState().markStoryBeatFired('N1.clara.platform');
+    expect(useSaveStore.getState().storyBeatsFired).toEqual(['N1.clara.platform']);
+    const stored = JSON.parse(storage.get(SAVE_STORAGE_KEY)!) as SaveData;
+    expect(stored.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
+    expect(stored.storyBeatsFired).toEqual(['N1.clara.platform']);
+    // Reload restores the registry: the beat never replays after a reload.
+    useSaveStore.setState({ storyBeatsFired: [] });
+    useSaveStore.getState().loadSave();
+    expect(useSaveStore.getState().storyBeatsFired).toEqual(['N1.clara.platform']);
+  });
+
+  it('loads a legacy v1 save without storyBeatsFired to an empty registry', () => {
+    const legacy = serializeSave(validSave);
+    storage.set(SAVE_STORAGE_KEY, legacy);
+    useSaveStore.getState().loadSave();
+    expect(useSaveStore.getState().discardedReason).toBeNull();
+    expect(useSaveStore.getState().storyBeatsFired).toEqual([]);
   });
 
   it('accepts a legacy v1 save without per-step latches (backward compatible)', () => {

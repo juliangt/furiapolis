@@ -1,6 +1,6 @@
 # SPEC 10 — Narrativa, personajes y finales
 
-> Estado: v1.1 · Fecha: 2026-11-23 · **Implementación:** ninguna · Fuente: [GDD §1, §4, §9](../gdd_furiapolis.md) · Cubre RF-090…RF-094. El texto final de las líneas se escribe en producción; este doc fija estructura, tono y contenido obligatorio.
+> Estado: v1.1 · Fecha: 2026-11-23 · **Implementación:** motor de beats (E09b, issue #41 part 2) · Fuente: [GDD §1, §4, §9](../gdd_furiapolis.md) · Cubre RF-090…RF-094. El texto final de las líneas se escribe en producción; este doc fija estructura, tono y contenido obligatorio.
 >
 > v1.1 añade la producción de los personajes (ninguna etapa cubría a Kael ni los canales de diálogo, y N2 ya los necesita) y define el sistema que reproduce los beats.
 
@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | 1.1 | Kael y Diapasón (modelo, rig, animación) | **pendiente** — el jugador es una cápsula | E07d |
 | 2 | Canal de Clara (`prop.voice-tube`) y de Vance (`prop.vance-screen`) | **pendiente** | E09b |
-| 3 | Beats por nivel | **pendiente** — N1 se apoya hoy en carteles | E09b (N1, N2) → cada nivel |
+| 3 | Beats por nivel | **parcial** — motor de disparo puro (E09b, issue #41); N1 se apoya hoy en carteles | E09b (N1, N2) → cada nivel |
 | 4 | Los 3 finales | lógica de cómputo hecha (E05); escenas pendientes | E17 |
 | 1.1 | Varga (`char.varga`, NPC riggeado) | **pendiente** | E15 |
 | 1.1 | MOLOCH (`boss.moloch`) | **pendiente** | E16 |
@@ -86,7 +86,8 @@ Cada final dura 60–90 s: cámara scripted, rótulo del final, resumen de la Ba
 
 ## 6. Implementación del sistema (RF-094, E09b)
 
-- **Datos:** `core/config/story.config.ts` (o el catálogo de textos, [SPEC 11 §6](11-ui-hud.md)) declara cada beat: `id`, nivel, canal, disparador, líneas (claves del catálogo) y si es único.
+- **Datos:** `core/config/story.config.ts` (o el catálogo de textos, [SPEC 11 §6](11-ui-hud.md)) declara cada beat: `id`, nivel, canal, disparador, líneas (claves del catálogo) y si es único. **Implementado (E09b, issue #41):** tipos `StoryBeat`/`StoryTrigger`/`StoryChannel` en `core/systems/story.ts`, con `findInvalidStoryBeats` como guarda de que toda línea es clave del catálogo (RF-109).
+- **Motor:** `core/systems/story.ts` (puro, sin three.js/React, patrón `carrier.ts`): `feedStoryEvents` (dispara por zona `trigger:entered` o evento de juego), `finishStoryBeat` (completa o salta y avanza la cola), `createStoryEngineState`/`markStoryBeatsFired` (registro de únicos sembrado desde el guardado). Antirrebote: un beat único se marca disparado AL EMPEZAR y jamás se repite (re-entrada, muerte o recarga — persistido en `SaveData.storyBeatsFired`, campo aditivo opcional, `schemaVersion` sigue en 1); los repetibles se rearman por cooldown (`cooldownS`). Encolado: los disparos simultáneos entran en cola FIFO, uno en reproducción por vez.
 - **Disparadores:** de zona (`TriggerVolume`, cajas de [SPEC 13 §4](13-fisica-plataformas-peligros.md)) o de evento (`puzzle` resuelto, `level:completed`, `balance:decision-confirmed`). Antirrebote: un beat único no se repite al re-entrar en su zona ni tras morir; los repetibles llevan recarga.
 - **Eventos:** `story:beat-started {beatId, channel}` y `story:beat-completed {beatId}`; la interfaz de subtítulos solo escucha el bus.
 - **Subtítulos:** caja inferior con el nombre del canal («TUBO ACÚSTICO — CLARA»), duración mínima de 2 s + 1 s por cada 15 caracteres, tamaño configurable, activados por defecto (RF-093). Se saltan con la acción de interactuar.

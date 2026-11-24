@@ -61,6 +61,14 @@ export interface SaveStoreState {
    */
   puzzlesSolved: string[];
   /**
+   * Unique story beats already fired (RF-094, issue #41): the narrative
+   * runtime seeds the pure story engine's fired registry from this list at
+   * boot/load, and registers a beat here the first time it fires so a unique
+   * beat never replays after reload (SPEC 02 §4 additive optional field —
+   * schemaVersion stays 1).
+   */
+  storyBeatsFired: string[];
+  /**
    * Register a solved puzzle id in the registry and persist it immediately
    * (idempotent). First consumer: PUZ-01-A wagon latch (E07 part 3) — the
    * solved state must survive death/respawn (RF-087 family) and sessions.
@@ -75,6 +83,13 @@ export interface SaveStoreState {
    * (RF-087 family).
    */
   markPuzzleFlag: (flagId: string) => void;
+
+  /**
+   * Register a unique story beat as fired (RF-094, issue #41) and persist it
+   * immediately (idempotent) — same latch pattern as `markPuzzleFlag`: the
+   * beat must never replay after death/respawn or a session reload.
+   */
+  markStoryBeatFired: (beatId: string) => void;
 
   /** Persist the full checkpoint snapshot under the given level/station ids. */
   requestCheckpoint: (levelId: string, checkpointId: string | null) => void;
@@ -94,6 +109,7 @@ export interface SaveStoreState {
 function buildSnapshot(
   checkpoint: SaveCheckpointRef | null,
   puzzlesSolved: string[],
+  storyBeatsFired: string[],
 ): SaveData {
   const settings = useSettingsStore.getState();
   return {
@@ -106,6 +122,7 @@ function buildSnapshot(
     balance: buildSaveBalance(useBalanceStore.getState().decisions),
     puzzlesSolved: [...puzzlesSolved],
     settings: buildSaveSettings(settings),
+    storyBeatsFired: [...storyBeatsFired],
   };
 }
 
@@ -178,13 +195,14 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
   lastCheckpoint: null,
   discardedReason: null,
   puzzlesSolved: [],
+  storyBeatsFired: [],
 
   markPuzzleSolved: (puzzleId) => {
     const puzzles = get().puzzlesSolved;
     if (puzzles.includes(puzzleId)) return;
     set({ puzzlesSolved: [...puzzles, puzzleId] });
     // Persist right away so the latch survives death/respawn and sessions.
-    atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved));
+    atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved, get().storyBeatsFired));
   },
 
   markPuzzleFlag: (flagId) => {
@@ -192,13 +210,22 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
     if (puzzles.includes(flagId)) return;
     set({ puzzlesSolved: [...puzzles, flagId] });
     // Persist right away: a mid-puzzle death must keep the step latches.
-    atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved));
+    atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved, get().storyBeatsFired));
+  },
+
+  markStoryBeatFired: (beatId) => {
+    const fired = get().storyBeatsFired;
+    if (fired.includes(beatId)) return;
+    set({ storyBeatsFired: [...fired, beatId] });
+    // Persist right away: a unique beat must never replay after death or a
+    // session reload (RF-094, issue #41).
+    atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved, get().storyBeatsFired));
   },
 
   requestCheckpoint: (levelId, checkpointId) => {
     const checkpoint = { levelId, checkpointId };
     set({ lastCheckpoint: checkpoint });
-    atomicWrite(buildSnapshot(checkpoint, get().puzzlesSolved));
+    atomicWrite(buildSnapshot(checkpoint, get().puzzlesSolved, get().storyBeatsFired));
   },
 
   saveSettingsPortion: () => {
@@ -208,7 +235,7 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
     if (!data) {
       // No checkpoint yet: write a minimal save carrying settings only
       // (empty level/station). A later checkpoint overwrites levelId.
-      atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved));
+      atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved, get().storyBeatsFired));
       return;
     }
     const settings = buildSaveSettings(useSettingsStore.getState());
@@ -225,7 +252,8 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
       return;
     }
     if (!data) return; // No save: fresh start.
-    set({ puzzlesSolved: [...data.puzzlesSolved] });
+    // Optional additive field (RF-094, issue #41): legacy v1 saves lack it.
+    set({ puzzlesSolved: [...data.puzzlesSolved], storyBeatsFired: [...(data.storyBeatsFired ?? [])] });
     // Balance decisions are checkpoint content (SPEC 05 §3): RF-044 keeps
     // them across death — restoring the save restores them verbatim.
     const balance = restoreBalanceDecisions(data.balance);
@@ -255,7 +283,7 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
     } catch {
       // Storage unavailable: nothing to clean.
     }
-    set({ lastCheckpoint: null, puzzlesSolved: [] });
+    set({ lastCheckpoint: null, puzzlesSolved: [], storyBeatsFired: [] });
     useBalanceStore.getState().reset();
   },
 }));
