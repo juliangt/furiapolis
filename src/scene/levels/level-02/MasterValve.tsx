@@ -12,6 +12,7 @@ import {
   setReceiverCurrentEffect,
 } from '@/entities';
 import { LEVEL_02, LEVEL_02_VALVE } from './level-02.data';
+import { BlenderAsset } from '@/assets-pipeline';
 import { MasterValveRuntime } from './masterValveRuntime';
 import { useBalanceScaledParams } from '../balanceParams';
 
@@ -90,10 +91,13 @@ const VALVE_SOLVE = {
 const LAMP_IDLE = { color: '#7a1414', emissive: '#ff4444', intensity: 0.15 };
 
 /**
- * Procedural valve assembly (pure dressing, no collider): dark body on the
- * summit's north edge, MEDIA accent ring, top hand-wheel and the governor —
- * flywheel + alarm lamp on the south face. Ref callbacks let the parent's
- * frame loop mutate the flywheel rotation and lamp material.
+ * Valve assembly (pure dressing, no collider): the PROP-N2-04 body on the
+ * summit's north edge (E10 part 7 — manifold + ribbed body + handwheel +
+ * banded pressure gauge, front = glTF +Z), a MEDIA accent ring at its base
+ * and the procedural governor — flywheel + alarm lamp on the south face at
+ * reading height (the prop's own gauge is a static silhouette; the TIMER
+ * reads on the governor). Ref callbacks let the parent's frame loop mutate
+ * the flywheel rotation and lamp material.
  */
 function ValveDressing({
   base,
@@ -116,19 +120,13 @@ function ValveDressing({
 
   return (
     <group>
-      {/* Body: dark valve column + MEDIA accent ring + top flange. */}
-      <mesh position={[base[0], base[1] + 0.9, base[2]]} castShadow>
-        <cylinderGeometry args={[0.55, 0.7, 1.8, 12]} />
-        <meshStandardMaterial color="#241812" roughness={0.85} metalness={0.4} />
-      </mesh>
+      {/* Body: PROP-N2-04 master valve (origin at the base center; its
+          4 m manifold spans the summit's north edge x ±2). */}
+      <BlenderAsset asset="prop.n2.master-valve" position={[...base]} rotation-y={rotationY} />
+      {/* MEDIA accent ring at the base (puzzle-color landmark). */}
       <mesh position={[base[0], base[1] + 0.35, base[2]]}>
         <torusGeometry args={[0.72, 0.05, 8, 20]} />
         <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.5} />
-      </mesh>
-      {/* Hand-wheel on top (dressing; spins with the governor while armed). */}
-      <mesh position={[base[0], base[1] + 1.95, base[2]]} rotation-x={Math.PI / 2} castShadow>
-        <torusGeometry args={[0.4, 0.06, 8, 24]} />
-        <meshStandardMaterial color="#5a4632" roughness={0.7} metalness={0.5} />
       </mesh>
 
       {/* Governor: flywheel (rotation driven per frame) + alarm lamp. */}

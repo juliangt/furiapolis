@@ -11,6 +11,7 @@ import {
   setReceiverCurrentEffect,
 } from '@/entities';
 import { KinematicCarrier } from '@/entities/KinematicCarrier';
+import { BlenderAsset } from '@/assets-pipeline';
 import { LEVEL_02_PISTONS } from './level-02.data';
 import { useBalanceScaledParams } from '../balanceParams';
 
@@ -50,13 +51,12 @@ import { useBalanceScaledParams } from '../balanceParams';
 
 interface PistonDressingProps {
   size: readonly number[];
-  shaftLength: number;
   live: boolean;
   receiverId: string;
 }
 
-/** Deck dressing riding INSIDE the carrier body (deck + accent + shaft). */
-function PistonDressing({ size, shaftLength, live, receiverId }: PistonDressingProps) {
+/** Deck dressing riding INSIDE the carrier body (prop + accent + ring). */
+function PistonDressing({ size, live, receiverId }: PistonDressingProps) {
   const accent = bandColor('media');
   const ringRef = useRef<Group>(null);
 
@@ -71,11 +71,13 @@ function PistonDressing({ size, shaftLength, live, receiverId }: PistonDressingP
 
   return (
     <group>
-      {/* Deck (KinematicCarrier's CuboidCollider comes from `size`). */}
-      <mesh castShadow receiveShadow>
-        <boxGeometry args={[size[0], size[1], size[2]]} />
-        <meshStandardMaterial color="#4a5568" roughness={0.6} metalness={0.4} />
-      </mesh>
+      {/* PROP-N2-03 piston platform (E10 part 7): envelope deviation — deck
+          2×2×0.5, origin at deck center, so it drops straight into the
+          carrier body; the KinematicCarrier's CuboidCollider (from `size`)
+          stays the ONLY collision (rod/railings are visual). rotationY −π/2
+          points the prompt's front railing opening (glTF +Z) WEST, toward
+          the boarding edge. */}
+      <BlenderAsset asset="prop.n2.piston" rotation-y={-Math.PI / 2} />
       {/* MEDIA accent strips on the ±x faces (bright while this piston is the
           live one, dim while parked — which piston answers reads at a glance). */}
       {[-1, 1].map((side) => (
@@ -88,11 +90,6 @@ function PistonDressing({ size, shaftLength, live, receiverId }: PistonDressingP
           />
         </mesh>
       ))}
-      {/* Piston shaft hanging under the deck (visual only, no collider). */}
-      <mesh position={[0, -size[1] / 2 - shaftLength / 2, 0]} castShadow>
-        <cylinderGeometry args={[0.45, 0.45, shaftLength, 12]} />
-        <meshStandardMaterial color="#5a4632" roughness={0.7} metalness={0.5} />
-      </mesh>
       {/* Pulsing band ring while an injection is in flight. */}
       <group ref={ringRef} visible={false} rotation-x={Math.PI / 2} position={[0, size[1] / 2 + 0.03, 0]}>
         <mesh>
@@ -146,7 +143,7 @@ const PISTON_CLUTCH = {
 };
 
 export function PistonClimb() {
-  const { puzzleId, receiverId, size, cruiseSpeed, accel, dwellS, shaftLength, pistons } =
+  const { puzzleId, receiverId, size, cruiseSpeed, accel, dwellS, pistons } =
     LEVEL_02_PISTONS;
   // La Balanza scales (SPEC 05 §4.2): speed × carrier-cycle, dwell × window.
   const scales = useBalanceScaledParams(2);
@@ -255,7 +252,6 @@ export function PistonClimb() {
         >
           <PistonDressing
             size={size}
-            shaftLength={shaftLength}
             live={gateFlags[i]}
             receiverId={receiverId}
           />

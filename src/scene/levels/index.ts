@@ -65,8 +65,15 @@ const LEVEL_01_MECHANISM_ASSETS = [
   'game.balance-valve', // E08 part 4: BalanceValve console (entity-mounted)
 ] as const;
 
-/** E10 part 1: N2 places no puzzle mechanisms yet — only the stations. */
-const LEVEL_02_MECHANISM_ASSETS = ['game.calibration-station'] as const;
+/** E10 parts 1+7: N2 mounts the checkpoint altar plus the puzzle-component
+    props (piston decks ride inside the PUZ-02-A carriers; the master valve
+    body dresses PUZ-02-C). `prop.n2.boiler`/`prop.n2.turbine` come via the
+    kit array; `game.lift-platform` has no N2 consumer yet (not preloaded). */
+const LEVEL_02_MECHANISM_ASSETS = [
+  'game.calibration-station',
+  'prop.n2.piston',
+  'prop.n2.master-valve',
+] as const;
 
 /** Per-level asset id sets, keyed by manifest level id. Total vs `LEVELS`. */
 const LEVEL_ASSET_IDS: Readonly<Record<string, readonly ModelAssetId[]>> = {

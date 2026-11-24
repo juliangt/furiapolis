@@ -46,33 +46,6 @@ import { formatActionTokens } from '@/core/input';
 import { useBalanceScaledParams } from '../balanceParams';
 
 /**
- * HITO-03 placeholder backdrop card (E10 part 1). `landmark.usina` is NOT
- * produced yet (docs/blender/ASSET-IDS.md: pending) — per the plan, the
- * hall interior is kit-composed and the monumental-caldera silhouettes below
- * are a DOCUMENTED placeholder: dark, collider-free cylinders sunk into the
- * north wall, reading as boiler shells through the Abisal fog. The HITO-03
- * shell / art pass replaces them (never loose paths — pure graybox meshes).
- */
-function BoilerSilhouettes() {
-  return (
-    <group name="hito03-placeholder-silhouettes">
-      {[212, 218, 224].map((x) => (
-        <mesh key={x} position={[x, 5, -12.4]} castShadow>
-          <cylinderGeometry args={[2.6, 2.9, 10, 12]} />
-          <meshStandardMaterial color="#1a100a" roughness={0.9} metalness={0.2} />
-        </mesh>
-      ))}
-      {/* Turbine shaft silhouette rising behind the summit (the 20 m
-          turbina of SPEC 09 N2, read as a mass through the fog). */}
-      <mesh position={[227, 8, -12.4]} castShadow>
-        <cylinderGeometry args={[1.1, 1.6, 16, 10]} />
-        <meshStandardMaterial color="#170e08" roughness={0.9} metalness={0.2} />
-      </mesh>
-    </group>
-  );
-}
-
-/**
  * LEVEL 02 entry — "La Usina del Riachuelo" (SPEC 09 N2, E10 part 1).
  *
  * THIN composition per the level framework pattern (see levelFramework.tsx
@@ -116,9 +89,6 @@ export function Level02() {
 
       {/* Kit graybox purely from data. */}
       <LevelKit pieces={LEVEL_02_KIT} />
-
-      {/* HITO-03 placeholder silhouette card (documented; art pass swaps it). */}
-      <BoilerSilhouettes />
 
       {/* Instanced decoration (RF-123): rivets/beams/lamp posts/shafts. */}
       <LevelDecoration runs={LEVEL_02_DECORATION} emissiveIntensityScale={scales.lampEmissive} />

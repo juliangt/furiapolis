@@ -50,10 +50,10 @@ import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
  *
  * HITO-03 backdrop: `landmark.usina` is NOT produced yet (docs/blender/
  * ASSET-IDS.md: pending). The hall interior is kit-composed per the plan
- * ("el interior se compone con kit; el hito es la cáscara exterior"); the
- * monumental-caldera silhouettes along the north wall are a documented
- * placeholder card (`BoilerSilhouettes` in Level02.tsx) to be replaced by
- * the HITO-03 shell / art pass.
+ * ("el interior se compone con kit; el hito es la cáscara exterior"); since
+ * E10 part 7 the monumental-caldera silhouettes along the north wall are the
+ * REAL PROP-N2-01 boilers + the PROP-N2-02 turbine wheel (hero props, see
+ * the end of LEVEL_02_KIT) instead of the old placeholder card.
  *
  * Gameplay rules (puzzles, valve, interlude) live in the E10 part blocks
  * below (parts 2-5).
@@ -172,6 +172,18 @@ export const LEVEL_02_KIT: KitPiecePlacement[] = [
   { asset: 'kit.lamp-monumental', position: [209, 0, -10] },
   { asset: 'kit.lamp-monumental', position: [232, 0, 10] },
   { asset: 'kit.lamp-monumental', position: [233, 0, -7] },
+
+  // ── E10 part 7 — hero props (PROP-N2-01/02): monumental boiler battery
+  //    (Ø6 × 9 m each) sunk into the north wall and the 20 m turbine wheel
+  //    rising behind the NE corner. Backdrop dressing REPLACING the HITO-03
+  //    silhouette card (same walk-through-sliver convention — boilers are
+  //    sunk z −12.5, registry proxy 'none'; the turbine's support pillars
+  //    carry a solid proxy, its wheel disc stays collider-free). The
+  //    functional PUZ-02-B boilers stay the procedural gauges (part 3).
+  { asset: 'prop.n2.boiler', position: [203.5, 0.1, -12.5] },
+  { asset: 'prop.n2.boiler', position: [209, 0.1, -12.5] },
+  { asset: 'prop.n2.boiler', position: [214.5, 0.1, -12.5] },
+  { asset: 'prop.n2.turbine', position: [227.5, 10.6, -12.5] },
 ];
 
 // ---------------------------------------------------------------------------

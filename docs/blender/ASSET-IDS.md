@@ -88,10 +88,10 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 | PROP-N1-03 | `prop.n1.substation` | props/PROP-N1-03-subestacion.md | Level prop | registered |
 | PROP-N1-04 | `prop.n1.funicular` | props/PROP-N1-04-funicular.md | Large vehicle/structure | registered |
 | PROP-N1-05 | `prop.n1.turntable` | props/PROP-N1-05-via-giratoria.md | Level prop | registered |
-| PROP-N2-01 | `prop.n2.boiler` | props/PROP-N2-01-caldera.md | Level prop | pending |
-| PROP-N2-02 | `prop.n2.turbine` | props/PROP-N2-02-turbina.md | Level prop | pending |
-| PROP-N2-03 | `prop.n2.piston` | props/PROP-N2-03-piston.md | Level prop | pending |
-| PROP-N2-04 | `prop.n2.master-valve` | props/PROP-N2-04-valvula-maestra.md | Level prop | pending |
+| PROP-N2-01 | `prop.n2.boiler` | props/PROP-N2-01-caldera.md | Level prop | registered |
+| PROP-N2-02 | `prop.n2.turbine` | props/PROP-N2-02-turbina.md | Level prop | registered |
+| PROP-N2-03 | `prop.n2.piston` | props/PROP-N2-03-piston.md | Level prop | registered |
+| PROP-N2-04 | `prop.n2.master-valve` | props/PROP-N2-04-valvula-maestra.md | Level prop | registered |
 | PROP-N3-01 | `prop.n3.silo` | props/PROP-N3-01-silo.md | Level prop | pending |
 | PROP-N3-02 | `prop.n3.gantry-crane` | props/PROP-N3-02-grua-portico.md | Large vehicle/structure | pending |
 | PROP-N3-03 | `prop.n3.ferry-car` | props/PROP-N3-03-barquilla.md | Large vehicle/structure | pending |
@@ -124,7 +124,7 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 | GAME-03 | `game.node-turbine` | sistemas/GAME-03-nodo-turbina.md | Level prop | done (E08 part 3) |
 | GAME-04 | `game.node-coil` | sistemas/GAME-04-nodo-bobina.md | Level prop | done (E08 part 3) |
 | GAME-05 | `game.floodgate` | sistemas/GAME-05-compuerta.md | Level prop | done (E08 part 3) |
-| GAME-06 | `game.lift-platform` | sistemas/GAME-06-plataforma-ascensor.md | Level prop | pending |
+| GAME-06 | `game.lift-platform` | sistemas/GAME-06-plataforma-ascensor.md | Level prop | registered |
 
 ## Already registered
 
@@ -132,10 +132,11 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 | --- | --- | --- |
 | `kit.*` (20 ids, table above) | Blender export via `scripts/blender/kitNN_*.py` (E06, PR #27) | registered |
 | `prop.n1.*` (5 ids, table above) | Blender export via `scripts/blender/prop0N_*.py` (E08 part 1, issue #9) | registered |
+| `prop.n2.*` (4 ids, table above) + `game.lift-platform` | Blender export via `scripts/blender/prop06..09_n2_*.py` + `game06_lift_platform.py` (E10 part 7, issue #11) | registered |
 | `test.monolith` | Dev fixture (`public/models/test/`) | registered |
 | `test.crate` | Dev fixture (`public/models/test/`) | registered |
 
-30 of 75 assets are registered. `npm run assets:verify` cross-checks this table against the registry and the disk.
+35 of 75 assets are registered. `npm run assets:verify` cross-checks this table against the registry and the disk.
 
 ## Count
 

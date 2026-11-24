@@ -131,6 +131,12 @@ const ASSET_OVERRIDES = {
   // E09b part 1 — narrative channel prompts (docs/blender/personajes/)
   'prop.voice-tube': { tris: 4000 }, // CHR-04 prompt: 4k
   'prop.vance-screen': { tris: 6000 }, // CHR-05 prompt: 6k
+  // E10 part 7 — N2 prop prompts (docs/blender/props/) + GAME-06
+  // (override keys use the file-stem registryId: `prop.<stem>`)
+  'prop.n2-boiler': { tris: 10000 }, // PROP-N2-01 prompt: 10k
+  'prop.n2-piston': { tris: 8000 }, // PROP-N2-03 prompt: 8k
+  'prop.n2-master-valve': { tris: 7000 }, // PROP-N2-04 prompt: 7k
+  'game.lift-platform': { tris: 5000 }, // GAME-06 prompt: 5k
 };
 
 // Registry id -> budget class key (from docs/blender/ASSET-IDS.md).
