@@ -48,6 +48,25 @@ import {
   SPAWN as SPAWN_03,
 } from '@/scene/levels/level-03/level-03.data';
 import {
+  LEVEL_04_BALANCE_VALVE,
+  LEVEL_04_CHAMBER_WALLS,
+  LEVEL_04_FLOORS,
+  LEVEL_04_HOUND,
+  LEVEL_04_KILL_VOLUMES,
+  LEVEL_04_KIT,
+  LEVEL_04_MECHANISMS,
+  LEVEL_04_NODES,
+  LEVEL_04_OCCLUDERS,
+  LEVEL_04_PUZZLE_A,
+  LEVEL_04_PUZZLE_B,
+  LEVEL_04_PUZZLE_C,
+  LEVEL_04_SIGNS,
+  LEVEL_04_STATIONS,
+  LEVEL_04_TRIGGER_VOLUMES,
+  LEVEL_04_WATCHER_ROUTES,
+  SPAWN as SPAWN_04,
+} from '@/scene/levels/level-04/level-04.data';
+import {
   SANDBOX_CARRIERS,
   SANDBOX_DAMAGE_VOLUMES,
   SANDBOX_KILL_VOLUME,
@@ -617,7 +636,7 @@ const level03: LevelDataInput = {
     { id: 'PUZ-03-B', receiverIds: LEVEL_03_CRANES.map((crane) => crane.receiverId) },
     // PUZ-03-D: frequency-driven through BOTH rail receivers (0 Hz brake +
     // media switch).
-    { id: 'PUZ-03-D', receiverIds: [LEVEL_03_HOUND.brakeReceiverId, LEVEL_03_HOUND.switchReceiverId] },
+    { id: 'PUZ-03-D', receiverIds: [LEVEL_03_HOUND.brakeReceiverId, LEVEL_03_HOUND.switchReceiverId!] },
   ],
   stations: LEVEL_03_STATIONS,
   killVolumes: LEVEL_03_KILL_VOLUMES,
@@ -701,7 +720,7 @@ describe('validateLevelData — real LEVEL-03 data (E11 part 2)', () => {
     expect(level03.puzzles).toEqual([
       { id: 'PUZ-03-A', receiverIds: [LEVEL_03_GONDOLA.receiverId] },
       { id: 'PUZ-03-B', receiverIds: LEVEL_03_CRANES.map((crane) => crane.receiverId) },
-      { id: 'PUZ-03-D', receiverIds: [LEVEL_03_HOUND.brakeReceiverId, LEVEL_03_HOUND.switchReceiverId] },
+      { id: 'PUZ-03-D', receiverIds: [LEVEL_03_HOUND.brakeReceiverId, LEVEL_03_HOUND.switchReceiverId!] },
     ]);
   });
 
@@ -728,7 +747,9 @@ describe('validateLevelData — real LEVEL-03 data (E11 part 2)', () => {
     expect(LEVELS[2].puzzleIds).toContain('PUZ-03-D');
     // Frequency-driven: both rail receivers are consumed by mechanisms.
     expect(LEVEL_03_MECHANISMS[LEVEL_03_HOUND.brakeReceiverId]).toBe('brake-section');
-    expect(LEVEL_03_MECHANISMS[LEVEL_03_HOUND.switchReceiverId]).toBe('rail-switch');
+    expect(LEVEL_03_MECHANISMS[LEVEL_03_HOUND.switchReceiverId!]).toBe('rail-switch');
+    // N3 ships the full switch pair: a dead track exists.
+    expect(LEVEL_03_HOUND.divertedWaypoints).toBeDefined();
     // The brake receiver accepts ONLY the 0 Hz special sample (RF-017).
     const brake = LEVEL_03_NODES.find((n) => n.id === LEVEL_03_HOUND.brakeReceiverId);
     expect(brake?.bands).toEqual([]);
@@ -741,7 +762,7 @@ describe('validateLevelData — real LEVEL-03 data (E11 part 2)', () => {
     // spur (dead track) leaves the main lane and ends north of it.
     expect(LEVEL_03_HOUND.brakeSection.axis).toBe('x');
     expect(LEVEL_03_HOUND.brakeSection.from).toBeLessThan(LEVEL_03_HOUND.brakeSection.to);
-    expect(LEVEL_03_HOUND.divertedWaypoints[1][1]).toBeLessThan(-LEVEL_03_HOUND.divertedWaypoints[0][1] - 6);
+    expect(LEVEL_03_HOUND.divertedWaypoints![1][1]).toBeLessThan(-LEVEL_03_HOUND.divertedWaypoints![0][1] - 6);
     // Main rail is a west↔east vaivén ON the north quay (z −26..−48).
     for (const [x, z] of LEVEL_03_HOUND.waypoints) {
       expect(z).toBe(-34);
@@ -814,6 +835,142 @@ describe('validateLevelData — real LEVEL-03 data (E11 part 2)', () => {
     // All walk tops are level (0.1): no step rises on the critical path.
     for (const slab of LEVEL_03_FLOORS) {
       expect(slab.position[1] + slab.size[1] / 2).toBeCloseTo(0.1, 6);
+    }
+  });
+});
+
+
+// ---------------------------------------------------------------------------
+// LEVEL-04 data (E12, issue #13): the PUZ-04-A sealed-chamber puzzle closes
+// the validator over the tank-hall geometry (nodes, mechanisms, triggers,
+// split floors with the tank pit).
+// ---------------------------------------------------------------------------
+
+const ctx04: LevelValidatorContext = {
+  ...ctx,
+  stationIds: LEVELS[3].stationIds,
+  puzzleIds: LEVELS[3].puzzleIds,
+};
+
+const level04: LevelDataInput = {
+  id: LEVELS[3].id,
+  spawn: SPAWN_04,
+  kit: LEVEL_04_KIT,
+  floors: LEVEL_04_FLOORS,
+  nodes: LEVEL_04_NODES,
+  mechanisms: LEVEL_04_MECHANISMS,
+  puzzles: [
+    { id: LEVEL_04_PUZZLE_A.puzzleId, receiverIds: [LEVEL_04_PUZZLE_A.receiverId] },
+    { id: LEVEL_04_PUZZLE_B.puzzleId, receiverIds: LEVEL_04_PUZZLE_B.stations.map((s) => s.id) },
+  ],
+  stations: LEVEL_04_STATIONS,
+  killVolumes: LEVEL_04_KILL_VOLUMES,
+  damageVolumes: [],
+  triggerVolumes: LEVEL_04_TRIGGER_VOLUMES,
+  watcherRoutes: LEVEL_04_WATCHER_ROUTES,
+  signs: LEVEL_04_SIGNS,
+};
+
+describe('validateLevelData — real LEVEL-04 data (E12 part 4)', () => {
+  it('passes on the shipped level data', () => {
+    const result = validateLevelData(level04, ctx04);
+    expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('covers the manifest stations (atrio + sala de tanques)', () => {
+    expect(LEVEL_04_STATIONS.map((station) => station.id)).toEqual(LEVELS[3].stationIds);
+  });
+
+  it('manifests PUZ-04-A driven by the pump receiver (RF-087 latches)', () => {
+    expect(LEVELS[3].puzzleIds).toContain('PUZ-04-A');
+    expect(LEVEL_04_MECHANISMS[LEVEL_04_PUZZLE_A.receiverId]).toBe('water-chamber');
+  });
+
+  it('manifests PUZ-04-B driven by the three valve-station receivers (kind failure)', () => {
+    expect(LEVELS[3].puzzleIds).toContain('PUZ-04-B');
+    // Three stations in order, all mapped to the crossing mechanism.
+    expect(LEVEL_04_PUZZLE_B.stations).toHaveLength(3);
+    for (const station of LEVEL_04_PUZZLE_B.stations) {
+      expect(LEVEL_04_NODES.some((node) => node.id === station.id)).toBe(true);
+      expect(LEVEL_04_MECHANISMS[station.id]).toBe('valve-crossing');
+    }
+    // Kind failure contract (SPEC 09 §N4): generous window + partial reset,
+    // NEVER death — the level keeps mounting no damage volumes at all.
+    expect(LEVEL_04_PUZZLE_B.stepWindowS).toBeGreaterThanOrEqual(20);
+    expect(LEVEL_04_PUZZLE_B.keepStepsOnFailure).toBeGreaterThanOrEqual(1);
+    expect(level04.damageVolumes).toHaveLength(0);
+  });
+
+  it('keeps the chamber shell walls finite and the two step triggers distinct', () => {
+    for (const wall of LEVEL_04_CHAMBER_WALLS) {
+      for (const n of [...wall.position, ...wall.size]) expect(Number.isFinite(n)).toBe(true);
+    }
+    expect(LEVEL_04_PUZZLE_A.climbTrigger.id).not.toBe(LEVEL_04_PUZZLE_A.passageTrigger.id);
+    // Water never damages: NO damage volumes in N4 (SPEC 09 §N4).
+    expect(level04.damageVolumes).toHaveLength(0);
+  });
+
+  it('mounts a fair PUZ-04-C crossing (E12 part 6)', () => {
+    expect(LEVELS[3].puzzleIds).toContain('PUZ-04-C');
+    // Traversal puzzle (PUZ-03-C convention): solved by the east-exit
+    // trigger, NO driving receiver — deliberately not in the fixture's
+    // puzzles list (the validator requires receivers per puzzle).
+    expect(level04.puzzles.map((p) => p.id)).not.toContain('PUZ-04-C');
+    // Intro tuning ships IN the level data (SPEC 07 §1 / SPEC 09 §N4):
+    // both routes patrol at HALF the global 1.2 m/s — the player can
+    // outwalk the cone sweep.
+    expect(LEVEL_04_WATCHER_ROUTES).toHaveLength(2);
+    for (const route of LEVEL_04_WATCHER_ROUTES) {
+      expect(route.patrolSpeedMps).toBeGreaterThan(0);
+      expect(route.patrolSpeedMps!).toBeLessThan(1.2);
+    }
+    // Both steam columns are frequency-driven mechanisms with a receiver
+    // node mounted (validator §12.3 map).
+    for (const column of LEVEL_04_PUZZLE_C.steam) {
+      expect(LEVEL_04_MECHANISMS[column.receiverId]).toBe('steam-column');
+      expect(LEVEL_04_NODES.some((node) => node.id === column.receiverId)).toBe(true);
+    }
+    // Door gates ("compuertas") are STATIC occluders (occlude by default —
+    // not declared dynamic) with head-covering height (≥ the 2 sample
+    // points, SPEC 07 §0.1 capsule-aware semantics).
+    for (const gate of LEVEL_04_OCCLUDERS) {
+      expect(gate.dynamic).toBeUndefined();
+      expect(gate.size[1]).toBeGreaterThanOrEqual(2.5);
+    }
+    // Safe zones legible: one "reloj" floor marker per watcher.
+    expect(LEVEL_04_PUZZLE_C.relojMarkers.map((m) => m.watcherId)).toEqual(
+      LEVEL_04_WATCHER_ROUTES.map((r) => r.id),
+    );
+  });
+
+  it('closes the level on the Válvula #4 exit console (decision 4)', () => {
+    expect(LEVEL_04_BALANCE_VALVE.decisionIndex).toBe(3);
+    expect(LEVEL_04_BALANCE_VALVE.levelId).toBe(LEVELS[3].id);
+    // Arms on a manifest puzzle (the tank-hall finale latch).
+    expect(LEVELS[3].puzzleIds).toContain(LEVEL_04_BALANCE_VALVE.armOnPuzzle);
+  });
+
+  it('mounts the interior rail hound as a 0 Hz consolidation (no switch)', () => {
+    // Consolidation (SPEC 09 §N4): the brake receiver accepts ONLY the
+    // special 0 Hz sample and the nullifier emitter stands nearby; NO
+    // switch — the optional divert fields stay unset.
+    expect(LEVEL_04_HOUND.divertedWaypoints).toBeUndefined();
+    expect(LEVEL_04_HOUND.switchReceiverId).toBeUndefined();
+    expect(LEVEL_04_MECHANISMS[LEVEL_04_HOUND.brakeReceiverId]).toBe('brake-section');
+    const brake = LEVEL_04_NODES.find((n) => n.id === LEVEL_04_HOUND.brakeReceiverId);
+    expect(brake?.bands).toEqual([]);
+    expect(brake?.acceptsZeroHz).toBe(true);
+    const nul = LEVEL_04_NODES.find((n) => n.id === 'em.n4.nulo');
+    expect(nul?.hz).toBe(0);
+    expect(nul?.bands).toEqual([]);
+    expect(LEVEL_04_HOUND.brakeSection.from).toBeLessThan(LEVEL_04_HOUND.brakeSection.to);
+    // The vaivén runs the tank hall's south service lane, clear of the valve
+    // stations (z 12) and the PUZ-04-A chamber (z −6..2).
+    for (const [x, z] of LEVEL_04_HOUND.waypoints) {
+      expect(z).toBeGreaterThan(14);
+      expect(x).toBeGreaterThanOrEqual(30);
+      expect(x).toBeLessThanOrEqual(48);
     }
   });
 });

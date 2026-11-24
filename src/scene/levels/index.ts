@@ -7,6 +7,8 @@ import { LEVEL_02_KIT } from './level-02/level-02.data';
 import { Level02 } from './level-02/Level02';
 import { LEVEL_03_KIT } from './level-03/level-03.data';
 import { Level03 } from './level-03/Level03';
+import { LEVEL_04_KIT } from './level-04/level-04.data';
+import { Level04 } from './level-04/Level04';
 
 /**
  * Campaign level registry (E07e part 3, SPEC 02 §2.5): maps manifest level
@@ -21,6 +23,7 @@ export const LEVEL_COMPONENTS: Readonly<Record<string, ComponentType>> = {
   'level-01': Level01,
   'level-02': Level02,
   'level-03': Level03,
+  'level-04': Level04,
 };
 
 // ---------------------------------------------------------------------------
@@ -86,11 +89,22 @@ const LEVEL_03_MECHANISM_ASSETS = [
   'game.node-coil',
 ] as const;
 
+/** E12 part 2 + props task: N4 mounts the checkpoint altar, the PUZ-04-A
+    sealed-chamber VISUAL (collision stays on the puzzle's CuboidColliders)
+    and the PUZ-04-B valve-station panels (mounted in ValveCrossing).
+    `prop.n4.iron-tank` comes via the kit array. */
+const LEVEL_04_MECHANISM_ASSETS = [
+  'game.calibration-station',
+  'prop.n4.pressure-chamber',
+  'prop.n4.hydraulic-panel',
+] as const;
+
 /** Per-level asset id sets, keyed by manifest level id. Total vs `LEVELS`. */
 const LEVEL_ASSET_IDS: Readonly<Record<string, readonly ModelAssetId[]>> = {
   'level-01': levelAssetIds(LEVEL_01_KIT, [...LEVEL_01_MECHANISM_ASSETS]),
   'level-02': levelAssetIds(LEVEL_02_KIT, [...LEVEL_02_MECHANISM_ASSETS]),
   'level-03': levelAssetIds(LEVEL_03_KIT, [...LEVEL_03_MECHANISM_ASSETS]),
+  'level-04': levelAssetIds(LEVEL_04_KIT, [...LEVEL_04_MECHANISM_ASSETS]),
 };
 
 /**

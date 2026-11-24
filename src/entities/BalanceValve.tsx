@@ -109,13 +109,23 @@ export function BalanceValve({
     const offCompleted = gameEvents.on('level:completed', ({ levelId: completed }) => {
       if (completed === levelId) setArmed(true);
     });
+    // In-session arming: the exit-puzzle latch (`armOnPuzzle`) fires while
+    // this valve is already mounted (the normal flow — the player solves
+    // PUZ-xx-XX then walks to the console). The mount-time initializer only
+    // covers saves RESTORED past the puzzle.
+    const offPuzzle = armOnPuzzle
+      ? gameEvents.on('puzzle:solved', ({ puzzleId }) => {
+          if (puzzleId === armOnPuzzle) setArmed(true);
+        })
+      : null;
     return () => {
       offCompleted();
+      offPuzzle?.();
       unregisterInteractable(id);
       unregisterEntity(id);
       gameEvents.emit('entity:removed', { id });
     };
-  }, [id, levelId, position, registerEntity, unregisterEntity]);
+  }, [id, levelId, armOnPuzzle, position, registerEntity, unregisterEntity]);
 
   // Activation path: the central interaction system owns the E edge; the
   // valve only answers while ARMED and UNDECIDED (decision final, RF-044).

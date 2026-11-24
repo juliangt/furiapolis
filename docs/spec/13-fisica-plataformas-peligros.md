@@ -107,6 +107,7 @@ Implementado como sistema (RF-134, E07c) y EN USO en N1: PUZ-01-B (plataformas d
 
 ### 5.1 Sistema genérico (RF-134)
 
+
 `KinematicCarrier`, entidad reutilizable con trayectoria declarada en datos (`linear` A↔B, `vertical`, `orbital` — disco propio o ANILLO con `orbitRadius` > 0: cubierta que transla por el círculo con orientación fija), espera en extremos y easing de arranque/frenado; puerta `active` para el gobierno por la capa de puzle y gobierno directo por receptor hecho (E11/#12 parte 1): `speedScale` en el ciclo puro (`tickCarrierCycle`/`tickCarrierOrbit`, factor × delta antes de integrar, 0 = congelado), aplicado por `MovingPlatform` (`scene/MovingPlatform.tsx`) vía `governanceRef` mutable por frame — el efecto del receptor escala el ciclo y la velocidad heredada al saltar (`targetState` sigue en la capa de puzle). Requisitos:
 
 1. Arrastre horizontal, vertical y angular verificados en sala de pruebas.
@@ -123,6 +124,10 @@ Implementado como sistema (RF-134, E07c) y EN USO en N1: PUZ-01-B (plataformas d
 - **Ningún mecanismo empuja ni atrapa a Kael.** Cuando el volumen de un mecanismo se desplaza cerca del recorrido del jugador, su collider se retira en el primer frame de movimiento (vagón de PUZ-01-A, compuerta de PUZ-01-C, puerta del funicular) y el tránsito es solo visual.
 - Las compuertas se abren alejándose del jugador y nunca vuelven a cerrarse sobre él en v1.
 - Excepción intencional: una plataforma que **eleva** al jugador no empuja, transporta (§5).
+
+### 5.2 Flotación en cámaras de agua (E12 N4, issue #13 parte 1)
+
+Las plataformas flotantes de N4 (`FloatingPlatform` en `scene/WaterChamber.tsx`) son boyas cinemáticas rígidas del MISMO contrato §5 (no un modo nuevo de `KinematicCarrier`: su altura objetivo es EXTERNA — el nivel de agua de la cámara, animado por el receptor de bombeo — y no un ciclo ping-pong entre extremos fijos). El nivel vive en matemática pura (`core/systems/waterLevel.ts`: límite de tasa + clamp, testeado; defaults `WATER_CONFIG`), el plano de agua es un mesh translúcido SIN simulación, y la seguridad anti-tunelado es estructural: el nivel es rate-limitado (delta de deck por frame ≤ rate·dt; 2 cm a 1.2 m/s y 60 Hz) y el delta ofrecido al pasajero IGUALA exactamente al del deck. El agua NUNCA daña (SPEC 09 §N4) — la familia no monta volúmenes de daño; Kael no nada (los tanques profundos se mantienen fuera de alcance por geometría de nivel). Sala de verificación: `?scene=water` (puentes dev `__pump(1|-1|0)` / `__waterChambers()`).
 - Regla de altura libre: ninguna plataforma o pistón desciende dejando menos de 2.0 m sobre una superficie transitable.
 
 ---

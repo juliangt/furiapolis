@@ -158,10 +158,10 @@ export function RailHound({ id, def }: RailHoundProps) {
           brakeArmRef.current = RAILHOUND_FSM_CONFIG.brakeArmTimeoutS;
           console.info(`[railhound] ${id}: braking section armed (0 Hz accepted)`);
         }
-        if (payload.nodeId === def.switchReceiverId && payload.phase === -1) {
+        if (def.switchReceiverId !== undefined && payload.nodeId === def.switchReceiverId && payload.phase === -1) {
           divertEdgeRef.current = true;
         }
-        if (payload.nodeId === def.switchReceiverId && payload.phase === 1) {
+        if (def.switchReceiverId !== undefined && payload.nodeId === def.switchReceiverId && payload.phase === 1) {
           restoreEdgeRef.current = true;
         }
       }),
@@ -266,7 +266,10 @@ export function RailHound({ id, def }: RailHoundProps) {
     const fsm = fsmRef.current;
 
     // 3. Movement: ping-pong the active route at the cruise speed.
-    const waypoints = routeIsDivertedRef.current ? def.divertedWaypoints : def.waypoints;
+    // Switch-less hounds (N4 interior, 0 Hz consolidation) always run the
+    // main route — a diverted state without a dead track is unreachable.
+    const waypoints =
+      routeIsDivertedRef.current && def.divertedWaypoints ? def.divertedWaypoints : def.waypoints;
     tickRailMove(body, waypoints, routeIndexRef, routeDirRef, yawRef, fsm.cruiseSpeedMps, def.railY, delta);
 
     // 4. Frontal detection LINE: edge plays the alert one-shot once per

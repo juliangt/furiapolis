@@ -104,6 +104,8 @@ export interface WatcherRouteData {
   groundY?: number;
   /** Initial facing yaw (rad; optional; entity defaults toward first leg). */
   initialYaw?: number;
+  /** Optional patrol speed override (m/s; finite and > 0 when present). */
+  patrolSpeedMps?: number;
 }
 
 /** Kit piece placement (mirrors `KitPiecePlacement`). */
@@ -158,6 +160,8 @@ export interface LevelDataInput {
   damageVolumes: readonly VolumeData[];
   triggerVolumes?: readonly VolumeData[];
   carriers?: readonly CarrierData[];
+  /** Watcher patrol routes mounted by this level (E12 part 6: intro N4). */
+  watcherRoutes?: readonly WatcherRouteData[];
   signs?: ReadonlyArray<{ text: string }>;
   designGaps?: readonly DesignGapData[];
 }
@@ -617,6 +621,10 @@ export function validateLevelData(
     }
   }
 
+  // --- Watcher routes mounted by the level (intro tuning, E12 part 6). ----
+  const levelRoutes = level.watcherRoutes ?? [];
+  for (const route of levelRoutes) errors.push(...validateWatcherRoute(route, levelRoutes));
+
   // --- §12.7: signs — non-empty catalog keys (RF-109). ---------------------
   for (const [index, sign] of (level.signs ?? []).entries()) {
     if (!sign.text || sign.text.trim().length === 0) {
@@ -698,6 +706,9 @@ export function validateWatcherRoute(
   }
   if (route.initialYaw !== undefined && !Number.isFinite(route.initialYaw)) {
     errors.push(err('not-finite', `watcherRoutes[${route.id}].initialYaw`, 'initialYaw must be finite'));
+  }
+  if (route.patrolSpeedMps !== undefined && (!Number.isFinite(route.patrolSpeedMps) || route.patrolSpeedMps <= 0)) {
+    errors.push(err('invalid-route', `watcherRoutes[${route.id}].patrolSpeedMps`, 'patrol speed override must be finite and positive'));
   }
   if (WATCHER_FSM_CONFIG.patrolSpeedMps <= 0 || WATCHER_FSM_CONFIG.chaseSpeedMps <= 0) {
     errors.push(err('invalid-route', 'WATCHER_FSM_CONFIG', 'patrol/chase speeds must be positive'));

@@ -30,6 +30,12 @@ export const playerRuntime = {
   cameraYaw: SPAWN_CONFIG.yaw,
   /** Rapier handle of the player rigid body (lets the camera exclude it from ray casts). */
   rigidBodyHandle: -1,
+  /**
+   * Wade state (SPEC 09 §N4 water rule): true while the feet are submerged
+   * in a registered water sheet (movement at 60 %, jump allowed). Written
+   * every frame by the controller; dev bridges/telemetry read it.
+   */
+  wading: false,
 };
 
 /** Module-level forced state (single player instance per session). */

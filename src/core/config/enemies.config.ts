@@ -130,6 +130,13 @@ export interface WatcherRouteDef {
   groundY?: number;
   /** Initial facing yaw (rad, 0 = +Z; default: toward the first leg). */
   initialYaw?: number;
+  /**
+   * Optional per-route patrol speed override (m/s). The GLOBAL default is
+   * `WATCHER_FSM_CONFIG.patrolSpeedMps` (1.2); intro levels (SPEC 09 §N4
+   * "Vigías introductorios justos") set SLOWER routes in level data so the
+   * tuning ships with the level, not in the shared FSM config.
+   */
+  patrolSpeedMps?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -177,14 +184,18 @@ export interface RailHoundDef {
   railY: number;
   /** Main-rail ping-pong waypoints, XZ (world space). */
   waypoints: [number, number][];
-  /** Dead-track route the switch diversion sends it to (ping-pong too). */
-  divertedWaypoints: [number, number][];
+  /**
+   * Dead-track route the switch diversion sends it to (ping-pong too).
+   * Optional: a 0 Hz-consolidation hound (SPEC 09 §N4, interior) has NO
+   * switch — the brake section is the only treatment.
+   */
+  divertedWaypoints?: [number, number][];
   /** Receiver accepting ONLY 0 Hz — arming it trips the brake section. */
   brakeReceiverId: string;
   /** Braking section: segment of the MAIN rail it covers ([x0, x1]). */
   brakeSection: { axis: 'x' | 'z'; from: number; to: number };
-  /** Media receiver driving the rail switch (aguja). */
-  switchReceiverId: string;
+  /** Media receiver driving the rail switch (aguja). Optional without a switch. */
+  switchReceiverId?: string;
   /** Initial facing yaw (rad, 0 = +Z; default: toward the first leg). */
   initialYaw?: number;
 }
