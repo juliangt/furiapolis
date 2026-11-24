@@ -128,6 +128,17 @@ function SteamColumn({ index, column, holdsRef, unregisterRef }: SteamColumnProp
   const [x, , z] = column.position;
   const [sx, sy, sz] = column.size;
 
+  // Registry hygiene (same contract as `DetectionOccluder`): an unmount
+  // while the plume is UP (level exit mid-steam) must not leave the stale
+  // rigid-body handle registered as a dynamic occluder.
+  useEffect(
+    () => () => {
+      unregisterRef.current[index]?.();
+      unregisterRef.current[index] = null;
+    },
+    [index, unregisterRef],
+  );
+
   useFrame((_state, rawDelta) => {
     // Mirror the game-clock hold into registry membership + plume opacity.
     const hold = holdsRef.current[index] ?? 0;
