@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import type { Group } from 'three';
 import { bandColor } from '@/core/config';
+import { BlenderAsset } from '@/assets-pipeline';
 import { useSaveStore } from '@/core/store';
 import { getGameDelta } from '@/core/time';
 import {
@@ -112,14 +113,15 @@ export function WagonPuzzle() {
       ))}
 
       {/* Car body: fixed body while parked (blocks the arch); collider removed
-          on departure so the visual-only transit can never push the player. */}
-      <RigidBody type="fixed" colliders={departed ? false : undefined} position={position}>
+          on departure so the visual-only transit can never push the player.
+          E08 part 1: the graybox box/wheels are replaced by the PROP-N1-01
+          wagon .glb (origin at the body center — matches the collider), the
+          explicit CuboidCollider below stays the ONLY collision (RF-131: the
+          mesh never collides). */}
+      <RigidBody type="fixed" colliders={false} position={position}>
         {departed ? null : <CuboidCollider args={[size[0] / 2, size[1] / 2, size[2] / 2]} />}
         <group ref={groupRef}>
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={size} />
-            <meshStandardMaterial color="#4a5568" roughness={0.6} metalness={0.4} />
-          </mesh>
+          <BlenderAsset asset="prop.n1.wagon" />
           {/* Traction-motor accent strip facing the platform (west face). */}
           <mesh position={[-size[0] / 2 - 0.02, 0, 0]} rotation-y={-Math.PI / 2}>
             <planeGeometry args={[size[2] * 0.7, 0.3]} />
@@ -129,13 +131,6 @@ export function WagonPuzzle() {
               emissiveIntensity={departed ? 0.4 : 1.1}
             />
           </mesh>
-          {/* Track wheels (graybox pairs). */}
-          {[-size[0] / 2 + 0.4, size[0] / 2 - 0.4].map((x) => (
-            <mesh key={x} position={[x, -size[1] / 2 + 0.05, 0]} rotation-x={Math.PI / 2}>
-              <cylinderGeometry args={[0.18, 0.18, size[2] - 0.6, 12]} />
-              <meshStandardMaterial color="#2a2620" roughness={0.8} metalness={0.2} />
-            </mesh>
-          ))}
         </group>
       </RigidBody>
     </>

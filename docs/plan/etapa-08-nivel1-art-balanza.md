@@ -14,7 +14,7 @@ Convertir el N1 graybox en la pieza de vitrina del proyecto y cerrar el bucle de
 
 ## Tareas (una por parte, en orden)
 
-- [ ] **Assets de N1.** Props `prop.n1.wagon`, `prop.n1.locomotive`, `prop.n1.substation`, `prop.n1.funicular` y `prop.n1.turntable` (prompts PROP-N1-01…05). Insertar cada uno en su posición de puzle con anclajes de nodo con nombre, sin tocar la lógica. Decidir si la vía giratoria viste las plataformas del foso o sale del alcance.
+- [x] **Assets de N1.** Props `prop.n1.wagon`, `prop.n1.locomotive`, `prop.n1.substation`, `prop.n1.funicular` y `prop.n1.turntable` (prompts PROP-N1-01…05). Insertar cada uno en su posición de puzle con anclajes de nodo con nombre, sin tocar la lógica. Decidir si la vía giratoria viste las plataformas del foso o sale del alcance. *(E08 part 1 — done, see notes below.)*
 - [ ] **Piezas de juego.** `game.calibration-station` (GAME-01), `game.node-turbine` y `game.node-coil` (GAME-03/04: carcasa de emisores y receptores, en sustitución de los discos provisionales) y `game.floodgate` (GAME-05, para las compuertas de N1).
 - [ ] **Iluminación por estrato.** La luz clave, el contraluz y el relleno pasan al manifiesto del nivel (`levels.config.ts`), en lugar de la iluminación global del scaffold. Niebla Abisal definitiva.
 - [ ] **Decoración instanciada y post-proceso.** Remaches, vigas y farolas con `InstancedMesh`: menos de 50 draw calls de decoración (RF-123). Preferir emisivos y niebla a luces con sombra: como máximo una luz dinámica con sombra por vista.
@@ -40,3 +40,68 @@ Convertir el N1 graybox en la pieza de vitrina del proyecto y cerrar el bucle de
 
 - **El art pass puede encarecer la iluminación:** preferir emisivos y niebla antes que muchas luces con sombra.
 - **Assets que llegan tarde:** si algún prop de N1 no está, la etapa avanza con su placeholder y lo anota; no se bloquea el hito por una pieza.
+
+## Notas de producción
+
+### E08 part 1 — Assets de N1 (issue #9)
+
+Produced via headless Blender scripts following the E06/E07 route
+(`scripts/blender/prop01_wagon.py` … `prop05_turntable.py` → Draco level 7
+.glb → registry). All five pass `assets:verify` with big margins:
+
+| Prop | Tris | .glb |
+| --- | --- | --- |
+| `prop.n1.wagon` | 1.5 k | ~2 KB |
+| `prop.n1.locomotive` | 1.9 k | ~1.6 KB |
+| `prop.n1.substation` | 1.9 k | ~2.2 KB |
+| `prop.n1.funicular` | 1.7 k | ~2.1 KB |
+| `prop.n1.turntable` | 2.1 k | ~1.7 KB |
+
+Placement / anchor decisions (puzzle logic untouched — visuals only):
+
+- **Wagon (PUZ-01-A)** — mesh swapped inside `WagonPuzzle`'s existing
+  RigidBody; the explicit `CuboidCollider` (from `LEVEL_01_WAGON.size`) stays
+  the only collision (`colliders={false}` always — this also removes the
+  accidental auto-colliders the previous `colliders={undefined}` generated
+  from the graybox meshes). Registry preset `none`.
+- **Funicular (PUZ-01-D)** — graybox shell replaced by the .glb inside the
+  `KinematicCarrier`; deck + interior wall colliders stay in the carrier. The
+  west door is the model's named `DoorSlide` node anchored via `useNamedNode`
+  and driven by the same slide logic the graybox panel used.
+- **Substation (PUZ-01-C)** — receiver housing mounted through `LEVEL_01_KIT`
+  (rotation π/2 behind the receiver row at x 52), solid proxy in the registry.
+  Receivers, gauge column and gate logic untouched.
+- **Turntable (PUZ-01-B)** — DECISION: it dresses the PIT FLOOR, not the
+  carriers: the disc (Ø6.8, top protruding 0.1 above the pit floor) sits at
+  the bottom of the foso as the mechanism bed, visible through the pit
+  opening. The two kinematic platforms keep their `PlatformDressing` (they
+  are carriers, not turntables). No proxy (inside `kv.n1.foso`); added to the
+  validator's no-proxy allowlist with justification.
+- **Locomotive** — decorative parked machine on the andén siding via
+  `LEVEL_01_KIT`, solid proxy, clear of the wagon track strip.
+- **Preloading** — `levelAssetIds` gained a mechanism-asset parameter so the
+  wagon + funicular (mounted by puzzle components, not kit data) join the
+  per-level preload set.
+
+Prompt deviations (documented per script docstrings too):
+
+- Wagon prompt (8 m) scaled to the PUZ-01-A gate envelope (body 2.6 × 3.2 ×
+  1.6 m, origin at body center) so the mesh matches the existing collider;
+  all named nodes kept (DoorSlide, RoofAnchor, bogies, couplers, hatches).
+- Funicular prompt (4 × 3.5 m) fitted to the carrier envelope (3.4 × 2.4 m
+  deck, origin at deck-slab center); roof shed covers only the east bay so
+  the sliding door panel never pokes through geometry (guide posts accept it
+  over the open west bay).
+- Turntable prompt Ø12 m built at Ø6.8 m to fit the 7 m pit.
+
+Verification: full gate green (`typecheck` / `lint` / `test` (573) /
+`build` / `assets:verify`); level-data validator passes with the new kit
+placements. Browser (`localhost:5173`, campaign boot): the wagon prop renders
+sealing the Túnel 1 arch with its media accent strip, and the funicular car
+renders docked — console clean. NOTE: the aim-based end-to-end injection
+(hold RMB on a receiver) could not be completed headlessly in this session
+(IAB rAF throttling starved the game loop mid-run, and lock-loss pause churn
+made synthetic aiming unstable); the solve paths are code-identical to E07
+(only mesh swaps inside the same groups/colliders) and remain covered by the
+validator + unit suite. Human sanity pass of the four puzzles recommended in
+the part-9 playtest.

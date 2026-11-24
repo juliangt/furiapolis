@@ -113,8 +113,12 @@ export const LEVEL_01_KIT: KitPiecePlacement[] = [
   { asset: 'kit.column-foundry', position: [2, 0, 8] },
   { asset: 'kit.column-foundry', position: [22, 0, -8] },
   { asset: 'kit.column-foundry', position: [22, 0, 8] },
-  // Rotating-track dressing (PROP-N1-05 mechanisms land in part 4): riveted
-  // track segments lying on the floor beside the pit approach.
+  // Rotating-track dressing (E08 part 1): the PROP-N1-05 turntable disc sits
+  // at the PIT BOTTOM (top plate protrudes 0.1 above the pit floor slab —
+  // y -6.0), visible through the pit opening as the PUZ-01-B mechanism bed.
+  // Inside kv.n1.foso: decorative only, no proxy (registry preset 'none').
+  { asset: 'prop.n1.turntable', position: [7.5, -6.1, 0] },
+  // Riveted track segments lying on the floor beside the pit approach.
   { asset: 'kit.beam-riveted', position: [13, 0.35, -6] },
   { asset: 'kit.beam-riveted', position: [13, 0.35, 6] },
   { asset: 'kit.gear-large', position: [7.5, -2.5, -9.8] },
@@ -166,6 +170,15 @@ export const LEVEL_01_KIT: KitPiecePlacement[] = [
   // Inactive Sabueso seed (SPEC 09 N1 "siembra decorativa"): gears + valve.
   { asset: 'kit.gear-medium', position: [-31, 1, -5] },
   { asset: 'kit.gear-large', position: [-31, 2.5, -5] },
+  // ── E08 part 1 hero props ──────────────────────────────────────────────
+  // PROP-N1-02 locomotive (decorative): parked on the andén siding, clear of
+  // the wagon track strip and the walking line (registry solid proxy).
+  { asset: 'prop.n1.locomotive', position: [-26, 0, -4.8] },
+  // PROP-N1-03 substation panel: receiver housing BEHIND the PUZ-01-C row
+  // (receivers at x 52 stay untouched); rotated so its 6 m run follows the
+  // row's Z axis and the front face looks west at the player (logic-free
+  // dressing mounted through LevelKit with its registry proxy).
+  { asset: 'prop.n1.substation', position: [53, 0, 0], rotationY: Math.PI / 2 },
 ];
 
 // ---------------------------------------------------------------------------

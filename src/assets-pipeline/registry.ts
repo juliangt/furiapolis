@@ -324,6 +324,59 @@ export const MODEL_ASSETS = {
       shapes: [{ type: 'box', halfExtents: [0.5, 2.24, 0.25], offset: [0.22, 2.24, 0] }],
     },
   },
+  // E08 part 1 — N1 hero props (PROP-N1-01..05), see docs/blender/props/.
+  'prop.n1.wagon': {
+    url: '/models/props/n1-wagon.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N1-01: PUZ-01-A gate — WagonPuzzle mounts the mesh INSIDE its own
+    // RigidBody (explicit CuboidCollider from LEVEL_01_WAGON.size, dropped on
+    // departure); the mesh itself never collides (RF-131).
+    collider: { kind: 'none' },
+  },
+  'prop.n1.locomotive': {
+    url: '/models/props/n1-locomotive.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N1-02: decorative parked machine on the andén siding — solid box
+    // over the real bbox (bumper chains dip to y -0.06; pantograph shoes top
+    // at 3.64; bumper beams reach x 3.22).
+    collider: {
+      kind: 'solid',
+      verify: 'contains',
+      shapes: [{ type: 'box', halfExtents: [3.25, 1.88, 1.45], offset: [0, 1.82, 0] }],
+    },
+  },
+  'prop.n1.substation': {
+    url: '/models/props/n1-substation.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N1-03: receiver housing panel (6 long x 3.44 tall x 0.9 deep incl.
+    // bus bars + ground plate) behind the PUZ-01-C row; injected from the open
+    // west side, so the panel itself is the only solid.
+    collider: {
+      kind: 'solid',
+      verify: 'contains',
+      shapes: [{ type: 'box', halfExtents: [3.03, 1.72, 0.46], offset: [0, 1.72, 0.02] }],
+    },
+  },
+  'prop.n1.funicular': {
+    url: '/models/props/n1-funicular.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N1-04: PUZ-01-D carrier deck — the KinematicCarrier owns the deck
+    // + interior wall colliders (FunicularPuzzle); the cage mesh is visual
+    // only and must stay walkable-through (RF-131).
+    collider: { kind: 'none' },
+  },
+  'prop.n1.turntable': {
+    url: '/models/props/n1-turntable.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N1-05: pit-floor dressing below the kill volume (kv.n1.foso) —
+    // unreachable decoration, no proxy (SPEC 13 §2.1).
+    collider: { kind: 'none' },
+  },
 } satisfies Record<string, ModelAssetDefinition>;
 
 export type ModelAssetId = keyof typeof MODEL_ASSETS;
