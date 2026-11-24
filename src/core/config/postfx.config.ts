@@ -31,6 +31,12 @@ export const POST_PRESETS: Record<string, PostPresetConfig> = {
     bloom: { intensityScale: 1.35, luminanceThreshold: 0.55, luminanceSmoothing: 0.28 },
     vignette: { offset: 0.3, darkness: 0.95 },
   },
+  /** Portuario (SPEC 09 N3): foggy exterior port — softer bloom than the
+      Abisal interiors (open air diffuses the sodium lamps), open vignette. */
+  portuario: {
+    bloom: { intensityScale: 1.15, luminanceThreshold: 0.62, luminanceSmoothing: 0.24 },
+    vignette: { offset: 0.26, darkness: 0.88 },
+  },
 };
 
 /** Resolve a manifest `postPreset` reference (unknown ids fall back neutral). */

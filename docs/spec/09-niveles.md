@@ -1,6 +1,6 @@
 # SPEC 09 — Diseño de niveles (campaña de 8)
 
-> Estado: v1.1 · Fecha: 2026-11-23 · **Implementación:** N1 y N2 jugables en graybox (E07/E10); N3–N8 pendientes · Fuente: [GDD §6](../gdd_furiapolis.md) · Cubre RF-080…RF-089. IDs de puzle `PUZ-NN-X`; se usan en guardado y plan.
+> Estado: v1.1 · Fecha: 2026-11-23 · **Implementación:** N1 y N2 jugables en graybox (E07/E10); N3 en construcción (E11: layout exterior + barquilla del transbordador jugables; puzles y Sabueso pendientes); N4–N8 pendientes · Fuente: [GDD §6](../gdd_furiapolis.md) · Cubre RF-080…RF-089. IDs de puzle `PUZ-NN-X`; se usan en guardado y plan.
 >
 > v1.1 describe N1 tal como se construyó, añade a cada nivel sus dependencias de física y sistemas, corrige la matriz de mecánicas y fija las reglas de construcción que se derivan del movimiento del jugador.
 
@@ -14,7 +14,7 @@ Reglas transversales: cada nivel introduce **una** mecánica nueva con su puzle-
 | --- | --- | --- | --- |
 | N1 Subte profundo | graybox jugable en desarrollo; sin art, colisión de kit, personaje ni Válvula | — | E07 → E07b–E08 |
 | N2 Usina | jugable en graybox (E10; pendiente: art pass/HITO-03, confirmación 60 FPS en hardware real) | transportador vertical, peligros con ciclo, sistema de narrativa | E07c, E09b → E10 |
-| N3 Diques | pendiente | transportador genérico, regla `0 Hz`, descarte de muestra, formas de peligro | E07c → E11 |
+| N3 Diques | layout exterior jugable en graybox (E11 parte 2: muelles A/B, río anular, barquilla del transbordador; pendiente: puzles, Sabueso, art pass) | transportador genérico (E07c ✓), regla `0 Hz`, descarte de muestra, formas de peligro | E07c → E11 |
 | N4 Palacio de las Aguas | pendiente | Vigía, transportador vertical (flotación) | E09 → E12 |
 | N5 Avenida Colosal | pendiente | Torreta, reflectores con sombras, Vigía | E13 |
 | N6 Teatro | pendiente | arrastre angular, cadena de resonancia | E07c → E14 |
@@ -62,7 +62,7 @@ Recorrido lineal de oeste a este (x de −37 a 76), sin cambios de cota en la ru
 
 - **Ambiente:** primer exterior. Puerto brumoso (estrato Portuario): silos-condensador, grúas pórtico, puente transbordador estilo Nicolás Avellaneda, galpones. Lluvia fina, luces de sodio.
 - **Puzles:** `PUZ-03-A` ralentizar el ciclo de la barquilla (media) para cruzar el canal · `PUZ-03-B` alinear 3 grúas para liberar el paso de contenedores · `PUZ-03-C` saltos entre contenedores suspendidos con el ritmo de las grúas · `PUZ-03-D` frenar al Sabueso con `0 Hz` en un tramo de freno y desviarlo con fase invertida en la aguja, para abrir el paso al galpón.
-- **Física:** barquilla y contenedores son transportadores (lineal y orbital). Las ventanas de salto son ≥ 0.25 s y los huecos ≤ 3.5 m. El río bajo el nivel es un *kill volume* anular. Los rieles electrificados dañan por contacto. E11/#12 parte 1: la capa reutilizable existe — `MovingPlatform` (`scene/MovingPlatform.tsx`, modos lineal/rotor/anillo sobre `KinematicCarrier`, ralentización gobernada por el efecto del receptor) verificada en `?scene=platforms`; las piezas de N3 (barquilla, grúas, contenedores) montan sobre ella en las tareas siguientes.
+- **Física:** barquilla y contenedores son transportadores (lineal y orbital). Las ventanas de salto son ≥ 0.25 s y los huecos ≤ 3.5 m. El río bajo el nivel es un *kill volume* anular. Los rieles electrificados dañan por contacto. E11/#12 parte 1: la capa reutilizable existe — `MovingPlatform` (`scene/MovingPlatform.tsx`, modos lineal/rotor/anillo sobre `KinematicCarrier`, ralentización gobernada por el efecto del receptor) verificada en `?scene=platforms`. E11/#12 parte 2: la BARQUILLA está montada en el nivel (`scene/levels/level-03/`, shuttle lineal Z x 0, muelle A z 26 ↔ isla z 10, cubierta 5×5 flush con ambos bordes, dwell 3 s, velocidad 1.8 m/s; hueco de agua 16 m no saltable, `kv.n3.rio-*` anular + `kv.n3.global`), gobernada por `rx.n3.barquilla` a 25 % con hold interino de 5 s hasta que PUZ-03-A traiga el latch real. Prueba de bordes en navegador headless: embarque centrado y de canto (borde de cubierta z 21.2), arranque en movimiento, arrastre exacto (Δ jugador = Δ cubierta), caída al río → `player:fell` + respawn a checkpoint, consola limpia. Grúas y contenedores montan en las tareas siguientes.
 - **Enemigos:** Sabueso de Riel ×2 (tutorial de `0 Hz` + amenaza real), con un emisor nulificador junto a la vía.
 - **Estaciones:** `st-n3-01` (muelle) · `st-n3-02` (base del transbordador).
 - **Salida:** Válvula #3.

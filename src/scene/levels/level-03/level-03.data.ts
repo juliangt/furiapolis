@@ -1,0 +1,326 @@
+import type { FrequencyNodeProps } from '@/entities';
+import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
+import type { DecorRun } from '../decorationInstances';
+import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
+
+/**
+ * LEVEL-03 DATA — "Los Diques y el Puente Transbordador" (cota 0 m, SPEC 09
+ * N3). E11 part 2 (issue #12): FIRST EXTERIOR layout + the transbordador
+ * gondola. No puzzles yet (PUZ-03-A..D land in later parts and mount their
+ * own components; the manifest lists no puzzles while the level is a
+ * traversal shell, same convention as the N2 part-1 shell). Pure transforms
+ * — `Level03.tsx` maps the arrays onto the framework pieces.
+ *
+ * The port reads as a SQUARE ANNULUS around a water ring (the "río anular",
+ * SPEC 09 §N3), origin-centered so the shadow camera stays small:
+ *
+ *   - ISLAND (muelle B): |x| ≤ 10, |z| ≤ 10, top y 0.1 — the far side.
+ *   - RIVER: water ring between the island edge (±10) and the outer dock
+ *     edge (±26) — 16 m of water, ONLY crossable on the gondola.
+ *   - OUTER DOCKS (muelle A + north/east/west quays): ±26..±48, top y 0.1.
+ *
+ * The TRANSBORDADOR gondola (MovingPlatform linear mode) shuttles along Z
+ * at x 0: dock A boarding edge (z 26) ↔ island disembark edge (z 10), deck
+ * top flush with the walk tops (0.1). At the extremes the deck edge meets
+ * the dock edge EXACTLY (sandbox convention, `?scene=platforms`): no overlap
+ * with the fixed slabs, a 0 m step at embark/disembark. The dock→island gap
+ * with the gondola away is 16 m (≥ 5 m unjumpable rule, SPEC 13 §10).
+ *
+ * SPEC 09 §N3 jump windows (≥ 0.25 s) apply to the PUZ-03-C container hops
+ * (later part); the gondola itself has a 3 s dwell — a slow, legible rhythm.
+ *
+ * Falls into the river hit the annular kill volume (checkpoint respawn);
+ * falls off the outer quay edge hit the global catcher.
+ */
+
+/** Single source of truth: the level manifest from core config. */
+export const LEVEL_03 = LEVELS[2];
+
+/** Spawn vector (capsule-derived Y + plate top offset, same as N1/N2). */
+export const SPAWN: Vec3 = [
+  LEVEL_03.spawn.position[0],
+  SPAWN_CONFIG.capsuleHeight / 2 + 0.1,
+  LEVEL_03.spawn.position[1],
+];
+
+// ---------------------------------------------------------------------------
+// Kit layout (registered kit.* ids only — rule 3). Minimal port dressing:
+// the full art pass (silos, gantry cranes, galpones) lands in part 7.
+// ---------------------------------------------------------------------------
+
+/** 2×2 m plate-floor row along X (visual; collision comes from the slabs). */
+function plateRunX(x0: number, count: number, z: number, y: number): KitPiecePlacement[] {
+  return Array.from({ length: count }, (_, i): KitPiecePlacement => ({
+    asset: 'kit.plate-floor',
+    position: [x0 + i * 2, y, z],
+  }));
+}
+/** Railing run along X at base height y (2 m solid modules). */
+function railingRunX(xs: readonly number[], z: number, y: number): KitPiecePlacement[] {
+  return xs.map((x) => ({ asset: 'kit.railing-straight', position: [x, y, z] }));
+}
+/** Railing run along Z at base height y (rotated 2 m solid modules). */
+function railingRunZ(zs: readonly number[], x: number, y: number): KitPiecePlacement[] {
+  return zs.map((z) => ({
+    asset: 'kit.railing-straight',
+    position: [x, y, z],
+    rotationY: Math.PI / 2,
+  }));
+}
+
+/** Inner quay edge (river side) — solid railings, jumpable but legible. */
+const QUAY_EDGE_Y = 0.1;
+const southQuayRails = railingRunX([-25, -23, -21, -19, -17, -15, -13, -11, -9, -7, -5, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25], 25.9, QUAY_EDGE_Y);
+const northQuayRails = railingRunX([-25, -23, -21, -19, -17, -15, -13, -11, -9, -7, -5, -3, -1, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25], -25.9, QUAY_EDGE_Y);
+const eastQuayRails = railingRunZ([-25, -23, -21, -19, -17, -15, -13, -11, -9, -7, -5, -3, -1, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25], 25.9, QUAY_EDGE_Y);
+const westQuayRails = railingRunZ([-25, -23, -21, -19, -17, -15, -13, -11, -9, -7, -5, -3, -1, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25], -25.9, QUAY_EDGE_Y);
+
+export const LEVEL_03_KIT: KitPiecePlacement[] = [
+  // ── Muelle A (south dock) waterfront dressing ──
+  // Embark gate posts flanking the gondola (clear of the x 0 walk line).
+  { asset: 'kit.column-foundry', position: [-6, 0, 28] },
+  { asset: 'kit.column-foundry', position: [6, 0, 28] },
+  { asset: 'kit.gear-medium', position: [-6, 3.2, 27.4] },
+  { asset: 'kit.gear-medium', position: [6, 3.2, 27.4] },
+  // Overhead gantry hint across the embark zone (≥ 2.2 m: registry 'none'
+  // preset allowed, SPEC 13 §2.1 — dressing only).
+  { asset: 'kit.beam-riveted', position: [0, 4.2, 28] },
+  { asset: 'kit.beam-riveted', position: [4, 4.2, 28] },
+  // Monumental sodium lamps along the south quay (spawn → embark).
+  { asset: 'kit.lamp-monumental', position: [-24, 0, 36] },
+  { asset: 'kit.lamp-monumental', position: [-10, 0, 32] },
+  { asset: 'kit.lamp-monumental', position: [4, 0, 36] },
+  { asset: 'kit.lamp-monumental', position: [20, 0, 32] },
+  // Quay props (crane counterweight stand-ins + pipe runs).
+  { asset: 'kit.valve-giant', position: [-34, 0, 40] },
+  { asset: 'kit.pipe-straight', position: [-20, 2.6, 44] },
+  { asset: 'kit.pipe-straight', position: [-16, 2.6, 44] },
+  { asset: 'kit.pipe-elbow', position: [-12, 2.6, 44] },
+
+  // ── Island (muelle B) dressing ──
+  { asset: 'kit.column-foundry', position: [-8, 0, -8] },
+  { asset: 'kit.column-foundry', position: [8, 0, -8] },
+  { asset: 'kit.column-foundry', position: [8, 0, 8] },
+  { asset: 'kit.gear-large', position: [-8, 1.8, -7.2] },
+  { asset: 'kit.lamp-monumental', position: [-6, 0, 6] },
+  { asset: 'kit.lamp-monumental', position: [7, 0, -2] },
+  ...plateRunX(-8, 8, 2, 0.02), // embark apron dressing (slab below carries collision)
+  ...plateRunX(-8, 8, 4, 0.02),
+
+  // ── Inner quay edge railings (river side), all four quays. The SOUTH
+  //    edge leaves x −4..4 OPEN: the gondola embark/disembark window. ──
+  ...southQuayRails,
+  ...northQuayRails,
+  ...eastQuayRails,
+  ...westQuayRails,
+
+  // ── Island edge railings: north/west/east closed, SOUTH edge (gondola
+  //    arrival, x −2.5..2.5) open. ──
+  ...railingRunX([-9, -7, -5, -3, -1, 1, 3, 5, 7, 9], -9.9, QUAY_EDGE_Y),
+  ...railingRunZ([-9, -7, -5, -3, -1, 1, 3, 5, 7], -9.9, QUAY_EDGE_Y),
+  ...railingRunZ([-9, -7, -5, -3, -1, 1, 3, 5, 7], 9.9, QUAY_EDGE_Y),
+  ...railingRunX([-9, -7, -5, 5, 7, 9], 9.9, QUAY_EDGE_Y),
+];
+
+// ---------------------------------------------------------------------------
+// Physics floors — fixed CuboidColliders under every walkable area (kit
+// plate-floor pieces are VISUAL only). All walk tops sit at y 0.1 (one level
+// port: no step rises on the critical path, SPEC 06). The river is open
+// water: no riverbed slabs — falls hit the annular kill volume mid-fall.
+// ---------------------------------------------------------------------------
+
+export interface LevelFloorSlab {
+  position: Vec3;
+  size: Vec3;
+  visible?: boolean;
+}
+
+export const LEVEL_03_FLOORS: LevelFloorSlab[] = [
+  // Island (muelle B), top 0.1.
+  { position: [0, -0.4, 0], size: [20, 1, 20] },
+  // Outer docks (top 0.1): N/S bands span the full width (corners included),
+  // E/W quays fill the middle band between them.
+  { position: [0, -0.4, 37], size: [96, 1, 22] }, // south (muelle A), z 26..48
+  { position: [0, -0.4, -37], size: [96, 1, 22] }, // north quay, z −48..−26
+  { position: [37, -0.4, 0], size: [22, 1, 52] }, // east quay, x 26..48
+  { position: [-37, -0.4, 0], size: [22, 1, 52] }, // west quay, x −48..−26
+];
+
+// ---------------------------------------------------------------------------
+// KillVolumes — the ANNULAR river (4 boxes approximating the water ring,
+// SPEC 09 §N3: "el río bajo el nivel como kill volume anular") plus the
+// mandatory global catcher spanning the whole level footprint (RF-139
+// §12.5). Water tops read at y −0.9; the kill band starts at y −2 so a fall
+// into the river respawns at the checkpoint before any landing.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_03_KILL_VOLUMES: Array<{ id: string; position: Vec3; size: Vec3 }> = [
+  { id: 'kv.n3.rio-sur', position: [0, -5, 18], size: [52, 6, 16] }, // x −26..26, z 10..26
+  { id: 'kv.n3.rio-norte', position: [0, -5, -18], size: [52, 6, 16] },
+  { id: 'kv.n3.rio-este', position: [18, -5, 0], size: [16, 6, 20] }, // z −10..10
+  { id: 'kv.n3.rio-oeste', position: [-18, -5, 0], size: [16, 6, 20] },
+  { id: 'kv.n3.global', position: [0, -14, 0], size: [110, 4, 110] },
+];
+
+// ---------------------------------------------------------------------------
+// TRANSBORDADOR (E11 part 2, SPEC 09 §N3 / plan task 1 closure): the ferry
+// gondola — a MovingPlatform LINEAR shuttle on the Z axis at x 0, governed
+// by `rx.n3.barquilla` (RF-016): injecting a MEDIA sample slows the cycle to
+// 25 % (the PUZ-03-A schoolhouse interaction, fully functional from here).
+// Extremes are FLUSH with the dock edges (deck edge meets the quay edge
+// exactly, `?scene=platforms` convention) so embark/disembark is a 0 m step;
+// the 11 m travel crosses the 16 m water gap edge-to-edge in ~7 s at cruise.
+// The 3 s dwell at each extreme gives the legible boarding rhythm (visual +
+// the cycle's ease in/out). Balance scaling (SPEC 05 §4.2) applies in
+// LEVEL code when PUZ-03-A lands, exactly like the level-01/02 puzzles.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_03_GONDOLA = {
+  /** Save-registry puzzle id (PUZ-03-A lands with the slowdown puzzle). */
+  puzzleId: 'PUZ-03-A' as const,
+  /** Receiver whose effect governs the cycle (media band). */
+  receiverId: 'rx.n3.barquilla',
+  /** MEDIA emitter beside the embark zone (fresh sample one absorb away). */
+  emitterId: 'em.n3.barquilla',
+  /** Governance factor while an injection is in effect (RF-016). */
+  slowSpeedScale: 0.25,
+  /** Deck extents [w, h, d] — top flush with the 0.1 walk tops. */
+  size: [5, 0.3, 5] as Vec3,
+  /** Deck CENTER at extreme A (dock A boarding edge, deck spans z 21..26). */
+  origin: [0, -0.05, 23.5] as Vec3,
+  /** Deck CENTER at extreme B (island edge, deck spans z 10..15). */
+  target: [0, -0.05, 12.5] as Vec3,
+  /** Cruise speed m/s (slow ferry: readable rhythm + safe ride). */
+  cruiseSpeed: 1.8,
+  /** Ease-in/out acceleration m/s². */
+  accel: 1.2,
+  /** Dwell at each extreme, s (boarding window legibility). */
+  dwellS: 3,
+  /** Initial direction: start docked at the embark (dock A) side. */
+  initialDirection: 1 as const,
+  /** Deck graybox color. */
+  color: '#4d5f8f',
+} as const;
+
+// ---------------------------------------------------------------------------
+// Frequency nodes — the gondola governance pair (RF-016). The receiver's
+// placeholder mechanism ('gondola') keeps RF-139 §12.3 green until
+// PUZ-03-A mounts the real puzzle latch; `Level03` clears the effect after
+// a hold window so repeat injections are possible (same interim contract
+// the `?scene=platforms` room used before the puzzle layer existed).
+// ---------------------------------------------------------------------------
+
+export const LEVEL_03_NODES: FrequencyNodeProps[] = [
+  {
+    id: 'em.n3.barquilla',
+    kind: 'emitter',
+    bands: ['media'],
+    hz: 45,
+    position: [-4.5, 1.2, 28.5],
+    housing: 'turbine',
+    housingRotationY: Math.PI / 2,
+  },
+  {
+    id: 'rx.n3.barquilla',
+    kind: 'receiver',
+    bands: ['media'],
+    effects: { media: { speedScale: 1 } },
+    position: [-4.5, 1.2, 24],
+    housing: 'coil',
+    housingRotationY: Math.PI / 2,
+  },
+];
+
+/** Receiver → mechanism map (validator §12.3: every receiver is consumed). */
+export const LEVEL_03_MECHANISMS: Record<string, string> = {
+  'rx.n3.barquilla': 'gondola',
+};
+
+// ---------------------------------------------------------------------------
+// Decoration (RF-123): sodium lamp posts along the south quay + the island,
+// rivet rows on the gate posts, additive light shafts over the embark zone
+// and the island apron. Same instanced presets as N1/N2 (≤ 8 draw calls).
+// ---------------------------------------------------------------------------
+
+export const LEVEL_03_DECORATION: DecorRun[] = [
+  // Sodium lamp posts (quay walk line + island).
+  ...[
+    [-26, 30],
+    [-14, 30],
+    [-2, 30],
+    [10, 30],
+    [22, 30],
+    [30, 12],
+    [-30, -12],
+    [-4, -6],
+  ].flatMap(([x, z]): DecorRun[] => [
+    { preset: 'lamp-post', origin: [x, 0.1, z], count: 1 },
+    { preset: 'lamp-head', origin: [x, 1.7, z], count: 1 },
+  ]),
+  // Rivet rows on the embark gate posts (dressing).
+  ...[-5.85, 5.85].flatMap((x): DecorRun[] => [
+    { preset: 'rivet', origin: [x, 1.2, 27.8], direction: [0, 0, 1], count: 3, spacing: 1, pitch: 0 },
+  ]),
+  // Additive light shafts over the set pieces (cheap volumetric).
+  { preset: 'light-shaft', origin: [0, 2.4, 26], count: 1 },
+  { preset: 'light-shaft', origin: [-4.5, 2.2, 26], count: 1 },
+  { preset: 'light-shaft', origin: [0, 2.2, 2], count: 1 },
+];
+
+// ---------------------------------------------------------------------------
+// Calibration Stations (SPEC 05 §2): st-n3-01 on muelle A (spawn quay),
+// st-n3-02 on the island (base of the transbordador arrival).
+// ---------------------------------------------------------------------------
+
+export const LEVEL_03_STATIONS: Array<{ id: string; levelId: string; position: Vec3 }> = [
+  { id: 'st-n3-01', levelId: LEVEL_03.id, position: [-8, 0.1, 30] },
+  { id: 'st-n3-02', levelId: LEVEL_03.id, position: [5, 0.1, 5] },
+];
+
+// ---------------------------------------------------------------------------
+// Diegetic signs (RF-109): catalog keys resolved via `t` at render time.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_03_SIGNS: LevelSignPlacement[] = [
+  // Depth/route plate at spawn (faces west, toward the spawn point).
+  { text: 'level-03.sign.cota', position: [-26, 1.8, 34], rotationY: -Math.PI / 2 },
+  // Gondola hint beside the embark zone (faces south, readable while
+  // approaching the boarding window along muelle A).
+  { text: 'level-03.sign.transbordador', position: [0, 1.8, 27.2], rotationY: 0 },
+  // Island plate on muelle B's north edge (faces the arriving player).
+  { text: 'level-03.sign.isla', position: [0, 1.8, -8.6], rotationY: 0 },
+];
+
+// ---------------------------------------------------------------------------
+// Navigation landmarks — dev bridge `__tpLandmark(name)` teleports through
+// these; the ordered list IS the documented spawn → island walk.
+// ---------------------------------------------------------------------------
+
+export interface LevelLandmark {
+  name: string;
+  position: [number, number];
+  hint: string;
+}
+
+export const LEVEL_03_LANDMARKS: readonly LevelLandmark[] = [
+  { name: 'spawn', position: [-30, 34], hint: 'muelle A west end — st-n3-01 nearby + cota sign' },
+  { name: 'quay', position: [-8, 30], hint: 'south quay walk, sodium lamps + station st-n3-01' },
+  { name: 'emitter', position: [-4.5, 28.5], hint: 'em.n3.barquilla (media 45 Hz) — absorb before boarding' },
+  { name: 'receiver', position: [-4.5, 24], hint: 'rx.n3.barquilla — inject to slow the gondola to 25 %' },
+  { name: 'embark', position: [0, 28], hint: 'gondola boarding window (dwell 3 s, deck flush with the quay edge)' },
+  { name: 'ride', position: [0, 19], hint: 'mid-crossing over the annular river (kill volume below)' },
+  { name: 'island', position: [0, 8], hint: 'disembark on muelle B — deck flush with the island edge' },
+  { name: 'station-b', position: [5, 5], hint: 'st-n3-02 on the island + isla sign on the north edge' },
+];
+
+/**
+ * River water surface planes (visual only — collision/kill comes from the
+ * kill volumes). Mounted by `Level03` as dark planes just below the walk
+ * tops so the ring reads as water from the quays.
+ */
+export const LEVEL_03_WATER_PLANES: Array<{ position: Vec3; size: [number, number] }> = [
+  { position: [0, -0.9, 18], size: [52, 16] }, // south ring
+  { position: [0, -0.9, -18], size: [52, 16] }, // north ring
+  { position: [18, -0.9, 0], size: [16, 20] }, // east ring
+  { position: [-18, -0.9, 0], size: [16, 20] }, // west ring
+];

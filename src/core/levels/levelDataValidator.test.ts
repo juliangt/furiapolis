@@ -32,6 +32,17 @@ import {
   SPAWN as SPAWN_02,
 } from '@/scene/levels/level-02/level-02.data';
 import {
+  LEVEL_03_FLOORS,
+  LEVEL_03_GONDOLA,
+  LEVEL_03_KILL_VOLUMES,
+  LEVEL_03_KIT,
+  LEVEL_03_MECHANISMS,
+  LEVEL_03_NODES,
+  LEVEL_03_SIGNS,
+  LEVEL_03_STATIONS,
+  SPAWN as SPAWN_03,
+} from '@/scene/levels/level-03/level-03.data';
+import {
   SANDBOX_CARRIERS,
   SANDBOX_DAMAGE_VOLUMES,
   SANDBOX_KILL_VOLUME,
@@ -541,5 +552,100 @@ describe('validateLevelData — real LEVEL-02 data (E10 parts 1-5)', () => {
     // of vertical reach: the first injection must be the NORMAL phase.
     const groundToP2M = high.origin[1] + LEVEL_02_PISTONS.size[1] / 2 - 0.1;
     expect(groundToP2M).toBeGreaterThan(1.2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// LEVEL-03 (E11 part 2, issue #12): exterior port layout + the transbordador
+// gondola. PUZ-03-A..D land in later parts (the manifest lists no puzzles
+// while the level is a traversal shell — N2 part-1 convention).
+// ---------------------------------------------------------------------------
+
+const ctx03: LevelValidatorContext = {
+  ...ctx,
+  stationIds: LEVELS[2].stationIds,
+  puzzleIds: LEVELS[2].puzzleIds,
+};
+
+/** The gondola mirrored as validator data (linear Z shuttle). */
+const gondolaCarrier: CarrierData = {
+  id: 'carrier.n3.barquilla',
+  axis: 'z',
+  origin: LEVEL_03_GONDOLA.origin,
+  target: LEVEL_03_GONDOLA.target,
+  size: LEVEL_03_GONDOLA.size,
+  cruiseSpeed: LEVEL_03_GONDOLA.cruiseSpeed,
+  accel: LEVEL_03_GONDOLA.accel,
+  dwellS: LEVEL_03_GONDOLA.dwellS,
+};
+
+const level03: LevelDataInput = {
+  id: LEVELS[2].id,
+  spawn: SPAWN_03,
+  kit: LEVEL_03_KIT,
+  floors: LEVEL_03_FLOORS,
+  nodes: LEVEL_03_NODES,
+  mechanisms: LEVEL_03_MECHANISMS,
+  puzzles: [],
+  stations: LEVEL_03_STATIONS,
+  killVolumes: LEVEL_03_KILL_VOLUMES,
+  damageVolumes: [],
+  carriers: [gondolaCarrier],
+  signs: LEVEL_03_SIGNS,
+  designGaps: [
+    {
+      // Dock A edge (z 26) ↔ island edge (z 10): only the gondola crosses.
+      id: 'gaps.n3.canal',
+      widthM: LEVEL_03_GONDOLA.origin[2] + LEVEL_03_GONDOLA.size[2] / 2 - (LEVEL_03_GONDOLA.target[2] - LEVEL_03_GONDOLA.size[2] / 2),
+      crossable: false,
+    },
+  ],
+};
+
+describe('validateLevelData — real LEVEL-03 data (E11 part 2)', () => {
+  it('passes on the shipped level data', () => {
+    const result = validateLevelData(level03, ctx03);
+    expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('covers the manifest stations (muelle A + island)', () => {
+    expect(LEVEL_03_STATIONS.map((station) => station.id)).toEqual(LEVELS[2].stationIds);
+  });
+
+  it('makes the river crossing deliberately unjumpable (gondola-only)', () => {
+    // The dock A ↔ island water gap is ≥ 5 m (§10) with the gondola away;
+    // the kill volumes below mean a failed jump respawns, never strands.
+    expect(level03.designGaps![0].widthM).toBeGreaterThanOrEqual(LEVEL_DESIGN_LIMITS.minUnjumpableGapM);
+    expect(LEVEL_03_KILL_VOLUMES.filter((kv) => kv.id.startsWith('kv.n3.rio'))).toHaveLength(4);
+  });
+
+  it('docks the gondola flush with both quay edges (0 m embark step)', () => {
+    // Deck edge meets the quay edge EXACTLY at both extremes: dock A inner
+    // edge z 26, island edge z 10 (same convention as `?scene=platforms`).
+    const dockAEdge = LEVEL_03_GONDOLA.origin[2] + LEVEL_03_GONDOLA.size[2] / 2;
+    const islandEdge = LEVEL_03_GONDOLA.target[2] - LEVEL_03_GONDOLA.size[2] / 2;
+    expect(dockAEdge).toBeCloseTo(26, 6);
+    expect(islandEdge).toBeCloseTo(10, 6);
+  });
+
+  it('gives the boarding rhythm a legible dwell (≥ 0.25 s window family)', () => {
+    // SPEC 09 §N3: jump/boarding windows ≥ 0.25 s — the 3 s dwell keeps the
+    // ferry window generous (the ≥ 0.25 s tight windows are PUZ-03-C's).
+    expect(LEVEL_03_GONDOLA.dwellS).toBeGreaterThanOrEqual(0.25);
+  });
+
+  it('governs the gondola through a media receiver consumed by a mechanism', () => {
+    expect(LEVEL_03_NODES.some((node) => node.id === LEVEL_03_GONDOLA.receiverId)).toBe(true);
+    expect(LEVEL_03_MECHANISMS[LEVEL_03_GONDOLA.receiverId]).toBe('gondola');
+    expect(LEVEL_03_GONDOLA.slowSpeedScale).toBeGreaterThan(0);
+    expect(LEVEL_03_GONDOLA.slowSpeedScale).toBeLessThan(1);
+  });
+
+  it('spawns and stations every walker over a slab (island + quays at y 0.1)', () => {
+    // All walk tops are level (0.1): no step rises on the critical path.
+    for (const slab of LEVEL_03_FLOORS) {
+      expect(slab.position[1] + slab.size[1] / 2).toBeCloseTo(0.1, 6);
+    }
   });
 });
