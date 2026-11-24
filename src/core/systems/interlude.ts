@@ -58,8 +58,15 @@ export const SLOT_UPGRADE_INTERLUDES: readonly SlotUpgradeInterlude[] = [
     unlockedSlots: 2,
     lines: ['story.interlude.confiteria.2'],
   },
-  // Future (RF-088), once level-05 joins the manifest:
-  // { beatId: 'story.interlude.confiteria.n5', levelId: 'level-05', atDecision: 5, unlockedSlots: 3, lines: [...] },
+  // N5 (E13 part 6, issue #14): decision 5 (Válvula #5) grants the THIRD
+  // slot (SPEC 03 §2 / SPEC 09 §N5 interlude) at the Confitería.
+  {
+    beatId: 'story.interlude.confiteria.n5',
+    levelId: 'level-05',
+    atDecision: 5,
+    unlockedSlots: 3,
+    lines: ['story.interlude.confiteria.5'],
+  },
 ];
 
 /**

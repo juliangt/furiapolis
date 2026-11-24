@@ -414,6 +414,26 @@ export const LEVEL_05_STATIONS: Array<{ id: string; levelId: string; position: V
 ];
 
 // ---------------------------------------------------------------------------
+// Válvula #5 (E13 part 6, SPEC 09 §N5 "Salida: Válvula #5"): the campaign
+// Balance Valve console at the avenue's east end, in front of the
+// communications station. PUZ-05-C's tram latch arms it across sessions
+// (same convention as N3/N4); the HUD's Balance overlay (RF-104) opens on
+// interaction and records decision 5 of 8 (slot 4, 0-based).
+// ---------------------------------------------------------------------------
+
+export const LEVEL_05_BALANCE_VALVE = {
+  id: 'balance-valve.n5',
+  levelId: LEVEL_05.id,
+  /** 0-based slot: decision 5 of 8 (`balanceStore.decisions[4]`). */
+  decisionIndex: 4,
+  /** Console at the station front, facing the arriving player (west). */
+  position: [114, 0.1, 0] as Vec3,
+  rotationY: -Math.PI / 2,
+  /** The tram-ride finale latch arms the valve across sessions. */
+  armOnPuzzle: 'PUZ-05-C',
+} as const;
+
+// ---------------------------------------------------------------------------
 // Kill volume — global fall catcher only (RF-139 §12.5); the avenue is flat.
 // ---------------------------------------------------------------------------
 

@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
 import {
+  BalanceValve,
   CalibrationStation,
   DetectionOccluder,
   DamageVolumeCoordinator,
   KillVolume,
   Player,
-  WatcherAutomaton,
 } from '@/entities';
 import { useSettingsStore, useSaveStore } from '@/core/store';
 import {
@@ -24,6 +24,7 @@ import { formatActionTokens } from '@/core/input';
 import { t } from '@/core/i18n';
 import {
   LEVEL_05,
+  LEVEL_05_BALANCE_VALVE,
   LEVEL_05_DECORATION,
   LEVEL_05_FLOORS,
   LEVEL_05_KILL_VOLUMES,
@@ -36,9 +37,9 @@ import {
   LEVEL_05_SIGNS,
   LEVEL_05_STATIONS,
   LEVEL_05_TRAM_FLOORS,
-  LEVEL_05_WATCHER_ROUTES,
   SPAWN,
 } from './level-05.data';
+import { Garrison05 } from './Garrison05';
 import { Puzzle05A } from './Puzzle05A';
 import { Puzzle05B } from './Puzzle05B';
 import { Puzzle05C } from './Puzzle05C';
@@ -54,14 +55,15 @@ import { Puzzle05C } from './Puzzle05C';
  * one mid-avenue kiosk casting a REAL shadow pocket + one watcher crossing
  * the middle. The designed shadow corridors and the intended PUZ-05-A route
  * are documented in `level-05.data.ts` (the governance receivers + latch
- * mount with the puzzle).
+ * mount with the puzzle). E13 part 6: the Balanza-rounded garrison
+ * (`Garrison05`), the exit Válvula #5 console and the slot-3 interlude
+ * (core/systems/interlude.ts) complete the campaign layer.
  *
  * The reflectors' live foci feed every watcher's condition 3 via the E13
  * reflector registry — geometry between a reflector and the player (the
  * kiosks, the façades) breaks detection: the level's core mechanic works
- * from this layout commit on. PUZ-05-B turrets are data-only (their mounts
- * render with the puzzle); the exit Válvula #5 mounts with the garrison
- * task.
+ * from this layout commit on. PUZ-05-B's two puzzle turrets render with the
+ * puzzle; `Garrison05` adds the Balanza-surviving ambient mounts.
  *
  * Landmarks: `landmark.obelisco` (east perspective close) and
  * `landmark.kavanagh-moloch` (north skyline) are documented placeholders —
@@ -133,7 +135,7 @@ export function Level05() {
 
       {/* PUZ-05-B: the two LIVE puzzle turrets on the façade brackets (sweep,
           beam drain, absorbable motor) + the RF-087 pair latch. The third
-          mount stays data-only ambient for now (station approach). */}
+          (ambient) mount renders with Garrison05 per the Balanza rounding. */}
       <Puzzle05B />
 
       {/* PUZ-05-C: the aerial tram ride carrier (west dock ↔ station at deck
@@ -141,12 +143,16 @@ export function Level05() {
           trigger on the station platform. */}
       <Puzzle05C />
 
-      {/* Base garrison (SPEC 07 §5: Vigía ×4 before the Balanza): three
-          avenue crossers + the long sidewalk beat. The Balanza rounding
-          wires over these routes with the garrison task. */}
-      {LEVEL_05_WATCHER_ROUTES.map((route) => (
-        <WatcherAutomaton key={route.id} id={route.id} route={route} />
-      ))}
+      {/* Garrison (SPEC 07 §5: Vigía ×4 / Torreta ×3 before the Balanza):
+          E13 part 6 — the decision-4 rounding trims the watcher routes and
+          the ambient turret mounts (the PUZ-05-B pair always mounts with
+          the puzzle). */}
+      <Garrison05 />
+
+      {/* Válvula #5 (SPEC 09 §N5 exit): campaign Balance Valve at the
+          station front; PUZ-05-C's latch arms it, the HUD overlay records
+          decision 5. */}
+      <BalanceValve {...LEVEL_05_BALANCE_VALVE} />
 
       <DamageVolumeCoordinator />
 

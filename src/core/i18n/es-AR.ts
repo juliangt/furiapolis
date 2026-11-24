@@ -80,6 +80,8 @@ export const ES_AR_DICTIONARY = {
   'interlude.card.slotGranted': 'Ranura {slot} desbloqueada',
   'story.interlude.confiteria.2':
     'La Usina respira otra vez, Kael. El Molino te abre su segunda ala: una ranura más en el Diapasón. Que la presión no te la llene de óxido.',
+  'story.interlude.confiteria.5':
+    'La Avenida te dejó pasar entre sus sombras, y eso el Gremio no lo olvida. Tercera ranura del Diapasón, Kael: ahora el Molino suena con vos.',
 
   // --- End-of-demo panel (E07e part 3: last level completed — E08's
   // --- valve/balance screen replaces it) ------------------------------------
