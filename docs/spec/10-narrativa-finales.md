@@ -31,7 +31,7 @@
 
 ### 1.1 Reglas de interpretación (D-12)
 
-- **Sin voces grabadas.** Un personaje «habla» mediante subtítulos sobre una firma sonora sintética breve (murmullo grave para Vance, tono cálido para Clara) que marca cuándo suena una línea.
+- **Sin voces grabadas.** Un personaje «habla» mediante subtítulos sobre una firma sonora sintética breve (murmullo grave para Vance, tono cálido para Clara) que marca cuándo suena una línea. **Implementado (E09b, issue #41 parte 4):** `core/audio/murmur.ts` (plan puro `murmurPlan` + `MurmurScheduler`, patrón `heartbeat.ts`) — un murmullo de sílabas bajo cada línea mostrada, con timbre por canal en `VOICE_MURMUR_CONFIG` (`core/config/audio.config.ts`: Clara triángulo ~196 Hz cálido con armónico de octava y lowpass 1100; Vance sierra ~92 Hz grave con lowpass 340; Varga cuadrada ~139 Hz nasal con lowpass 620). El bus `story:line-started {beatId, channel, line}` (texto resuelto) lo emite la capa de subtítulos por cada línea (inicio, autoavance y salto) y `story:beat-completed` corta la cola; la prosodía es determinista por beat (contorno sembrado con FNV-1a + mulberry32) y la cantidad de sílabas sigue la longitud de la línea dentro de la duración RF-093. Todo pasa por `engine.playTone` en el bus AMBIENT (diegético), con el gating de gesto y los volúmenes existentes.
 - Sin cinemáticas de modelos hablando en v1: cada personaje usa su canal, que ya es diegético.
 - Ningún beat bloquea el control más allá de la duración de su línea, y todo beat se puede saltar.
 

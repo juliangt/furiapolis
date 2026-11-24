@@ -248,6 +248,19 @@ export interface GameEventMap {
   };
   /** Story beat finished (completed or skipped — SPEC 10 §1.1). */
   'story:beat-completed': { beatId: string };
+  /**
+   * One subtitle line became visible (SPEC 10 §1.1, issue #41 part 4).
+   * Emitted by the subtitle layer when a line is displayed (the first line
+   * on `story:beat-started`, later lines on auto-advance OR skip) so the
+   * voice murmur runs under EACH line and follows skips. `line` is the
+   * RESOLVED text — the murmur meters its prosody off it without importing
+   * the i18n layer.
+   */
+  'story:line-started': {
+    beatId: string;
+    channel: 'clara-tube' | 'vance-screen' | 'varga-speaker';
+    line: string;
+  };
   'debug:panel-toggled': { enabled: boolean };
 }
 

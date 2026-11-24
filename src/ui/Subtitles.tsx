@@ -85,6 +85,19 @@ export function Subtitles() {
     }
   }, [setBoth]);
 
+  // Voice murmur hook (SPEC 10 §1.1, issue #41 part 4): announce each
+  // displayed line on the bus so `core/audio` runs the channel's synthetic
+  // signature under it (resolved text, so the prosody meters the words, not
+  // the key). Runs even with subtitles hidden — the murmur is audio, not UI.
+  useEffect(() => {
+    if (display === null) return;
+    gameEvents.emit('story:line-started', {
+      beatId: display.beatId,
+      channel: display.channel,
+      line: t(display.lines[display.lineIndex]),
+    });
+  }, [display]);
+
   // RF-093 auto-advance: rescheduled per line (duration from the RESOLVED
   // text, never the key).
   useEffect(() => {

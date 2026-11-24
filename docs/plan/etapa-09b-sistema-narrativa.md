@@ -16,7 +16,7 @@ Construir el sistema que reproduce la historia: los tubos acústicos de Clara, l
 - [x] **Assets.** `prop.voice-tube` y `prop.vance-screen` según sus prompts; registro y `assets:verify`.
 - [x] **Reglas de beats.** Datos de `story` (id, nivel, canal, disparador, líneas por clave, único o repetible) y el motor de disparo en `core`, con tests de antirrebote.
 - [x] **Subtítulos.** `Subtitles.tsx`: nombre del canal, duración mínima de 2 s + 1 s por cada 15 caracteres, salto con la acción de interactuar; escucha solo el bus.
-- [ ] **Firma sonora por personaje.** Murmullo sintético bajo cada línea (grave para Vance, cálido para Clara), sin voces grabadas.
+- [x] **Firma sonora por personaje.** Murmullo sintético bajo cada línea (grave para Vance, cálido para Clara), sin voces grabadas.
 - [ ] **Interludio de mejora de ranura.** Escena genérica con la Confitería del Molino de fondo (`landmark.molino-aereo` o tarjeta), cámara scripted y una línea de Clara; actualiza `slotsUnlocked` y guarda.
 - [ ] **Beats de N1.** Clara en el tubo del andén y Vance al reactivar la subestación. Sesión de juego que comprueba que ningún beat bloquea el control.
 
@@ -128,3 +128,41 @@ Construir el sistema que reproduce la historia: los tubos acústicos de Clara, l
   cola FIFO (Vance espera a Clara), salto línea a línea y cierre de beat,
   autoavance (~8 s para ~90 caracteres), consola limpia. Nota: un guardado
   viejo con `subs: false` oculta los subtítulos — comportamiento esperado.
+
+### Parte 4 — Firma sonora por personaje (D-12)
+
+- `src/core/audio/murmur.ts`: capa pura `murmurPlan` (sin Web Audio) +
+  `MurmurScheduler` (patrón `heartbeat.ts`: renderiza vía
+  `engine.playTone`, `stop()` cancela los timers pendientes). La cantidad
+  de sílabas sigue la longitud del texto (`charsPerSyllable`, acotado a
+  min/max) y el murmullo abarca una fracción fija de la duración RF-093 de
+  la línea (`spanFraction` 0.6) — prosodia suelta sincronizada con la
+  línea. Contorno de tono determinista por beat: FNV-1a del `beatId` →
+  mulberry32 (misma línea = mismo "modo de hablar"); cada sílaba añade
+  una cadencia ascendente leve hacia el fin de la línea.
+- Timbres por canal en `VOICE_MURMUR_CONFIG`
+  (`core/config/audio.config.ts`, SPEC 10 §1.1): Clara triángulo ~196 Hz
+  con armónico de octava suave y lowpass 1100 (cálido, tubo de bronce);
+  Vance sierra ~92 Hz con lowpass 340 (rumble grave de pantalla
+  monocroma); Varga cuadrada ~139 Hz con lowpass 620 (nasal, altavoz de
+  laboratorio). Bus AMBIENT (sonido diegético de mundo, no UI).
+- Cableado: nuevo evento de bus `story:line-started {beatId, channel,
+  line}` (texto RESUELTO — el murmullo mide la prosodia sin importar
+  i18n), emitido por `ui/Subtitles.tsx` por cada línea mostrada (inicio,
+  autoavance y salto; corre aunque `settings.subs` esté en OFF — el
+  murmullo es audio, no UI). `attachAudio` (`core/audio/hooks.ts`)
+  subscribe: `story:line-started` → `murmur.start(...)`,
+  `story:beat-completed` → `murmur.stop()` (corta la cola al saltar en la
+  última línea o al encolar el siguiente beat). Volúmenes y gating de
+  gesto: los del motor existentes (silenciar AMBIENT o maestro silencia
+  a los personajes).
+- Tests: `murmur.test.ts` (10 casos: hash determinista, conteo de
+  sílabas acotado, orden/ventana temporal, determinismo por semilla,
+  timbre distinto y jerarquía de tono por canal, envolvente, plan vacío,
+  y scheduler: reproducción en el bus correcto, stop cancela, nuevo
+  start reemplaza).
+- Verificado en navegador (botones «Narrativa» del DebugPanel): sílabas
+  de Clara (~160–225 Hz, pares con armónico) y de Vance (~92 Hz, voz
+  simple grave) observadas espiando `createOscillator`; salto con E
+  avanza línea y corta el murmullo; el beat cierra y la cola libera; cero
+  errores de consola.
