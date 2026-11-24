@@ -337,6 +337,23 @@ export const LEVEL_03_RAILS: RailSegment[] = [
 ];
 
 // ---------------------------------------------------------------------------
+// Electrified rail (E11 part 9, SPEC 07 §2 + SPEC 05 §1.1): the rail the
+// Sabueso patrols is LIVE — `electric-discharge` strips (30 per contact, 1 s
+// re-application cooldown, the E05 harmony source) hug the track. The charge
+// FOLLOWS the hound: the main strip is live until PUZ-03-D (diversion) moves
+// it to the spur — the galpón route only becomes crossable once the main
+// rail goes dark. Strips are thin (2.4 m wide): a deliberate jump-over at
+// the crossing, never a wall; the crackle overlay marks the live side.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_03_ELECTRIFIED_RAIL = {
+  /** Main-rail strip (center/size AABB, y band generous for capsule center). */
+  main: { position: [-2, 0.35, -34] as Vec3, size: [78, 0.7, 2.4] as Vec3 },
+  /** Dead-track spur strip (goes live with the diverted hound). */
+  spur: { position: [8, 0.35, -39] as Vec3, size: [2.4, 0.7, 10] as Vec3 },
+};
+
+// ---------------------------------------------------------------------------
 // PUZ-03-B (E11 part 6, SPEC 09 §N3): the 3 gantry cranes (MovingPlatform
 // ROTOR mode) on muelle B's north strip. Each crane spins at its own pace;
 // injecting its band FREEZES the rotor (RF-016 governance, slowSpeedScale 0

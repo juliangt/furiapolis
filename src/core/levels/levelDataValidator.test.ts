@@ -33,6 +33,7 @@ import {
 } from '@/scene/levels/level-02/level-02.data';
 import {
   LEVEL_03_CRANES,
+  LEVEL_03_ELECTRIFIED_RAIL,
   LEVEL_03_FLOORS,
   LEVEL_03_GONDOLA,
   LEVEL_03_HOPS,
@@ -739,6 +740,15 @@ describe('validateLevelData — real LEVEL-03 data (E11 part 2)', () => {
     }
     // Track visuals stay aligned with the patrol lane.
     expect(LEVEL_03_RAILS[0].position[2]).toBe(-34);
+  });
+
+  it('electrifies the rail strips fairly (E11 part 9, SPEC 05 §1.1)', () => {
+    // Strips hug the patrol lane and stay jumpable (≤ 3.5 m wide §10 band).
+    expect(LEVEL_03_ELECTRIFIED_RAIL.main.size[2]).toBeLessThanOrEqual(3.5);
+    expect(LEVEL_03_ELECTRIFIED_RAIL.spur.size[0]).toBeLessThanOrEqual(3.5);
+    expect(LEVEL_03_ELECTRIFIED_RAIL.main.position[2]).toBe(LEVEL_03_HOUND.waypoints[0][1]);
+    // The charge follows the hound: the spur strip covers the dead track.
+    expect(LEVEL_03_ELECTRIFIED_RAIL.spur.position).toEqual([8, 0.35, -39]);
   });
 
   it('mounts a fair PUZ-03-C hop lane (E11 part 7)', () => {

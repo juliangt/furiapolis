@@ -41,6 +41,7 @@ import {
 import { GondolaPuzzle } from './GondolaPuzzle';
 import { GantryCranes } from './GantryCranes';
 import { TimingHops } from './TimingHops';
+import { ElectrifiedRail } from './ElectrifiedRail';
 import { formatActionTokens } from '@/core/input';
 import { t } from '@/core/i18n';
 
@@ -165,7 +166,10 @@ export function Level03() {
         </group>
       ))}
       <RailHound id={LEVEL_03_HOUND.id} def={LEVEL_03_HOUND} />
-      {/* Electric discharge (hound contact + later the live rail) is applied
+      {/* The live charge follows the hound: main strip live until the
+          PUZ-03-D diversion, then the spur (see ElectrifiedRail). */}
+      <ElectrifiedRail />
+      {/* Electric discharge (hound contact + live rail strips) is applied
           by the single harmony coordinator (mounted AFTER the sources). */}
       <DamageVolumeCoordinator />
 
