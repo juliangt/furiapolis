@@ -1,5 +1,5 @@
 import type { FrequencyNodeProps } from '@/entities';
-import type { DetectionOccluderDef, LightFocusParams, WatcherRouteDef } from '@/core/config';
+import type { DetectionOccluderDef, LightFocusParams, RailHoundDef, WatcherRouteDef } from '@/core/config';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
 import type { DecorRun } from '../decorationInstances';
 import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
@@ -251,6 +251,8 @@ export const LEVEL_04_SIGNS: LevelSignPlacement[] = [
   { text: 'level-04.sign.cruce', position: [36, 1.8, 15.6], rotationY: Math.PI },
   // PUZ-04-C gallery plate inside the north doorway (faces east, into the maze).
   { text: 'level-04.sign.galerias', position: [13.4, 1.8, -8], rotationY: Math.PI / 2 },
+  // Sabueso service-rail plate at the lane crossing (faces north, approach).
+  { text: 'level-04.sign.riel', position: [35, 1.8, 11.4], rotationY: Math.PI },
 ];
 
 // ---------------------------------------------------------------------------
@@ -394,6 +396,43 @@ export const LEVEL_04_PUZZLE_A = {
   /** Step-2 trigger: inside the lower passage (latches `puzzleId`). */
   passageTrigger: { id: 'tv.n4.paso', position: [46, -1.6, -2] as Vec3, size: [3, 2, 4] as Vec3 },
 } as const;
+
+// ---------------------------------------------------------------------------
+// INTERIOR RAIL HOUND (E12 part 7, SPEC 09 §N4 "Sabueso ×1, riel interior,
+// consolida 0 Hz"): one Sabueso patrols a service rail along the tank hall's
+// SOUTH wall (z 15.3, x 32..47 — clear of the valve stations at z 12 and of
+// the PUZ-04-A chamber). NO SWITCH (the optional `divertedWaypoints`/`
+// switchReceiverId` stay unset — the dead track was N3's lesson; this hound
+// CONSOLIDATES the 0 Hz treatment): `em.n4.nulo` (0 Hz, RF-017) injected
+// into `rx.n4.freno` arms the braking section x 33.5..37 — right at the
+// crossing toward station 1 — and the hound tripping it brakes, stalls 12 s
+// and resumes at the cautious 2 m/s (SPEC 07 §2), opening a safe window to
+// work the west stations. Contact = 30 discharge (1 s cooldown, E05); the
+// frontal 30 m line + siren one-shot give fair warning. The ONLY way past
+// the hound's lane is timing or the brake — no death paths.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_04_HOUND: RailHoundDef = {
+  id: 'hound.n4.1',
+  railY: 0.12,
+  waypoints: [
+    [32, 15.3],
+    [47, 15.3],
+  ],
+  brakeReceiverId: 'rx.n4.freno',
+  brakeSection: { axis: 'x', from: 33.5, to: 37 },
+};
+
+/** Graybox service rail (same two-rail visual convention as N3). */
+export interface N4RailSegment {
+  position: Vec3;
+  length: number;
+  axis: 'x' | 'z';
+}
+
+export const LEVEL_04_RAILS: N4RailSegment[] = [
+  { position: [39.75, 0.06, 15.3], length: 15.5, axis: 'x' },
+];
 
 // ---------------------------------------------------------------------------
 // PUZ-04-B (E12 part 5, SPEC 09 §N4): the VALVE CROSSING — redirect the flow
@@ -597,6 +636,25 @@ export const LEVEL_04_NODES: FrequencyNodeProps[] = [
     position: [column.position[0], 1.2, column.position[2] + 1.6] as Vec3,
     housing: 'coil' as const,
   })),
+  // Sabueso treatment pair: nullifier emitter (0 Hz, RF-017 — no bands,
+  // reads white) + the brake receiver (accepts ONLY the special 0 Hz).
+  {
+    id: 'em.n4.nulo',
+    kind: 'emitter' as const,
+    bands: [] as never[],
+    hz: 0,
+    position: [33, 1.2, 8] as Vec3,
+    housing: 'turbine' as const,
+  },
+  {
+    id: 'rx.n4.freno',
+    kind: 'receiver' as const,
+    bands: [] as never[],
+    acceptsZeroHz: true,
+    effects: {},
+    position: [35, 1.2, 13] as Vec3,
+    housing: 'coil' as const,
+  },
 ];
 
 /** Receiver → mechanism map (validator §12.3). */
@@ -607,6 +665,7 @@ export const LEVEL_04_MECHANISMS: Record<string, string> = {
   [LEVEL_04_PUZZLE_B.stations[2].id]: 'valve-crossing',
   [LEVEL_04_PUZZLE_C.steam[0].receiverId]: 'steam-column',
   [LEVEL_04_PUZZLE_C.steam[1].receiverId]: 'steam-column',
+  [LEVEL_04_HOUND.brakeReceiverId]: 'brake-section',
 };
 
 /** PUZ-04-A/B/C zone triggers (validator §12.1 inventory). */

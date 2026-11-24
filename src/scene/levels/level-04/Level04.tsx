@@ -2,9 +2,11 @@ import { useEffect } from 'react';
 import {
   CalibrationStation,
   DetectionOccluder,
+  DamageVolumeCoordinator,
   FrequencyNode,
   KillVolume,
   Player,
+  RailHound,
   TriggerVolume,
   WatcherAutomaton,
 } from '@/entities';
@@ -31,12 +33,14 @@ import {
   LEVEL_04_DECORATION,
   LEVEL_04_FLOORS,
   LEVEL_04_FOCI,
+  LEVEL_04_HOUND,
   LEVEL_04_KILL_VOLUMES,
   LEVEL_04_KIT,
   LEVEL_04_LANDMARKS,
   LEVEL_04_NODES,
   LEVEL_04_OCCLUDERS,
   LEVEL_04_PUZZLE_A,
+  LEVEL_04_RAILS,
   LEVEL_04_SIGNS,
   LEVEL_04_STATIONS,
   LEVEL_04_TRIGGER_VOLUMES,
@@ -130,6 +134,31 @@ export function Level04() {
         <WatcherAutomaton key={route.id} id={route.id} route={route} foci={LEVEL_04_FOCI} />
       ))}
       <Puzzle04C />
+
+      {/* Interior SABUESO DE RIEL (consolidates the 0 Hz treatment — no
+          switch): graybox service rail along the tank hall's south wall +
+          the hound + the damage coordinator (its contact discharge AND the
+          watchers' cone drain flow through the single harmony source). */}
+      {LEVEL_04_RAILS.map((rail, index) => (
+        <group key={`rail-${index}`}>
+          {[-0.72, 0.72].map((offset) => (
+            <mesh
+              key={offset}
+              position={
+                rail.axis === 'x'
+                  ? [rail.position[0], rail.position[1], rail.position[2] + offset]
+                  : [rail.position[0] + offset, rail.position[1], rail.position[2]]
+              }
+              rotation-x={rail.axis === 'x' ? 0 : Math.PI / 2}
+            >
+              <boxGeometry args={rail.axis === 'x' ? [rail.length, 0.12, 0.08] : [0.08, 0.12, rail.length]} />
+              <meshStandardMaterial color="#6a7280" roughness={0.4} metalness={0.8} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      <RailHound id={LEVEL_04_HOUND.id} def={LEVEL_04_HOUND} />
+      <DamageVolumeCoordinator />
       {LEVEL_04_TRIGGER_VOLUMES.map((volume) => (
         <TriggerVolume key={volume.id} id={volume.id} position={volume.position} size={volume.size} />
       ))}

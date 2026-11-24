@@ -125,7 +125,29 @@ Puzles de presión y nivel de agua (mecánica nueva) dentro del laberinto funcio
 > ráfagas — comportamiento correcto): patrullas lentas en bucle, LOS abierta
 > delante del cono sin vapor, cortada con el vapor en medio, latch resuelto
 > por el trigger y persistente; consola limpia.
-- [ ] Sabueso de riel interior (consolida `0 Hz`).
+- [x] Sabueso de riel interior (consolida `0 Hz`).
+
+> **Notas de ejecución (parte 7, issue #13):** Sabueso INTERIOR montado con la
+> entidad existente (`entities/RailHound`, FSM pura ya testeada): riel de
+> servicio graybox por la pared SUR de la sala de tanques (z 15.3, x 32..47 —
+> fuera de las estaciones de válvula (z 12) y de la cámara de PUZ-04-A),
+> vaivén a 8 m/s (SPEC 07 §2). CONSOLIDA `0 Hz` SIN aguja:
+> `RailHoundDef.divertedWaypoints`/`switchReceiverId` pasan a OPCIONALES (la
+> vía muerta fue la lección de N3; aquí el único tratamiento es el freno) —
+> la entidad guarda sin bifurcar cuando no hay switch. Tratamiento: `em.n4.
+> nulo` (0 Hz, RF-017, bands []) junto al cruce del riel → `rx.n4.freno`
+> (acepta SOLO 0 Hz) ARMA la sección de freno x 33.5..37 — justo en el acceso
+> a la estación 1: armar y esperar al paso, 12 s de parada + reanudación a
+> 2 m/s abren la ventana para trabajar la lane oeste. Contacto = descarga 30
+> (1 s cd); línea frontal de 30 m + sirena = aviso justo. `Level04` monta
+> AHORA `DamageVolumeCoordinator` (faltaba en N4: el drenaje del cono de los
+> Vigías y la descarga del Sabueso comparten el único coordinador de armonía).
+> Cartel diegético `level-04.sign.riel`; mecanismo `brake-section` en el mapa
+> §12.3; fixture del validador ampliado (0 Hz-only, sin switch, carril dentro
+> de la sala y separado de estaciones/cámara). Verificado en navegador
+> (pestaña nueva): Sabueso montado y patrullando el carril (telemetría
+> `__hounds['hound.n4.1']`: vaivén x 43→39 a z 15.3, sin desvío), Vigías y
+> puentes intactos, consola limpia.
 - [ ] Guarnición según la Balanza: Vigías ×2 base, con el redondeo de SPEC 07 §6. **Torreta:** colocar solo su soporte; el comportamiento llega en E13 (evita construir dos veces).
 - [ ] Tanques de hierro fundido y ornamento cerámicos (props `prop.n4.iron-tank`, `prop.n4.pressure-chamber`, `prop.n4.hydraulic-panel`).
 - [ ] Válvula #4 + estaciones st-n4-01/02 + validador de datos de nivel.
