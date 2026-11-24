@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Group, MeshStandardMaterial } from 'three';
-import { bandColor } from '@/core/config';
+import { bandColor, getNextLevelId } from '@/core/config';
 import { useSaveStore } from '@/core/store';
 import { gameEvents } from '@/core/events';
 import { getGameDelta } from '@/core/time';
@@ -11,7 +11,7 @@ import {
   setReceiverBusy,
   setReceiverCurrentEffect,
 } from '@/entities';
-import { LEVEL_02_VALVE } from './level-02.data';
+import { LEVEL_02, LEVEL_02_VALVE } from './level-02.data';
 import { MasterValveRuntime } from './masterValveRuntime';
 import { useBalanceScaledParams } from '../balanceParams';
 
@@ -264,6 +264,16 @@ export function MasterValve() {
       if (rt.deliverInjection()) {
         useSaveStore.getState().markPuzzleSolved(puzzleId);
         audioEngine.playTone(VALVE_SOLVE, 'mechanics');
+        // Level exit (SPEC 09 N2 "Salida: Válvula #2", E10 part 5): the
+        // disarm IS the level completion — one-shot per session (a restored
+        // latch does NOT re-emit; the Balance Valve re-arms from the save
+        // via `armOnPuzzle`). `nextLevelId` is null while level-02 is the
+        // last manifest level: CampaignScene stays put and the end-of-demo
+        // overlay waits for the decision (same contract as N1's funicular).
+        gameEvents.emit('level:completed', {
+          levelId: LEVEL_02.id,
+          nextLevelId: getNextLevelId(LEVEL_02.id),
+        });
         console.info(`[level-02] ${puzzleId}: master valve disarmed before the estallido`);
       }
     }

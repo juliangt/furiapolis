@@ -117,7 +117,7 @@
 | RF-085 | La cota vertical y el nombre del nivel se muestran al entrar (rótulo diegético) | Rótulo visible 4 s, no bloquea jugabilidad | P2 | pendiente. N1 tiene una placa de cota fija en el spawn |
 | RF-086 | Los **8** hitos arquitectónicos aparecen como exteriores/fondos en los niveles correspondientes | Cada hito es reconocible desde al menos un punto de vista del nivel que lo contiene | P1 | pendiente (E10+) |
 | RF-087 | El estado de puzles de un nivel se restablece coherentemente tras respawn | Ningún puzle queda en estado híbrido tras muerte/respawn | P0 | hecho (E07). Regla refinada en RF-138 |
-| RF-088 | La mejora de ranura (2ª al completar N2, 3ª al completar N5) se comunica diegéticamente en el interludio de la Confitería del Molino | El jugador entiende qué desbloqueó y por qué | P1 | **parcial**: interludio genérico hecho (E09b, issue #41) — tarjeta + cámara scripted + línea de Clara, concede ranuras y guarda; las entregas de N2/N5 se activan con esas etapas (registro declarativo en `core/systems/interlude.ts`) |
+| RF-088 | La mejora de ranura (2ª al completar N2, 3ª al completar N5) se comunica diegéticamente en el interludio de la Confitería del Molino | El jugador entiende qué desbloqueó y por qué | P1 | **parcial**: interludio genérico hecho (E09b, issue #41) y la entrega de N2 activa desde E10 parte 5 (entrada real del registro: decisión 2 de la Válvula #2 → ranura 2, persiste en `slotsUnlocked`; entrada demo de N1 retirada); falta N5 |
 | RF-089 | Tiempo objetivo por nivel: 20–35 min (N1: 25–40 con tutorial) | Playtest promedio dentro del rango | P2 | pendiente |
 
 ## 10. Narrativa, personajes y finales (RF-090…RF-094) — detalle en [SPEC 10](10-narrativa-finales.md)

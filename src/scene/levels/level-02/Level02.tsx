@@ -1,6 +1,9 @@
 import { useEffect } from 'react';
 import {
+  BalanceValve,
   CalibrationStation,
+  DamageVolume,
+  DamageVolumeCoordinator,
   FrequencyNode,
   KillVolume,
   Player,
@@ -20,6 +23,8 @@ import {
 } from '../levelFramework';
 import {
   LEVEL_02,
+  LEVEL_02_BALANCE_VALVE,
+  LEVEL_02_DAMAGE_VOLUMES,
   LEVEL_02_DECORATION,
   LEVEL_02_FLOORS,
   LEVEL_02_KILL_VOLUMES,
@@ -71,11 +76,12 @@ function BoilerSilhouettes() {
  * THIN composition per the level framework pattern (see levelFramework.tsx
  * docstring): maps the `level-02.data.ts` arrays onto the shared pieces.
  * LAYOUT + walkability + checkpoints (E10 part 1: ground ring → spiral of
- * KIT-18 flights around the canal pit → summit center platform) plus the
- * PUZ-02-A piston climb (E10 part 2), the PUZ-02-B boiler gauges (part 3)
- * and the PUZ-02-C master valve with its 90 s in-scene cycle (part 4).
- * Steam hazards, story beats and the Válvula #2 land in later parts.
- * Reached via the campaign flow
+ * KIT-18 flights around the canal pit → summit center platform), the
+ * PUZ-02-A piston climb (E10 part 2), the PUZ-02-B boiler gauges (part 3),
+ * the PUZ-02-C master valve with its 90 s in-scene cycle (part 4) and the
+ * part-5 systems layer: intermittent steam jets along the route, the
+ * Válvula #2 console on the summit (decision 2 → slot-2 interlude).
+ * Story beats land with the narrative part. Reached via the campaign flow
  * (the N1 exit advances through the manifest) or the dev `?level=level-02`
  * bridge (main.tsx).
  */
@@ -141,6 +147,19 @@ export function Level02() {
         size={LEVEL_02_VALVE_TRIGGER.size}
       />
       <MasterValve />
+
+      {/* Válvula #2 (E10 part 5): the campaign-loop console on the summit's
+          south edge — arms on the PUZ-02-C latch, opens the 2-step Balance
+          overlay, records decision 2 (which also fires the slot-2 interlude
+          via the interlude registry). */}
+      <BalanceValve {...LEVEL_02_BALANCE_VALVE} />
+
+      {/* Steam hazards (E10 part 5): intermittent jets along the route +
+          the single per-frame tick owner (mount-order rule, same as N1). */}
+      {LEVEL_02_DAMAGE_VOLUMES.map((volume) => (
+        <DamageVolume key={volume.id} {...volume} />
+      ))}
+      <DamageVolumeCoordinator />
 
       {/* Calibration Stations (≥ 2 per level, SPEC 05 §2): spawn ring + summit. */}
       {LEVEL_02_STATIONS.map((station) => (

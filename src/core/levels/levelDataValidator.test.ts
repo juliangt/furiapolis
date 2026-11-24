@@ -19,6 +19,7 @@ import {
 } from '@/scene/levels/level-01/level-01.data';
 import {
   LEVEL_02_BOILERS,
+  LEVEL_02_DAMAGE_VOLUMES,
   LEVEL_02_FLOORS,
   LEVEL_02_KILL_VOLUMES,
   LEVEL_02_KIT,
@@ -469,16 +470,29 @@ const level02: LevelDataInput = {
   ],
   stations: LEVEL_02_STATIONS,
   killVolumes: LEVEL_02_KILL_VOLUMES,
-  damageVolumes: [],
+  damageVolumes: LEVEL_02_DAMAGE_VOLUMES,
   carriers: pistonCarriers,
   signs: LEVEL_02_SIGNS,
 };
 
-describe('validateLevelData — real LEVEL-02 data (E10 parts 1-4)', () => {
+describe('validateLevelData — real LEVEL-02 data (E10 parts 1-5)', () => {
   it('passes on the shipped level data', () => {
     const result = validateLevelData(level02, ctx02);
     expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
     expect(result.ok).toBe(true);
+  });
+
+  it('covers every shipped steam jet with a sane staggered cycle (E10 part 5)', () => {
+    expect(LEVEL_02_DAMAGE_VOLUMES.length).toBeGreaterThanOrEqual(5);
+    for (const jet of LEVEL_02_DAMAGE_VOLUMES) {
+      expect(jet.kind).toBe('steam-jet');
+      expect(jet.cycle.periodS).toBeGreaterThan(0);
+      expect(jet.cycle.onDurationS).toBeGreaterThan(0);
+      expect(jet.cycle.onDurationS).toBeLessThan(jet.cycle.periodS);
+      // Staggered phases: not all jets share a window (route reads as a wave).
+      const phases = new Set(LEVEL_02_DAMAGE_VOLUMES.map((entry) => entry.cycle.phaseS ?? 0));
+      expect(phases.size).toBeGreaterThan(1);
+    }
   });
 
   it('covers the manifest stations (spawn ring + summit)', () => {

@@ -30,7 +30,7 @@
 | Fuente | Tasa inicial | Tunable | Notas | Estado |
 | --- | --- | --- | --- | --- |
 | Zona desincronizada (volumen) | 5/s | 3–10 | Anulada 8 s por Pulso | hecho |
-| Chorro de vapor a presión | 20/s | 15–30 | Hitbox volumétrico visible | hecho (sin ciclo on/off: RF-133) |
+| Chorro de vapor a presión | 20/s | 15–30 | Hitbox volumétrico visible | hecho; ciclo on/off usado en N2 (6 chorros escalonados, E10 parte 5) y sandbox |
 | Descarga eléctrica (bobina/riel) | 30 por contacto | 20–40 | Recarga de 1 s entre aplicaciones | hecho |
 | Haz de Torreta Reflectora | 25/s | 15–35 | Drenaje mientras el haz toca | solo configuración (E13) |
 | Cono de detección sostenido (Vigía) | 15/s tras alerta | 10–25 | Solo mientras el cono mantiene al jugador | solo configuración (E09) |

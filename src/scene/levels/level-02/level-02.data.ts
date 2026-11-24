@@ -1,4 +1,5 @@
-import type { FrequencyNodeProps } from '@/entities';
+import type { DamageVolumeKind, FrequencyNodeProps } from '@/entities';
+import type { HazardCycleConfig } from '@/core/systems/hazardCycle';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
 import type { DecorRun } from '../decorationInstances';
 import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
@@ -53,7 +54,8 @@ import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
  * placeholder card (`BoilerSilhouettes` in Level02.tsx) to be replaced by
  * the HITO-03 shell / art pass.
  *
- * Gameplay rules (puzzles, valve, interlude) are NOT here — E10 parts 2-4.
+ * Gameplay rules (puzzles, valve, interlude) live in the E10 part blocks
+ * below (parts 2-5).
  */
 
 /** Single source of truth: the level manifest from core config. */
@@ -267,6 +269,43 @@ export const LEVEL_02_KILL_VOLUMES: Array<{ id: string; position: Vec3; size: Ve
 ];
 
 // ---------------------------------------------------------------------------
+// Steam hazards (E10 part 5, SPEC 09 N2: "el vapor es intermitente", RF-133 /
+// SPEC 13 §9). Intermittent `steam-jet` DamageVolumes along the ROUTES — one
+// per stretch of the Part-1 journey, never ON top of a puzzle actor (gauges,
+// receivers, pads keep clear). The 20/s rate lives in `harmony.config.ts`
+// (SPEC 05 §1.1; same-source rule: two jets touching at once still cost one
+// source's rate). Cycles are staggered per jet via `phaseS` so the route
+// reads as a rhythm (SPEC 13 §9: period/on/phase all in level data; the
+// game-clock wave freezes while paused, RF-137). Center y = walk top + 1.0
+// (same convention as N1's jets: the 2 m box covers capsule height).
+// ---------------------------------------------------------------------------
+
+export interface LevelSteamJet {
+  id: string;
+  kind: DamageVolumeKind;
+  position: Vec3;
+  size: Vec3;
+  /** Staggered on/off square wave (RF-133). */
+  cycle: HazardCycleConfig;
+}
+
+export const LEVEL_02_DAMAGE_VOLUMES: LevelSteamJet[] = [
+  // Ground south lane, just west of the S1 climb base (walk line z 9..12).
+  { id: 'dv.n2.vapor-1', kind: 'steam-jet', position: [224, 1.1, 10.5], size: [1.5, 2, 1.5], cycle: { periodS: 4, onDurationS: 2, phaseS: 0 } },
+  // Segment A mid-walkway (pit edge open at z 6 — dodge by hugging the rail).
+  { id: 'dv.n2.vapor-2', kind: 'steam-jet', position: [219, 2.6, 7.5], size: [1.5, 2, 1.5], cycle: { periodS: 4, onDurationS: 1.8, phaseS: 1.3 } },
+  // Segment B, east of the S3 stairs (clear of em.n2.calderas at x 203.5 and
+  // caldera-3's gauge at x 205).
+  { id: 'dv.n2.vapor-3', kind: 'steam-jet', position: [206.5, 4.1, 8.3], size: [1.5, 2, 1.5], cycle: { periodS: 3.5, onDurationS: 1.6, phaseS: 0.8 } },
+  // Segment C, mid-ring between S3 and S4.
+  { id: 'dv.n2.vapor-4', kind: 'steam-jet', position: [201.5, 5.6, 0], size: [1.5, 2, 1.5], cycle: { periodS: 3, onDurationS: 1.5, phaseS: 0.4 } },
+  // Segment D, mid-ring after flight S4 (clear of caldera-4's gauge at x 206).
+  { id: 'dv.n2.vapor-5', kind: 'steam-jet', position: [213, 7.1, -7.5], size: [1.5, 2, 1.5], cycle: { periodS: 4, onDurationS: 1.6, phaseS: 2.1 } },
+  // Bridge over the pit — the only hazard on the summit approach.
+  { id: 'dv.n2.vapor-6', kind: 'steam-jet', position: [218, 7.1, -4.5], size: [1.5, 2, 1.5], cycle: { periodS: 3, onDurationS: 1.2, phaseS: 1 } },
+];
+
+// ---------------------------------------------------------------------------
 // Diegetic signs (RF-109): catalog keys resolved via `t` at render time.
 // ---------------------------------------------------------------------------
 
@@ -288,6 +327,12 @@ export const LEVEL_02_SIGNS: LevelSignPlacement[] = [
   // PUZ-02-C hint plate beside the engagement pad on the west band (mounted
   // on the west cap wall, faces east — read while standing on the pad).
   { text: 'level-02.sign.valvula', position: [200.6, 1.6, 1], rotationY: Math.PI / 2 },
+  // Válvula #2 plate on the summit (faces north, toward the bridge arrival —
+  // same convention as `sign.cima`): names the Confitería del Molino Aéreo as
+  // the place the valve decision leads to (the slot-2 interlude's diegetic
+  // announce; the grant itself rides the decision through the interlude
+  // machinery — core/systems/interlude.ts, SPEC 09 §Interludios).
+  { text: 'level-02.sign.molino', position: [216.2, 8.2, 2.7], rotationY: Math.PI },
 ];
 
 // ---------------------------------------------------------------------------
@@ -318,6 +363,7 @@ export const LEVEL_02_LANDMARKS: readonly LevelLandmark[] = [
   { name: 'boiler-4', position: [206.5, -6.6], hint: 'PUZ-02-B caldera-4 gauge — segment D (faces south)' },
   { name: 'valve-pad', position: [207.5, 1], hint: 'PUZ-02-C engagement pad — starts the 90 s cycle (em.n2.pistones beside it for a fresh sample)' },
   { name: 'master-valve', position: [218, -1.5], hint: 'PUZ-02-C master valve on the summit north edge — governor dial + rx.n2.valvula over it' },
+  { name: 'balance-valve', position: [216.5, 1.5], hint: 'Válvula #2 console on the summit south edge — decision 2 + ranura-2 interlude' },
 ];
 
 // ---------------------------------------------------------------------------
@@ -560,4 +606,32 @@ export const LEVEL_02_VALVE_TRIGGER = {
   id: LEVEL_02_VALVE.triggerId,
   position: LEVEL_02_VALVE.padCenter,
   size: LEVEL_02_VALVE.padSize,
+} as const;
+
+// ---------------------------------------------------------------------------
+// VÁLVULA #2 (E10 part 5, SPEC 05 §4.1 / SPEC 09 N2 "Salida: Válvula #2") —
+// the campaign-loop `game.balance-valve` console at the END of the level,
+// on the summit's south edge (the master valve keeps the north edge). Arms on
+// the PUZ-02-C latch (the level's exit puzzle — a save restored past the
+// disarm still offers the pending decision, same semantics as N1's valve);
+// `level:completed` (emitted by MasterValve on the disarm) arms it this
+// session too. Confirming records decision balance[2] (decisionIndex 1) —
+// irreversible — whose `balance:decision-confirmed` (index 2) ALSO fires the
+// slot-2 interlude (core/systems/interlude.ts: the Confitería del Molino
+// Aéreo grants ranura 2 diegetically — SPEC 09 §Interludios; the summit
+// `sign.molino` plate names the destination in-scene).
+// ---------------------------------------------------------------------------
+
+export const LEVEL_02_BALANCE_VALVE = {
+  id: 'balance-valve.n2',
+  levelId: LEVEL_02.id,
+  /** 0-based slot: decision 2 of 8 (`balanceStore.decisions[1]`). */
+  decisionIndex: 1,
+  /** Console on the summit south half, clear of st-n2-02 (center) and the
+      master valve (north edge); front faces the arriving player (north,
+      local −Z rotated by π). */
+  position: [216.2, 6.1, 2.3] as Vec3,
+  rotationY: Math.PI,
+  /** The exit latch arms the valve across sessions (same as N1's valve). */
+  armOnPuzzle: 'PUZ-02-C',
 } as const;

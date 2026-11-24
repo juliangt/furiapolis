@@ -41,21 +41,24 @@ export interface SlotUpgradeInterlude {
 }
 
 /**
- * Registry (RF-088 timing). ⚠️ DEMO entry: only N1 exists in the manifest,
- * so its single decision stands in for the campaign's first interlude and
- * delivers BOTH remaining slots (1 → 3). When level-02 / level-05 join
- * `LEVELS`, replace it with the per-level entries shown below (SPEC 09).
+ * Registry (RF-088 timing). REAL per-level entries since E10 part 5 — SPEC 09
+ * is the source of truth: 1 slot from N1 (no interlude), 2 after N2's valve,
+ * 3 after N5's. The former N1 DEMO entry (decision 1 granting to 3) is gone:
+ * it only stood in while level-02 was missing from the manifest, and keeping
+ * it would double-grant against the N2 entry. Grants are ABSOLUTE targets
+ * (`expandUnlockedSlots`), so a save carried over from the demo era (already
+ * at 3 slots) can never regress — the conductor's `unlockedNow >= target`
+ * gate simply skips the interlude.
  */
 export const SLOT_UPGRADE_INTERLUDES: readonly SlotUpgradeInterlude[] = [
   {
-    beatId: 'story.interlude.confiteria',
-    levelId: 'level-01',
-    atDecision: 1,
-    unlockedSlots: 3,
-    lines: ['story.interlude.confiteria.1'],
+    beatId: 'story.interlude.confiteria.n2',
+    levelId: 'level-02',
+    atDecision: 2,
+    unlockedSlots: 2,
+    lines: ['story.interlude.confiteria.2'],
   },
-  // Future (RF-088), once the manifest grows:
-  // { beatId: 'story.interlude.confiteria.n2', levelId: 'level-02', atDecision: 2, unlockedSlots: 2, lines: [...] },
+  // Future (RF-088), once level-05 joins the manifest:
   // { beatId: 'story.interlude.confiteria.n5', levelId: 'level-05', atDecision: 5, unlockedSlots: 3, lines: [...] },
 ];
 

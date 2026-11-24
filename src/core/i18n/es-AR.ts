@@ -60,15 +60,16 @@ export const ES_AR_DICTIONARY = {
 
   // --- Interludio de mejora de ranura (RF-088, SPEC 10 §3 / issue #41
   // --- parte 5): tarjeta de la Confitería del Molino Aéreo + línea de
-  // --- Clara (el beat usa `story.interlude.confiteria.1`) -------------------
+  // --- Clara (el beat usa `story.interlude.confiteria.2`, tras la Válvula
+  // --- #2 de N2 — E10 parte 5; la entrada demo de N1 ya no existe) ---------
   'camera.mode.confiteria': 'Confitería',
   'interlude.card.kicker': 'INTERLUDIO — EL GREMIO INVITA',
   'interlude.card.title': 'CONFITERÍA DEL MOLINO AÉREO',
   'interlude.card.detail':
     'Bajo las aspas del viejo molino, el Gremio afina el Diapasón de Kael: las válvulas nuevas quedan a su nombre.',
   'interlude.card.slotGranted': 'Ranura {slot} desbloqueada',
-  'story.interlude.confiteria.1':
-    'Sentite a gusto, Kael. El Molino te presta sus alas: tenés dos ranuras más en el Diapasón. Cuidalas, que el vapor no perdona.',
+  'story.interlude.confiteria.2':
+    'La Usina respira otra vez, Kael. El Molino te abre su segunda ala: una ranura más en el Diapasón. Que la presión no te la llene de óxido.',
 
   // --- End-of-demo panel (E07e part 3: last level completed — E08's
   // --- valve/balance screen replaces it) ------------------------------------
@@ -177,6 +178,7 @@ export const ES_AR_DICTIONARY = {
   'level-02.sign.pistones': 'PISTONES: INYECTA MEDIA 40 HZ — {action:invertPhase} INVIERTE LA FASE Y SUBE EL SEGUNDO PISTÓN',
   'level-02.sign.presion': 'CALDERAS: IGUALA LAS 4 EN LA FRANJA — INYECTAR SUBE, {action:invertPhase} VENTA',
   'level-02.sign.valvula': 'VÁLVULA MAESTRA: PISÁ LA PLACA Y ARRANCA EL CICLO — 90 S PARA SUBIR E INYECTAR MEDIA 40 HZ',
+  'level-02.sign.molino': 'VÁLVULA DE BALANZA — EL GREMIO TE ESPERA EN LA CONFITERÍA DEL MOLINO AÉREO',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */
