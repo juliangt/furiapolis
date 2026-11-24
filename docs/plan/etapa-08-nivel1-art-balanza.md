@@ -20,7 +20,7 @@ Convertir el N1 graybox en la pieza de vitrina del proyecto y cerrar el bucle de
 - [x] **Decoración instanciada y post-proceso.** Remaches, vigas y farolas con `InstancedMesh`: menos de 50 draw calls de decoración (RF-123). Preferir emisivos y niebla a luces con sombra: como máximo una luz dinámica con sombra por vista. *(E08 part 2 — 5 draw calls de decoración.)*
 - [x] **El Pulso disipa la niebla (RF-024).** Niebla con hueco local durante 8 s tras `pulse:released`; en Visión Esquemática, la niebla se dibuja como trama. *(E08 part 2 — ver nota de verificación.)*
 - [x] **Válvula y pantalla de Balanza.** Entidad `BalanceValve` (`game.balance-valve`) al final del funicular, pantalla diegética en dos pasos (RF-104) y marcador en HUD (RF-042). El panel provisional de fin de nivel se sustituye por este flujo. El checkpoint posterior a la decisión debe apuntar a la entrada del nivel siguiente. *(E08 part 4 — see notes below.)*
-- [ ] **Matriz de efectos aplicable.** Los parámetros base del nivel (conteos, velocidad de plataformas, ventanas de tiempo) salen de los datos y reciben los multiplicadores de `balanceStore`; demostración antes/después en la sala de pruebas o en N1.
+- [x] **Matriz de efectos aplicable.** Los parámetros base del nivel (conteos, velocidad de plataformas, ventanas de tiempo) salen de los datos y reciben los multiplicadores de `balanceStore`; demostración antes/después en la sala de pruebas o en N1. *(E08 part 5 — see notes below.)*
 - [ ] **Sombras expresionistas (opcional).** Las sombras se alargan con la Estabilidad (RF-030) si el presupuesto de render lo permite.
 - [ ] **Pase de rendimiento.** N1 completo dentro de 16.6 ms a 1080p; medir en hardware real el coste de la Visión (deuda de E04) y anotar los números.
 - [ ] **Playtest externo de aceptación (M1).** 1–2 personas ajenas al proyecto juegan N1 de principio a fin sin ayuda, en un build de producción; después explican qué hace el Diapasón. Es también el playtest que E07 dejó pendiente.
@@ -32,7 +32,7 @@ Convertir el N1 graybox en la pieza de vitrina del proyecto y cerrar el bucle de
 ## DoD
 
 1. Un jugador externo termina N1 sin ayuda y explica qué hace el Diapasón (**criterio del hito M1**).
-2. La decisión de Balanza muestra consecuencias medibles en el nivel o sala de prueba.
+2. La decisión de Balanza muestra consecuencias medibles en el nivel o sala de prueba. *(E08 part 5: demo room `?scene=balance&decision=cristal|hierro`.)*
 3. 60 FPS a 1080p en GPU media con el art pass completo.
 4. `npm run typecheck && npm run lint && npm run test && npm run build` y `npm run assets:verify` en verde; documentación actualizada.
 
@@ -290,3 +290,48 @@ could not be driven headlessly — same IAB limitation documented in parts
 (shared, tested code path with CalibrationStation) needs the part-9 human
 playtest; the entity activation path was exercised through the same bus
 event the E edge emits.
+
+### E08 part 5 — Matriz de efectos aplicable + sala demo A/B (issue #9)
+
+**Application path (core owns the rules).** `core/systems/balance.ts` gained
+`balanceConsumerScales(effects)` — the SINGLE mapping from the §4.2 matrix
+parameters to the consumers that exist today:
+
+- `platform-cycle` → carrier cruise AND orbit speeds (`carrierSpeed`).
+- `timer-window` → every timed window (today: carrier dwell, `timedWindow`).
+- `steam-leaks` → steam presence proxies until level data defines actual
+  leak counts: FogExp2 density + steam-jet ON window (`steamWindow`) + lamp
+  emissive (`lampEmissive`). `watcher-patrols` / `turrets` stay out (their
+  consumers are spawn lists, E09/E13). Unit-tested (neutral = identity).
+
+**Wiring (dependency invariant respected).** New scene-side hook
+`scene/levels/balanceParams.ts` (`useBalanceScaledParams(levelIndex)`) —
+subscribes to `balanceStore.decisions` (array-ref selector, the E08-part-4
+lesson) and resolves scales via the pure system; `core/config` stays leaf.
+Consumers now read SCALED values: `RotatingPitPlatforms` (speed ×
+carrierSpeed, dwell × timedWindow), `FunicularPuzzle` (cruise ×
+carrierSpeed), `Level01` (manifest fog density × steamDensity,
+`LevelDecoration` gained `emissiveIntensityScale` × lampEmissive). Level 1
+is always neutral (decision n shapes n+1), so campaign N1 renders
+byte-identical — but the consumers run the real application path.
+
+**A/B demo room (dev-only).** `scene/sandbox/BalanceDemoScene.tsx`, gated
+`?scene=balance` in `Experience.tsx` (static `import.meta.env.DEV` gate,
+stripped from prod dist — verified by grep). Seeded with
+`?decision=cristal|hierro` (store `restore` on mount; also dev-gated). Same
+room content under both decisions: shuttle + orbit disc (speed), steam jet
+DamageVolume with RF-133 cycle (ON window), Abisal FogExp2 (density),
+emissive lamp posts, decision plate (catalog keys `balance.demo.*`).
+`__balanceDemo()` dev bridge reports decision/effect set/scales/carrier
+telemetry for headless verification.
+
+**Verification.** Gate green (typecheck / lint / test (590) / build). Prod
+dist grep: zero `balance-demo` / `BalanceDemo` markers (only the i18n
+catalog strings ship, like every other `balance.*` key — the dictionary is
+bundled by design). Headless capture (chrome-headless-shell + CDP via node
+WebSocket, SwiftShader):
+`docs/plan/media/e08-balance-demo/{cristal,hierro}.png` + comment on
+issue #9. Bridge readback proves the matrix live: cristal
+`{steamDensity:1.25, carrierSpeed:1.15, timedWindow:0.9, steamWindow:1.25,
+lampEmissive:1.25}` (disc omega 0.805 rad/s), hierro `{0.75, 0.85, 1.1,
+0.75, 0.75}` (omega 0.595 rad/s). Console clean in both runs.

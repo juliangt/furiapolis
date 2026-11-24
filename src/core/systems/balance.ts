@@ -161,6 +161,55 @@ export function applyBalanceEffects(
 }
 
 // ---------------------------------------------------------------------------
+// Gameplay consumer scales (SPEC 05 §4.2 application, E08 part 5)
+// ---------------------------------------------------------------------------
+
+/**
+ * Per-consumer scale factors derived from a resolved effect set. This is the
+ * SINGLE mapping from matrix parameters to the gameplay/visual consumers a
+ * level can have today; scene code multiplies its base values by these
+ * factors and never re-implements the matrix.
+ *
+ * Interim notes (until the E09/E13 enemies and level-02+ land):
+ * - `watcher-patrols` / `turrets` have no consumers yet (they only scale
+ *   spawn-list activation, SPEC 05 §4.2) — deliberately absent here.
+ * - `steam-leaks` is a COUNT multiplier by spec; until level data defines
+ *   actual leak counts, its consumers are the steam presence proxies:
+ *   fog/steam density, the steam hazard's ON window and lamp emissive
+ *   vigor ("las fugas de vapor arderán con más presión").
+ * - `timer-window` applies to every timed window a consumer exposes (today:
+ *   carrier dwell windows — the only timed windows in the game).
+ */
+export interface BalanceConsumerScales {
+  /** FogExp2 density / steam presence (steam-leaks). */
+  steamDensity: number;
+  /** KinematicCarrier cruise + orbit speeds (platform-cycle). */
+  carrierSpeed: number;
+  /** Timed windows: carrier dwell etc. (timer-window). */
+  timedWindow: number;
+  /** Steam hazard ON-window duration (steam-leaks). */
+  steamWindow: number;
+  /** Decorative lamp-head emissive intensity (steam-leaks interim). */
+  lampEmissive: number;
+}
+
+/**
+ * Resolve the consumer scales for an effect set (pure). Neutral effects give
+ * identity on every factor, so un-decided levels render byte-identical.
+ */
+export function balanceConsumerScales(
+  effects: Readonly<Record<BalanceEffectParamId, number>>,
+): BalanceConsumerScales {
+  return {
+    steamDensity: effects['steam-leaks'],
+    carrierSpeed: effects['platform-cycle'],
+    timedWindow: effects['timer-window'],
+    steamWindow: effects['steam-leaks'],
+    lampEmissive: effects['steam-leaks'],
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Save serialization (SPEC 02 §4 `balance: string[]`)
 // ---------------------------------------------------------------------------
 

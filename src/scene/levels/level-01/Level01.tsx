@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
   BalanceValve,
   CalibrationStation,
@@ -38,6 +39,7 @@ import { SubstationPuzzle } from './SubstationPuzzle';
 import { FunicularPuzzle } from './FunicularPuzzle';
 import { t } from '@/core/i18n';
 import { formatActionTokens } from '@/core/input';
+import { useBalanceScaledParams } from '../balanceParams';
 
 /**
  * LEVEL 01 entry — "Las Bóvedas del Subte Profundo" (SPEC 09 N1, E07 part 2).
@@ -50,10 +52,22 @@ import { formatActionTokens } from '@/core/input';
  * (E07e part 3: default scene, booted from the save) or dev sandboxes.
  */
 export function Level01() {
+  // La Balanza scales (SPEC 05 §4.2, E08 part 5): fog density × steam-leaks,
+  // decoration lamp emissive × steam-leaks (identity for level 1 — decision n
+  // shapes level n+1 — but the application path is the real consumer path).
+  const scales = useBalanceScaledParams(1);
+  const ambience = useMemo(
+    () => ({
+      ...LEVEL_01.ambience,
+      fog: { ...LEVEL_01.ambience.fog, density: LEVEL_01.ambience.fog.density * scales.steamDensity },
+    }),
+    [scales.steamDensity],
+  );
+
   return (
     <>
       <LevelSpawn level={LEVEL_01} position={SPAWN} />
-      <LevelAmbience ambience={LEVEL_01.ambience} />
+      <LevelAmbience ambience={ambience} />
 
       {/* Fixed physics floors (slabs under every walkable area, incl. the pit
           shell; the pit itself is crossed ONLY via PUZ-01-B's platforms). */}
@@ -64,7 +78,7 @@ export function Level01() {
 
       {/* Instanced decoration (RF-123, E08): rivets/beams/lamp posts/shafts
           — 5 InstancedMeshes, < 50 decoration draw calls. */}
-      <LevelDecoration runs={LEVEL_01_DECORATION} />
+      <LevelDecoration runs={LEVEL_01_DECORATION} emissiveIntensityScale={scales.lampEmissive} />
 
       {/* FrequencyNodes (emitters + substation receivers) from data. */}
       {LEVEL_01_NODES.map((node) => (

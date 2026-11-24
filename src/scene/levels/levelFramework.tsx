@@ -204,24 +204,40 @@ function SpotLightFromData({
 
 export interface LevelDecorationProps {
   runs: DecorRun[];
+  /**
+   * Multiplier over every preset's `emissiveIntensity` (E08 part 5: La
+   * Balanza steam-leaks scale — "las fugas de vapor arden con más presión").
+   * Neutral = 1 (byte-identical to the unscaled art pass).
+   */
+  emissiveIntensityScale?: number;
 }
 
 /** Per-instance matrix scratch for the mount-time write. */
 const _decoMat = new Matrix4();
 
-export function LevelDecoration({ runs }: LevelDecorationProps) {
+export function LevelDecoration({ runs, emissiveIntensityScale = 1 }: LevelDecorationProps) {
   const groups = useMemo(() => buildDecorInstanceGroups(runs), [runs]);
 
   return (
     <>
       {groups.map((group) => (
-        <DecorInstancedMesh key={group.preset} group={group} />
+        <DecorInstancedMesh
+          key={group.preset}
+          group={group}
+          emissiveIntensityScale={emissiveIntensityScale}
+        />
       ))}
     </>
   );
 }
 
-function DecorInstancedMesh({ group }: { group: DecorInstanceGroup }) {
+function DecorInstancedMesh({
+  group,
+  emissiveIntensityScale = 1,
+}: {
+  group: DecorInstanceGroup;
+  emissiveIntensityScale?: number;
+}) {
   const meshRef = useRef<InstancedMesh>(null);
   const preset = DECORATION_PRESETS[group.preset];
 
@@ -237,14 +253,14 @@ function DecorInstancedMesh({ group }: { group: DecorInstanceGroup }) {
       roughness: preset.material.roughness,
       metalness: preset.material.metalness,
       emissive: preset.material.emissive ?? '#000000',
-      emissiveIntensity: preset.material.emissiveIntensity ?? 0,
+      emissiveIntensity: (preset.material.emissiveIntensity ?? 0) * emissiveIntensityScale,
       transparent: preset.material.additive,
       blending: preset.material.additive ? AdditiveBlending : NormalBlending,
       depthWrite: !preset.material.additive,
       opacity: preset.material.additive ? 0.16 : 1,
     });
     return { geometry: geo, material: mat };
-  }, [preset]);
+  }, [preset, emissiveIntensityScale]);
 
   useLayoutEffect(() => {
     const mesh = meshRef.current;

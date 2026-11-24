@@ -11,6 +11,7 @@ import { EnvironmentRig } from './EnvironmentRig';
 import { PostFX } from './PostFX';
 import { WorldBounds } from './WorldBounds';
 import { SandboxScene } from './sandbox/SandboxScene';
+import { BalanceDemoScene } from './sandbox/BalanceDemoScene';
 import { FrequencyScene } from './sandbox/FrequencyScene';
 import { KitShowcase } from './sandbox/KitShowcase';
 import { CampaignScene } from './CampaignScene';
@@ -37,6 +38,14 @@ const KIT_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'kit';
 const DEMO_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'demo';
+/**
+ * La Balanza A/B demo room (E08 part 5, issue #9): `?scene=balance` renders
+ * the SAME room under the decision seeded by `?decision=cristal|hierro`
+ * (dev-only bridge — the scene seeds `balanceStore` on mount). Statically
+ * dev-gated like the other sandboxes: production never reads the query.
+ */
+const BALANCE_SCENE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'balance';
 
 /**
  * Dev-only glyph preview bridge (SPEC 11 §6, issue #40 E07e part 2):
@@ -67,7 +76,11 @@ export function Experience() {
   // their lighting/fog via the manifest (`LevelAmbience`), so the global
   // scaffold rig is skipped there — otherwise the two rigs would stack.
   const CAMPAIGN_SCENE_ACTIVE =
-    !KIT_SCENE_ACTIVE && !FREQUENCY_SCENE_ACTIVE && !SANDBOX_ACTIVE && !DEMO_ACTIVE;
+    !KIT_SCENE_ACTIVE &&
+    !FREQUENCY_SCENE_ACTIVE &&
+    !SANDBOX_ACTIVE &&
+    !DEMO_ACTIVE &&
+    !BALANCE_SCENE_ACTIVE;
 
   // Stratum postFX preset (E08 part 2): campaign levels reference it from
   // the manifest; dev sandboxes keep the neutral scaffold look.
@@ -131,6 +144,11 @@ export function Experience() {
           /* Graybox sandbox: builds its own floor/bounds (kill pit needs a
              hole in the ground, so WorldBounds' solid floor is replaced). */
           <SandboxScene />
+        ) : BALANCE_SCENE_ACTIVE ? (
+          /* La Balanza A/B demo room (E08 part 5): same content under the
+             ?decision= seed — carrier speed, steam cycle, fog density and
+             lamp emissive all read the matrix-scaled params. */
+          <BalanceDemoScene />
         ) : DEMO_ACTIVE ? (
           /* Scaffold demo (dev-only since E07e part 3): WorldBounds' solid
              floor + minimal physics fixtures demonstrating the physics →

@@ -12,6 +12,7 @@ import {
 } from '@/entities';
 import { KinematicCarrier } from '@/entities/KinematicCarrier';
 import { LEVEL_01_PIT_PLATFORMS } from './level-01.data';
+import { useBalanceScaledParams } from '../balanceParams';
 
 /**
  * PUZ-01-B — two rotating carrier platforms over the pit (SPEC 09 N1 beat ②,
@@ -105,6 +106,12 @@ function PlatformDressing({ size, synced, receiverId }: PlatformDressingProps) {
 export function RotatingPitPlatforms() {
   const { puzzleId, size, topY, speed, accel, dwellS, wrongSpinS, platforms } =
     LEVEL_01_PIT_PLATFORMS;
+  // La Balanza scales (SPEC 05 §4.2, E08 part 5): platform speed ×
+  // platform-cycle, dwell windows × timer-window. Neutral for level 1 until
+  // level-02 exists (decision n shapes level n+1).
+  const scales = useBalanceScaledParams(1);
+  const scaledSpeed = speed * scales.carrierSpeed;
+  const scaledDwellS = dwellS * scales.timedWindow;
   // One-shot latch mirrors (accent emissive + carrier gates) — flipped only
   // on sync/reset events, never per frame.
   const [syncedFlags, setSyncedFlags] = useState<boolean[]>(() =>
@@ -224,9 +231,9 @@ export function RotatingPitPlatforms() {
       if (!wheel) return;
       const worldDir = worldDirRefs.current[i];
       const rate = syncedRef.current[i]
-        ? speed * worldDir * 2
+        ? scaledSpeed * worldDir * 2
         : wrongTRefs.current[i] > 0
-          ? speed * 2
+          ? scaledSpeed * 2
           : 0;
       if (rate !== 0) wheel.rotation.z += delta * rate;
     });
@@ -262,9 +269,9 @@ export function RotatingPitPlatforms() {
             origin={[originX, centerY, platform.z]}
             target={[targetX, centerY, platform.z]}
             size={size}
-            cruiseSpeed={speed}
+            cruiseSpeed={scaledSpeed}
             accel={accel}
-            dwellS={dwellS}
+            dwellS={scaledDwellS}
             initialDirection={1}
             active={syncedFlags[i]}
             onCycleTick={(state) => {

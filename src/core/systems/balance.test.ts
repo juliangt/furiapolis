@@ -6,6 +6,7 @@ import {
 } from '../config';
 import {
   applyBalanceEffects,
+  balanceConsumerScales,
   balanceDecisionIndex,
   balanceEffectsForLevel,
   balanceTally,
@@ -239,5 +240,37 @@ describe('previewBalanceEffects', () => {
     expect(previewBalanceEffects(sides(BALANCE_CONFIG.totalDecisions, c), h)).toEqual(
       BALANCE_NEUTRAL_EFFECTS,
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Gameplay consumer scales (SPEC 05 §4.2 application, E08 part 5)
+// ---------------------------------------------------------------------------
+
+describe('balanceConsumerScales', () => {
+  it('is identity on every factor for the neutral effect set', () => {
+    expect(balanceConsumerScales(BALANCE_NEUTRAL_EFFECTS)).toEqual({
+      steamDensity: 1,
+      carrierSpeed: 1,
+      timedWindow: 1,
+      steamWindow: 1,
+      lampEmissive: 1,
+    });
+  });
+
+  it('maps each matrix parameter to its documented consumer factor', () => {
+    const cristal = balanceConsumerScales(
+      balanceEffectsForLevel([c], 2), // decision 1 (cristal) shapes level 2
+    );
+    expect(cristal.steamDensity).toBeCloseTo(1.25);
+    expect(cristal.carrierSpeed).toBeCloseTo(1.15);
+    expect(cristal.timedWindow).toBeCloseTo(0.9);
+    expect(cristal.steamWindow).toBeCloseTo(1.25);
+    expect(cristal.lampEmissive).toBeCloseTo(1.25);
+
+    const hierro = balanceConsumerScales(balanceEffectsForLevel([h], 2));
+    expect(hierro.steamDensity).toBeCloseTo(0.75);
+    expect(hierro.carrierSpeed).toBeCloseTo(0.85);
+    expect(hierro.timedWindow).toBeCloseTo(1.1);
   });
 });

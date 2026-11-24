@@ -64,7 +64,7 @@
 | ID | Requisito | Criterio de aceptación | Prio | Estado |
 | --- | --- | --- | --- | --- |
 | RF-040 | Al final de cada nivel (8 en total), la Válvula de Distribución ofrece: Torres (+1 Cristal) o Subsuelo (+1 Hierro) | La decisión muestra sus consecuencias previstas antes de confirmar | P0 | pendiente (E08). La lógica pura está hecha (E05) |
-| RF-041 | La decisión altera parámetros del nivel siguiente según matriz documentada (autómatas, vapor, plataformas) | Los efectos de una decisión son observables y medibles en el nivel siguiente | P0 | parcial (E05). Matriz pura hecha; sin aplicación a parámetros de nivel (E08) |
+| RF-041 | La decisión altera parámetros del nivel siguiente según matriz documentada (autómatas, vapor, plataformas) | Los efectos de una decisión son observables y medibles en el nivel siguiente | P0 | parcial (E08 parte 5). Matriz aplicada vía `balanceConsumerScales` a plataformas/dwell/niebla/vapor/farolas + sala demo `?scene=balance`; conteos de Vigías/torretas con E09/E13 |
 | RF-042 | El cómputo Cristal/Hierro persiste y se muestra en HUD resumido (y en pantalla de final) | Tras 4 decisiones, la UI refleja el marcador correcto | P0 | pendiente (E08) |
 | RF-043 | Finales: 4-4 → Mediador; ≥5 Cristal → Torre de Cristal; ≥5 Hierro → Subsuelo de Hierro | Cada combinación límite dispara exactamente el final correspondiente | P0 | hecho (E05) en la lógica pura; las escenas llegan en E17 |
 | RF-044 | La decisión es irreversible (no hay undo); se confirma con doble paso | No existe ninguna vía de juego normal para revertir una decisión confirmada | P0 | parcial (E05). Irreversibilidad en el store; la confirmación en dos pasos llega con la pantalla (E08) |

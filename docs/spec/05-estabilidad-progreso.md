@@ -15,7 +15,7 @@
 | 1.3 | Muerte y respawn | implementado | E02, E05 |
 | 2 | Estación de Calibración | implementado; visual *placeholder*, sin prompt | E05 → E07b, E08 |
 | 3 | Guardado | implementado | E05 |
-| 4.1–4.2 | Válvula, pantalla de Balanza y aplicación de la matriz | **parcial** — válvula + pantalla en dos pasos hechos (E08 parte 4); la aplicación efectiva de la matriz sobre los niveles sigue pendiente | E08 |
+| 4.1–4.2 | Válvula, pantalla de Balanza y aplicación de la matriz | **parcial** — válvula + pantalla (E08 parte 4); matriz aplicada a los consumidores actuales vía `balanceConsumerScales` + sala demo A/B `?scene=balance` (E08 parte 5). Conteos de Vigías/torretas sin consumidor hasta E09/E13 | E08 |
 | 4.3 | Finales | lógica pura implementada | E05 → E17 |
 
 ---
@@ -117,7 +117,7 @@ Consecuencia para el diseño de niveles: una muestra absorbida después de la ú
 - Sin decisión previa: parámetros neutros (identidad).
 - Redondeo: Vigías y fugas de vapor redondean hacia abajo con Cristal y hacia arriba con Hierro, nunca por debajo de 1; las torretas no bajan de 0. Ejemplo en N4 con base 2 Vigías y 0 torretas: Cristal → 1 Vigía y 0 torretas; Hierro → 3 Vigías y 1 torreta.
 - Los spawns definidos por nivel son el máximo: la Balanza activa o desactiva unidades de la lista, nunca crea otras ([SPEC 07 §6](07-enemigos.md)).
-- La matriz se aplica como multiplicadores o incrementos sobre los parámetros base del nivel y nunca rompe la completabilidad (los timers mínimos garantizan la solución). La aplicación efectiva está pendiente (E08).
+- La matriz se aplica como multiplicadores o incrementos sobre los parámetros base del nivel y nunca rompe la completabilidad (los timers mínimos garantizan la solución). Aplicación (E08 parte 5): el mapeo único matriz→consumidores vive en `balanceConsumerScales` (`core/systems/balance.ts`) — velocidad de plataformas (`platform-cycle`), ventanas de tiempo/dwell (`timer-window`), y hasta que existan conteos reales de fugas, los proxy de presencia de vapor: densidad de niebla, ventana ON de los chorros y emisivo de farolas (`steam-leaks`); Vigías y torretas esperan a E09/E13. Verifiable en la sala demo dev-only `?scene=balance&decision=cristal|hierro`.
 
 ### 4.3 Finales (resolución al derrotar al jefe)
 

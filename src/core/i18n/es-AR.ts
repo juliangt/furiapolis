@@ -99,6 +99,11 @@ export const ES_AR_DICTIONARY = {
   'balance.hint.choose': 'Elegí con ← → o 1 / 2',
   'balance.hint.confirm': 'Confirmá con {action:interact} · Volvé con Esc',
   'balance.recorded': 'Reparto registrado',
+  // Dev-only A/B demo room (?scene=balance, E08 part 5): the plate names the
+  // decision that shapes the room. Player-facing strings — catalog rule.
+  'balance.demo.neutral': 'SALA DE PRUEBA · SIN DECISIÓN',
+  'balance.demo.cristal': 'SALA DE PRUEBA · CORRIENTE A LAS TORRES',
+  'balance.demo.hierro': 'SALA DE PRUEBA · CORRIENTE AL SUBSUELO',
   // Diegetic consequence lines (SPEC 05 §5): no interface jargon, one
   // sentence per matrix parameter and side.
   'balance.consequence.watcher-patrols.cristal': 'Menos rondas de Vigías custodiarán los pasillos.',

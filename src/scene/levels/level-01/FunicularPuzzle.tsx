@@ -12,6 +12,7 @@ import { getFrequencyNode } from '@/entities/frequencyNodeRuntime';
 import { KinematicCarrier } from '@/entities/KinematicCarrier';
 import { playerRuntime } from '@/entities/playerRuntime';
 import { LEVEL_01, LEVEL_01_FUNICULAR } from './level-01.data';
+import { useBalanceScaledParams } from '../balanceParams';
 
 /**
  * PUZ-01-D mechanism — funicular + level exit (SPEC 09 N1 beat ⑥, E07 part
@@ -166,6 +167,9 @@ export function FunicularPuzzle() {
     boardBand,
     rideBand,
   } = LEVEL_01_FUNICULAR;
+  // La Balanza scale (SPEC 05 §4.2, E08 part 5): ride cruise × platform-cycle.
+  const balanceScales = useBalanceScaledParams(1);
+  const scaledCruiseSpeed = cruiseSpeed * balanceScales.carrierSpeed;
 
   const halfLen = size[0] / 2;
   const halfWid = size[2] / 2;
@@ -295,7 +299,7 @@ export function FunicularPuzzle() {
         origin={origin}
         target={target}
         size={[size[0], deckThickness, size[2]]}
-        cruiseSpeed={cruiseSpeed}
+        cruiseSpeed={scaledCruiseSpeed}
         accel={accel}
         dwellS={0}
         initialDirection={1}
