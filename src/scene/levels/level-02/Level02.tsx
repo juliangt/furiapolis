@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import {
   CalibrationStation,
+  FrequencyNode,
   KillVolume,
   Player,
 } from '@/entities';
@@ -23,10 +24,12 @@ import {
   LEVEL_02_KILL_VOLUMES,
   LEVEL_02_KIT,
   LEVEL_02_LANDMARKS,
+  LEVEL_02_NODES,
   LEVEL_02_SIGNS,
   LEVEL_02_STATIONS,
   SPAWN,
 } from './level-02.data';
+import { PistonClimb } from './PistonClimb';
 import { t } from '@/core/i18n';
 import { formatActionTokens } from '@/core/input';
 import { useBalanceScaledParams } from '../balanceParams';
@@ -63,10 +66,10 @@ function BoilerSilhouettes() {
  *
  * THIN composition per the level framework pattern (see levelFramework.tsx
  * docstring): maps the `level-02.data.ts` arrays onto the shared pieces.
- * This part delivers LAYOUT + walkability + checkpoint scaffolding only:
- * ground ring → spiral of KIT-18 flights around the canal pit → summit
- * center platform. Puzzles (PUZ-02-A..C), steam hazards, story beats and
- * the Válvula #2 land in E10 parts 2-4. Reached via the campaign flow
+ * LAYOUT + walkability + checkpoints (E10 part 1: ground ring → spiral of
+ * KIT-18 flights around the canal pit → summit center platform) plus the
+ * PUZ-02-A piston climb (E10 part 2). PUZ-02-B/C, steam hazards, story beats
+ * and the Válvula #2 land in E10 parts 3-4. Reached via the campaign flow
  * (the N1 exit advances through the manifest) or the dev `?level=level-02`
  * bridge (main.tsx).
  */
@@ -105,10 +108,19 @@ export function Level02() {
       {/* Instanced decoration (RF-123): rivets/beams/lamp posts/shafts. */}
       <LevelDecoration runs={LEVEL_02_DECORATION} emissiveIntensityScale={scales.lampEmissive} />
 
-      {/* Diapasón frame pipeline (targeting/absorb/inject/invert/pulse) — no
-          nodes placed yet, but the tool must work the moment PUZ-02-A's
-          emitters land in part 2. */}
+      {/* Diapasón frame pipeline (targeting/absorb/inject/invert/pulse) over
+          the PUZ-02-A frequency nodes (media panel + receiver by the pit). */}
       <LevelFrequencySystems />
+
+      {/* PUZ-02-A frequency nodes (em.n2.pistones / rx.n2.pistones). */}
+      {LEVEL_02_NODES.map((node) => (
+        <FrequencyNode key={node.id} {...node} />
+      ))}
+
+      {/* PUZ-02-A: alternating piston phase climb — the Invert schoolhouse.
+          Mounted BEFORE <Player> so its per-frame carry delta lands in the
+          controller's same-frame displacement (same pattern as PUZ-01-B). */}
+      <PistonClimb />
 
       {/* Calibration Stations (≥ 2 per level, SPEC 05 §2): spawn ring + summit. */}
       {LEVEL_02_STATIONS.map((station) => (

@@ -21,6 +21,9 @@ import {
   LEVEL_02_FLOORS,
   LEVEL_02_KILL_VOLUMES,
   LEVEL_02_KIT,
+  LEVEL_02_MECHANISMS,
+  LEVEL_02_NODES,
+  LEVEL_02_PISTONS,
   LEVEL_02_SIGNS,
   LEVEL_02_STATIONS,
   SPAWN as SPAWN_02,
@@ -427,9 +430,8 @@ describe('validateCarrier / validateVolumeShape — focused cases', () => {
 });
 
 // ---------------------------------------------------------------------------
-// LEVEL-02 (E10 part 1): layout shell — spiral climb, no puzzles yet. The
-// manifest lists no `puzzleIds` for level-02 until E10 parts 2-4 land them,
-// so the gate only enforces stations/slabs/kill volumes/signs here.
+// LEVEL-02 (E10 parts 1-2): layout shell + PUZ-02-A piston climb. Parts 3-4
+// append PUZ-02-B/C with their receivers/damage volumes.
 // ---------------------------------------------------------------------------
 
 const ctx02: LevelValidatorContext = {
@@ -438,22 +440,35 @@ const ctx02: LevelValidatorContext = {
   puzzleIds: LEVELS[1].puzzleIds,
 };
 
+/** PUZ-02-A carriers mirrored as validator data (vertical piston cycle). */
+const pistonCarriers: CarrierData[] = LEVEL_02_PISTONS.pistons.map((piston) => ({
+  id: piston.carrierId,
+  axis: 'y' as const,
+  origin: piston.origin,
+  target: piston.target,
+  size: LEVEL_02_PISTONS.size,
+  cruiseSpeed: LEVEL_02_PISTONS.cruiseSpeed,
+  accel: LEVEL_02_PISTONS.accel,
+  dwellS: LEVEL_02_PISTONS.dwellS,
+}));
+
 const level02: LevelDataInput = {
   id: LEVELS[1].id,
   spawn: SPAWN_02,
   kit: LEVEL_02_KIT,
   floors: LEVEL_02_FLOORS,
-  nodes: [],
-  mechanisms: {},
-  // Parts 2-4 append PUZ-02-A..C with their driving receivers.
-  puzzles: [],
+  nodes: LEVEL_02_NODES,
+  mechanisms: LEVEL_02_MECHANISMS,
+  // Parts 3-4 append PUZ-02-B/C with their driving receivers.
+  puzzles: [{ id: 'PUZ-02-A', receiverIds: [LEVEL_02_PISTONS.receiverId] }],
   stations: LEVEL_02_STATIONS,
   killVolumes: LEVEL_02_KILL_VOLUMES,
   damageVolumes: [],
+  carriers: pistonCarriers,
   signs: LEVEL_02_SIGNS,
 };
 
-describe('validateLevelData — real LEVEL-02 data (E10 part 1 layout)', () => {
+describe('validateLevelData — real LEVEL-02 data (E10 parts 1-2)', () => {
   it('passes on the shipped level data', () => {
     const result = validateLevelData(level02, ctx02);
     expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
@@ -464,9 +479,28 @@ describe('validateLevelData — real LEVEL-02 data (E10 part 1 layout)', () => {
     expect(LEVEL_02_STATIONS.map((station) => station.id)).toEqual(LEVELS[1].stationIds);
   });
 
+  it('lists PUZ-02-A in the manifest', () => {
+    expect(LEVELS[1].puzzleIds).toContain('PUZ-02-A');
+  });
+
   it('keeps every KIT-18 flight rise at the autostep limit', () => {
     // Each flight climbs 1.5 m over 6 steps of 0.25 m (< 0.35 m step limit,
     // SPEC 13 §10) — asserted against the data, not the .glb internals.
     expect((1.5 / 6)).toBeLessThan(0.35);
+  });
+
+  it('makes the piston hand-off crossable and the wrong-phase climbs not', () => {
+    // Piston 1 tops out at MID (3.55): 2.55 m below the summit slab (6.1) —
+    // a normal-phase-only climb is deliberately unjumpable (§10 ≥ 5 m rule
+    // does not apply to vertical reach; the player jump is ~1.2 m).
+    const [low, high] = LEVEL_02_PISTONS.pistons;
+    const midHandoffGapM = high.origin[0] - low.origin[0] - LEVEL_02_PISTONS.size[0];
+    expect(midHandoffGapM).toBeLessThanOrEqual(LEVEL_DESIGN_LIMITS.maxCrossableGapM);
+    const summitReachM = 6.1 - (low.target[1] + LEVEL_02_PISTONS.size[1] / 2);
+    expect(summitReachM).toBeGreaterThan(1.2); // not jumpable vertically
+    // Ground → piston 2's lowest deck (inverted-only start) is likewise out
+    // of vertical reach: the first injection must be the NORMAL phase.
+    const groundToP2M = high.origin[1] + LEVEL_02_PISTONS.size[1] / 2 - 0.1;
+    expect(groundToP2M).toBeGreaterThan(1.2);
   });
 });

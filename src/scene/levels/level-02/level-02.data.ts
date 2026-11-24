@@ -1,3 +1,4 @@
+import type { FrequencyNodeProps } from '@/entities';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
 import type { DecorRun } from '../decorationInstances';
 import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
@@ -277,6 +278,10 @@ export const LEVEL_02_SIGNS: LevelSignPlacement[] = [
   { text: 'level-02.sign.calderas', position: [235.6, 2.5, 7.5], rotationY: -Math.PI / 2 },
   // Summit plate on the center platform (faces −z, toward the bridge arrival).
   { text: 'level-02.sign.cima', position: [218, 6.9, 2.5], rotationY: Math.PI },
+  // PUZ-02-A hint plate at the canal edge beside the piston receiver (faces
+  // east, readable while standing at the boarding spot). Written as a catalog
+  // key with the Invert glyph token (RF-109, same pattern as N1's workshop).
+  { text: 'level-02.sign.pistones', position: [207.4, 1.5, 3.5], rotationY: Math.PI / 2 },
 ];
 
 // ---------------------------------------------------------------------------
@@ -300,4 +305,87 @@ export const LEVEL_02_LANDMARKS: readonly LevelLandmark[] = [
   { name: 'walk-d', position: [213, -7.5], hint: 'segment D after flight S4 (top 6.1)' },
   { name: 'bridge', position: [218, -4.5], hint: 'bridge over the canal pit — pit edges open (kill volume below)' },
   { name: 'summit', position: [218, 0], hint: 'SUMMIT center platform — st-n2-02 + future PUZ-02-A / Válvula #2' },
+  { name: 'pistons', position: [207.5, 1.5], hint: 'PUZ-02-A boarding edge — emitter + receiver on the west band, pistons in the pit at z 0' },
 ];
+
+// ---------------------------------------------------------------------------
+// PUZ-02-A — alternating piston climb with inverted phase (E10 part 2, SPEC 09
+// N2: "escalar la sala central alternando pistones ascendentes y descendentes
+// con fase invertida"). The climb is a direct route from the WEST ground band
+// (top 0.1, fully walkable up to the pit edge x 210) up to the SUMMIT center
+// platform (top 6.1), replacing the long spiral as the mechanic's schoolhouse:
+//
+//   piston 1 (x 211.6, z 0):  deck top 1.0 ↔ 3.55   (low ↔ MID hand-off)
+//   piston 2 (x 214.0, z 0):  deck top 3.55 ↔ 6.1   (MID ↔ HIGH, flush with
+//                                                    the summit slab edge)
+//
+// PHASE SEMANTICS (SPEC 03 §3.2/§3.3 — the receiver decides what inverted
+// means): `rx.n2.pistones`'s MEDIA table carries `direction: 1`. Injecting a
+// NORMAL (phase +1) sample delivers direction +1 → piston 1 (the lower one)
+// starts cycling and piston 2 stays parked at MID (its mount pose). Injecting
+// with the slot INVERTED (Q, phase −1) negates the tabled direction (RF-013)
+// to −1 → piston 2 cycles MID↔HIGH. Only the inverted injection reaches the
+// summit: a normal-only climb tops out at MID (piston 1, 3.55), 2.55 m short
+// of the 6.1 platform (unjumpable), and an inverted-only start leaves piston 1
+// parked at LOW (1.0) with piston 2's lowest reachable deck at 3.55 — 3.45 m
+// over the ground, also unjumpable. Invert is mandatory; mis-phases are
+// self-correcting (the receiver frees after every accepted injection, so the
+// player can re-inject the other phase from where they stand).
+// ---------------------------------------------------------------------------
+
+export const LEVEL_02_NODES: FrequencyNodeProps[] = [
+  // MEDIA source beside the boarding edge (self-contained panel, like N1's
+  // substation): the player absorbs 40 Hz, then injects — normal and/or
+  // inverted — into the receiver watching the pit.
+  { id: 'em.n2.pistones', kind: 'emitter', bands: ['media'], hz: 40, position: [207.5, 1.2, -0.5], housing: 'turbine', housingRotationY: Math.PI / 2 },
+  {
+    id: 'rx.n2.pistones',
+    kind: 'receiver',
+    bands: ['media'],
+    // direction 1 = "normal phase drives the LOWER piston" (see puzzle block).
+    effects: { media: { speedScale: 1, direction: 1 } },
+    position: [207.5, 1.2, 2.5],
+    housing: 'coil',
+    housingRotationY: Math.PI / 2,
+  },
+];
+
+/** Receiver → mechanism map (validator §12.3: every receiver is consumed). */
+export const LEVEL_02_MECHANISMS: Record<string, string> = {
+  'rx.n2.pistones': 'piston-climb',
+};
+
+export const LEVEL_02_PISTONS = {
+  /** Save-registry puzzle id (RF-087 family persistence latch). */
+  puzzleId: 'PUZ-02-A' as const,
+  /** Receiver that powers the climb (normal MEDIA phase; invert flips it). */
+  receiverId: 'rx.n2.pistones',
+  /** Deck body extents [x, y, z] (top = center y + 0.25). */
+  size: [2, 0.5, 2] as Vec3,
+  /** Piston cruise speed m/s (slow: readable rhythm + safe ride). */
+  cruiseSpeed: 1.3,
+  /** Ease-in/out acceleration m/s² (visible mechanical ease). */
+  accel: 3,
+  /** Dwell at each extreme, s (hop-timing readability). */
+  dwellS: 1.6,
+  /** Visual shaft length under each deck, m (dressing only, no collider). */
+  shaftLength: 3,
+  pistons: [
+    {
+      key: 'bajo',
+      carrierId: 'carrier.n2.piston-1',
+      /** Deck CENTER at the LOW rest extreme (mount pose; top = 1.0). */
+      origin: [211.6, 0.75, 0] as Vec3,
+      /** Deck CENTER at the MID extreme (top = 3.55, hand-off height). */
+      target: [211.6, 3.3, 0] as Vec3,
+    },
+    {
+      key: 'alto',
+      carrierId: 'carrier.n2.piston-2',
+      /** Deck CENTER at MID (mount pose; parked there until inverted). */
+      origin: [214, 3.3, 0] as Vec3,
+      /** Deck CENTER at HIGH (top = 6.1, flush with the summit slab edge). */
+      target: [214, 5.85, 0] as Vec3,
+    },
+  ],
+};

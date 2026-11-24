@@ -174,6 +174,7 @@ export const ES_AR_DICTIONARY = {
   // --- Level 02 — diegetic signs (SPEC 09 N2) -------------------------------
   'level-02.sign.calderas': 'CALDERAS: SUBIDA POR EL ANILLO — NO CRUCE LOS CANALES',
   'level-02.sign.cima': 'SALA DE CALDERAS — VÁLVULA MAESTRA MÁS ADELANTE',
+  'level-02.sign.pistones': 'PISTONES: INYECTA MEDIA 40 HZ — {action:invertPhase} INVIERTE LA FASE Y SUBE EL SEGUNDO PISTÓN',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */
