@@ -1,0 +1,100 @@
+/**
+ * core/input — device-aware action glyphs (SPEC 11 §4/§6, issue #40 E07e
+ * part 2).
+ *
+ * Resolves `{action:<name>}` tokens found in i18n catalog strings to the
+ * glyph/label of the LAST input device the player used: keyboard/mouse
+ * render the bound key name (from `core/config/input.config.ts` bindings),
+ * gamepad renders the standard Xbox button label (LB, X, A…). No text in
+ * the catalog ever embeds a key name.
+ *
+ * Pure TypeScript: depends only on `core/config` + sibling `input.ts`
+ * module state (dependency invariant — safe for `ui/` and `scene/`).
+ */
+import {
+  GAMEPAD_BUTTON_MAP,
+  KEYBOARD_MAP,
+  type InputAction,
+} from '../config';
+import { getLastInputDevice, type InputDeviceId } from './input';
+
+/** Standard-gamepad button index → Xbox glyph label (SPEC 11 §6). */
+const GAMEPAD_GLYPHS: Record<number, string> = {
+  0: 'A',
+  1: 'B',
+  2: 'X',
+  3: 'Y',
+  4: 'LB',
+  5: 'RB',
+  6: 'LT',
+  7: 'RT',
+  8: 'VIEW',
+  9: 'START',
+  10: 'L3',
+  11: 'R3',
+  12: 'D-UP',
+  13: 'D-DOWN',
+  14: 'D-LEFT',
+  15: 'D-RIGHT',
+};
+
+/** Friendly names for non-letter keyboard codes. */
+const KEYBOARD_CODE_ALIASES: Record<string, string> = {
+  Space: 'SPACE',
+  Tab: 'TAB',
+  Escape: 'ESC',
+  ShiftLeft: 'SHIFT',
+  ShiftRight: 'SHIFT',
+  ControlLeft: 'CTRL',
+  ControlRight: 'CTRL',
+  AltLeft: 'ALT',
+  AltRight: 'ALT',
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+};
+
+/** Human label for a keyboard `event.code` (e.g. `KeyQ` → `Q`). */
+export function keyboardKeyLabel(code: string): string {
+  const alias = KEYBOARD_CODE_ALIASES[code];
+  if (alias) return alias;
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  return code.toUpperCase();
+}
+
+/**
+ * Glyph/label for one semantic action on the given device. Returns the
+ * first binding's label (actions can list alternates; the first is the
+ * canonical one shown to the player). Unknown gamepad indices or actions
+ * without a binding on the device render the token's fallback
+ * (see `formatActionTokens`).
+ */
+export function actionGlyph(action: InputAction, device: InputDeviceId): string | null {
+  if (device === 'gamepad') {
+    const indices = GAMEPAD_BUTTON_MAP[action];
+    return indices && indices.length > 0 ? (GAMEPAD_GLYPHS[indices[0]] ?? null) : null;
+  }
+  const codes = KEYBOARD_MAP[action];
+  return codes && codes.length > 0 ? keyboardKeyLabel(codes[0]) : null;
+}
+
+/** Glyph/label for one action on the last device the player used. */
+export function resolveActionGlyph(action: InputAction): string | null {
+  return actionGlyph(action, getLastInputDevice());
+}
+
+const ACTION_TOKEN_PATTERN = /\{action:(\w+)\}/g;
+
+/**
+ * Resolve `{action:<name>}` tokens in a (catalog) string to the glyph of
+ * the last-used device. An action without a resolvable glyph (or with an
+ * unknown name) keeps its literal token — loud and visible, never blank.
+ */
+export function formatActionTokens(text: string): string {
+  return text.replace(ACTION_TOKEN_PATTERN, (match, name: string) => {
+    const glyph = resolveActionGlyph(name as InputAction);
+    return glyph ?? match;
+  });
+}

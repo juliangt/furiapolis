@@ -69,7 +69,7 @@
 - Todo estado crítico tiene **doble canal** (visual + sonoro): bandas, bloqueo del Diapasón, Estabilidad, detección.
 - Modo daltónico: cada banda lleva un patrón (discontinua / punteada / doble línea) además del color, en el mundo y en la interfaz. Hoy es un interruptor activado/desactivado.
 - Subtítulos: caja inferior con el nombre del canal, tamaño configurable, duración mínima de 2 s + 1 s por cada 15 caracteres.
-- **Glifos de acción conscientes del dispositivo.** Los hints de acción (absorber, invertir, interactuar…) se pintan como iconos de botón si el último dispositivo fue un gamepad y como teclas si fue teclado o ratón. Ningún texto de mundo ni de HUD lleva un nombre de tecla escrito: los carteles de N1 con `[Q]` son el caso a corregir.
+- **Glifos de acción conscientes del dispositivo.** Los hints de acción (absorber, invertir, interactuar…) se pintan como iconos de botón si el último dispositivo fue un gamepad y como teclas si fue teclado o ratón. Ningún texto de mundo ni de HUD lleva un nombre de tecla escrito. **Hecho (E07e parte 2):** el cartel de N1 usaba `[Q]` y hoy lleva el token `{action:invertPhase}`, resuelto al glifo del dispositivo activo.
 
 ---
 
@@ -84,6 +84,8 @@
 ---
 
 ## 6. Capa de textos de jugador (RF-109, E07e)
+
+**Estado (E07e, parte 2 — glifos de acción):** `core/input` expone el último dispositivo real usado (`getLastInputDevice`, con suscripción change-only `subscribeLastInputDevice` para que la UI re-renderice al cambiar de dispositivo) y `core/input/glyphs.ts` resuelve `{action:<nombre>}` a la etiqueta del dispositivo: teclado/ratón → nombre de la tecla vinculada (`KEYBOARD_MAP`, p. ej. `KeyQ` → `Q`, `Space` → `SPACE`); gamepad → etiqueta Xbox estándar según `GAMEPAD_BUTTON_MAP` (`LB`, `X`, `A`, `LT`…). La resolución ocurre al render (`formatActionTokens(t(clave))`): los carteles de N1 la aplican en `Level01`, y `InteractionPrompt` resuelve `interact` con `useLastInputDevice`. Puente de desarrollo: `?device=gamepad|keyboard` fuerza el dispositivo sin hardware (solo `import.meta.env.DEV`); producción solo detecta dispositivos reales. Tests: `src/core/input/glyphs.test.ts`.
 
 **Estado (E07e, parte 1 — construido):** el catálogo existe en `core/i18n/` (`es-AR.ts` + `t(key, params)`, módulo hoja sin dependencias hacia arriba). Migrado: `LoadingScreen`, `HUD`, las tablas de `core/config` (`TOOL_HUD_LABELS`, `REJECTION_REASON_LABELS`, `LEVEL_COMPLETE_CONFIG`, `INTERACTION_STRINGS`, etiquetas de calidad y cámara, nombre/cota de nivel) y los cinco carteles de N1 — los datos de nivel guardan la clave (`level-01.sign.*`) y `Level01` la resuelve con `t` al renderizar; el validador de nivel (§13.12/RF-139) rechaza señales cuya clave no exista en el catálogo (`invalid-sign-key`). **Decisión documentada:** `DebugPanel` es diagnóstico de desarrollo, no texto de jugador — sus cadenas NO se migran y el archivo está en la allowlist de la guardería; ídem los `hint` de landmarks (bridge de debug) y llamadas `console.*`. Guardería: `src/core/i18n/catalog.test.ts` recorre `ui/` y `scene/`, quita comentarios y falla ante literales españoles (acentos/ñ + lista de palabras) fuera del catálogo.
 

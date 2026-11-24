@@ -48,9 +48,8 @@ export const ES_AR_DICTIONARY = {
   // --- Interaction prompts (RF-007 / RF-102) -------------------------------
   'interaction.calibration.name': 'Estación de Calibración',
   'interaction.calibration.action': 'Calibrar',
-  /** Device glyphs (SPEC 11 §4) — language-independent, kept in the catalog. */
-  'interaction.glyph.key': 'E',
-  'interaction.glyph.pad': 'X',
+  /** Device glyphs live in `core/input/glyphs.ts` (SPEC 11 §6) — resolved
+      per last-used device, not per language. */
 
   // --- Reticle / tool HUD (SPEC 03 §2, §3, §5) ------------------------------
   'tool.hzUnit': 'Hz',
@@ -86,7 +85,7 @@ export const ES_AR_DICTIONARY = {
 
   // --- Level 01 — diegetic signs (SPEC 09 N1: five plates) ------------------
   'level-01.sign.dock': 'FUNICULAR → PUERTO',
-  'level-01.sign.workshop': 'TALLER: FASE INVERTIDA [Q] PARA ENGRANAJES CONTRARIOS',
+  'level-01.sign.workshop': 'TALLER: FASE INVERTIDA {action:invertPhase} PARA ENGRANAJES CONTRARIOS',
   'level-01.sign.substation': 'SUBESTACIÓN: INYECTA LAS 3 BANDAS — ORDEN LIBRE',
   'level-01.sign.funicular': 'FUNICULAR: INYECTA MEDIA 40 HZ Y SUBE AL VAGÓN',
 } as const;

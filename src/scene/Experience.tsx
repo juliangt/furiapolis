@@ -15,6 +15,7 @@ import { FrequencyScene } from './sandbox/FrequencyScene';
 import { KitShowcase } from './sandbox/KitShowcase';
 import { Level01 } from './levels/level-01/Level01';
 import { SchematicVision } from './vision/SchematicVision';
+import { forceInputDevice } from '@/core/input';
 
 /**
  * Dev-only scene switch: `?scene=sandbox` loads the game-feel graybox
@@ -35,6 +36,19 @@ const KIT_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'kit';
 const LEVEL1_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'level1';
+
+/**
+ * Dev-only glyph preview bridge (SPEC 11 §6, issue #40 E07e part 2):
+ * `?device=gamepad` forces the last-device state so pad glyphs (LB, X…)
+ * render without hardware; `?device=keyboard` forces key names. Production
+ * builds never read the query string — real device detection is the only
+ * path there.
+ */
+{
+  const deviceParam =
+    import.meta.env.DEV && new URLSearchParams(window.location.search).get('device');
+  if (deviceParam === 'gamepad' || deviceParam === 'keyboard') forceInputDevice(deviceParam);
+}
 
 /**
  * Composición principal de la escena. Este archivo NO contiene lógica:

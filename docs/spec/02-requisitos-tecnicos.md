@@ -51,13 +51,14 @@ Regla de comunicación: lo transversal viaja **solo** por eventos o stores; nunc
 | `core/config/vision.config.ts` | Paleta esquemática, contorno, exclusiones, capas reveladas | hecho |
 | `core/config/environment.config.ts` · `quality.config.ts` · `assets.config.ts` | Iluminación global, presets de calidad, ruta del decodificador Draco | hecho (scaffold) |
 | `core/events/` | `TypedEventBus` + `GameEventMap` | hecho |
-| `core/input/` | `input.ts` (snapshot semántico por frame), `cameraOrbit.ts` (delta de órbita) | hecho |
+| `core/input/` | `input.ts` (snapshot semántico por frame, último dispositivo usado), `glyphs.ts` (glifos por acción/dispositivo), `cameraOrbit.ts` (delta de órbita) | hecho |
 | `core/store/` | 9 stores (§2.2) | hecho |
 | `core/systems/` | `frequency`, `absorb`, `inject`, `pulse`, `targeting`, `calibration`, `harmony`, `balance`, `save`: reglas puras | hecho |
 | `core/audio/` | `engine` (grafo Web Audio), `tones`, `heartbeat`, `hooks` (suscripción al bus) | hecho (v0) |
 | `core/config/enemies.config.ts` | Parámetros FSM de los 4 enemigos | pendiente (E09) |
 | reloj de juego | Delta único de simulación ([SPEC 13 §11](13-fisica-plataformas-peligros.md)) | hecho (E07b) |
-| catálogo de textos | Claves → español ([SPEC 11 §6](11-ui-hud.md)) | pendiente (E07e); hoy las etiquetas conviven en `core/config` |
+| catálogo de textos | Claves → español ([SPEC 11 §6](11-ui-hud.md)) | hecho (E07e parte 1): `core/i18n` con `t(key, params)` + guardería |
+| glifos de acción | Token `{action:<nombre>}` → tecla/botón del último dispositivo ([SPEC 11 §6](11-ui-hud.md)) | hecho (E07e parte 2): `core/input/glyphs.ts` + suscripción `subscribeLastInputDevice` |
 | `core/config/story.config.ts` | Beats narrativos | pendiente (E09b) |
 | `core/config/boss.config.ts` + `bossStore` | Fases del jefe | pendiente (E16) |
 

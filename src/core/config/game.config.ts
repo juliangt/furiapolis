@@ -60,10 +60,8 @@ export const RETICLE_HZ_CONFIG = {
 export const INTERACTION_STRINGS = {
   /** Calibration Station display name + action verb (SPEC 05 §2). */
   calibration: { name: t('interaction.calibration.name'), action: t('interaction.calibration.action') },
-  /** Key glyph shown while the last input device is keyboard/mouse (SPEC 11 §4). */
-  keyGlyph: t('interaction.glyph.key'),
-  /** Gamepad glyph shown while the last input device is gamepad (SPEC 11 §4, X). */
-  padGlyph: t('interaction.glyph.pad'),
+  // Action glyphs are NOT stored here anymore: `core/input` resolves them
+  // per last-used device (SPEC 11 §6, issue #40 E07e part 2).
 } as const;
 
 /** Clases de entidad para registro/debug; sin semántica de género. */
