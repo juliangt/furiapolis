@@ -1,9 +1,18 @@
 import { useEffect } from 'react';
-import { CalibrationStation, FrequencyNode, KillVolume, Player, TriggerVolume } from '@/entities';
+import {
+  CalibrationStation,
+  DetectionOccluder,
+  FrequencyNode,
+  KillVolume,
+  Player,
+  TriggerVolume,
+  WatcherAutomaton,
+} from '@/entities';
 import { useSettingsStore } from '@/core/store';
 import { WaterChamber, FloatingPlatform } from '@/scene/WaterChamber';
 import { ChamberShell, Puzzle04A, WaterMarks } from './Puzzle04A';
 import { ValveCrossing } from './ValveCrossing';
+import { Puzzle04C } from './Puzzle04C';
 import {
   LevelAmbience,
   LevelDecoration,
@@ -21,14 +30,17 @@ import {
   LEVEL_04,
   LEVEL_04_DECORATION,
   LEVEL_04_FLOORS,
+  LEVEL_04_FOCI,
   LEVEL_04_KILL_VOLUMES,
   LEVEL_04_KIT,
   LEVEL_04_LANDMARKS,
   LEVEL_04_NODES,
+  LEVEL_04_OCCLUDERS,
   LEVEL_04_PUZZLE_A,
   LEVEL_04_SIGNS,
   LEVEL_04_STATIONS,
   LEVEL_04_TRIGGER_VOLUMES,
+  LEVEL_04_WATCHER_ROUTES,
   SPAWN,
 } from './level-04.data';
 
@@ -107,6 +119,17 @@ export function Level04() {
       {/* PUZ-04-B: the valve crossing in the south lane — 3 stations in
           order, kind failure (alarm + partial reset, NEVER death). */}
       <ValveCrossing />
+
+      {/* PUZ-04-C stage: door gates (static occluders), the 2 slow INTRO
+          Watchers over the gallery lanes (speed tuned in the route data),
+          the steam columns + reloj markers + traversal solve latch. */}
+      {LEVEL_04_OCCLUDERS.map((def) => (
+        <DetectionOccluder key={def.id} {...def} />
+      ))}
+      {LEVEL_04_WATCHER_ROUTES.map((route) => (
+        <WatcherAutomaton key={route.id} id={route.id} route={route} foci={LEVEL_04_FOCI} />
+      ))}
+      <Puzzle04C />
       {LEVEL_04_TRIGGER_VOLUMES.map((volume) => (
         <TriggerVolume key={volume.id} id={volume.id} position={volume.position} size={volume.size} />
       ))}

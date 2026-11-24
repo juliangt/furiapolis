@@ -88,7 +88,43 @@ Puzles de presión y nivel de agua (mecánica nueva) dentro del laberinto funcio
 > nextIndex 0; mantener el paso 1 + fallo → nextIndex 1 conservado; re-engage no
 > cuenta efectos rancios; solve → latch persistente tras recargar (RF-087); consola
 > limpia.
-- [ ] `PUZ-04-C` sala de columnas con 2 Vigías, compuertas que cortan la línea de visión y columnas de vapor.
+- [x] `PUZ-04-C` sala de columnas con 2 Vigías, compuertas que cortan la línea de visión y columnas de vapor.
+
+> **Notas de ejecución (parte 6, issue #13):** PUZ-04-C montado en
+> `scene/levels/level-04/Puzzle04C.tsx` + datos en `level-04.data.ts`
+> (`LEVEL_04_PUZZLE_C`, `LEVEL_04_WATCHER_ROUTES`, `LEVEL_04_OCCLUDERS`,
+> `LEVEL_04_FOCI`). DOS Vigías INTRO en la sala de columnas (x 12..30) con el
+> ajuste EN DATOS DE NIVEL: `WatcherRouteDef.patrolSpeedMps` (NUEVO campo
+> opcional, validado finito > 0 en `levelDataValidator`) a 0.6 m/s = MITAD del
+> global 1.2 — el jugador puede caminar más rápido que el barrido del cono;
+> rutas en las carriles norte/sur con patas verticales SOLO en x 14/26 (limpias
+> de columnas). `WatcherAutomaton` consume el override en patrulla y búsqueda
+> (el global sigue siendo el default). Vapor: DOS columnas en el corredor
+> central (`rx.n4.vapor.1/2`, media): inyectar SUELTA el vapor 10 s — el cuerpo
+> kinematic del penacho (collider SENSOR: el jugador lo atraviesa) se REGISTRA
+> como oclusor dinámico `DetectionOccluderDef dynamic:true` EXACTAMENTE mientras
+> está activo (`core/systems/detectionOccluders`), así que el MISMO volumen que
+> se ve corta los rayos de detección — verificado en navegador con la
+> telemetría: cono sobre el jugador + vapor ON → `lineOfSight` false; vapor
+> OFF → true (iluminación activa, `illuminated` true; condición 3 con
+> `LEVEL_04_FOCI`, sala entera como pool — la sombra llega en N5). COMPUERTAS:
+> dos medios-portones ESTÁTICOS en las dos puertas de las galerías
+> (`gate.n4.atrio`/`gate.n4.tanques`, occlude-by-default) que cortan las
+> diagonales de visión entre salas. «RELOJ» (zonas seguras visibles, SPEC 09
+> §N4): dos relojes de piso en el corredor cuyo puntero SIGE el yaw VIVO del
+> Vigía enlazado desde el registro `watcherCones` (RF-065: el MISMO dato que
+> dibuja Visión) — ámbar en patrulla, rojo en alerta/persecución. SOLVE de
+> travesía (convención PUZ-03-C: sin receptor): el trigger de salida este
+> `tv.n4.cruza` latches `PUZ-04-C` (RF-087, persiste tras recargar —
+> verificado en localStorage). Manifest `PUZ-04-C` añadido; fixture del
+> validador ampliado (rutas + tests: tuning intro < 1.2, compuertas estáticas
+> ≥ 2.5 m de alto, reloj por Vigía, receptor de vapor → mecanismo
+> `steam-column`; PUZ-04-C fuera de `puzzles` del fixture por ser de
+> travesía). Puentes dev `__n4C()` / `__n4Steam(0|1)`. Verificado en navegador
+> (bajo throttling fuerte de rAF del entorno, el reloj de juego avanza en
+> ráfagas — comportamiento correcto): patrullas lentas en bucle, LOS abierta
+> delante del cono sin vapor, cortada con el vapor en medio, latch resuelto
+> por el trigger y persistente; consola limpia.
 - [ ] Sabueso de riel interior (consolida `0 Hz`).
 - [ ] Guarnición según la Balanza: Vigías ×2 base, con el redondeo de SPEC 07 §6. **Torreta:** colocar solo su soporte; el comportamiento llega en E13 (evita construir dos veces).
 - [ ] Tanques de hierro fundido y ornamento cerámicos (props `prop.n4.iron-tank`, `prop.n4.pressure-chamber`, `prop.n4.hydraulic-panel`).

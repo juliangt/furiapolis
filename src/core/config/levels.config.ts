@@ -317,8 +317,11 @@ const LEVEL_04: LevelDefinition = {
   // E12/#13 part 4 delivers PUZ-04-A: the sealed-chamber level puzzle —
   // float the deck up (climb latch) and drain to reveal the lower passage.
   // Part 5 delivers PUZ-04-B: the 3-valve crossing — operate them in order;
-  // wrong/late = kind failure (alarm + partial reset, never death).
-  puzzleIds: ['PUZ-04-A', 'PUZ-04-B'],
+  // wrong/late = kind failure (alarm + partial reset, never death). Part 6
+  // delivers PUZ-04-C: the column-hall traversal past 2 slow intro Watchers
+  // (steam columns + door gates cut the sight lines; reloj markers read the
+  // safe windows; the east-exit trigger solves — PUZ-03-C convention).
+  puzzleIds: ['PUZ-04-A', 'PUZ-04-B', 'PUZ-04-C'],
 };
 
 /** Campaña en orden (SPEC 02 §2.5). Append level-03+ following the shape. */

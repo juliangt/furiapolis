@@ -54,11 +54,14 @@ import {
   LEVEL_04_KIT,
   LEVEL_04_MECHANISMS,
   LEVEL_04_NODES,
+  LEVEL_04_OCCLUDERS,
   LEVEL_04_PUZZLE_A,
   LEVEL_04_PUZZLE_B,
+  LEVEL_04_PUZZLE_C,
   LEVEL_04_SIGNS,
   LEVEL_04_STATIONS,
   LEVEL_04_TRIGGER_VOLUMES,
+  LEVEL_04_WATCHER_ROUTES,
   SPAWN as SPAWN_04,
 } from '@/scene/levels/level-04/level-04.data';
 import {
@@ -860,6 +863,7 @@ const level04: LevelDataInput = {
   killVolumes: LEVEL_04_KILL_VOLUMES,
   damageVolumes: [],
   triggerVolumes: LEVEL_04_TRIGGER_VOLUMES,
+  watcherRoutes: LEVEL_04_WATCHER_ROUTES,
   signs: LEVEL_04_SIGNS,
 };
 
@@ -901,5 +905,38 @@ describe('validateLevelData — real LEVEL-04 data (E12 part 4)', () => {
     expect(LEVEL_04_PUZZLE_A.climbTrigger.id).not.toBe(LEVEL_04_PUZZLE_A.passageTrigger.id);
     // Water never damages: NO damage volumes in N4 (SPEC 09 §N4).
     expect(level04.damageVolumes).toHaveLength(0);
+  });
+
+  it('mounts a fair PUZ-04-C crossing (E12 part 6)', () => {
+    expect(LEVELS[3].puzzleIds).toContain('PUZ-04-C');
+    // Traversal puzzle (PUZ-03-C convention): solved by the east-exit
+    // trigger, NO driving receiver — deliberately not in the fixture's
+    // puzzles list (the validator requires receivers per puzzle).
+    expect(level04.puzzles.map((p) => p.id)).not.toContain('PUZ-04-C');
+    // Intro tuning ships IN the level data (SPEC 07 §1 / SPEC 09 §N4):
+    // both routes patrol at HALF the global 1.2 m/s — the player can
+    // outwalk the cone sweep.
+    expect(LEVEL_04_WATCHER_ROUTES).toHaveLength(2);
+    for (const route of LEVEL_04_WATCHER_ROUTES) {
+      expect(route.patrolSpeedMps).toBeGreaterThan(0);
+      expect(route.patrolSpeedMps!).toBeLessThan(1.2);
+    }
+    // Both steam columns are frequency-driven mechanisms with a receiver
+    // node mounted (validator §12.3 map).
+    for (const column of LEVEL_04_PUZZLE_C.steam) {
+      expect(LEVEL_04_MECHANISMS[column.receiverId]).toBe('steam-column');
+      expect(LEVEL_04_NODES.some((node) => node.id === column.receiverId)).toBe(true);
+    }
+    // Door gates ("compuertas") are STATIC occluders (occlude by default —
+    // not declared dynamic) with head-covering height (≥ the 2 sample
+    // points, SPEC 07 §0.1 capsule-aware semantics).
+    for (const gate of LEVEL_04_OCCLUDERS) {
+      expect(gate.dynamic).toBeUndefined();
+      expect(gate.size[1]).toBeGreaterThanOrEqual(2.5);
+    }
+    // Safe zones legible: one "reloj" floor marker per watcher.
+    expect(LEVEL_04_PUZZLE_C.relojMarkers.map((m) => m.watcherId)).toEqual(
+      LEVEL_04_WATCHER_ROUTES.map((r) => r.id),
+    );
   });
 });

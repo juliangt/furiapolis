@@ -130,6 +130,13 @@ export interface WatcherRouteDef {
   groundY?: number;
   /** Initial facing yaw (rad, 0 = +Z; default: toward the first leg). */
   initialYaw?: number;
+  /**
+   * Optional per-route patrol speed override (m/s). The GLOBAL default is
+   * `WATCHER_FSM_CONFIG.patrolSpeedMps` (1.2); intro levels (SPEC 09 §N4
+   * "Vigías introductorios justos") set SLOWER routes in level data so the
+   * tuning ships with the level, not in the shared FSM config.
+   */
+  patrolSpeedMps?: number;
 }
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,5 @@
 import type { FrequencyNodeProps } from '@/entities';
+import type { DetectionOccluderDef, LightFocusParams, WatcherRouteDef } from '@/core/config';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
 import type { DecorRun } from '../decorationInstances';
 import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
@@ -248,6 +249,8 @@ export const LEVEL_04_SIGNS: LevelSignPlacement[] = [
   { text: 'level-04.sign.paso', position: [40, -1.5, 1.9], rotationY: Math.PI },
   // PUZ-04-B crossing plate at the lane entrance (faces west, the approach).
   { text: 'level-04.sign.cruce', position: [36, 1.8, 15.6], rotationY: Math.PI },
+  // PUZ-04-C gallery plate inside the north doorway (faces east, into the maze).
+  { text: 'level-04.sign.galerias', position: [13.4, 1.8, -8], rotationY: Math.PI / 2 },
 ];
 
 // ---------------------------------------------------------------------------
@@ -436,10 +439,126 @@ export const LEVEL_04_PUZZLE_B = {
 } as const;
 
 // ---------------------------------------------------------------------------
-// PUZ-04-A/B frequency nodes: emitter on the hall floor beside the tank entry;
+// PUZ-04-C (E12 part 6, SPEC 09 §N4): the COLUMN-HALL CROSSING — sneak past
+// TWO slow INTRO Watchers across the gallery maze (x 12..30) using the steam
+// columns and the door gates, both of which CUT the watchers' sight lines.
+//
+// - INTRO TUNING IN LEVEL DATA (SPEC 07 §1): both routes ship
+//   `patrolSpeedMps: 0.6` (HALF the global 1.2 default — "justos": the
+//   player can outwalk the cone sweep). Loops straddle the central corridor
+//   north/south; vertical legs only at x 14/26 (clear of the column rows).
+// - STEAM COLUMNS (frequency-controlled dynamic occluders, SPEC 07 §0.1
+//   condition 2): two columns in the central corridor; injecting MEDIA at
+//   the column's receiver (`rx.n4.vapor.1/2`) releases steam for 10 s — the
+//   plume REGISTERS as a dynamic DetectionOccluder while active (sensor
+//   collider: the player walks THROUGH the steam, the rays do not). Default
+//   OFF = sight lines open; the steam is cover the player creates.
+// - DOOR GATES ("compuertas"): static half-gates in both gallery doorways
+//   (atrio north door, tank hall south door) that permanently cut the
+//   diagonal sight lines into the maze — legible "rooms don't see each
+//   other" boundaries. Static geometry occludes by default (no registry).
+// - "RELOJ" SAFE ZONES (SPEC 09 §N4: zonas seguras visibles): two floor
+//   clock markers in the corridor — a ring + a pointer that TRACKS the
+//   linked watcher's yaw live (the cone's facing), so the player reads WHEN
+//   the lane is safe without opening Visión.
+// - SOLVE: traversal puzzle (PUZ-03-C convention — no receiver): the east
+//   exit trigger `tv.n4.cruza` latches `PUZ-04-C` (RF-087, idempotent).
+// ---------------------------------------------------------------------------
+
+export const LEVEL_04_WATCHER_ROUTES: WatcherRouteDef[] = [
+  {
+    id: 'watcher.n4.norte',
+    waypoints: [
+      [14, -9.5],
+      [26, -9.5],
+      [26, -2.5],
+      [14, -2.5],
+    ],
+    groundY: 0.1,
+    patrolSpeedMps: 0.6,
+  },
+  {
+    id: 'watcher.n4.sur',
+    waypoints: [
+      [14, 9.5],
+      [26, 9.5],
+      [26, 2.5],
+      [14, 2.5],
+    ],
+    groundY: 0.1,
+    patrolSpeedMps: 0.6,
+  },
+];
+
+/** Static half-gates: cut diagonal sight lines at both gallery doorways. */
+export const LEVEL_04_OCCLUDERS: DetectionOccluderDef[] = [
+  // Atrio north door (x 12.25, opening z −10..−6): gate slab covers the
+  // south half (z −8..−6); the player passes through z −10..−8.
+  { id: 'gate.n4.atrio', position: [12.25, 1.25, -7], size: [0.4, 2.5, 2] },
+  // Tank-hall south door (x 30.25, opening z 6..10): gate slab covers the
+  // north half (z 6..8); the player passes through z 8..10.
+  { id: 'gate.n4.tanques', position: [30.25, 1.25, 7], size: [0.4, 2.5, 2] },
+];
+
+export const LEVEL_04_PUZZLE_C = {
+  /** Save-registry puzzle id (RF-087 persistence, traversal solve). */
+  puzzleId: 'PUZ-04-C' as const,
+  /** Band the steam receivers accept. */
+  band: 'media' as const,
+  hz: 45,
+  /** Seconds one injected sample keeps the steam plume up (cover window). */
+  steamHoldS: 10,
+  /**
+   * Steam columns in the central corridor: position is the column base,
+   * size the steam volume (sensor collider + registered occluder while ON).
+   */
+  steam: [
+    {
+      id: 'steam.n4.oeste',
+      receiverId: 'rx.n4.vapor.1',
+      position: [20, 0, 0] as Vec3,
+      size: [1.6, 4, 1.6] as Vec3,
+    },
+    {
+      id: 'steam.n4.este',
+      receiverId: 'rx.n4.vapor.2',
+      position: [26, 0, 0] as Vec3,
+      size: [1.6, 4, 1.6] as Vec3,
+    },
+  ],
+  /** East-exit traversal solve trigger (PUZ-03-C convention: no receiver). */
+  solveTrigger: { id: 'tv.n4.cruza', position: [29.2, 0.9, 0] as Vec3, size: [1.6, 1.4, 4] as Vec3 },
+  /**
+   * "Reloj" floor markers (safe-zone legibility): each tracks its watcher's
+   * live yaw — the pointer IS the cone facing, the ring the safe window.
+   */
+  relojMarkers: [
+    { id: 'reloj.n4.norte', watcherId: 'watcher.n4.norte', position: [16, 0.12] as [number, number] },
+    { id: 'reloj.n4.sur', watcherId: 'watcher.n4.sur', position: [24, 0.12] as [number, number] },
+  ],
+} as const;
+
+/**
+ * Gallery light foci (detection condition 3, SPEC 07 §0.1): the hall is
+ * POOLED — the sodium lamps light the whole maze, so stealth here is about
+ * cones + LOS (the intro level), not shadow corridors (those arrive in N5).
+ */
+export const LEVEL_04_FOCI: LightFocusParams[] = [
+  {
+    origin: [21, 6, 0],
+    direction: [0, -1, 0.05],
+    angle: (140 * Math.PI) / 180,
+    distance: 18,
+    active: true,
+  },
+];
+
+// ---------------------------------------------------------------------------
+// PUZ-04-A/B/C frequency nodes: emitter on the hall floor beside the tank entry;
 // receiver INSIDE the tank (on a pedestal stub at the drained floor level)
 // so both pump directions stay operable from within the chamber; the three
-// PUZ-04-B valve-station receivers along the crossing lane.
+// PUZ-04-B valve-station receivers along the crossing lane; the two PUZ-04-C
+// steam receivers by their columns in the galleries.
 // ---------------------------------------------------------------------------
 
 export const LEVEL_04_NODES: FrequencyNodeProps[] = [
@@ -469,6 +588,15 @@ export const LEVEL_04_NODES: FrequencyNodeProps[] = [
     housing: 'coil' as const,
     housingRotationY: Math.PI / 2,
   })),
+  ...LEVEL_04_PUZZLE_C.steam.map((column) => ({
+    id: column.receiverId,
+    kind: 'receiver' as const,
+    bands: [LEVEL_04_PUZZLE_C.band],
+    hz: LEVEL_04_PUZZLE_C.hz,
+    effects: { [LEVEL_04_PUZZLE_C.band]: { direction: 1 as const } },
+    position: [column.position[0], 1.2, column.position[2] + 1.6] as Vec3,
+    housing: 'coil' as const,
+  })),
 ];
 
 /** Receiver → mechanism map (validator §12.3). */
@@ -477,11 +605,14 @@ export const LEVEL_04_MECHANISMS: Record<string, string> = {
   [LEVEL_04_PUZZLE_B.stations[0].id]: 'valve-crossing',
   [LEVEL_04_PUZZLE_B.stations[1].id]: 'valve-crossing',
   [LEVEL_04_PUZZLE_B.stations[2].id]: 'valve-crossing',
+  [LEVEL_04_PUZZLE_C.steam[0].receiverId]: 'steam-column',
+  [LEVEL_04_PUZZLE_C.steam[1].receiverId]: 'steam-column',
 };
 
-/** PUZ-04-A/B zone triggers (validator §12.1 inventory). */
+/** PUZ-04-A/B/C zone triggers (validator §12.1 inventory). */
 export const LEVEL_04_TRIGGER_VOLUMES = [
   LEVEL_04_PUZZLE_A.climbTrigger,
   LEVEL_04_PUZZLE_A.passageTrigger,
   LEVEL_04_PUZZLE_B.engageTrigger,
+  LEVEL_04_PUZZLE_C.solveTrigger,
 ];

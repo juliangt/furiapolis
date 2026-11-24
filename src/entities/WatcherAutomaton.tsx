@@ -320,7 +320,7 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
     } else if (fsm.state === 'chase') {
       tickChase(body, fsm, yawRef, delta, groundY, route);
     } else if (fsm.state === 'search') {
-      tickSearch(body, fsm, yawRef, delta, groundY);
+      tickSearch(body, fsm, yawRef, delta, groundY, route);
     }
     // alert / stunned: hold position — the clips carry the in-place motion.
 
@@ -413,7 +413,7 @@ function initialYawToFirstWaypoint(route: WatcherRouteDef): number {
   return Math.hypot(dx, dz) < 1e-4 ? 0 : Math.atan2(dx, dz);
 }
 
-/** Patrol: advance the waypoint loop at `patrolSpeedMps`. */
+/** Patrol: advance the waypoint loop at the route's patrol speed. */
 function tickPatrol(
   body: RapierRigidBody,
   route: WatcherRouteDef,
@@ -432,10 +432,13 @@ function tickPatrol(
     waypointIndexRef.current = (waypointIndexRef.current + 1) % waypoints.length;
     return;
   }
+  // Intro tuning (SPEC 09 §N4): a route may ship a SLOWER patrol speed —
+  // level-data override, global FSM config stays the default.
+  const speed = route.patrolSpeedMps ?? WATCHER_FSM_CONFIG.patrolSpeedMps;
   moveAndFace(
     body,
-    pos.x + (dx / dist) * WATCHER_FSM_CONFIG.patrolSpeedMps * delta,
-    pos.z + (dz / dist) * WATCHER_FSM_CONFIG.patrolSpeedMps * delta,
+    pos.x + (dx / dist) * speed * delta,
+    pos.z + (dz / dist) * speed * delta,
     Math.atan2(dx, dz),
     yawRef,
     delta,
@@ -482,6 +485,7 @@ function tickSearch(
   yawRef: YawRef,
   delta: number,
   groundY: number,
+  route: WatcherRouteDef,
 ): void {
   if (!fsm.lastSeen) return;
   const pos = body.translation();
@@ -490,7 +494,8 @@ function tickSearch(
   const dist = Math.hypot(dx, dz);
   const baseYaw = dist > 1e-3 ? Math.atan2(dx, dz) : yawRef.current;
   if (dist > 0.5) {
-    const step = Math.min(WATCHER_FSM_CONFIG.patrolSpeedMps * delta, dist - 0.5);
+    const speed = route.patrolSpeedMps ?? WATCHER_FSM_CONFIG.patrolSpeedMps;
+    const step = Math.min(speed * delta, dist - 0.5);
     moveAndFace(body, pos.x + (dx / dist) * step, pos.z + (dz / dist) * step, baseYaw, yawRef, delta, groundY);
   }
   // Look-around: triangle wave over the base yaw (config amplitude).
