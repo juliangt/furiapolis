@@ -298,3 +298,25 @@ export function unlockedSlotCount(completedNodes: readonly string[]): number {
   }
   return count;
 }
+
+/**
+ * Raise the unlocked-slot count to `unlockedSlots` (slot-upgrade interlude,
+ * RF-088 / issue #41 part 5): slots below the target that were locked
+ * become EMPTY (captured content is never touched), everything else keeps
+ * its state, and the target is absolute so a replayed grant can never
+ * regress the count. Returns the SAME array reference when nothing changes
+ * (the store skips the write, mirroring `commitCapture`'s contract).
+ */
+export function expandUnlockedSlots(slots: SlotState[], unlockedSlots: number): SlotState[] {
+  const { count } = FREQUENCY_CONFIG.slots;
+  const target = Math.max(0, Math.min(count, Math.floor(unlockedSlots)));
+  let changed = false;
+  const next = slots.map((slot, i) => {
+    if (i < target && slot.kind === 'locked') {
+      changed = true;
+      return { kind: 'empty' } as SlotState;
+    }
+    return slot;
+  });
+  return changed ? next : slots;
+}

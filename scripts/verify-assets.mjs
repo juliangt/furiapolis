@@ -128,6 +128,9 @@ const ASSET_OVERRIDES = {
   'game.node-coil': { tris: 4500 }, // GAME-04 prompt: 4.5k
   'game.floodgate': { tris: 7000 }, // GAME-05 prompt: 7k
   'game.balance-valve': { tris: 8000 }, // GAME-02 prompt: 8k
+  // E09b part 1 — narrative channel prompts (docs/blender/personajes/)
+  'prop.voice-tube': { tris: 4000 }, // CHR-04 prompt: 4k
+  'prop.vance-screen': { tris: 6000 }, // CHR-05 prompt: 6k
 };
 
 // Registry id -> budget class key (from docs/blender/ASSET-IDS.md).

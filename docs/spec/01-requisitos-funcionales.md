@@ -117,18 +117,18 @@
 | RF-085 | La cota vertical y el nombre del nivel se muestran al entrar (rótulo diegético) | Rótulo visible 4 s, no bloquea jugabilidad | P2 | pendiente. N1 tiene una placa de cota fija en el spawn |
 | RF-086 | Los **8** hitos arquitectónicos aparecen como exteriores/fondos en los niveles correspondientes | Cada hito es reconocible desde al menos un punto de vista del nivel que lo contiene | P1 | pendiente (E10+) |
 | RF-087 | El estado de puzles de un nivel se restablece coherentemente tras respawn | Ningún puzle queda en estado híbrido tras muerte/respawn | P0 | hecho (E07). Regla refinada en RF-138 |
-| RF-088 | La mejora de ranura (2ª al completar N2, 3ª al completar N5) se comunica diegéticamente en el interludio de la Confitería del Molino | El jugador entiende qué desbloqueó y por qué | P1 | pendiente (E10, E13) |
+| RF-088 | La mejora de ranura (2ª al completar N2, 3ª al completar N5) se comunica diegéticamente en el interludio de la Confitería del Molino | El jugador entiende qué desbloqueó y por qué | P1 | **parcial**: interludio genérico hecho (E09b, issue #41) — tarjeta + cámara scripted + línea de Clara, concede ranuras y guarda; las entregas de N2/N5 se activan con esas etapas (registro declarativo en `core/systems/interlude.ts`) |
 | RF-089 | Tiempo objetivo por nivel: 20–35 min (N1: 25–40 con tutorial) | Playtest promedio dentro del rango | P2 | pendiente |
 
 ## 10. Narrativa, personajes y finales (RF-090…RF-094) — detalle en [SPEC 10](10-narrativa-finales.md)
 
 | ID | Requisito | Criterio de aceptación | Prio | Estado |
 | --- | --- | --- | --- | --- |
-| RF-090 | Clara habla por tubos acústicos/radio; Vance por pantallas; Varga presencial en N7 | Cada personaje usa solo su canal y su estilo de texto | P0 | pendiente (E09b, E15) |
-| RF-091 | Beats narrativos por nivel (1–2 por nivel según SPEC 10), subtítulados | Ningún beat bloquea el control más de lo que dura su línea de audio/subtítulo | P1 | pendiente (E09b) |
+| RF-090 | Clara habla por tubos acústicos/radio; Vance por pantallas; Varga presencial en N7 | Cada personaje usa solo su canal y su estilo de texto | P0 | **parcial**: canales de Clara y Vance hechos (E09b, issue #41 — props `prop.voice-tube`/`prop.vance-screen` colocados en N1, subtítulos y firma sonora por canal); Varga queda para E15 |
+| RF-091 | Beats narrativos por nivel (1–2 por nivel según SPEC 10), subtítulados | Ningún beat bloquea el control más de lo que dura su línea de audio/subtítulo | P1 | **parcial**: motor + beats de N1 hechos y verificados en sesión (E09b, issue #41 — Clara en el tubo del andén, Vance al reactivar la subestación; sin bloqueo de control, saltables); N2–N8 escriben los suyos al construirse |
 | RF-092 | Los 3 finales con las condiciones exactas de RF-043 y escena final propia | El final mostrado corresponde al cómputo de la Balanza + resolución del jefe | P0 | pendiente (E17) |
-| RF-093 | Subtítulos para todo diálogo (activables por defecto en ON) | Todo contenido hablado es accesible en texto | P1 | pendiente (E09b) |
-| RF-094 | Sistema de narrativa: beats declarados en datos, disparados por zona o evento, con antirrebote y subtítulo por canal (SPEC 10 §6) | Un beat no se repite al re-entrar en su zona; se puede saltar; su texto viene del catálogo | P0 | pendiente (E09b) |
+| RF-093 | Subtítulos para todo diálogo (activables por defecto en ON) | Todo contenido hablado es accesible en texto | P1 | hecho (E09b, issue #41: `ui/Subtitles.tsx`, capa bus-only con duración 2 s + 1 s/15 caracteres, salto con interactuar, respeta `settings.subs`; verificado con los beats de N1) |
+| RF-094 | Sistema de narrativa: beats declarados en datos, disparados por zona o evento, con antirrebote y subtítulo por canal (SPEC 10 §6) | Un beat no se repite al re-entrar en su zona; se puede saltar; su texto viene del catálogo | P0 | hecho (E09b, issue #41: motor puro `core/systems/story.ts` + runtime `core/store/storyStore.ts`, disparo por zona y por evento `puzzle:<id>`, latch persistido `storyBeatsFired`; beats de N1 verificados en sesión: sin re-disparo por re-entrada/muerte/recarga, encolado FIFO, líneas del catálogo) |
 
 ## 11. UI / HUD y textos (RF-100…RF-109) — detalle en [SPEC 11](11-ui-hud.md)
 

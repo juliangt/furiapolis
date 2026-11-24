@@ -229,6 +229,62 @@ export interface GameEventMap {
    * observable on the bus. Payload is structural (ids only).
    */
   'level:completed': { levelId: string; nextLevelId: string | null };
+  /**
+   * A puzzle latch was registered (RF-087 family, E09b part 6). Emitted by
+   * `saveStore.markPuzzleSolved` ONCE per puzzle (the latch is idempotent, so
+   * re-solving never re-emits). Consumers map it to the story engine's
+   * gameplay id `puzzle:<puzzleId>` (SPEC 10 §6 trigger convention) — e.g.
+   * `puzzle:PUZ-01-C` fires Vance's substation beat. Payload is structural
+   * (ids only).
+   */
+  'puzzle:solved': { puzzleId: string };
+  /**
+   * Story beat STARTED (SPEC 10 §6 / RF-094, issue #41). Emitted by the
+   * narrative runtime when the pure story engine starts a beat; the
+   * subtitle layer listens to the bus ONLY (ui/ ↔ scene/ never import
+   * each other). `channel` mirrors `StoryChannel` (kept as a plain union
+   * so `core/events` stays structural).
+   */
+  'story:beat-started': {
+    beatId: string;
+    channel: 'clara-tube' | 'vance-screen' | 'varga-speaker';
+    /**
+     * The beat's line keys, in order — the subtitle layer (ui/) resolves
+     * them via `t()` at display time so it never reads the story engine
+     * directly (RF-093: subtitles listen to the bus ONLY).
+     */
+    lines: string[];
+  };
+  /** Story beat finished (completed or skipped — SPEC 10 §1.1). */
+  'story:beat-completed': { beatId: string };
+  /**
+   * One subtitle line became visible (SPEC 10 §1.1, issue #41 part 4).
+   * Emitted by the subtitle layer when a line is displayed (the first line
+   * on `story:beat-started`, later lines on auto-advance OR skip) so the
+   * voice murmur runs under EACH line and follows skips. `line` is the
+   * RESOLVED text — the murmur meters its prosody off it without importing
+   * the i18n layer.
+   */
+  'story:line-started': {
+    beatId: string;
+    channel: 'clara-tube' | 'vance-screen' | 'varga-speaker';
+    line: string;
+  };
+  /**
+   * Slot-upgrade interlude (RF-088, issue #41 part 5) STARTED: emitted by
+   * `interludeStore` right after the Confitería beat begins (scripted
+   * camera + card overlay on). Payload is structural ids/counts only.
+   */
+  'interlude:started': { beatId: string; unlockedSlots: number };
+  /** Interlude finished (beat completed OR skipped — same release). */
+  'interlude:finished': { beatId: string };
+  /**
+   * Internal trigger for the interlude's story beat (SPEC 10 §3): the
+   * interlude conductor emits it after registering the beat; `storyStore`
+   * maps it to the engine's gameplay event
+   * `interlude:slot-upgrade` (event-trigger convention, SPEC 10 §6).
+   */
+  'interlude:beat-trigger': { beatId: string };
   'debug:panel-toggled': { enabled: boolean };
 }
 

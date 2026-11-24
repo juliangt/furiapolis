@@ -30,6 +30,46 @@ export const ES_AR_DICTIONARY = {
   'hud.quality': 'Calidad: {label}',
   'hud.debugToggle': 'Debug',
 
+  // --- Subtítulos (RF-093, SPEC 10 §6 / issue #41 parte 3): nombre del
+  // --- canal por línea y pista de salto --------------------------------------
+  'story.channel.claraTube': 'TUBO ACÚSTICO — CLARA',
+  'story.channel.vanceScreen': 'PANTALLA — VANCE',
+  'story.channel.vargaSpeaker': 'ALTAVOZ — DR. VARGA',
+  'story.subtitles.skipHint': 'saltar',
+  // Dev-only fixture lines (DebugPanel narrative buttons, issue #41): same
+  // convention as `balance.demo.*` — dev entries live in the catalog too.
+  'story.dev.clara.1':
+    'Kael, ¿me escuchás por el tubo? Absorbé la frecuencia del emisor: el Diapasón la guarda en un ranura.',
+  'story.dev.clara.2':
+    'Ahora inyectala en el receptor, despacio, para que la máquina no se desafine.',
+  'story.dev.vance.1':
+    'La ciudad agradece el orden, Afinador. La Torre registra cada una de sus intervenciones.',
+
+  // --- Beats de N1 (RF-091, SPEC 10 §3 / issue #41 parte 6): Clara contacta
+  // --- a Kael por el tubo del andén; Vance confirma la subestación ---------
+  'story.n1.clara.contacto.1':
+    '¿Kael? Soy Clara. La Voz de los Túneles. Acercate al tubo cuando el vapor apriete: yo siempre estoy del otro lado.',
+  'story.n1.clara.contacto.2':
+    'Ese Diapasón en tu antebrazo guarda frecuencias. Absorbé la del emisor: queda guardada en una ranura, lista.',
+  'story.n1.clara.contacto.3':
+    'Y cuando llegues a un receptor, inyectala despacio. Cada máquina pide su hertz exacto: escuchala antes de darle corriente.',
+  'story.n1.vance.subestacion.1':
+    'Subestación Las Bóvedas: reactivación registrada. Desfase corregido, eficiencia del 100 por ciento. La ciudad agradece el orden, Afinador.',
+  'story.n1.vance.subestacion.2':
+    'La Torre evalúa su rendimiento con interés. Continúe así y habrá más orden que repartir entre los suyos.',
+
+  // --- Interludio de mejora de ranura (RF-088, SPEC 10 §3 / issue #41
+  // --- parte 5): tarjeta de la Confitería del Molino Aéreo + línea de
+  // --- Clara (el beat usa `story.interlude.confiteria.1`) -------------------
+  'camera.mode.confiteria': 'Confitería',
+  'interlude.card.kicker': 'INTERLUDIO — EL GREMIO INVITA',
+  'interlude.card.title': 'CONFITERÍA DEL MOLINO AÉREO',
+  'interlude.card.detail':
+    'Bajo las aspas del viejo molino, el Gremio afina el Diapasón de Kael: las válvulas nuevas quedan a su nombre.',
+  'interlude.card.slotGranted': 'Ranura {slot} desbloqueada',
+  'story.interlude.confiteria.1':
+    'Sentite a gusto, Kael. El Molino te presta sus alas: tenés dos ranuras más en el Diapasón. Cuidalas, que el vapor no perdona.',
+
   // --- End-of-demo panel (E07e part 3: last level completed — E08's
   // --- valve/balance screen replaces it) ------------------------------------
   'campaign.demoEnd.title': 'FIN DE LA DEMO',

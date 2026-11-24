@@ -83,6 +83,15 @@ export interface SaveData {
    */
   puzzlesSolved: string[];
   settings: SavedSettings;
+  /**
+   * Unique story beats already fired (RF-094, issue #41): OPTIONAL additive
+   * extension — saves written by earlier schemaVersion-1 builds lack it and
+   * load with an empty registry (beats replay once; from then on they are
+   * debounced again), so the schemaVersion stays 1 (SPEC 02 §4 additive
+   * change rule). The narrative runtime seeds the pure story engine's fired
+   * registry from this list at boot/load.
+   */
+  storyBeatsFired?: string[];
 }
 
 /** Why a loaded save was discarded (notice flag for the future E19 toast). */
@@ -214,7 +223,12 @@ export function parseSave(raw: string): ParseSaveResult {
     // legacy v1 saves without them still parse.
     (data.settings.reduceAberration !== undefined &&
       typeof data.settings.reduceAberration !== 'boolean') ||
-    (data.settings.sensitivity !== undefined && !isFiniteNumber(data.settings.sensitivity))
+    (data.settings.sensitivity !== undefined && !isFiniteNumber(data.settings.sensitivity)) ||
+    // Optional additive field (RF-094, issue #41): validated ONLY when
+    // present so legacy v1 saves without it still parse.
+    (data.storyBeatsFired !== undefined &&
+      (!Array.isArray(data.storyBeatsFired) ||
+        data.storyBeatsFired.some((id) => typeof id !== 'string')))
   ) {
     return { ok: false, reason: 'corrupt' };
   }

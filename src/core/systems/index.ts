@@ -7,5 +7,6 @@ export * from './frequency';
 export * from './harmony';
 export * from './hazardCycle';
 export * from './inject';
+export * from './story';
 export * from './targeting';
 export * from './volumeShapes';

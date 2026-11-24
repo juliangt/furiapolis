@@ -11,6 +11,8 @@ import { SlotHUD } from './SlotHUD';
 import { InteractionPrompt } from './InteractionPrompt';
 import { LevelCompletedOverlay } from './LevelCompletedOverlay';
 import { BalanceOverlay } from './BalanceOverlay';
+import { Subtitles } from './Subtitles';
+import { InterludeOverlay } from './InterludeOverlay';
 import './ui.css';
 
 /**
@@ -32,7 +34,11 @@ function BalanceMarker() {
   );
 }
 
-const CAMERA_MODE_ORDER = Object.keys(CAMERA_CONFIG.modes) as CameraModeId[];
+// Player-selectable modes only: scripted interlude modes (CAMERA_CONFIG
+// .interludeModeIds) are owned by the narrative conductor, not the HUD.
+const CAMERA_MODE_ORDER = (
+  Object.keys(CAMERA_CONFIG.modes) as CameraModeId[]
+).filter((modeId) => !CAMERA_CONFIG.interludeModeIds.includes(modeId));
 
 /**
  * Capa HTML superpuesta al canvas. El contenedor es transparente a los
@@ -63,6 +69,11 @@ export function HUD() {
       {phase === 'playing' && <InteractionPrompt />}
       {/* Balance tally marker (RF-042): gameplay only. */}
       {phase === 'playing' && <BalanceMarker />}
+      {/* Story subtitles (RF-093, issue #41 part 3): gameplay only. */}
+      {phase === 'playing' && <Subtitles />}
+      {/* Slot-upgrade interlude card (RF-088, issue #41 part 5): reads the
+          conductor store; the Clara line itself rides the Subtitles layer. */}
+      <InterludeOverlay />
 
       {/* Balance decision screen (RF-104, E08 part 4): opened by the
           level-end BalanceValve via `balanceUiStore`. */}

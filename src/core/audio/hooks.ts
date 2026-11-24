@@ -16,6 +16,10 @@
  *   curve, irregular in the last tier, loudness from the vignette curve);
  *   `harmony:desynced` stops it cleanly and plays the "desarme armónico"
  *   placeholder sting.
+ * - Voice murmur (SPEC 10 §1.1 rule D-12, issue #41 part 4): a synthetic
+ *   per-channel signature speaks under each displayed dialogue line —
+ *   subscribed to `story:line-started` (resolved text) and cut by
+ *   `story:beat-completed`.
  *
  * Returns `detachAudio()`; safe to call twice.
  */
@@ -23,6 +27,7 @@
 import {
   AUDIO_BUS_IDS,
   FREQUENCY_BANDS,
+  subtitleLineDurationMs,
   type AudioBusId,
   type Band,
 } from '../config';
@@ -30,6 +35,7 @@ import { gameEvents } from '../events';
 import { useHarmonyStore, useSettingsStore, useToolStore } from '../store';
 import { audioEngine, type AudioEventTarget } from './engine';
 import { HeartbeatScheduler, heartbeatIntensity } from './heartbeat';
+import { MurmurScheduler } from './murmur';
 import {
   calibrationBellSpec,
   captureCompletedSpec,
@@ -78,6 +84,11 @@ export function attachAudio(
 
   // Gesture bootstrap (autoplay policy; per SPEC 12 §1).
   if (target) engine.attach(target);
+
+  // --- Voice murmur (SPEC 10 §1.1, issue #41 part 4) -----------------------
+  // Cancellable speaker: one murmur in flight at a time; started per line
+  // by the story hooks below, stopped when the beat finishes.
+  const murmur = new MurmurScheduler(engine);
 
   // --- Harmony heartbeat (SPEC 05 §1.2, E05 part 3) -----------------------
   // playTone no-ops pre-gesture / without Web Audio, so the scheduler can
@@ -136,6 +147,24 @@ export function attachAudio(
     gameEvents.on('calibration:completed', () => {
       engine.playTone(calibrationBellSpec(), 'mechanics');
     }),
+    // Voice murmur (SPEC 10 §1.1 rule D-12, issue #41 part 4): the
+    // subtitle layer announces each displayed line (`story:line-started`,
+    // resolved text) and the scheduler speaks it with the channel's
+    // synthetic signature, spanning a fraction of the RF-093 display
+    // duration. `story:beat-completed` cuts any tail (skip on the last
+    // line, queue advancing, beat replaced). Pre-gesture the engine
+    // no-ops, per-bus/master muting applies unchanged.
+    gameEvents.on('story:line-started', ({ beatId, channel, line }) => {
+      murmur.start({
+        channel,
+        seed: beatId,
+        text: line,
+        durationMs: subtitleLineDurationMs(line),
+      });
+    }),
+    gameEvents.on('story:beat-completed', () => {
+      murmur.stop();
+    }),
   ];
 
   return () => {
@@ -144,6 +173,7 @@ export function attachAudio(
     offPhaseChanged();
     unsubscribeHarmony();
     heartbeat.dispose();
+    murmur.dispose();
     unsubscribeStore();
     engine.detachGesture();
   };

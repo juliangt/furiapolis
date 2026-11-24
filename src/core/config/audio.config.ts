@@ -177,6 +177,74 @@ export const STING_CONFIG = {
   } as const,
 } as const;
 
+/**
+ * Character voice signatures (SPEC 10 §1.1 rule D-12, issue #41 part 4):
+ * a short synthetic murmur runs under each displayed dialogue line — no
+ * recorded voices, ever. One timbre per diegetic channel, loosely synced to
+ * the line's RF-093 display duration (syllable count grows with text
+ * length; the prosody contour is seeded deterministically from the beat id
+ * so the same line always "speaks" the same way).
+ *
+ * All murmur voices go through `engine.playTone` on the AMBIENT bus (they
+ * are diegetic world voices, not UI actions), so gesture gating, bus
+ * volumes and no-op degradation apply unchanged — muting the ambient bus
+ * (or the master) fully silences the characters.
+ */
+export const VOICE_MURMUR_CONFIG = {
+  /** Bus the murmur voices play on (diegetic world sound). */
+  bus: 'ambient' as const,
+  /** Syllable metering (loose prosody sync with the line length). */
+  syllable: {
+    /** Rough characters of text per spoken syllable. */
+    charsPerSyllable: 6,
+    /** Never fewer syllables than this (short lines still "breathe"). */
+    minCount: 3,
+    /** Never more than this (long lines cap the chatter). */
+    maxCount: 14,
+    /** Fraction of the line's display time the murmur actually spans. */
+    spanFraction: 0.6,
+    /** Per-syllable duration range in seconds (deterministic jitter). */
+    durationS: { min: 0.08, max: 0.14 } as const,
+  },
+  /** Per-channel timbre signatures (SPEC 10 §1.1: grave Vance, warm Clara). */
+  channels: {
+    // Warm, direct guide: soft triangle near speech pitch with a faint
+    // octave partial and a gentle lowpass — "brass tube radio" warmth.
+    'clara-tube': {
+      baseHz: 196,
+      type: 'triangle' as const,
+      harmonicRatio: 2,
+      harmonicGain: 0.25,
+      /** Pitch contour range around baseHz (deterministic per syllable). */
+      contourFraction: 0.14,
+      filterHz: 1100,
+      gain: 0.32,
+    },
+    // Cold bureaucratic liturgy: low sawtooth grumble through a dark
+    // lowpass — big monochrome screen rumble, barely melodic.
+    'vance-screen': {
+      baseHz: 92,
+      type: 'sawtooth' as const,
+      harmonicRatio: 0,
+      harmonicGain: 0,
+      contourFraction: 0.08,
+      filterHz: 340,
+      gain: 0.3,
+    },
+    // Obsessive grandiloquence: nasal square mid-range, tighter contour,
+    // bandpass-ish lowpass — lab speaker with filtered regret.
+    'varga-speaker': {
+      baseHz: 139,
+      type: 'square' as const,
+      harmonicRatio: 0,
+      harmonicGain: 0,
+      contourFraction: 0.11,
+      filterHz: 620,
+      gain: 0.26,
+    },
+  },
+} as const;
+
 /** Aggregate audio config, exported via the config barrel. */
 export const AUDIO_CONFIG = {
   defaultVolumes: AUDIO_DEFAULT_VOLUMES,
@@ -186,4 +254,5 @@ export const AUDIO_CONFIG = {
   channelTick: CHANNEL_TICK_CONFIG,
   heartbeat: HEARTBEAT_CONFIG,
   stings: STING_CONFIG,
+  voiceMurmur: VOICE_MURMUR_CONFIG,
 } as const;

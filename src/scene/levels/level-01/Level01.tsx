@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   BalanceValve,
   CalibrationStation,
@@ -7,7 +7,9 @@ import {
   FrequencyNode,
   KillVolume,
   Player,
+  TriggerVolume,
 } from '@/entities';
+import { useStoryStore } from '@/core/store';
 import {
   LevelAmbience,
   LevelDecoration,
@@ -31,6 +33,8 @@ import {
   LEVEL_01_NODES,
   LEVEL_01_SIGNS,
   LEVEL_01_STATIONS,
+  LEVEL_01_STORY_BEATS,
+  LEVEL_01_TRIGGER_VOLUMES,
   SPAWN,
 } from './level-01.data';
 import { WagonPuzzle } from './WagonPuzzle';
@@ -63,6 +67,15 @@ export function Level01() {
     }),
     [scales.steamDensity],
   );
+
+  // Narrative registry (E09b part 6, SPEC 10 §6): declare the level's beats
+  // on mount — the conductor re-seeds the engine from the save so latched
+  // uniques never replay. Cleared on unmount (nothing fires between levels).
+  useEffect(() => {
+    const story = useStoryStore.getState();
+    story.setStoryLevel(LEVEL_01.id, LEVEL_01_STORY_BEATS);
+    return () => useStoryStore.getState().setStoryLevel(null, []);
+  }, []);
 
   return (
     <>
@@ -128,6 +141,13 @@ export function Level01() {
       {/* Kill volumes: the vías pit + a global fall catcher. */}
       {LEVEL_01_KILL_VOLUMES.map((volume) => (
         <KillVolume key={volume.id} {...volume} />
+      ))}
+
+      {/* Narrative zone triggers (E09b part 6): Clara's andén beat fires on
+          entering her volume beside the voice tube; Vance's fires on the
+          PUZ-01-C latch via the bus, no volume needed. */}
+      {LEVEL_01_TRIGGER_VOLUMES.map((volume) => (
+        <TriggerVolume key={volume.id} id={volume.id} position={volume.position} size={volume.size} />
       ))}
 
       {/* Diegetic depth plates (spawn + funicular dock). */}
