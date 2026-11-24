@@ -3,7 +3,7 @@ import type { FrequencyNodeProps } from '@/entities';
 import { LEVEL_05 } from '@/core/config/levels.config';
 import type { DecorRun } from '../decorationInstances';
 import type { KitPiecePlacement, LevelFloorSlab, LevelLandmark, LevelSignPlacement } from '../levelFramework';
-import type { ShadowCasterConfig } from '@/scene/ShadowCaster';
+import type { ShadowCasterConfig, ShadowCasterFrequency } from '@/scene/ShadowCaster';
 
 /**
  * LEVEL-05 DATA — "Las Galerías de la Avenida Colosal" (cota +60 m, SPEC 09
@@ -180,6 +180,39 @@ export const LEVEL_05_REFLECTOR_SHADOW_YAW: Record<string, number> = {
 /** PUZ-05-A alignment tolerance (rad) — ~±0.1 (the rotor parks on release). */
 export const LEVEL_05_ALIGN_TOLERANCE_RAD = 0.12;
 
+/**
+ * PUZ-05-A GOVERNANCE BINDINGS (E13 part 4): each reflector's rotor is
+ * governed by a media receiver mounted AT the reflector (ShadowCaster's
+ * `frequency` prop mounts the FrequencyNode itself — `Level05` must NOT map
+ * `LEVEL_05_NODES`, which mirrors these same receivers for the validator).
+ * Receiver positions: ground pedestals at each zone's kiosk approach —
+ * reachable without crossing the lit lane (free-order solve, zones are
+ * independent).
+ */
+export const LEVEL_05_REFLECTOR_FREQUENCIES: Record<string, ShadowCasterFrequency> = {
+  'reflector.n5.1': {
+    receiverId: 'rx.n5.reflector.1',
+    band: 'media',
+    receiverPosition: [21, 1.2, 6],
+  },
+  'reflector.n5.2': {
+    receiverId: 'rx.n5.reflector.2',
+    band: 'media',
+    receiverPosition: [64, 1.2, -6],
+  },
+  'reflector.n5.3': {
+    receiverId: 'rx.n5.reflector.3',
+    band: 'media',
+    receiverPosition: [91, 1.2, 6],
+  },
+};
+
+/** PUZ-05-A manifest block (puzzle id + driving receivers, validator §12.1). */
+export const LEVEL_05_PUZZLE_A = {
+  puzzleId: 'PUZ-05-A' as const,
+  receiverIds: Object.values(LEVEL_05_REFLECTOR_FREQUENCIES).map((f) => f.receiverId),
+};
+
 // ---------------------------------------------------------------------------
 // WATCHER ROUTES — base garrison (SPEC 07 §5: Vigía ×4 BEFORE the Balanza;
 // the balance rounding task wires `garrisonWatcherCount` over these routes).
@@ -231,13 +264,28 @@ export const LEVEL_05_TURRET_MOUNTS: TurretDef[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// Nodes/mechanisms — none yet: PUZ-05-A mounts `rx.n5.reflector.1..3`
-// (media governance receivers, one per zone) and PUZ-05-B/C mount theirs.
-// Shipped empty per the shell convention (validator §12.3 passes vacuously).
+// Nodes/mechanisms — PUZ-05-A (E13 part 4): the three media governance
+// receivers. These are mounted THROUGH ShadowCaster's `frequency` binding
+// (one FrequencyNode per reflector, same id) — `Level05` must not render
+// this array again. PUZ-05-B/C receivers join here when those puzzles mount.
 // ---------------------------------------------------------------------------
 
-export const LEVEL_05_NODES: FrequencyNodeProps[] = [];
-export const LEVEL_05_MECHANISMS: Record<string, string> = {};
+export const LEVEL_05_NODES: FrequencyNodeProps[] = Object.values(
+  LEVEL_05_REFLECTOR_FREQUENCIES,
+).map(
+  (binding): FrequencyNodeProps => ({
+    id: binding.receiverId,
+    kind: 'receiver',
+    bands: [binding.band],
+    effects: { [binding.band]: { speedScale: 1 } },
+    position: binding.receiverPosition,
+  }),
+);
+
+/** Validator §12.3 mechanism map for the PUZ-05-A receivers. */
+export const LEVEL_05_MECHANISMS: Record<string, string> = Object.fromEntries(
+  LEVEL_05_PUZZLE_A.receiverIds.map((id) => [id, 'reflector-rotor']),
+);
 
 // ---------------------------------------------------------------------------
 // Calibration Stations (SPEC 05 §2): st-n5-01 boca de calle (spawn) and

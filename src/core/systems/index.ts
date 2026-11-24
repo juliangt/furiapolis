@@ -12,6 +12,7 @@ export * from './hazardCycle';
 export * from './inject';
 export * from './pressure';
 export * from './railhoundFsm';
+export * from './reflectorAlignment';
 export * from './reflectorFocus';
 export * from './story';
 export * from './targeting';

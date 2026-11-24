@@ -78,6 +78,11 @@ export function getReflectorFocusRegistrations(): ReflectorFocusRegistration[] {
   return snapshot;
 }
 
+/** Per-id lookup (PUZ-05-A reads the live aim from the registration). */
+export function getReflectorFocus(id: string): ReflectorFocusRegistration | null {
+  return registrations.get(id) ?? null;
+}
+
 /** Change notification (registration lifetime only — never per frame). */
 export function subscribeReflectorFoci(listener: () => void): () => void {
   listeners.add(listener);

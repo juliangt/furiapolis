@@ -7,7 +7,7 @@ import {
   Player,
   WatcherAutomaton,
 } from '@/entities';
-import { useSettingsStore } from '@/core/store';
+import { useSettingsStore, useSaveStore } from '@/core/store';
 import {
   LevelAmbience,
   LevelDecoration,
@@ -31,11 +31,14 @@ import {
   LEVEL_05_LANDMARKS,
   LEVEL_05_OCCLUDERS,
   LEVEL_05_REFLECTORS,
+  LEVEL_05_REFLECTOR_FREQUENCIES,
+  LEVEL_05_REFLECTOR_SHADOW_YAW,
   LEVEL_05_SIGNS,
   LEVEL_05_STATIONS,
   LEVEL_05_WATCHER_ROUTES,
   SPAWN,
 } from './level-05.data';
+import { Puzzle05A } from './Puzzle05A';
 
 /**
  * LEVEL 05 entry — "Las Galerías de la Avenida Colosal" (SPEC 09 N5, E13
@@ -72,6 +75,13 @@ export function Level05() {
     setCameraModeId('orbit-player');
   }, [setCameraModeId]);
 
+  // RF-087 physical restore: a save carrying the PUZ-05-A latch mounts the
+  // rotors parked at their SHADOW yaw — the reloaded avenue keeps its
+  // shadow corridor open (mount-time constant read, one-shot, no state).
+  const puzzleALatched = useSaveStore
+    .getState()
+    .puzzlesSolved.includes('PUZ-05-A');
+
   return (
     <>
       <LevelSpawn level={LEVEL_05} position={SPAWN} />
@@ -92,10 +102,19 @@ export function Level05() {
       <LevelFrequencySystems />
 
       {/* The three surveillance reflectors — REAL shadow-casting spotlights
-          whose live foci feed watcher detection (E13 part 2). PUZ-05-A adds
-          the governance receivers + the free-order alignment latch. */}
+          whose live foci feed watcher detection (E13 part 2). PUZ-05-A (E13
+          part 4): each mounts its zone governance receiver (media injection
+          rotates the rotor); a latched save starts them at the shadow yaw. */}
       {LEVEL_05_REFLECTORS.map((config) => (
-        <ShadowCaster key={config.id} config={config} />
+        <ShadowCaster
+          key={config.id}
+          config={
+            puzzleALatched
+              ? { ...config, startYawRad: LEVEL_05_REFLECTOR_SHADOW_YAW[config.id] }
+              : config
+          }
+          frequency={LEVEL_05_REFLECTOR_FREQUENCIES[config.id]}
+        />
       ))}
 
       {/* Mid-avenue kiosks: static occluders that block detection rays AND
@@ -103,6 +122,11 @@ export function Level05() {
       {LEVEL_05_OCCLUDERS.map((def) => (
         <DetectionOccluder key={def.id} {...def} />
       ))}
+
+      {/* PUZ-05-A: alignment read + zone rings + free-order latch (RF-087).
+          NOTE: the governance receivers mount THROUGH the ShadowCasters
+          above — LEVEL_05_NODES mirrors them for the validator only. */}
+      <Puzzle05A />
 
       {/* Base garrison (SPEC 07 §5: Vigía ×4 before the Balanza): three
           avenue crossers + the long sidewalk beat. The Balanza rounding

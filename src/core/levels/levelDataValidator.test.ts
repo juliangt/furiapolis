@@ -72,6 +72,7 @@ import {
   LEVEL_05_KIT,
   LEVEL_05_NODES,
   LEVEL_05_OCCLUDERS,
+  LEVEL_05_PUZZLE_A,
   LEVEL_05_REFLECTORS,
   LEVEL_05_REFLECTOR_SHADOW_YAW,
   LEVEL_05_ALIGN_TOLERANCE_RAD,
@@ -1016,7 +1017,7 @@ const level05: LevelDataInput = {
   floors: LEVEL_05_FLOORS,
   nodes: LEVEL_05_NODES,
   mechanisms: LEVEL_05_MECHANISMS,
-  puzzles: [],
+  puzzles: [{ id: LEVEL_05_PUZZLE_A.puzzleId, receiverIds: LEVEL_05_PUZZLE_A.receiverIds }],
   stations: LEVEL_05_STATIONS,
   killVolumes: LEVEL_05_KILL_VOLUMES,
   damageVolumes: [],
@@ -1083,10 +1084,21 @@ describe('validateLevelData — real LEVEL-05 data (E13 part 3)', () => {
     }
   });
 
-  it('ships the shell convention: no manifest puzzles yet, no nodes yet', () => {
-    expect(LEVELS[4].puzzleIds).toEqual([]);
-    expect(level05.puzzles).toEqual([]);
-    expect(LEVEL_05_NODES).toHaveLength(0);
+  it('ships PUZ-05-A: one media governance receiver per reflector, all consumed (E13 part 4)', () => {
+    expect(LEVELS[4].puzzleIds).toContain('PUZ-05-A');
+    expect(level05.puzzles).toEqual([
+      { id: 'PUZ-05-A', receiverIds: LEVEL_05_PUZZLE_A.receiverIds },
+    ]);
+    expect(LEVEL_05_PUZZLE_A.receiverIds).toHaveLength(LEVEL_05_REFLECTORS.length);
+    for (const receiverId of LEVEL_05_PUZZLE_A.receiverIds) {
+      // Receivers exist as nodes (mounted THROUGH the ShadowCasters) and are
+      // consumed by the reflector-rotor mechanism (§12.3).
+      expect(LEVEL_05_NODES.some((node) => node.id === receiverId)).toBe(true);
+      expect(LEVEL_05_MECHANISMS[receiverId]).toBe('reflector-rotor');
+      // Governance band: media (the avenue's injection currency).
+      const node = LEVEL_05_NODES.find((n) => n.id === receiverId);
+      expect(node?.bands).toEqual(['media']);
+    }
     // PUZ-05-A alignment tolerance is a legible parking window (~±0.12 rad).
     expect(LEVEL_05_ALIGN_TOLERANCE_RAD).toBeGreaterThan(0);
     expect(LEVEL_05_ALIGN_TOLERANCE_RAD).toBeLessThan(0.3);

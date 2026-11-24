@@ -380,10 +380,11 @@ export const LEVEL_05: LevelDefinition = {
   // Spawn at the west mouth of the avenue (boca de calle), facing east.
   spawn: { position: [4, 4], yaw: 0 },
   stationIds: ['st-n5-01', 'st-n5-02'],
-  // PUZ-05-A (rotate 3 reflectors, free order), PUZ-05-B (absorb 2 turret
-  // motors at the safe moment) and PUZ-05-C (aerial tram landing) mount in
-  // later parts and append here (shell convention, N2 part 1).
-  puzzleIds: [],
+  // PUZ-05-A (rotate 3 reflectors, free order) mounted in E13 part 4;
+  // PUZ-05-B (absorb 2 turret motors at the safe moment) and PUZ-05-C
+  // (aerial tram landing) mount in later parts and append here (shell
+  // convention, N2 part 1).
+  puzzleIds: ['PUZ-05-A'],
 };
 
 /** Campaña en orden (SPEC 02 §2.5). Append level-03+ following the shape. */
