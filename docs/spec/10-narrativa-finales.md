@@ -53,7 +53,7 @@ Los dos primeros viven en `public/models/props/` con id `prop.*` ([ASSET-IDS.md]
 | --- | --- | --- | --- |
 | N1 | Clara contacta a Kael por el tubo del andén; le explica absorber e inyectar | zona, al pasar junto al tubo | Tutorial diegético — **hecho (E09b parte 6)**: `beat.n1.clara-anden`, zona `zone.n1.anden` junto al tubo (excluye el spawn), 3 líneas `story.n1.clara.contacto.*` |
 | N1 | Vance aparece en pantalla al activar la subestación: «La ciudad agradece el orden» | evento: `PUZ-01-C` resuelto | Presenta al antagonista y el tema — **hecho (E09b parte 6)**: `beat.n1.vance-subestacion`, evento `puzzle:PUZ-01-C` (bus `puzzle:solved` de `markPuzzleSolved`), 2 líneas `story.n1.vance.subestacion.*` |
-| N2 | Clara advierte la presión de las calderas («la Usina respira mal») | zona, entrada a la sala de calderas | Urgencia del timer |
+| N2 | Clara advierte la presión de las calderas («la Usina respira mal») | zona, entrada a la sala de calderas | Urgencia del timer — **hecho (E10 parte 6)**: `beat.n2.clara-calderas`, zona `zone.n2.calderas` (carril sur junto a caldera-1, excluye el spawn), 3 líneas `story.n2.clara.presion.*` |
 | N3 | Los Turnos del Vapor reconocen a Kael como «uno de los que no corta la luz» | zona | Facciones: afinador neutral |
 | N4 | Vance ofrece ascensores expresos si Kael prioriza las torres (siembra la Balanza) | zona | Refuerza la decisión |
 | N5 | La Junta despliega reflectores; Vance «protege la belleza» | zona | La vigilancia se vuelve explícita |
