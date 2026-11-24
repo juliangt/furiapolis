@@ -286,28 +286,122 @@ export const LEVEL_05_PUZZLE_B = {
 };
 
 // ---------------------------------------------------------------------------
+// PUZ-05-C (E13 part 6, SPEC 09 §N5): the AERIAL TRAM — a ride carrier (the
+// N1 funicular convention) crossing the avenue at height as the ALTERNATIVE
+// shadow-free route. Geometry:
+//
+//   WEST DOCK (x 12..20, deck top 4.1 — 12 autostep stairs rise from the
+//   street) ——— 102 m of rail at z 0 ——— STATION (PROP-N5-04 at x 118, deck
+//   top 4.1, deck spans x 112..124).
+//
+// The tram DECK (6 × 3 m, top 4.1) parks FLUSH with both platforms (0 m step
+// at embark AND disembark — the E11 edge convention). The puzzle is the SYNC
+// (RF-016): an accepted MEDIA injection at the dock receiver `rx.n5.tranvia`
+// latches PUZ-05-C and the cycle runs synchronized (60 %) from then on — the
+// slow ride + long dwell make stepping off the cabin REAR onto the station
+// platform stable and readable. Arriving on the platform by tram ALSO
+// latches (`tv.n5.desembarco` trigger — the PUZ-03-C traversal convention:
+// the ride itself is honored). RF-087: both latches persist.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_05_TRAM = {
+  /** Save-registry puzzle id (RF-087 persistence). */
+  puzzleId: 'PUZ-05-C' as const,
+  /** Carrier id (telemetry + validator fixture). */
+  carrierId: 'carrier.n5.tranvia',
+  /** MEDIA emitter beside the boarding dock (fresh sample one absorb away). */
+  emitterId: 'em.n5.tranvia',
+  /** Receiver whose effect synchronizes (slows) the cycle — RF-016. */
+  receiverId: 'rx.n5.tranvia',
+  /** Cycle factor while the sync effect is active. */
+  slowSpeedScale: 0.6,
+  /** Tram deck extents [w, h, d] — top flush with both platform tops (4.1). */
+  size: [6, 0.3, 3] as Vec3,
+  /** Deck CENTER at extreme A: parked INSIDE the west dock (x 13..19). */
+  origin: [16, 3.95, 0] as Vec3,
+  /** Deck CENTER at extreme B: parked INSIDE the station deck (x 115..121). */
+  target: [118, 3.95, 0] as Vec3,
+  /** Cruise: the full 102 m crossing reads as a city flyover (~20 s). */
+  cruiseSpeed: 5,
+  accel: 1.5,
+  /** Boarding/disembark window at each extreme (s). */
+  dwellS: 4,
+  /** Starts docked at the west boarding dock. */
+  initialDirection: 1 as const,
+} as const;
+
+/** Disembark trigger: standing on the station deck after a tram ride. */
+export const LEVEL_05_TRAM_ARRIVAL = {
+  id: 'tv.n5.desembarco',
+  /** Station deck surface (top 4.1), centered on the parked cabin. */
+  position: [118, 4.4, 0] as Vec3,
+  size: [8, 1.2, 4] as Vec3,
+} as const;
+
+/** West dock deck (top 4.1) + the 12 autostep stairs rising from the street. */
+export const LEVEL_05_TRAM_FLOORS: LevelFloorSlab[] = [
+  { position: [16, 3.6, 0], size: [8, 1, 5] }, // top 4.1, x 12..20
+  ...Array.from({ length: 12 }, (_, i): LevelFloorSlab => {
+    const top = 4.1 - (i + 1) * (4 / 12); // 0.333 m rises (< autostep 0.35)
+    return {
+      position: [12 - (i + 1) * 0.45, (top - 0.5) / 2, 0],
+      size: [0.9, top + 0.5, 3],
+    };
+  }),
+];
+
+// ---------------------------------------------------------------------------
 // Nodes/mechanisms — PUZ-05-A (E13 part 4): the three media governance
 // receivers. These are mounted THROUGH ShadowCaster's `frequency` binding
 // (one FrequencyNode per reflector, same id) — `Level05` must not render
 // this array again. PUZ-05-B/C receivers join here when those puzzles mount.
 // ---------------------------------------------------------------------------
 
-export const LEVEL_05_NODES: FrequencyNodeProps[] = Object.values(
-  LEVEL_05_REFLECTOR_FREQUENCIES,
-).map(
-  (binding): FrequencyNodeProps => ({
-    id: binding.receiverId,
+export const LEVEL_05_NODES: FrequencyNodeProps[] = [
+  ...Object.values(LEVEL_05_REFLECTOR_FREQUENCIES).map(
+    (binding): FrequencyNodeProps => ({
+      id: binding.receiverId,
+      kind: 'receiver',
+      bands: [binding.band],
+      effects: { [binding.band]: { speedScale: 1 } },
+      position: binding.receiverPosition,
+    }),
+  ),
+  // PUZ-05-C (E13 part 6): the tram governance pair, mounted ON the west
+  // boarding dock (deck top 4.1) by Puzzle05C — mirrored here for the
+  // validator (§12.1) only. MEDIA 45 Hz: fresh sample one absorb away.
+  {
+    id: LEVEL_05_TRAM.emitterId,
+    kind: 'emitter',
+    bands: ['media'],
+    hz: 45,
+    position: [16, 5.2, 2.1],
+    housing: 'turbine',
+    housingRotationY: Math.PI / 2,
+  },
+  {
+    id: LEVEL_05_TRAM.receiverId,
     kind: 'receiver',
-    bands: [binding.band],
-    effects: { [binding.band]: { speedScale: 1 } },
-    position: binding.receiverPosition,
-  }),
-);
+    bands: ['media'],
+    effects: { media: { speedScale: 1 } },
+    position: [16, 5.2, -2.1],
+    housing: 'coil',
+    housingRotationY: Math.PI / 2,
+  },
+];
 
 /** Validator §12.3 mechanism map for the PUZ-05-A receivers. */
-export const LEVEL_05_MECHANISMS: Record<string, string> = Object.fromEntries(
-  LEVEL_05_PUZZLE_A.receiverIds.map((id) => [id, 'reflector-rotor']),
-);
+export const LEVEL_05_MECHANISMS: Record<string, string> = Object.fromEntries([
+  ...LEVEL_05_PUZZLE_A.receiverIds.map((id) => [id, 'reflector-rotor']),
+  // PUZ-05-C: the tram receiver drives the carrier cycle (RF-016).
+  [LEVEL_05_TRAM.receiverId, 'tram-cycle'],
+] as const);
+
+/** PUZ-05-C manifest block: receiver-driven cycle sync (validator §12.1). */
+export const LEVEL_05_PUZZLE_C = {
+  puzzleId: LEVEL_05_TRAM.puzzleId,
+  receiverIds: [LEVEL_05_TRAM.receiverId],
+};
 
 // ---------------------------------------------------------------------------
 // Calibration Stations (SPEC 05 §2): st-n5-01 boca de calle (spawn) and

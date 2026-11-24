@@ -35,11 +35,13 @@ import {
   LEVEL_05_REFLECTOR_SHADOW_YAW,
   LEVEL_05_SIGNS,
   LEVEL_05_STATIONS,
+  LEVEL_05_TRAM_FLOORS,
   LEVEL_05_WATCHER_ROUTES,
   SPAWN,
 } from './level-05.data';
 import { Puzzle05A } from './Puzzle05A';
 import { Puzzle05B } from './Puzzle05B';
+import { Puzzle05C } from './Puzzle05C';
 
 /**
  * LEVEL 05 entry — "Las Galerías de la Avenida Colosal" (SPEC 09 N5, E13
@@ -90,8 +92,8 @@ export function Level05() {
           shadow structure) + sodium zone pools. */}
       <LevelAmbience ambience={LEVEL_05.ambience} />
 
-      {/* One level avenue slab (top 0.1). */}
-      <LevelFloors slabs={LEVEL_05_FLOORS} />
+      {/* One level avenue slab (top 0.1) + the tram boarding dock/stairs. */}
+      <LevelFloors slabs={[...LEVEL_05_FLOORS, ...LEVEL_05_TRAM_FLOORS]} />
 
       {/* Art Déco façade rows + colonnade + monumental lamps (pure data). */}
       <LevelKit pieces={LEVEL_05_KIT} />
@@ -133,6 +135,11 @@ export function Level05() {
           beam drain, absorbable motor) + the RF-087 pair latch. The third
           mount stays data-only ambient for now (station approach). */}
       <Puzzle05B />
+
+      {/* PUZ-05-C: the aerial tram ride carrier (west dock ↔ station at deck
+          height), its governance pair on the boarding dock and the disembark
+          trigger on the station platform. */}
+      <Puzzle05C />
 
       {/* Base garrison (SPEC 07 §5: Vigía ×4 before the Balanza): three
           avenue crossers + the long sidewalk beat. The Balanza rounding
