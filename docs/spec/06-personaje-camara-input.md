@@ -140,7 +140,7 @@
 | Pausa | `Esc` | `Start` |
 
 - **Cambio respecto a v1.0 (D-05, corregido en E07b):** Correr pasaba por «`L3` o `RT`», pero `L3` ya era Visión y `RT` es Inyectar. El código heredó el conflicto (`RT` dispara Correr e Inyectar a la vez). `B` queda para Correr y `RT` solo para Inyectar.
-- **Nuevo (RF-058):** Descartar muestra; se implementa en E11.
+- **Nuevo (RF-058):** Descartar muestra; **implementado en E11** (issue #12): acción `discardSample` en `core/input/input.config.ts` (`KeyX`, gamepad botón 12 = D-pad ↑); `scene/DiscardSystem` la consume por flanco y `toolStore.discardActiveSlot` vacía la ranura activa (no-op si está vacía o bloqueada), con destello en el HUD y parpadeo de retícula.
 - `Esc` consume la pausa desde E07b (RF-105, RF-137): con el puntero capturado la dispara la pérdida del *lock*; sin capturar, el toggle del propio jugador (SPEC 06 §2.1 y SPEC 13 §11).
 - Detalles de implementación (`core/input/input.config.ts`): deadzone radial de 0.15 con remapeo suave; los gatillos analógicos cuentan como pulsados por encima de 0.5; la rueda avanza una ranura por notch (abajo = siguiente); al perder el foco la ventana se limpian las teclas. Teclado, ratón y gamepad se fusionan en un único snapshot por frame.
 - Los hints de acción se muestran como **glifos conscientes del dispositivo** (iconos de botón si es gamepad, teclas si es teclado), nunca como nombres de tecla escritos en el mundo ([SPEC 11 §4](11-ui-hud.md)).

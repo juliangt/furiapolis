@@ -62,6 +62,15 @@ function bandBaseHz(band: Band): number {
   return def ? (def.minHz + def.maxHz) / 2 : 45;
 }
 
+/**
+ * Audio fallback for special samples (SPEC 03 §1.2): the 0 Hz brake and
+ * out-of-band values have no band tone — the exact `hz` (0 for the brake)
+ * pitches the spec, so only the band choice falls back to `media`.
+ */
+function audioBand(band: Band | null): Band {
+  return band ?? 'media';
+}
+
 /** `attachAudio(target, options?)` — mirrors `attachInput(target)`'s shape. */
 export function attachAudio(
   target?: AudioEventTarget,
@@ -120,13 +129,13 @@ export function attachAudio(
   // --- Tool hooks (event bus, no polling) ---------------------------------
   const offs = [
     gameEvents.on('frequency:absorbed', ({ band, hz }) => {
-      engine.playTone(captureCompletedSpec(band, hz), 'mechanics');
+      engine.playTone(captureCompletedSpec(audioBand(band), hz), 'mechanics');
     }),
     gameEvents.on('tool:absorb-tick', ({ hz, band, progress }) => {
-      engine.playTone(channelTickSpec(band, hz, progress), 'mechanics');
+      engine.playTone(channelTickSpec(audioBand(band), hz, progress), 'mechanics');
     }),
     gameEvents.on('frequency:injected', ({ band }) => {
-      engine.playTone(injectSuccessSpec(band, bandBaseHz(band)), 'mechanics');
+      engine.playTone(injectSuccessSpec(audioBand(band), bandBaseHz(audioBand(band))), 'mechanics');
     }),
     gameEvents.on('frequency:rejected', () => {
       engine.playTone(injectRejectedSpec(), 'ui');
@@ -136,8 +145,18 @@ export function attachAudio(
       const slot = useToolStore.getState().slots[slotIndex];
       const sample = slot && slot.kind === 'filled' ? slot.sample : null;
       const hz = sample ? sample.hz : bandBaseHz('media');
-      const band: Band = sample ? sample.band : 'media';
+      const band: Band = sample ? audioBand(sample.band) : 'media';
       engine.playTone(invertBlipSpec(band, hz), 'ui');
+    }),
+    // RF-058 (SPEC 03 §2.1): the discarded sample plays a short downward
+    // blip — reuse the inversion blip pitched at the sample being emptied.
+    gameEvents.on('tool:sample-discarded', ({ slotIndex }) => {
+      const slot = useToolStore.getState().slots[slotIndex];
+      const sample = slot && slot.kind === 'filled' ? slot.sample : null;
+      engine.playTone(
+        invertBlipSpec(sample ? audioBand(sample.band) : 'media', sample ? sample.hz : 0),
+        'ui',
+      );
     }),
     gameEvents.on('pulse:released', () => {
       engine.playTone(pulseBoomSpec(), 'mechanics');

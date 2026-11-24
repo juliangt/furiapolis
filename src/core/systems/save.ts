@@ -27,11 +27,21 @@ export const SAVE_SCHEMA_VERSION = 1;
 
 const VALID_BANDS: readonly Band[] = ['baja', 'media', 'alta'];
 
+/**
+ * A saved band is valid when it names a real band OR is `null` (special
+ * sample — the 0 Hz braking sample, RF-017 / SPEC 03 §1.2). Any other value
+ * is corrupt; legacy fallback stays `'baja'` for non-null junk.
+ */
+function isValidSavedBand(band: Band | null): boolean {
+  return band === null || VALID_BANDS.includes(band);
+}
+
 /** Serialized tool slot: `null` = empty or locked (unlocks are counted apart). */
 export interface SavedSlot {
   hz: number;
   phase: Phase;
-  band: Band;
+  /** Sample band; `null` = special sample (SPEC 03 §1.2 — 0 Hz, RF-017). */
+  band: Band | null;
 }
 
 /**
@@ -170,7 +180,7 @@ export function restoreSlots(
         sample: {
           hz: saved.hz,
           phase: saved.phase,
-          band: VALID_BANDS.includes(saved.band) ? saved.band : 'baja',
+          band: isValidSavedBand(saved.band) ? saved.band : 'baja',
           sourceId: 'save',
         },
       } as SlotState;
@@ -241,7 +251,7 @@ export function parseSave(raw: string): ParseSaveResult {
   for (const slot of data.slots) {
     if (slot === null) continue;
     if (!isRecord(slot) || !isFiniteNumber(slot.hz) || (slot.phase !== 1 && slot.phase !== -1) ||
-      !VALID_BANDS.includes(slot.band as Band)) {
+      !isValidSavedBand(slot.band as Band | null)) {
       return { ok: false, reason: 'corrupt' };
     }
   }

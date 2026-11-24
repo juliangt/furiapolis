@@ -30,7 +30,7 @@ export function Reticle() {
   // state written before mount would otherwise never reach us (part 9 fix).
   const [snapshot, setSnapshot] = useState<TargetingSnapshot>(getTargetingSnapshot);
   // Transient flash signal; a timeout ref clears it without leaking timers.
-  const [flash, setFlash] = useState<'invert' | 'pulse' | 'pulse-failed' | null>(null);
+  const [flash, setFlash] = useState<'invert' | 'discard' | 'pulse' | 'pulse-failed' | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Watcher shriek lock edges (`tool:locked` / `tool:unlocked`, SPEC 03 §3.2).
   const [toolLocked, setToolLocked] = useState(false);
@@ -45,16 +45,19 @@ export function Reticle() {
   }, []);
 
   useEffect(() => {
-    const showFlash = (value: 'invert' | 'pulse' | 'pulse-failed') => {
+    const showFlash = (value: 'invert' | 'discard' | 'pulse' | 'pulse-failed') => {
       if (flashTimer.current !== null) clearTimeout(flashTimer.current);
       setFlash(value);
       flashTimer.current = setTimeout(() => setFlash(null), FLASH_MS);
     };
     const offInvert = gameEvents.on('tool:invert-toggled', () => showFlash('invert'));
+    // RF-058: discarding a sample blinks the reticle like an inversion.
+    const offDiscard = gameEvents.on('tool:sample-discarded', () => showFlash('discard'));
     const offPulse = gameEvents.on('pulse:released', () => showFlash('pulse'));
     const offRejected = gameEvents.on('pulse:rejected', () => showFlash('pulse-failed'));
     return () => {
       offInvert();
+      offDiscard();
       offPulse();
       offRejected();
       if (flashTimer.current !== null) clearTimeout(flashTimer.current);
@@ -74,7 +77,9 @@ export function Reticle() {
   const flashClass =
     flash === 'invert'
       ? 'reticle--invert'
-      : flash === 'pulse'
+      : flash === 'discard'
+        ? 'reticle--discard'
+        : flash === 'pulse'
         ? 'reticle--pulse'
         : flash === 'pulse-failed'
           ? 'reticle--pulse-failed'

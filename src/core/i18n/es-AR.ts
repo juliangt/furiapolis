@@ -189,6 +189,16 @@ export const ES_AR_DICTIONARY = {
   'level-02.sign.presion': 'CALDERAS: IGUALA LAS 4 EN LA FRANJA — INYECTAR SUBE, {action:invertPhase} VENTA',
   'level-02.sign.valvula': 'VÁLVULA MAESTRA: PISÁ LA PLACA Y ARRANCA EL CICLO — 90 S PARA SUBIR E INYECTAR MEDIA 40 HZ',
   'level-02.sign.molino': 'VÁLVULA DE BALANZA — EL GREMIO TE ESPERA EN LA CONFITERÍA DEL MOLINO AÉREO',
+
+  // --- Level 03 — meta (SPEC 09 N3) ----------------------------------------
+  'level-03.name': 'Los Diques y el Puente Transbordador',
+  'level-03.sign.cota': 'COTA 0 m — PUERTO',
+
+  // --- Level 03 — diegetic signs (SPEC 09 N3) -------------------------------
+  'level-03.sign.transbordador': 'TRANSBORDADOR: INYECTA MEDIA 45 HZ PARA RALENTIZAR LA BARQUILLA — EMBARCA EN LA VENTANA DE ATRACO',
+  'level-03.sign.isla': 'MUELLE B — DIQUES NORTE. CUIDADO: EL RÍO NO SE CRUZA A PIE',
+  'level-03.sign.salto': 'CRUCE DE CONTENEDORES: SALTA AL RITMO DE LOS GANCHOS. LA BALANZA MUEVE LOS TRANSPORTADORES',
+  'level-03.sign.galpon': 'GALPÓN 3 — RIEL ELECTRIFICADO. RIEL ACTIVO AL PASO: DETENÉ AL SABUESO CON 0 HZ Y DESVIÁ LA AGUJA',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

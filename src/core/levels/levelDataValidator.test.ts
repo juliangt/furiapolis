@@ -32,6 +32,22 @@ import {
   SPAWN as SPAWN_02,
 } from '@/scene/levels/level-02/level-02.data';
 import {
+  LEVEL_03_CRANES,
+  LEVEL_03_ELECTRIFIED_RAIL,
+  LEVEL_03_FLOORS,
+  LEVEL_03_GONDOLA,
+  LEVEL_03_HOPS,
+  LEVEL_03_HOUND,
+  LEVEL_03_KILL_VOLUMES,
+  LEVEL_03_KIT,
+  LEVEL_03_MECHANISMS,
+  LEVEL_03_NODES,
+  LEVEL_03_RAILS,
+  LEVEL_03_SIGNS,
+  LEVEL_03_STATIONS,
+  SPAWN as SPAWN_03,
+} from '@/scene/levels/level-03/level-03.data';
+import {
   SANDBOX_CARRIERS,
   SANDBOX_DAMAGE_VOLUMES,
   SANDBOX_KILL_VOLUME,
@@ -297,6 +313,27 @@ describe('validateLevelData — broken fixtures fail per check', () => {
     expectFailure(input, 'band-hz-mismatch');
   });
 
+  it('RF-017 nullifier emitter (0 Hz, no bands) validates clean', () => {
+    const input = clone();
+    input.nodes = [...input.nodes, { id: 'em.n3.nul', kind: 'emitter', bands: [], hz: 0 }];
+    const result = validateLevelData(input, ctx);
+    expect(result.ok, JSON.stringify(result.errors)).toBe(true);
+  });
+
+  it('RF-017 nullifier emitter must declare no bands', () => {
+    const input = clone();
+    input.nodes = [...input.nodes, { id: 'em.n3.nul', kind: 'emitter', bands: ['baja'], hz: 0 }];
+    expectFailure(input, 'band-hz-mismatch');
+  });
+
+  it('RF-017 emitter requires a non-negative hz', () => {
+    const input = clone();
+    const aux = input.nodes.find((node) => node.id === 'em.n1.aux');
+    expect(aux).toBeDefined();
+    aux!.hz = -1;
+    expectFailure(input, 'band-hz-mismatch');
+  });
+
   it('§12.4 unregistered kit asset', () => {
     const input = clone();
     input.kit[0].asset = 'kit.not-in-registry';
@@ -541,5 +578,242 @@ describe('validateLevelData — real LEVEL-02 data (E10 parts 1-5)', () => {
     // of vertical reach: the first injection must be the NORMAL phase.
     const groundToP2M = high.origin[1] + LEVEL_02_PISTONS.size[1] / 2 - 0.1;
     expect(groundToP2M).toBeGreaterThan(1.2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// LEVEL-03 (E11 part 2, issue #12): exterior port layout + the transbordador
+// gondola. PUZ-03-A..D land in later parts (the manifest lists no puzzles
+// while the level is a traversal shell — N2 part-1 convention).
+// ---------------------------------------------------------------------------
+
+const ctx03: LevelValidatorContext = {
+  ...ctx,
+  stationIds: LEVELS[2].stationIds,
+  puzzleIds: LEVELS[2].puzzleIds,
+};
+
+/** The gondola mirrored as validator data (linear Z shuttle). */
+const gondolaCarrier: CarrierData = {
+  id: 'carrier.n3.barquilla',
+  axis: 'z',
+  origin: LEVEL_03_GONDOLA.origin,
+  target: LEVEL_03_GONDOLA.target,
+  size: LEVEL_03_GONDOLA.size,
+  cruiseSpeed: LEVEL_03_GONDOLA.cruiseSpeed,
+  accel: LEVEL_03_GONDOLA.accel,
+  dwellS: LEVEL_03_GONDOLA.dwellS,
+};
+
+const level03: LevelDataInput = {
+  id: LEVELS[2].id,
+  spawn: SPAWN_03,
+  kit: LEVEL_03_KIT,
+  floors: LEVEL_03_FLOORS,
+  nodes: LEVEL_03_NODES,
+  mechanisms: LEVEL_03_MECHANISMS,
+  puzzles: [
+    { id: 'PUZ-03-A', receiverIds: [LEVEL_03_GONDOLA.receiverId] },
+    { id: 'PUZ-03-B', receiverIds: LEVEL_03_CRANES.map((crane) => crane.receiverId) },
+    // PUZ-03-D: frequency-driven through BOTH rail receivers (0 Hz brake +
+    // media switch).
+    { id: 'PUZ-03-D', receiverIds: [LEVEL_03_HOUND.brakeReceiverId, LEVEL_03_HOUND.switchReceiverId] },
+  ],
+  stations: LEVEL_03_STATIONS,
+  killVolumes: LEVEL_03_KILL_VOLUMES,
+  damageVolumes: [],
+  // PUZ-03-C landing-window trigger (E11 part 7) — declared so the validator
+  // sees the complete level's zone inventory.
+  triggerVolumes: [
+    {
+      id: LEVEL_03_HOPS.solveTrigger.id,
+      position: LEVEL_03_HOPS.solveTrigger.position,
+      size: LEVEL_03_HOPS.solveTrigger.size,
+    },
+  ],
+  carriers: [
+    gondolaCarrier,
+    // PUZ-03-B: rotor cranes (disc spin) + their released containers.
+    ...LEVEL_03_CRANES.flatMap((crane): CarrierData[] => [
+      {
+        id: crane.crane.carrierId,
+        axis: 'orbit',
+        origin: crane.crane.center,
+        target: crane.crane.center,
+        size: [crane.crane.diameter, crane.crane.thickness, crane.crane.diameter],
+        orbitAngularSpeed: crane.crane.angularSpeed,
+      },
+      {
+        id: crane.container.carrierId,
+        axis: 'z',
+        origin: crane.container.origin,
+        target: crane.container.target,
+        size: crane.container.size,
+        cruiseSpeed: crane.container.cruiseSpeed,
+        accel: crane.container.accel,
+        dwellS: crane.container.dwellS,
+      },
+    ]),
+    // PUZ-03-C: the two hop-lane shuttles (linear z oscillators).
+    ...LEVEL_03_HOPS.shuttles.map((shuttle): CarrierData => ({
+      id: shuttle.carrierId,
+      axis: 'z',
+      origin: shuttle.nearCenter,
+      target: shuttle.farCenter,
+      size: shuttle.size,
+      cruiseSpeed: shuttle.cruiseSpeed,
+      accel: shuttle.accel,
+      dwellS: shuttle.dwellS,
+    })),
+  ],
+  signs: LEVEL_03_SIGNS,
+  designGaps: [
+    {
+      // Dock A edge (z 26) ↔ island edge (z 10): only the gondola crosses.
+      id: 'gaps.n3.canal',
+      widthM: LEVEL_03_GONDOLA.origin[2] + LEVEL_03_GONDOLA.size[2] / 2 - (LEVEL_03_GONDOLA.target[2] - LEVEL_03_GONDOLA.size[2] / 2),
+      crossable: false,
+    },
+    {
+      // PUZ-03-C hop lane: crossable exactly at the §10 limit (the widest
+      // legal hop window opens at 3.5 m; the shuttles' far extremes exceed it
+      // deliberately — the timing read).
+      id: 'gaps.n3.salto',
+      widthM: 3.5,
+      crossable: true,
+    },
+  ],
+};
+
+describe('validateLevelData — real LEVEL-03 data (E11 part 2)', () => {
+  it('passes on the shipped level data', () => {
+    const result = validateLevelData(level03, ctx03);
+    expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('covers the manifest stations (muelle A + island)', () => {
+    expect(LEVEL_03_STATIONS.map((station) => station.id)).toEqual(LEVELS[2].stationIds);
+  });
+
+  it('manifests PUZ-03-A driven by the gondola receiver (E11 part 5)', () => {
+    expect(LEVELS[2].puzzleIds).toContain('PUZ-03-A');
+    expect(level03.puzzles).toEqual([
+      { id: 'PUZ-03-A', receiverIds: [LEVEL_03_GONDOLA.receiverId] },
+      { id: 'PUZ-03-B', receiverIds: LEVEL_03_CRANES.map((crane) => crane.receiverId) },
+      { id: 'PUZ-03-D', receiverIds: [LEVEL_03_HOUND.brakeReceiverId, LEVEL_03_HOUND.switchReceiverId] },
+    ]);
+  });
+
+  it('mounts 3 PUZ-03-B cranes, one per band, with a legal alignment window (E11 part 6)', () => {
+    expect(LEVEL_03_CRANES).toHaveLength(3);
+    expect(LEVEL_03_CRANES.map((crane) => crane.band)).toEqual(['baja', 'media', 'alta']);
+    for (const crane of LEVEL_03_CRANES) {
+      // Every band represented → 2 unlocked slots cannot hold all three at
+      // once (slot management). Receivers exist and are consumed (§12.3).
+      expect(LEVEL_03_NODES.some((node) => node.id === crane.receiverId)).toBe(true);
+      expect(LEVEL_03_NODES.some((node) => node.id === crane.emitterId)).toBe(true);
+      expect(LEVEL_03_MECHANISMS[crane.receiverId]).toBe('crane');
+      // Alignment window ≥ 0.25 s at the crane's spin rate (SPEC 09 §N3
+      // fairness family): window rad = 2×tolerance, seconds = rad / |ω|.
+      const windowS = (2 * crane.toleranceRad) / Math.abs(crane.crane.angularSpeed);
+      expect(windowS).toBeGreaterThanOrEqual(0.25);
+      // Containers park ON the island and clear it sliding NORTH (out over
+      // the river), never into the island's south disembark window.
+      expect(crane.container.target[2]).toBeLessThan(crane.container.origin[2]);
+    }
+  });
+
+  it('mounts the PUZ-03-D rail pair with a treated braking section (E11 part 8)', () => {
+    expect(LEVELS[2].puzzleIds).toContain('PUZ-03-D');
+    // Frequency-driven: both rail receivers are consumed by mechanisms.
+    expect(LEVEL_03_MECHANISMS[LEVEL_03_HOUND.brakeReceiverId]).toBe('brake-section');
+    expect(LEVEL_03_MECHANISMS[LEVEL_03_HOUND.switchReceiverId]).toBe('rail-switch');
+    // The brake receiver accepts ONLY the 0 Hz special sample (RF-017).
+    const brake = LEVEL_03_NODES.find((n) => n.id === LEVEL_03_HOUND.brakeReceiverId);
+    expect(brake?.bands).toEqual([]);
+    expect(brake?.acceptsZeroHz).toBe(true);
+    // The nullifier emitter stands beside the braking section (RF-017).
+    const nul = LEVEL_03_NODES.find((n) => n.id === 'em.n3.nulo');
+    expect(nul?.hz).toBe(0);
+    expect(nul?.bands).toEqual([]);
+    // Fairness geometry: the section sits ON the main rail lane; the switch
+    // spur (dead track) leaves the main lane and ends north of it.
+    expect(LEVEL_03_HOUND.brakeSection.axis).toBe('x');
+    expect(LEVEL_03_HOUND.brakeSection.from).toBeLessThan(LEVEL_03_HOUND.brakeSection.to);
+    expect(LEVEL_03_HOUND.divertedWaypoints[1][1]).toBeLessThan(-LEVEL_03_HOUND.divertedWaypoints[0][1] - 6);
+    // Main rail is a west↔east vaivén ON the north quay (z −26..−48).
+    for (const [x, z] of LEVEL_03_HOUND.waypoints) {
+      expect(z).toBe(-34);
+      expect(Math.abs(x)).toBeLessThan(44);
+    }
+    // Track visuals stay aligned with the patrol lane.
+    expect(LEVEL_03_RAILS[0].position[2]).toBe(-34);
+  });
+
+  it('electrifies the rail strips fairly (E11 part 9, SPEC 05 §1.1)', () => {
+    // Strips hug the patrol lane and stay jumpable (≤ 3.5 m wide §10 band).
+    expect(LEVEL_03_ELECTRIFIED_RAIL.main.size[2]).toBeLessThanOrEqual(3.5);
+    expect(LEVEL_03_ELECTRIFIED_RAIL.spur.size[0]).toBeLessThanOrEqual(3.5);
+    expect(LEVEL_03_ELECTRIFIED_RAIL.main.position[2]).toBe(LEVEL_03_HOUND.waypoints[0][1]);
+    // The charge follows the hound: the spur strip covers the dead track.
+    expect(LEVEL_03_ELECTRIFIED_RAIL.spur.position).toEqual([8, 0.35, -39]);
+  });
+
+  it('mounts a fair PUZ-03-C hop lane (E11 part 7)', () => {
+    // The traversal puzzle manifests without a frequency receiver: the
+    // fixture's `puzzles` array lists FREQUENCY-driven puzzles only (§12.1
+    // semantics) — PUZ-03-C's fairness is proven right here on the shipped
+    // numbers, Balanza extremes included (SPEC 09 §N3: windows ≥ 0.25 s).
+    expect(LEVELS[2].puzzleIds).toContain('PUZ-03-C');
+    expect(level03.puzzles.map((p) => p.id)).not.toContain('PUZ-03-C');
+    expect(LEVEL_03_HOPS.gateFlag).toBe('PUZ-03-B');
+    expect(LEVEL_03_HOPS.shuttles).toHaveLength(2);
+    for (const shuttle of LEVEL_03_HOPS.shuttles) {
+      expect(shuttle.dwellS).toBeGreaterThanOrEqual(0.25);
+    }
+    // Deck tops flush with the released takeoff container (top 2.6).
+    for (const shuttle of LEVEL_03_HOPS.shuttles) {
+      expect(shuttle.nearCenter[1] + shuttle.size[1] / 2).toBeCloseTo(2.6, 6);
+    }
+    // Solve trigger sits on the north quay landing window.
+    expect(LEVEL_03_HOPS.solveTrigger.position[2]).toBeLessThan(-26);
+    expect(LEVEL_03_HOPS.solveTrigger.id).toBe('tv.n3.salto');
+  });
+
+  it('makes the river crossing deliberately unjumpable (gondola-only)', () => {
+    // The dock A ↔ island water gap is ≥ 5 m (§10) with the gondola away;
+    // the kill volumes below mean a failed jump respawns, never strands.
+    expect(level03.designGaps![0].widthM).toBeGreaterThanOrEqual(LEVEL_DESIGN_LIMITS.minUnjumpableGapM);
+    expect(LEVEL_03_KILL_VOLUMES.filter((kv) => kv.id.startsWith('kv.n3.rio'))).toHaveLength(4);
+  });
+
+  it('docks the gondola flush with both quay edges (0 m embark step)', () => {
+    // Deck edge meets the quay edge EXACTLY at both extremes: dock A inner
+    // edge z 26, island edge z 10 (same convention as `?scene=platforms`).
+    const dockAEdge = LEVEL_03_GONDOLA.origin[2] + LEVEL_03_GONDOLA.size[2] / 2;
+    const islandEdge = LEVEL_03_GONDOLA.target[2] - LEVEL_03_GONDOLA.size[2] / 2;
+    expect(dockAEdge).toBeCloseTo(26, 6);
+    expect(islandEdge).toBeCloseTo(10, 6);
+  });
+
+  it('gives the boarding rhythm a legible dwell (≥ 0.25 s window family)', () => {
+    // SPEC 09 §N3: jump/boarding windows ≥ 0.25 s — the 3 s dwell keeps the
+    // ferry window generous (the ≥ 0.25 s tight windows are PUZ-03-C's).
+    expect(LEVEL_03_GONDOLA.dwellS).toBeGreaterThanOrEqual(0.25);
+  });
+
+  it('governs the gondola through a media receiver consumed by a mechanism', () => {
+    expect(LEVEL_03_NODES.some((node) => node.id === LEVEL_03_GONDOLA.receiverId)).toBe(true);
+    expect(LEVEL_03_MECHANISMS[LEVEL_03_GONDOLA.receiverId]).toBe('gondola');
+    expect(LEVEL_03_GONDOLA.slowSpeedScale).toBeGreaterThan(0);
+    expect(LEVEL_03_GONDOLA.slowSpeedScale).toBeLessThan(1);
+  });
+
+  it('spawns and stations every walker over a slab (island + quays at y 0.1)', () => {
+    // All walk tops are level (0.1): no step rises on the critical path.
+    for (const slab of LEVEL_03_FLOORS) {
+      expect(slab.position[1] + slab.size[1] / 2).toBeCloseTo(0.1, 6);
+    }
   });
 });

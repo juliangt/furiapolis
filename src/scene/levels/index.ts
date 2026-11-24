@@ -5,6 +5,8 @@ import { LEVEL_01_KIT } from './level-01/level-01.data';
 import { Level01 } from './level-01/Level01';
 import { LEVEL_02_KIT } from './level-02/level-02.data';
 import { Level02 } from './level-02/Level02';
+import { LEVEL_03_KIT } from './level-03/level-03.data';
+import { Level03 } from './level-03/Level03';
 
 /**
  * Campaign level registry (E07e part 3, SPEC 02 §2.5): maps manifest level
@@ -18,6 +20,7 @@ import { Level02 } from './level-02/Level02';
 export const LEVEL_COMPONENTS: Readonly<Record<string, ComponentType>> = {
   'level-01': Level01,
   'level-02': Level02,
+  'level-03': Level03,
 };
 
 // ---------------------------------------------------------------------------
@@ -75,10 +78,19 @@ const LEVEL_02_MECHANISM_ASSETS = [
   'prop.n2.master-valve',
 ] as const;
 
+/** E11 part 2: N3 mounts the checkpoint altar + the node housings; the
+    gondola deck is procedural (KinematicCarrier graybox, no prop asset). */
+const LEVEL_03_MECHANISM_ASSETS = [
+  'game.calibration-station',
+  'game.node-turbine',
+  'game.node-coil',
+] as const;
+
 /** Per-level asset id sets, keyed by manifest level id. Total vs `LEVELS`. */
 const LEVEL_ASSET_IDS: Readonly<Record<string, readonly ModelAssetId[]>> = {
   'level-01': levelAssetIds(LEVEL_01_KIT, [...LEVEL_01_MECHANISM_ASSETS]),
   'level-02': levelAssetIds(LEVEL_02_KIT, [...LEVEL_02_MECHANISM_ASSETS]),
+  'level-03': levelAssetIds(LEVEL_03_KIT, [...LEVEL_03_MECHANISM_ASSETS]),
 };
 
 /**

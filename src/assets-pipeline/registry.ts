@@ -471,6 +471,20 @@ export const MODEL_ASSETS = {
     // capsule/body over the BaseActor; the mesh never collides (RF-131).
     collider: { kind: 'none' },
   },
+  // E11 part 8 — second enemy (ENM-02), see docs/blender/enemigos/.
+  'enemy.railhound': {
+    url: '/models/enemies/railhound.glb',
+    draco: true,
+    source: 'blender-export',
+    // ENM-02: full 6-clip FSM set (idle/run/brake/stalled/divert/alert), all
+    // in place — the RailHound FSM drives translation along its rail. The
+    // `LampFront` bone node anchors the frontal work beam; `Rail_Contact`
+    // marks the base hitch point (rail top).
+    animations: ['idle', 'run', 'brake', 'stalled', 'divert', 'alert'],
+    // No proxy: the RailHound entity mounts its own kinematic body over the
+    // BaseActor; the mesh never collides (RF-131, same as the watcher).
+    collider: { kind: 'none' },
+  },
   // E10 part 7 — N2 hero props (PROP-N2-01..04) + GAME-06, see docs/blender/.
   'prop.n2.boiler': {
     url: '/models/props/n2-boiler.glb',

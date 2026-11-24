@@ -78,7 +78,11 @@ export type PuzzleId =
   | 'PUZ-01-D'
   | 'PUZ-02-A'
   | 'PUZ-02-B'
-  | 'PUZ-02-C';
+  | 'PUZ-02-C'
+  | 'PUZ-03-A'
+  | 'PUZ-03-B'
+  | 'PUZ-03-C'
+  | 'PUZ-03-D';
 
 /** Un nivel de la campaña: orden + ambiente + ids declarativos. */
 export interface LevelDefinition {
@@ -197,8 +201,69 @@ const LEVEL_02: LevelDefinition = {
   puzzleIds: ['PUZ-02-A', 'PUZ-02-B', 'PUZ-02-C'],
 };
 
+// ---------------------------------------------------------------------------
+// LEVEL 3 — Los Diques y el Puente Transbordador (cota 0 m) · SPEC 09 N3
+// FIRST EXTERIOR level: Portuario stratum — blue-grey fog, sodium lamps.
+  // E11 part 2 (issue #12): LAYOUT + the transbordador gondola; PUZ-03-A
+  // lands in part 5 and PUZ-03-B..D in later parts (appended to
+  // `puzzleIds` as each mounts).
+// ---------------------------------------------------------------------------
+
+const LEVEL_03: LevelDefinition = {
+  id: 'level-03',
+  name: t('level-03.name'),
+  cota: t('level-03.sign.cota'),
+  stratum: 'portuario',
+  ambience: {
+    // Portuario (SPEC 09 N3): blue-grey foggy port, visibly thinner than the
+    // Abisal interiors (open air) but still foggy — the silhouettes of the
+    // cranes/silos must read through it. Full art pass lands in part 7.
+    fog: { color: '#5c6b7d', density: 0.032 },
+    accents: [
+      // Sodium lamps (warm orange) over the blue-grey base — the N3 palette.
+      { color: '#ffb15e', intensity: 26, distance: 32, decay: 2, position: [-30, 5, 30] },
+      { color: '#ff9a4d', intensity: 26, distance: 32, decay: 2, position: [8, 5, 32] },
+      { color: '#ffb15e', intensity: 22, distance: 30, decay: 2, position: [30, 5, -8] },
+      { color: '#ffb15e', intensity: 22, distance: 30, decay: 2, position: [-30, 5, -30] },
+    ],
+    // Portuario light rig: cold overcast key (the only shadow light), warm
+    // sodium rim/fill accents, sodium spot pools on the docks.
+    lighting: {
+      ambient: { color: '#24303e', intensity: 0.55 },
+      hemisphere: { sky: '#54657a', ground: '#141a22', intensity: 0.45 },
+      key: {
+        color: '#cdd6e2',
+        intensity: 1.9,
+        position: [18, 36, 22],
+        shadow: { bias: -0.0004, normalBias: 0.02, cameraExtent: 60 },
+      },
+      rim: { color: '#b87a3a', intensity: 1.1, position: [-46, 18, -30] },
+      fill: { color: '#2e3c4c', intensity: 0.5, position: [40, 14, 40] },
+      spots: [
+        { color: '#ffb877', intensity: 180, position: [-8, 8, 30], target: [-8, 0, 30], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
+        { color: '#ffb877', intensity: 180, position: [0, 8, 22], target: [0, 0, 22], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
+        { color: '#ffb877', intensity: 160, position: [5, 8, 5], target: [5, 0, 5], angle: 0.45, penumbra: 0.7, distance: 18, decay: 1.6 },
+      ],
+    },
+    postPreset: 'portuario',
+  },
+  // Spawn on the south outer dock (muelle A), facing east along the waterfront.
+  spawn: { position: [-30, 34], yaw: 0 },
+  stationIds: ['st-n3-01', 'st-n3-02'],
+  // E11/#12 part 5 delivers PUZ-03-A: inject a MEDIA sample into
+  // `rx.n3.barquilla` to slow the gondola to 25 % — the slowdown LATCHES
+  // (RF-087 persistence) instead of the interim effect-hold timer. Part 6
+  // delivers PUZ-03-B: freeze the 3 island gantry cranes aligned (one band
+  // each) to release their suspended containers and clear the north passage.
+  // Part 7 delivers PUZ-03-C: the timing-hop lane over the north river
+  // (gated by PUZ-03-B; a traversal puzzle — no frequency receiver). Part 8
+  // delivers PUZ-03-D: brake the Sabueso (0 Hz at the braking section) and
+  // divert it (inverted media at the aguja) to open the galpón route.
+  puzzleIds: ['PUZ-03-A', 'PUZ-03-B', 'PUZ-03-C', 'PUZ-03-D'],
+};
+
 /** Campaña en orden (SPEC 02 §2.5). Append level-03+ following the shape. */
-export const LEVELS: readonly LevelDefinition[] = [LEVEL_01, LEVEL_02];
+export const LEVELS: readonly LevelDefinition[] = [LEVEL_01, LEVEL_02, LEVEL_03];
 
 /** Look up a level by id (throws on unknown id — config is compile-checked). */
 export function getLevelConfig(id: string): LevelDefinition {

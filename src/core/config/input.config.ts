@@ -12,6 +12,7 @@ export type InputAction =
   | 'absorb'
   | 'inject'
   | 'invertPhase'
+  | 'discardSample'
   | 'pulse'
   | 'vision'
   | 'pause';
@@ -24,6 +25,7 @@ export const KEYBOARD_MAP: Record<InputAction, readonly string[]> = {
   absorb: [], // mouse-only: LMB (see MOUSE_MAP)
   inject: [], // mouse-only: RMB
   invertPhase: ['KeyQ'],
+  discardSample: ['KeyX'], // RF-058: discard the active slot's sample
   pulse: ['KeyR'],
   vision: ['Tab', 'KeyV'],
   pause: ['Escape'],
@@ -60,6 +62,7 @@ export const GAMEPAD_BUTTON_MAP: Partial<Record<InputAction, readonly number[]>>
   absorb: [6], // LT (hold, analog)
   inject: [7], // RT (hold) — Inject only per D-05
   invertPhase: [4], // LB
+  discardSample: [12], // D-pad ↑ (RF-058)
   pulse: [5], // RB (hold)
   vision: [10], // L3 click
   pause: [9], // Start

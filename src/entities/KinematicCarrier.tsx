@@ -4,6 +4,8 @@ import type { RapierRigidBody } from '@react-three/rapier';
 import { Quaternion, Vector3 } from 'three';
 import { WORLD_PALETTE, type Vec3 } from '@/core/config';
 import {
+  carrierOrbitPoint,
+  carrierOrbitTangentVelocity,
   createCarrierCycle,
   createCarrierOrbit,
   isRidingCarrier,
@@ -63,6 +65,29 @@ export interface KinematicCarrierProps {
   orbitAngularSpeed?: number;
   /** Orbit mode: angle at mount, radians (default 0, from +X toward +Z). */
   orbitStartAngle?: number;
+  /**
+   * Orbit mode: when > 0 the deck does NOT spin as a disc — it rides a RING
+   * of this radius about the axis (contenedor suspendido on a curved rail):
+   * the deck TRANSLATES along the circle keeping its mount orientation, and
+   * riders are carried by the support-point's arc delta + tangent velocity
+   * (no yaw). Default 0 = rigid spinning disc about its own center.
+   */
+  orbitRadius?: number;
+  /**
+   * Frequency-governance slowdown factor (RF-016, SPEC 03 §6, E11 N3):
+   * multiplies the per-frame cycle delta BEFORE integrating (0 = frozen).
+   * Static value — default 1 (ungoverned). For a factor that changes at
+   * runtime, pass `governanceRef` instead (read per frame; a React prop
+   * flip re-renders, which the frame loop schedules late).
+   */
+  speedScale?: number;
+  /**
+   * Frame-mutable governance factor (same contract as `speedScale`, read
+   * every tick): scene wrappers like `MovingPlatform` mutate `.current`
+   * from their own frame loop when the governing receiver's effect changes
+   * — no React state involved. Takes precedence over `speedScale`.
+   */
+  governanceRef?: { current: number };
   /** XZ boarding margin, meters ([x, z], default 0.45 / 0.35 per SPEC 13 §5). */
   rideMarginXZ?: [number, number];
   /** Carry band height above the deck top, meters (default 1.2 per SPEC 13 §5). */
@@ -93,6 +118,11 @@ export interface KinematicCarrierProps {
    * each tick with the pure cycle state. Read-only — mutate nothing.
    */
   onCycleTick?: (state: Readonly<CarrierCycleState>) => void;
+  /**
+   * Orbit-mode mirror (PUZ-03-B crane alignment): invoked each tick with the
+   * live spin angle (rad). Read-only — mutate nothing.
+   */
+  onOrbitTick?: (angleRad: number) => void;
 }
 
 /** +Y unit axis for the spin quaternion (module constant, no allocation). */
@@ -110,6 +140,9 @@ export function KinematicCarrier({
   initialDirection = 1,
   orbitAngularSpeed = 1,
   orbitStartAngle = 0,
+  orbitRadius = 0,
+  speedScale = 1,
+  governanceRef,
   rideMarginXZ = [0.45, 0.35],
   rideBandAbove = 1.2,
   color = '#4a5568',
@@ -117,6 +150,7 @@ export function KinematicCarrier({
   children,
   onArrive,
   onCycleTick,
+  onOrbitTick,
 }: KinematicCarrierProps) {
   const isOrbit = axis === 'orbit';
 
@@ -136,10 +170,10 @@ export function KinematicCarrier({
   const orbitRef = useRef<CarrierOrbitState | null>(
     isOrbit
       ? createCarrierOrbit({
-          centerX: origin[0],
-          centerZ: origin[2],
-          radius: 0, // riders are carried at their own radius (rigid disc)
-          angularSpeed: orbitAngularSpeed,
+        centerX: origin[0],
+        centerZ: origin[2],
+        radius: orbitRadius, // 0 = rigid disc; > 0 = point deck on a ring
+        angularSpeed: orbitAngularSpeed,
           startAngle: orbitStartAngle,
         })
       : null,
@@ -153,9 +187,13 @@ export function KinematicCarrier({
     if (!active) return;
     // Simulation delta (RF-137): carrier motion freezes while paused/hidden.
     const delta = getGameDelta();
+    // Governance factor: the frame-mutable ref wins over the static prop.
+    const scale = governanceRef ? governanceRef.current : speedScale;
 
     if (isOrbit) {
-      // Orbit deck never translates: its top is fixed at the mount height.
+      // Orbit deck: its top is fixed at the mount height. Radius 0 = rigid
+      // spinning disc; radius > 0 = point deck riding a ring (translating,
+      // mount orientation kept, no yaw carry).
       const topY = origin[1] + size[1] / 2;
       tickOrbit(body, {
         id,
@@ -163,14 +201,16 @@ export function KinematicCarrier({
         centerX: origin[0],
         centerZ: origin[2],
         centerY: origin[1],
-        radius: size[0] / 2,
+        ringRadius: orbitRadius,
+        halfXZ: orbitRadius > 0 ? Math.max(size[0], size[2]) / 2 : size[0] / 2,
         angularSpeed: orbitAngularSpeed,
+        speedScale: scale,
         delta,
         topY,
-        halfXZ: size[0] / 2,
         rideMarginXZ,
         rideBandAbove,
         quat: spinQuatRef.current,
+        onOrbitTick,
       });
       return;
     }
@@ -185,6 +225,7 @@ export function KinematicCarrier({
       cruiseSpeed,
       accel,
       dwellS,
+      speedScale: scale,
       delta,
       rideMarginXZ,
       rideBandAbove,
@@ -193,7 +234,10 @@ export function KinematicCarrier({
     });
   };
 
-  if (isOrbit) {
+  // Rigid disc: cylinder collider + spin marker. Ring decks and linear
+  // carriers fall through to the box branch below (ring decks keep their
+  // mount orientation, so the box collider sized from `size` is correct).
+  if (isOrbit && orbitRadius === 0) {
     return (
       <BaseActor id={id} kind="actor" bodyType="kinematicPosition" position={origin} onTick={onTick}>
         <CylinderCollider args={[size[1] / 2, size[0] / 2]} />
@@ -246,6 +290,8 @@ interface LinearTickArgs {
   cruiseSpeed: number;
   accel: number;
   dwellS: number;
+  /** Governance factor (RF-016): scales the cycle delta and the carry. */
+  speedScale: number;
   delta: number;
   rideMarginXZ: [number, number];
   rideBandAbove: number;
@@ -266,6 +312,7 @@ function tickLinear(body: RapierRigidBody, a: LinearTickArgs): void {
       dwellS: a.dwellS,
     },
     a.delta,
+    a.speedScale,
   );
 
   // Arrival edges (snap-to-extreme frames only): the pure cycle sets the
@@ -308,6 +355,10 @@ function tickLinear(body: RapierRigidBody, a: LinearTickArgs): void {
     a.rideBandAbove,
   );
   if (riding && (deltaAxis !== 0 || a.state.velocity !== 0)) {
+    // Velocity offered to the rider is scaled by the governance factor: the
+    // eased-cycle speed is unscaled by it, so a slowed deck must not fling
+    // the jump with full-speed inheritance (a scale 0 deck inherits none).
+    const v = a.state.velocity * a.speedScale;
     offerCarrierRide({
       carrierId: a.id,
       deckY: topY,
@@ -317,9 +368,9 @@ function tickLinear(body: RapierRigidBody, a: LinearTickArgs): void {
         z: a.axisIdx === 2 ? deltaAxis : 0,
       },
       velocity: {
-        x: a.axisIdx === 0 ? a.state.velocity : 0,
-        y: a.axisIdx === 1 ? a.state.velocity : 0,
-        z: a.axisIdx === 2 ? a.state.velocity : 0,
+        x: a.axisIdx === 0 ? v : 0,
+        y: a.axisIdx === 1 ? v : 0,
+        z: a.axisIdx === 2 ? v : 0,
       },
     });
   }
@@ -338,27 +389,80 @@ interface OrbitTickArgs {
   centerX: number;
   centerZ: number;
   centerY: number;
-  radius: number;
+  /** Ring radius (0 = rigid disc about the axis). */
+  ringRadius: number;
+  /** Deck half extent on XZ (disc: radius; ring: square approx of the box). */
+  halfXZ: number;
   angularSpeed: number;
+  /** Governance factor (RF-016): scales ω this frame and the carry. */
+  speedScale: number;
   delta: number;
   topY: number;
-  halfXZ: number;
   rideMarginXZ: [number, number];
   rideBandAbove: number;
   quat: Quaternion;
+  /** Orbit-mode mirror (PUZ-03-B): invoked per tick with the spin angle. */
+  onOrbitTick?: (angleRad: number) => void;
 }
 
 /**
- * Orbit mode: advance the spin angle, rotate the body about +Y, and carry
- * each rider at its own radius (exact rigid rotation: delta = rotation by
- * ω·dt, velocity = ω × r tangent, yawDelta = ω·dt).
+ * Orbit mode. Disc (`ringRadius` 0): advance the spin angle, rotate the body
+ * about +Y, carry each rider at its own radius (exact rigid rotation: delta =
+ * rotation by ω·dt, velocity = ω × r tangent, yawDelta = ω·dt).
+ * Ring (`ringRadius` > 0): the deck TRANSLATES along the circle at that
+ * radius keeping its mount orientation (contenedor on a curved rail) — carry
+ * is the support point's arc delta + tangent velocity, no yaw.
+ * Both apply the governance `speedScale` to the angular step and to the
+ * velocity offered to the rider.
  */
 function tickOrbit(body: RapierRigidBody, a: OrbitTickArgs): void {
+  const omega = a.angularSpeed * a.speedScale;
   tickCarrierOrbit(
     a.state,
-    { centerX: a.centerX, centerZ: a.centerZ, radius: a.radius, angularSpeed: a.angularSpeed, startAngle: a.state.angle },
+    { centerX: a.centerX, centerZ: a.centerZ, radius: a.ringRadius, angularSpeed: a.angularSpeed, startAngle: a.state.angle },
     a.delta,
+    a.speedScale,
   );
+
+  if (a.ringRadius > 0) {
+    // --- Ring: translate the deck along the circle (orientation kept). ---
+    const point = carrierOrbitPoint(a.centerX, a.centerZ, a.ringRadius, a.state.angle);
+    body.setNextKinematicTranslation({ x: point.x, y: a.centerY, z: point.z });
+
+    const rider = playerRuntime.position;
+    const riding = isRidingCarrier(
+      rider,
+      {
+        centerX: point.x,
+        centerZ: point.z,
+        topY: a.topY,
+        halfX: a.halfXZ,
+        halfZ: a.halfXZ,
+        marginX: a.rideMarginXZ[0],
+        marginZ: a.rideMarginXZ[1],
+      },
+      a.rideBandAbove,
+    );
+    if (riding && omega !== 0 && a.delta > 0) {
+      const tangent = carrierOrbitTangentVelocity(a.ringRadius, omega, a.state.angle);
+      offerCarrierRide({
+        carrierId: a.id,
+        deckY: a.topY,
+        delta: { x: tangent.x * a.delta, y: 0, z: tangent.z * a.delta },
+        velocity: { x: tangent.x, y: 0, z: tangent.z },
+      });
+    }
+
+    writeTelemetry(a.id, {
+      angle: +a.state.angle.toFixed(3),
+      omega,
+      x: +point.x.toFixed(3),
+      z: +point.z.toFixed(3),
+    });
+    return;
+  }
+
+  // --- Disc: rigid spin about the axis. -------------------------------------
   a.quat.setFromAxisAngle(UP, a.state.angle);
   body.setNextKinematicTranslation({ x: a.centerX, y: a.centerY, z: a.centerZ });
   body.setNextKinematicRotation(a.quat);
@@ -377,8 +481,8 @@ function tickOrbit(body: RapierRigidBody, a: OrbitTickArgs): void {
     },
     a.rideBandAbove,
   );
-  if (riding && a.angularSpeed !== 0 && a.delta > 0) {
-    const spin = spinCarrierRider(a.centerX, a.centerZ, a.angularSpeed, a.delta, rider.x, rider.z);
+  if (riding && omega !== 0 && a.delta > 0) {
+    const spin = spinCarrierRider(a.centerX, a.centerZ, omega, a.delta, rider.x, rider.z);
     offerCarrierRide({
       carrierId: a.id,
       deckY: a.topY,
@@ -388,10 +492,14 @@ function tickOrbit(body: RapierRigidBody, a: OrbitTickArgs): void {
     });
   }
 
-  // Dev-only telemetry for headless verification (read `__carriers()`).
+  // Per-frame angle mirror for puzzle logic (PUZ-03-B crane alignment) and
+  // dev telemetry (read `__carriers()`).
+  a.onOrbitTick?.(a.state.angle);
   writeTelemetry(a.id, {
     angle: +a.state.angle.toFixed(3),
-    omega: a.angularSpeed,
+    omega,
+    scale: a.speedScale,
+    ts: Math.round(performance.now()),
   });
 }
 

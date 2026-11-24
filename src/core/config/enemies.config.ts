@@ -131,3 +131,60 @@ export interface WatcherRouteDef {
   /** Initial facing yaw (rad, 0 = +Z; default: toward the first leg). */
   initialYaw?: number;
 }
+
+// ---------------------------------------------------------------------------
+// Rail Hound (ENM-02) — SPEC 07 §2, E11 part 8 (issue #12). A rail-bound
+// drone: fixed route, no cones — a frontal LINE along its rail.
+// ---------------------------------------------------------------------------
+
+export const RAILHOUND_FSM_CONFIG = {
+  /** Fresh patrol cruise (m/s). SPEC 07 §5 table: 8. */
+  patrolSpeedMps: 8,
+  /** Patrol speed after a stall ("reinicia a 2 m/s", SPEC 07 §2). */
+  resumeSpeedMps: 2,
+  /** `braking` deceleration phase length (s) — the `brake` clip. */
+  brakeDurationS: 0.8,
+  /** Hard stop after a 0 Hz brake (s). SPEC 07 §2: 12. */
+  stallDurationS: 12,
+  /** Frontal detection LINE length along the rail (m). SPEC 07 §2: 30. */
+  detectionAheadM: 30,
+  /** Half-width of the frontal line corridor (m) — the track envelope. */
+  detectionLateralM: 1.5,
+  /** Contact radius (m): within this, the hound discharges (30, 1 s cd). */
+  contactRadiusM: 1.4,
+  /** Max yaw turn rate (rad/s) — facing along the rail. */
+  turnRateRadS: 4,
+  /** Waypoint reach radius (m). */
+  waypointReachRadiusM: 0.4,
+  /**
+   * How long a 0 Hz injection keeps the braking section armed (s): the trap
+   * is place-and-wait (arm it, the hound trips it on its next pass); it
+   * expires so a mistimed arm can be retried without leaving a permanent
+   * hazard field.
+   */
+  brakeArmTimeoutS: 30,
+} as const;
+
+/**
+ * Level-data contract for a Rail Hound spawn (E11 part 8). The MAIN route is
+ * a ping-pong patrol over `waypoints` (vaivén de vigilancia at the ends);
+ * the DIVERTED route (dead track) replaces it when the switch flips.
+ */
+export interface RailHoundDef {
+  /** Unique spawn id (telemetry / dev bridges). */
+  id: string;
+  /** Rail-top height for the body mount (bogies sit on it). */
+  railY: number;
+  /** Main-rail ping-pong waypoints, XZ (world space). */
+  waypoints: [number, number][];
+  /** Dead-track route the switch diversion sends it to (ping-pong too). */
+  divertedWaypoints: [number, number][];
+  /** Receiver accepting ONLY 0 Hz — arming it trips the brake section. */
+  brakeReceiverId: string;
+  /** Braking section: segment of the MAIN rail it covers ([x0, x1]). */
+  brakeSection: { axis: 'x' | 'z'; from: number; to: number };
+  /** Media receiver driving the rail switch (aguja). */
+  switchReceiverId: string;
+  /** Initial facing yaw (rad, 0 = +Z; default: toward the first leg). */
+  initialYaw?: number;
+}

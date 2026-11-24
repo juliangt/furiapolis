@@ -49,6 +49,8 @@ export interface InputState {
   absorb: ButtonState;
   inject: ButtonState;
   invertPhase: ButtonState;
+  /** Discard the active slot's sample (RF-058: X / D-pad ↑). */
+  discardSample: ButtonState;
   /** Resonance pulse (hold-to-channel). */
   pulse: ButtonState;
   /** Schematic vision toggle. */
@@ -79,6 +81,7 @@ const ACTIONS: readonly InputAction[] = [
   'absorb',
   'inject',
   'invertPhase',
+  'discardSample',
   'pulse',
   'vision',
   'pause',
@@ -325,6 +328,7 @@ export function emptyInputState(): InputState {
     absorb: { pressed: false, held: false },
     inject: { pressed: false, held: false },
     invertPhase: { pressed: false, held: false },
+    discardSample: { pressed: false, held: false },
     pulse: { pressed: false, held: false },
     vision: { pressed: false, held: false },
     pause: { pressed: false, held: false },

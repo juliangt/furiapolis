@@ -4,6 +4,7 @@ import {
   classifyBand,
   commitCapture,
   createSlots,
+  discardActiveSample,
   effectForBand,
   invertPhase,
   isZeroHz,
@@ -18,6 +19,7 @@ import {
   type SlotState,
 } from './frequency';
 import { FREQUENCY_CONFIG } from '../config/frequency.config';
+import type { Band } from '../config';
 
 const sample = (hz: number, band: FrequencySample['band'], phase: 1 | -1 = 1): FrequencySample => ({
   hz,
@@ -32,10 +34,11 @@ const emitter = (active = true, baseHz = 18.5) => ({
 });
 
 const receptor = (
-  bandsAccepted: FrequencySample['band'][] | undefined,
+  bandsAccepted: Band[] | undefined,
   busy = false,
+  acceptsZeroHz = false,
 ): ReceptorState => ({
-  def: { id: 'rec-1', role: 'receptor', bandsAccepted },
+  def: { id: 'rec-1', role: 'receptor', bandsAccepted, acceptsZeroHz },
   busy,
 });
 
@@ -170,17 +173,80 @@ describe('validateInject', () => {
   });
 
   it('rejects the special 0 Hz sample (RF-017) even for a baja receiver', () => {
-    expect(validateInject(receptor(['baja']), filled(sample(0, 'baja')), true)).toEqual({
+    expect(validateInject(receptor(['baja']), filled(sample(0, null)), true)).toEqual({
       ok: false,
       reason: '0hz',
     });
   });
 
   it('rejects out-of-band samples as invalid for standard receptors', () => {
-    expect(validateInject(receptor(['baja', 'media', 'alta']), filled(sample(27, 'baja')), true)).toEqual({
+    expect(validateInject(receptor(['baja', 'media', 'alta']), filled(sample(27, null)), true)).toEqual({
       ok: false,
       reason: 'invalid-frequency',
     });
+  });
+});
+
+describe('RF-017 — the special 0 Hz sample (SPEC 03 §1.2)', () => {
+  it('capturing the nullifier emitter yields a band-null 0 Hz sample', () => {
+    const capture = createCapture({
+      def: { id: 'em.nul', role: 'emisor', baseHz: 0 },
+      active: true,
+    });
+    expect(capture.sample).toEqual({
+      hz: 0,
+      phase: 1,
+      band: null,
+      sourceId: 'em.nul',
+    });
+  });
+
+  it('a standard receiver rejects it with `0hz` even when bands happen to be declared', () => {
+    expect(validateInject(receptor(['baja']), filled(sample(0, null)), true)).toEqual({
+      ok: false,
+      reason: '0hz',
+    });
+    expect(validateInject(receptor(undefined), filled(sample(0, null)), true)).toEqual({
+      ok: false,
+      reason: '0hz',
+    });
+  });
+
+  it('a receiver declaring acceptsZeroHz accepts ONLY the 0 Hz sample', () => {
+    const rail = receptor([], false, true);
+    expect(validateInject(rail, filled(sample(0, null)), true)).toEqual({ ok: true });
+    // Banded samples are a band mismatch for a 0 Hz-only rail section.
+    expect(validateInject(rail, filled(sample(18.5, 'baja')), true)).toEqual({
+      ok: false,
+      reason: 'band-mismatch',
+    });
+  });
+
+  it('the 0 Hz receiver still enforces range/busy/slot checks first', () => {
+    expect(validateInject(receptor([], false, true), { kind: 'empty' }, true)).toEqual({
+      ok: false,
+      reason: 'empty-slot',
+    });
+    expect(validateInject(receptor([], false, true), filled(sample(0, null)), false)).toEqual({
+      ok: false,
+      reason: 'out-of-range',
+    });
+    expect(validateInject(receptor([], true, true), filled(sample(0, null)), true)).toEqual({
+      ok: false,
+      reason: 'busy',
+    });
+  });
+
+  it('effectForBand returns no tabled effect for special samples', () => {
+    const def: FrequencyNodeDef = {
+      id: 'rec-zero',
+      role: 'receptor',
+      bandsAccepted: [],
+      acceptsZeroHz: true,
+      effectByBand: { media: { speedScale: 1 } },
+    };
+    expect(effectForBand(def, null)).toBeUndefined();
+    expect(effectForBand(def, 'media')).toEqual({ speedScale: 1 });
   });
 });
 
@@ -244,6 +310,28 @@ describe('invertPhase', () => {
     const s = sample(18.5, 'baja');
     expect(invertPhase(s)).toEqual({ ...s, phase: -1 });
     expect(invertPhase(invertPhase(s))).toEqual(s);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Discard sample (SPEC 03 §2.1, RF-058)
+// ---------------------------------------------------------------------------
+
+describe('discardActiveSample (SPEC 03 §2.1 / RF-058)', () => {
+  it('empties the active filled slot, keeping the others', () => {
+    const slots: SlotState[] = [filled(sample(18.5, 'baja')), filled(sample(45, 'media')), { kind: 'locked' }];
+    const next = discardActiveSample(slots, 1);
+    expect(next[1]).toEqual({ kind: 'empty' });
+    expect(next[0]).toEqual(slots[0]);
+    expect(next[2]).toEqual({ kind: 'locked' });
+    // Original array is not mutated.
+    expect(slots[1]).toEqual(filled(sample(45, 'media')));
+  });
+
+  it('is a no-op on an empty or locked active slot', () => {
+    const slots: SlotState[] = [{ kind: 'empty' }, { kind: 'locked' }, { kind: 'empty' }];
+    expect(discardActiveSample(slots, 0)).toEqual(slots);
+    expect(discardActiveSample(slots, 1)).toEqual(slots);
   });
 });
 

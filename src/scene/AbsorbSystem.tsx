@@ -88,7 +88,7 @@ export function AbsorbSystem() {
       gameEvents.emit('frequency:absorb-start', {
         nodeId: node.id,
         hz: node.hz,
-        band: classifyBand(node.hz) ?? 'media',
+        band: classifyBand(node.hz),
       });
       setPlayerControllerState('channeling');
       ownsPinRef.current = true;
@@ -119,7 +119,7 @@ export function AbsorbSystem() {
         tickAccumulatorRef.current = 0;
         gameEvents.emit('tool:absorb-tick', {
           hz: node!.hz,
-          band: classifyBand(node!.hz) ?? 'media',
+          band: classifyBand(node!.hz),
           progress: result.step.progress,
         });
       }

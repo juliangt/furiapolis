@@ -22,8 +22,12 @@ export interface FrequencySample {
   hz: number;
   /** 1 = normal, -1 = inverted (toggle via `invertPhase`). */
   phase: Phase;
-  /** Derived from `hz` via `classifyBand`. */
-  band: Band;
+  /**
+   * Derived from `hz` via `classifyBand`; `null` = SPECIAL sample (SPEC 03
+   * §1.2): the 0 Hz braking sample (RF-017) or an out-of-band value. Special
+   * samples render white and standard receivers reject them.
+   */
+  band: Band | null;
   /** Origin emitter node id (for special rules). */
   sourceId: string;
 }
@@ -40,6 +44,12 @@ export interface FrequencyNodeDef {
   role: 'emisor' | 'receptor';
   /** Receptors: accepted bands. A multi-band receiver accepts any of them. */
   bandsAccepted?: readonly Band[];
+  /**
+   * Receptors: declare the node as a tractable rail section / brake that
+   * accepts ONLY the special 0 Hz sample (RF-017 / SPEC 03 §1.2 — N3's
+   * tractable rail sections). Standard receivers never accept it.
+   */
+  acceptsZeroHz?: boolean;
   /** Emitters: emitted frequency in Hz. */
   baseHz?: number;
   /** Per-band effect table for multi-band receptors (SPEC 03 §7 case 6). */
@@ -146,7 +156,9 @@ export interface CaptureSession {
  */
 export function createCapture(emitter: EmitterState): CaptureSession {
   const hz = emitter.def.baseHz ?? 0;
-  const band = classifyBand(hz) ?? 'baja';
+  // `null` for the nullifier emitter's 0 Hz (RF-017) — a special sample
+  // outside every band (SPEC 03 §1.2), never faked into a real band.
+  const band = classifyBand(hz);
   return {
     emitterId: emitter.def.id,
     sample: { hz, phase: 1, band, sourceId: emitter.def.id },
@@ -177,7 +189,7 @@ export function commitCapture(
 
 /** Minimal receptor state needed to validate an injection. */
 export interface ReceptorState {
-  def: Pick<FrequencyNodeDef, 'id' | 'role' | 'bandsAccepted'>;
+  def: Pick<FrequencyNodeDef, 'id' | 'role' | 'bandsAccepted' | 'acceptsZeroHz'>;
   /** Whether the receptor's mechanism animation is currently running. */
   busy: boolean;
 }
@@ -199,23 +211,35 @@ export function validateInject(
   if (slot.kind !== 'filled') return { ok: false, reason: 'empty-slot' };
   if (receptor.busy) return { ok: false, reason: 'busy' };
 
+  // 0 Hz (RF-017 / SPEC 03 §1.2): standard receivers reject it with `0hz`;
+  // only receptors declaring `acceptsZeroHz` (N3 tractable rail sections)
+  // accept it — and exclusively it (a banded sample is a band mismatch).
+  if (isZeroHz(slot.sample.hz)) {
+    return receptor.def.acceptsZeroHz === true
+      ? { ok: true }
+      : { ok: false, reason: '0hz' };
+  }
+
+  // Out-of-band samples (0 < hz < 10, band gaps, > 120) are invalid for
+  // every receptor (SPEC 03 §1.1).
+  const band = classifyBand(slot.sample.hz);
+  if (band === null) return { ok: false, reason: 'invalid-frequency' };
+
   const accepted = receptor.def.bandsAccepted;
   if (!accepted || accepted.length === 0) return { ok: false, reason: 'band-mismatch' };
-  if (!accepted.includes(slot.sample.band)) return { ok: false, reason: 'band-mismatch' };
-
-  // 0 Hz (RF-017) and out-of-band samples are invalid for standard receptors.
-  if (isZeroHz(slot.sample.hz)) return { ok: false, reason: '0hz' };
-  if (classifyBand(slot.sample.hz) === null) return { ok: false, reason: 'invalid-frequency' };
+  if (!accepted.includes(band)) return { ok: false, reason: 'band-mismatch' };
 
   return { ok: true };
 }
 
 /**
  * Look up the per-band effect of a multi-band receptor (SPEC 03 §7 case 6).
- * Returns `undefined` when the receptor has no effect table for that band.
+ * Returns `undefined` when the receptor has no effect table for that band;
+ * special samples (`band === null`, SPEC 03 §1.2) never table an effect —
+ * 0 Hz consumers react to the `frequency:injected` event instead.
  */
-export function effectForBand(def: FrequencyNodeDef, band: Band): ReceptorEffect | undefined {
-  return def.effectByBand?.[band];
+export function effectForBand(def: FrequencyNodeDef, band: Band | null): ReceptorEffect | undefined {
+  return band === null ? undefined : def.effectByBand?.[band];
 }
 
 // ---------------------------------------------------------------------------
@@ -225,6 +249,27 @@ export function effectForBand(def: FrequencyNodeDef, band: Band): ReceptorEffect
 /** Toggle the sample's phase between 1 and -1 (no cost). */
 export function invertPhase(sample: FrequencySample): FrequencySample {
   return { ...sample, phase: (sample.phase === 1 ? -1 : 1) as Phase };
+}
+
+// ---------------------------------------------------------------------------
+// Discard sample (SPEC 03 §2.1, RF-058)
+// ---------------------------------------------------------------------------
+
+/**
+ * Empty the ACTIVE slot, discarding its captured content (RF-058: no cost,
+ * no cooldown — a filled slot stays filled until overwritten or discarded).
+ * Returns the SAME array reference when nothing changes (empty or locked
+ * active slot → no-op) so the store can skip the write, mirroring
+ * `commitCapture`'s contract.
+ */
+export function discardActiveSample(
+  slots: readonly SlotState[],
+  activeIndex: number,
+): SlotState[] {
+  if (slots[activeIndex]?.kind !== 'filled') return [...slots];
+  const next = [...slots];
+  next[activeIndex] = { kind: 'empty' };
+  return next;
 }
 
 // ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { FREQUENCY_CONFIG } from '@/core/config';
+import { FREQUENCY_CONFIG, type Band } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { isActionHeld } from '@/core/input';
 import { useToolStore } from '@/core/store';
@@ -49,12 +49,14 @@ export function InjectSystem() {
   const finishWithEffect = useMemo(
     () => (
       node: FrequencyNodeRuntime,
-      slotBand: 'baja' | 'media' | 'alta',
+      slotBand: Band | null,
       slotHz: number,
       phase: 1 | -1,
     ) => {
       // §7 case 6: multi-band receivers accept any listed band;
       // `effectForBand` picks the per-band effect (empty when untabled).
+      // Special samples (`null` band — the 0 Hz brake, RF-017) carry no
+      // tabled effect: 0 Hz consumers react to the injected event.
       const tabled = effectForBand(toFrequencyNodeDef(node), slotBand) ?? {};
       // RF-013: an inverted sample (phase -1) delivers the documented
       // inverse effect — negating `direction` flips the mechanism's sense

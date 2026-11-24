@@ -1,3 +1,4 @@
+import type { Band } from '../config';
 import type { CameraModeId } from '../config/camera.config';
 import type { EntityKind, GamePhase } from '../config/game.config';
 import type { AudioBusId } from '../config/audio.config';
@@ -30,7 +31,11 @@ export interface GameEventMap {
    * Emitted by `AbsorbSystem` at most every `AUDIO_CONFIG.channelTick.intervalS`
    * while channeling; `core/audio` pitches a blip by `progress`.
    */
-  'tool:absorb-tick': { hz: number; band: 'baja' | 'media' | 'alta'; progress: number };
+  /**
+   * `band` mirrors the sample's band classification (`null` = SPECIAL sample,
+   * SPEC 03 §1.2 — 0 Hz / out-of-band) so `core/events` stays structural.
+   */
+  'tool:absorb-tick': { hz: number; band: Band | null; progress: number };
   'camera:mode-changed': { previous: CameraModeId; next: CameraModeId };
   'entity:spawned': { id: string; kind: EntityKind };
   'entity:removed': { id: string };
@@ -59,7 +64,7 @@ export interface GameEventMap {
    * structural (config-level types only): `core/events` must not import from
    * `core/systems` per the dependency invariant.
    */
-  'frequency:absorb-start': { nodeId: string; hz: number; band: 'baja' | 'media' | 'alta' };
+  'frequency:absorb-start': { nodeId: string; hz: number; band: Band | null };
   /**
    * Diapasón capture committed into a slot (SPEC 02 §2.3 `frequency:absorbed`
    * / SPEC 03 §3.1, issue #4 part 7). Emitted by `AbsorbSystem` at commit
@@ -71,7 +76,7 @@ export interface GameEventMap {
     slot: number;
     hz: number;
     phase: 1 | -1;
-    band: 'baja' | 'media' | 'alta';
+    band: Band | null;
     sourceId: string;
   };
   /**
@@ -86,7 +91,7 @@ export interface GameEventMap {
     nodeId: string;
     hz: number;
     phase: 1 | -1;
-    band: 'baja' | 'media' | 'alta';
+    band: Band | null;
     accepted: true;
     effect: {
       speedScale?: number;
@@ -122,6 +127,12 @@ export interface GameEventMap {
    * HUD slot icon mirrors `phase` from the store; this event feeds audio/hooks.
    */
   'tool:invert-toggled': { slotIndex: number; phase: 1 | -1 };
+  /**
+   * Active slot's sample DISCARDED (SPEC 03 §2.1 / RF-058). Emitted by
+   * `toolStore.discardActiveSlot` only when a filled slot actually emptied.
+   * The HUD slot flashes and shows empty; the reticle blinks as in inversion.
+   */
+  'tool:sample-discarded': { slotIndex: number };
   /**
    * Resonance Pulse released (SPEC 03 §3.4 / RF-019, issue #4 part 7).
    * Generic area event: concrete effects (watcher stun E09, desync zones E05)

@@ -15,6 +15,7 @@ import { BalanceDemoScene } from './sandbox/BalanceDemoScene';
 import { FrequencyScene } from './sandbox/FrequencyScene';
 import { KitShowcase } from './sandbox/KitShowcase';
 import { StealthProtoScene } from './sandbox/StealthProtoScene';
+import { MovingPlatformRoom } from './sandbox/MovingPlatformRoom';
 import { CampaignScene } from './CampaignScene';
 import { SchematicVision } from './vision/SchematicVision';
 import { forceInputDevice } from '@/core/input';
@@ -55,6 +56,14 @@ const BALANCE_SCENE_ACTIVE =
  */
 const STEALTH_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'stealth';
+/**
+ * MovingPlatform verification room (E11 N3 / issue #12 part 1):
+ * `?scene=platforms` — linear barquilla + rotor + ring containers, all
+ * slowed by a MEDIA injection into `rx.n3.plataforma` (RF-134/RF-016 over
+ * the KinematicCarrier carry contract). Statically dev-gated.
+ */
+const PLATFORMS_SCENE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'platforms';
 
 /**
  * Dev-only glyph preview bridge (SPEC 11 §6, issue #40 E07e part 2):
@@ -90,7 +99,8 @@ export function Experience() {
     !SANDBOX_ACTIVE &&
     !DEMO_ACTIVE &&
     !BALANCE_SCENE_ACTIVE &&
-    !STEALTH_SCENE_ACTIVE;
+    !STEALTH_SCENE_ACTIVE &&
+    !PLATFORMS_SCENE_ACTIVE;
 
   // Stratum postFX preset (E08 part 2): campaign levels reference it from
   // the manifest; dev sandboxes keep the neutral scaffold look.
@@ -164,6 +174,10 @@ export function Experience() {
              a 60°×20 m cone; detection = cone AND line of sight AND lit by
              the zone reflector (SPEC 07 §0.1 D-17 validation room). */
           <StealthProtoScene />
+        ) : PLATFORMS_SCENE_ACTIVE ? (
+          /* MovingPlatform verification room (E11 N3 / issue #12 part 1):
+             linear barquilla + rotor + ring, frequency-governed slowdown. */
+          <MovingPlatformRoom />
         ) : DEMO_ACTIVE ? (
           /* Scaffold demo (dev-only since E07e part 3): WorldBounds' solid
              floor + minimal physics fixtures demonstrating the physics →

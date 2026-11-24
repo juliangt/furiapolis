@@ -4,6 +4,7 @@ import { gameEvents } from '../events';
 import {
   commitCapture,
   createSlots,
+  discardActiveSample,
   invertPhase,
   applyPulse,
   type CaptureSession,
@@ -81,6 +82,11 @@ export interface ToolState {
   // -- Slot content ---------------------------------------------------------
   /** Toggle the phase of the active slot's sample (SPEC 03 §3.3). */
   invertActivePhase: () => void;
+  /**
+   * Empty the active slot, discarding its sample (SPEC 03 §2.1 / RF-058).
+   * No-op (and `false`) when the active slot is empty or locked.
+   */
+  discardActiveSlot: () => boolean;
 
   // -- Pulse charge (SPEC 03 §3.4 hold) ------------------------------------
   startPulseCharge: () => void;
@@ -184,6 +190,20 @@ export const useToolStore = create<ToolState>()((set, get) => ({
     // RF-018: the HUD slot icon mirrors `phase` from the store; the event
     // feeds audio (metallic click + tone inversion) and future hooks.
     gameEvents.emit('tool:invert-toggled', { slotIndex: activeSlotIndex, phase: sample.phase });
+  },
+
+  discardActiveSlot: () => {
+    const { slots, activeSlotIndex } = get();
+    const next = discardActiveSample(slots, activeSlotIndex);
+    // `discardActiveSample` returns the same content when the active slot is
+    // not filled; skip the write and report the no-op.
+    const emptied = next[activeSlotIndex] !== slots[activeSlotIndex];
+    if (!emptied) return false;
+    set({ slots: next });
+    // RF-058 feedback: the HUD slot flashes and shows empty; the reticle
+    // blinks as in inversion; the event feeds audio hooks.
+    gameEvents.emit('tool:sample-discarded', { slotIndex: activeSlotIndex });
+    return true;
   },
 
   // -- Pulse charge ------------------------------------------------------------

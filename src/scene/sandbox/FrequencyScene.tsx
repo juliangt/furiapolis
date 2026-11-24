@@ -26,6 +26,7 @@ import { InteractionSystem } from '@/scene/InteractionSystem';
 import { AbsorbSystem } from '@/scene/AbsorbSystem';
 import { InjectSystem } from '@/scene/InjectSystem';
 import { InvertSystem } from '@/scene/InvertSystem';
+import { DiscardSystem } from '@/scene/DiscardSystem';
 import { PulseSystem } from '@/scene/PulseSystem';
 import { RevealLayers } from '@/scene/vision/RevealLayers';
 import { RevealCone } from '@/scene/vision/RevealCone';
@@ -277,6 +278,17 @@ const TEST_NODES: FrequencyNodeProps[] = [
   // view both fall inside the 6° aim cone; the more centered one wins.
   { id: 'em.overlap.a', kind: 'emitter', bands: ['media'], hz: 50, position: [-8, 1.2, -3] },
   { id: 'em.overlap.b', kind: 'emitter', bands: ['alta'], hz: 90, position: [-9, 1.2, -3] },
+  // RF-017 (SPEC 03 §1.2): nullifier emitter — ACTIVE, emits the special
+  // 0 Hz braking sample (band `null`, renders WHITE). Standard receivers
+  // reject it with `0hz`; only `acceptsZeroHz` receivers take it.
+  { id: 'em.nul.1', kind: 'emitter', bands: [], hz: 0, position: [-8, 1.2, 3] },
+  {
+    id: 'rx.zero.1',
+    kind: 'receiver',
+    bands: [],
+    acceptsZeroHz: true,
+    position: [-8, 1.2, 5],
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -572,7 +584,9 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
     };
     bridge.__fillSlot = (hz: number) => {
       const band = classifyBand(hz);
-      if (!band) {
+      // `hz === 0` fills the special 0 Hz sample (RF-017 / SPEC 03 §1.2,
+      // band `null`); other out-of-band values stay rejected.
+      if (!band && hz !== 0) {
         console.info(`[frequency-sandbox] ${hz} Hz is out of band; slot untouched`);
         return;
       }
@@ -580,7 +594,7 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
         emitterId: 'dev',
         sample: { hz, phase: 1, band, sourceId: 'dev' },
       });
-      console.info(`[frequency-sandbox] active slot filled with ${hz} Hz (${band})`);
+      console.info(`[frequency-sandbox] active slot filled with ${hz} Hz (${band ?? 'special'})`);
     };
     bridge.__setMode = (mode: ToolMode) => {
       tool().setMode(mode);
@@ -722,6 +736,7 @@ export function FrequencyScene() {
       <InjectSystem />
       {/* --- Invert mode (part 7): pressed-edge phase toggle on the slot. --- */}
       <InvertSystem />
+      <DiscardSystem />
       {/* --- Pulse mode (part 7): 0.6 s hold -> area event + Stability cost. */}
       <PulseSystem />
 

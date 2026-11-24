@@ -14,6 +14,7 @@ import type { DecorInstanceGroup, DecorRun } from './decorationInstances';
 import { gameEvents } from '@/core/events';
 import {
   useCheckpointStore,
+  useSaveStore,
   useSettingsStore,
   useToolStore,
   type ToolMode,
@@ -27,6 +28,7 @@ import { InteractionSystem } from '../InteractionSystem';
 import { AbsorbSystem } from '../AbsorbSystem';
 import { InjectSystem } from '../InjectSystem';
 import { InvertSystem } from '../InvertSystem';
+import { DiscardSystem } from '../DiscardSystem';
 import { PulseSystem } from '../PulseSystem';
 import { FogDissipator } from '../FogDissipator';
 
@@ -601,6 +603,7 @@ export function LevelFrequencySystems() {
       <AbsorbSystem />
       <InjectSystem />
       <InvertSystem />
+      <DiscardSystem />
       <PulseSystem />
     </>
   );
@@ -641,7 +644,10 @@ export function LevelToolBridge() {
     bridge.__toolEvents = () => toolEventLog;
     bridge.__fillSlot = (hz: number) => {
       const band = classifyBand(hz);
-      if (!band) {
+      // `hz === 0` fills the special 0 Hz sample (RF-017 / SPEC 03 §1.2,
+      // band `null`) so N3 rail-section puzzles are testable headlessly;
+      // other out-of-band values stay rejected.
+      if (!band && hz !== 0) {
         console.info(`[level] ${hz} Hz is out of band; slot untouched`);
         return;
       }
@@ -649,7 +655,7 @@ export function LevelToolBridge() {
         emitterId: 'dev',
         sample: { hz, phase: 1, band, sourceId: 'dev' },
       });
-      console.info(`[level] active slot filled with ${hz} Hz (${band})`);
+      console.info(`[level] active slot filled with ${hz} Hz (${band ?? 'special'})`);
     };
     bridge.__setMode = (mode: ToolMode) => {
       tool().setMode(mode);
@@ -678,8 +684,16 @@ export function LevelToolBridge() {
       console.info('[level] desync death (player:died → checkpoint respawn)');
       gameEvents.emit('player:died', { sourceId: 'dev' });
     };
+    // Dev-only puzzle latch (headless verification of gated scene logic —
+    // same contract as MasterValve's level-02 bridge): latches a puzzle for
+    // this session so its consumers react through their real save-registry
+    // subscriptions (RF-087 paths).
+    bridge.__devSolvePuzzle = (id: string) => {
+      useSaveStore.getState().markPuzzleSolved(id);
+      console.info(`[level] puzzle latched (dev): ${id}`);
+    };
     console.info(
-      '[level] tool bridge: __fillSlot(hz), __setMode(mode), __toolState(), __toolEvents(), __die(), __fall()',
+      '[level] tool bridge: __fillSlot(hz), __setMode(mode), __toolState(), __toolEvents(), __die(), __fall(), __devSolvePuzzle(id)',
     );
     return () => {
       for (const off of offEvents) off();
@@ -689,6 +703,7 @@ export function LevelToolBridge() {
       delete bridge.__toolState;
       delete bridge.__fall;
       delete bridge.__die;
+      delete bridge.__devSolvePuzzle;
     };
   }, []);
   return null;

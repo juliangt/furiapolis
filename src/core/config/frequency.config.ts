@@ -89,6 +89,29 @@ export function bandColor(band: Band): string {
   return def?.color ?? FREQUENCY_BANDS[0].color;
 }
 
+/**
+ * Color of SPECIAL samples (SPEC 03 §1.2): the 0 Hz braking sample (RF-017)
+ * and out-of-band values render in WHITE — they belong to no band and the
+ * single chromatic source reserves white for them.
+ */
+export const SPECIAL_SAMPLE_COLOR = '#FFFFFF';
+
+/**
+ * Visual color of a sample band, `null` = special sample (SPEC 03 §1.2):
+ * 0 Hz / out-of-band samples render in white instead of a band color.
+ */
+export function sampleBandColor(band: Band | null): string {
+  return band === null ? SPECIAL_SAMPLE_COLOR : bandColor(band);
+}
+
+/**
+ * Colorblind pattern of a sample band; special samples (`null`, SPEC 03
+ * §1.2) belong to no band and carry no pattern.
+ */
+export function sampleBandPattern(band: Band | null): BandPattern | null {
+  return band === null ? null : bandPattern(band);
+}
+
 /** Secondary color of a band (SPEC 03 §1.1 `alta` gradient). Falls back to `color`. */
 export function bandColorAlt(band: Band): string {
   const def = FREQUENCY_BANDS.find((entry) => entry.id === band);

@@ -56,7 +56,7 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 | Prompt id | Registry id | Source prompt file | Budget class | Status |
 | --- | --- | --- | --- | --- |
 | ENM-01 | `enemy.watcher` | enemigos/ENM-01-automata-vigia.md | Rigged enemy | registered |
-| ENM-02 | `enemy.railhound` | enemigos/ENM-02-sabueso-riel.md | Rigged enemy | pending |
+| ENM-02 | `enemy.railhound` | enemigos/ENM-02-sabueso-riel.md | Rigged enemy | registered (E11 parte 8 — `scripts/blender/enm02_railhound.py`, 1368 tris, 6 clips in place) |
 | ENM-03 | `enemy.searchlight-turret` | enemigos/ENM-03-torreta-reflectora.md | Level prop (static w/ rotor) | pending |
 | ENM-04 | `enemy.spark-swarm` | enemigos/ENM-04-enjambre-chispa.md | Level prop (VFX core) | pending |
 

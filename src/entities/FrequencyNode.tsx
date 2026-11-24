@@ -10,7 +10,7 @@ import {
   type Object3D,
   type Texture,
 } from 'three';
-import { bandColor, type Band, type Vec3 } from '@/core/config';
+import { bandColor, SPECIAL_SAMPLE_COLOR, type Band, type Vec3 } from '@/core/config';
 import { getGameDelta } from '@/core/time';
 import { gameEvents } from '@/core/events';
 import { useGameStore, useSettingsStore } from '@/core/store';
@@ -37,6 +37,12 @@ export interface FrequencyNodeProps {
   kind: 'emitter' | 'receiver';
   /** Receiver: accepted bands. Emitter: primary band first. */
   bands: Band[];
+  /**
+   * Receiver: accepts ONLY the special 0 Hz sample (RF-017 / SPEC 03 §1.2).
+   * Nodes with no band (nullifier emitter `hz: 0`, or this flag) render in
+   * the special-sample WHITE.
+   */
+  acceptsZeroHz?: boolean;
   /** Emitter: frequency in Hz. */
   hz?: number;
   /** Receiver: per-band effect table. */
@@ -66,6 +72,7 @@ export function FrequencyNode({
   id,
   kind,
   bands,
+  acceptsZeroHz = false,
   hz = 0,
   effects = {},
   range,
@@ -82,12 +89,15 @@ export function FrequencyNode({
   // per user toggle — never per frame.
   const colorblindMode = useSettingsStore((state) => state.colorblindMode);
 
-  const primaryColor = color ?? bandColor(bands[0] ?? 'baja');
+  // Band-less nodes are SPECIAL samples (SPEC 03 §1.2): the nullifier
+  // emitter (hz 0) and 0 Hz-only receivers render in WHITE, not a band color.
+  const primaryBand = bands[0];
+  const primaryColor = color ?? (primaryBand ? bandColor(primaryBand) : SPECIAL_SAMPLE_COLOR);
   // Pattern alpha map only while colorblind mode is on; materials bump
   // `needsUpdate` because adding/removing a map changes shader defines.
   const patternTexture = useMemo<Texture | null>(
-    () => (colorblindMode ? bandPatternTexture(bands[0] ?? 'baja') : null),
-    [colorblindMode, bands],
+    () => (colorblindMode && primaryBand ? bandPatternTexture(primaryBand) : null),
+    [colorblindMode, primaryBand],
   );
   const discMaterialRef = useRef<MeshStandardMaterial>(null);
   const ringMaterialRef = useRef<MeshStandardMaterial>(null);
@@ -162,6 +172,7 @@ export function FrequencyNode({
       id,
       kind,
       bands,
+      acceptsZeroHz,
       hz,
       effects,
       range,
@@ -180,7 +191,7 @@ export function FrequencyNode({
     };
     // Definition is declarative: re-register if any of it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, kind, hz, range, registerEntity, unregisterEntity]);
+  }, [id, kind, hz, range, acceptsZeroHz, registerEntity, unregisterEntity]);
 
   // Stable anchor name so future Blender props slot in via `useNamedNode`.
   const anchorName = `FUR_${id}_anchor`;

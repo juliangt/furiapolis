@@ -107,7 +107,7 @@ Implementado como sistema (RF-134, E07c) y EN USO en N1: PUZ-01-B (plataformas d
 
 ### 5.1 Sistema genérico (RF-134)
 
-`KinematicCarrier`, entidad reutilizable con trayectoria declarada en datos (`linear` A↔B, `vertical`, `orbital`), espera en extremos y easing de arranque/frenado; puerta `active` para el gobierno por la capa de puzle (el gobierno directo por receptor `speedScale`/`targetState` queda pendiente). Requisitos:
+`KinematicCarrier`, entidad reutilizable con trayectoria declarada en datos (`linear` A↔B, `vertical`, `orbital` — disco propio o ANILLO con `orbitRadius` > 0: cubierta que transla por el círculo con orientación fija), espera en extremos y easing de arranque/frenado; puerta `active` para el gobierno por la capa de puzle y gobierno directo por receptor hecho (E11/#12 parte 1): `speedScale` en el ciclo puro (`tickCarrierCycle`/`tickCarrierOrbit`, factor × delta antes de integrar, 0 = congelado), aplicado por `MovingPlatform` (`scene/MovingPlatform.tsx`) vía `governanceRef` mutable por frame — el efecto del receptor escala el ciclo y la velocidad heredada al saltar (`targetState` sigue en la capa de puzle). Requisitos:
 
 1. Arrastre horizontal, vertical y angular verificados en sala de pruebas.
 2. Al saltar desde un transportador se hereda su velocidad (tope 2.5 m/s).

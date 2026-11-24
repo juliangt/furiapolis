@@ -128,6 +128,35 @@ describe('saveStore round-trip', () => {
     expect(useSettingsStore.getState().colorblindMode).toBe(true);
   });
 
+  it('round-trips a SPECIAL 0 Hz slot (band null) through the save (RF-017)', () => {
+    useToolStore.setState((state) => {
+      const slots = [...state.slots];
+      slots[0] = { kind: 'filled', sample: { hz: 0, phase: 1, band: null, sourceId: 'em.n3.nulo' } };
+      return { slots };
+    });
+    useSaveStore.getState().requestCheckpoint('level-03', 'station-echo');
+
+    // Serialized verbatim: `band: null` is a legal saved value (SPEC 03 §1.2).
+    const stored = JSON.parse(storage.get(SAVE_STORAGE_KEY)!) as SaveData;
+    expect(stored.slots[0]).toEqual({ hz: 0, phase: 1, band: null });
+
+    // Restore: the special sample comes back as band null — NOT faked into a
+    // band (a faked 'baja' would let standard receivers accept 0 Hz again).
+    useToolStore.setState({
+      slots: [{ kind: 'locked' }, { kind: 'locked' }, { kind: 'locked' }],
+    });
+    useSaveStore.getState().loadSave();
+    expect(useToolStore.getState().slots[0]).toMatchObject({
+      kind: 'filled',
+      sample: { hz: 0, phase: 1, band: null },
+    });
+
+    // Corrupt guard: a junk band still rejects the whole save as corrupt.
+    const corrupt = JSON.parse(storage.get(SAVE_STORAGE_KEY)!);
+    corrupt.slots[0].band = 'fantasma';
+    expect(parseSave(JSON.stringify(corrupt)).ok).toBe(false);
+  });
+
   it('announces puzzle:solved on the bus ONCE per puzzle (E09b part 6)', () => {
     useSaveStore.setState({ lastCheckpoint: null, puzzlesSolved: [] });
     const solved: string[] = [];
