@@ -12,6 +12,7 @@ import {
 function register(overrides: Partial<FrequencyNodeRuntime> & Pick<FrequencyNodeRuntime, 'id' | 'kind'>) {
   const runtime: FrequencyNodeRuntime = {
     bands: ['baja'],
+    acceptsZeroHz: false,
     hz: 0,
     effects: {},
     range: undefined,

@@ -25,6 +25,11 @@ export interface FrequencyNodeRuntime {
   readonly kind: 'emitter' | 'receiver';
   /** Receiver: accepted bands. Emitter: emitted band(s), primary first. */
   readonly bands: readonly Band[];
+  /**
+   * Receiver: accepts ONLY the special 0 Hz sample (RF-017 / SPEC 03 §1.2 —
+   * N3 tractable rail sections). Standard receivers never accept 0 Hz.
+   */
+  readonly acceptsZeroHz: boolean;
   /** Emitter: emitted frequency in Hz (0 for pure receivers). */
   readonly hz: number;
   /** Receiver per-band effect table (SPEC 03 §7 case 6). */
@@ -99,6 +104,7 @@ export function toFrequencyNodeDef(node: FrequencyNodeRuntime) {
     id: node.id,
     role: node.kind === 'emitter' ? ('emisor' as const) : ('receptor' as const),
     bandsAccepted: node.kind === 'receiver' ? node.bands : undefined,
+    acceptsZeroHz: node.kind === 'receiver' ? node.acceptsZeroHz : undefined,
     baseHz: node.kind === 'emitter' ? node.hz : undefined,
     effectByBand: node.effects,
     range: node.range,

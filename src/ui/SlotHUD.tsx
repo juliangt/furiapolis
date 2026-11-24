@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { SLOT_CONFIG, TOOL_HUD_LABELS, bandColor, bandPattern } from '@/core/config';
+import { SLOT_CONFIG, TOOL_HUD_LABELS, sampleBandColor, sampleBandPattern } from '@/core/config';
 import { useSettingsStore, useToolStore, type ToolMode } from '@/core/store';
 import type { SlotState } from '@/core/systems/frequency';
 import './ui.css';
@@ -45,8 +45,8 @@ function SlotCell({ slot, index, active, colorblind }: SlotViewProps) {
         {slot.kind === 'filled' && (
           <span
             className="slot-hud__band"
-            data-pattern={colorblind ? bandPattern(slot.sample.band) : undefined}
-            style={{ background: bandColor(slot.sample.band) }}
+            data-pattern={colorblind ? (sampleBandPattern(slot.sample.band) ?? undefined) : undefined}
+            style={{ background: sampleBandColor(slot.sample.band) }}
             aria-hidden
           />
         )}

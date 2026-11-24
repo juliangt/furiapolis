@@ -86,6 +86,11 @@ export interface FrequencyNodeData {
   kind: 'emitter' | 'receiver';
   bands: readonly Band[];
   hz?: number;
+  /**
+   * Receiver: accepts ONLY the special 0 Hz sample (RF-017 / SPEC 03 §1.2 —
+   * N3 tractable rail sections). Optional; default false.
+   */
+  acceptsZeroHz?: boolean;
   /** Node center (optional: entities default to the origin). */
   position?: Vec3;
 }
@@ -494,8 +499,20 @@ export function validateLevelData(
       }
     } else {
       const hz = node.hz;
-      if (hz === undefined || !(hz > 0)) {
-        errors.push(err('band-hz-mismatch', `nodes[${node.id}]`, 'emitter requires a positive hz'));
+      if (hz === undefined || !(hz >= 0)) {
+        errors.push(err('band-hz-mismatch', `nodes[${node.id}]`, 'emitter requires a non-negative hz (0 = nullifier, RF-017)'));
+      } else if (hz === 0) {
+        // Nullifier emitter (RF-017 / SPEC 03 §1.2): emits the special 0 Hz
+        // sample and belongs to NO band — declaring bands would be a lie.
+        if (node.bands.length > 0) {
+          errors.push(
+            err(
+              'band-hz-mismatch',
+              `nodes[${node.id}]`,
+              'nullifier emitter (0 Hz) must declare no bands [SPEC 03 §1.2]',
+            ),
+          );
+        }
       } else {
         const inSomeBand = node.bands.some((band) => {
           const def = ctx.bands.find((b) => b.id === band);

@@ -641,7 +641,10 @@ export function LevelToolBridge() {
     bridge.__toolEvents = () => toolEventLog;
     bridge.__fillSlot = (hz: number) => {
       const band = classifyBand(hz);
-      if (!band) {
+      // `hz === 0` fills the special 0 Hz sample (RF-017 / SPEC 03 §1.2,
+      // band `null`) so N3 rail-section puzzles are testable headlessly;
+      // other out-of-band values stay rejected.
+      if (!band && hz !== 0) {
         console.info(`[level] ${hz} Hz is out of band; slot untouched`);
         return;
       }
@@ -649,7 +652,7 @@ export function LevelToolBridge() {
         emitterId: 'dev',
         sample: { hz, phase: 1, band, sourceId: 'dev' },
       });
-      console.info(`[level] active slot filled with ${hz} Hz (${band})`);
+      console.info(`[level] active slot filled with ${hz} Hz (${band ?? 'special'})`);
     };
     bridge.__setMode = (mode: ToolMode) => {
       tool().setMode(mode);

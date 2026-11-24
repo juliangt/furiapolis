@@ -4,7 +4,7 @@ import { useRapier } from '@react-three/rapier';
 import { Ray } from '@dimforge/rapier3d-compat';
 import type { PerspectiveCamera } from 'three';
 import { Vector3 } from 'three';
-import { FREQUENCY_CONFIG, bandColor } from '@/core/config';
+import { FREQUENCY_CONFIG, bandColor, SPECIAL_SAMPLE_COLOR } from '@/core/config';
 import {
   effectiveRange,
   isInRange,
@@ -130,8 +130,12 @@ export function TargetingSystem() {
 
     const resolution = resolveReticleState({ hasTarget: true, inRange, validation, channeling });
     // Primary band color for the reticle tint (SPEC 03 §4 band outline);
-    // carried in the snapshot so the UI needs no entity imports.
-    const bandColorHex = bandColor(runtime.bands[0] ?? 'baja');
+    // carried in the snapshot so the UI needs no entity imports. Band-less
+    // nodes are SPECIAL samples (SPEC 03 §1.2 — nullifier emitter / 0 Hz-only
+    // receiver) and tint the reticle WHITE.
+    const bandColorHex = runtime.bands[0]
+      ? bandColor(runtime.bands[0])
+      : SPECIAL_SAMPLE_COLOR;
     // RF-007 Hz readout: only emitters carry a meaningful frequency.
     const hz = node.kind === 'emitter' ? runtime.hz : null;
     updateTargetingSnapshot(node.id, resolution.state, resolution.reason, bandColorHex, hz);

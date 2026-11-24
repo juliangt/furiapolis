@@ -11,7 +11,7 @@
 | § | Tema | Estado a E07 | Etapa que lo cierra |
 | --- | --- | --- | --- |
 | 1 | Modelo de datos y bandas | implementado | E03 |
-| 1.2 | Muestras especiales (`0 Hz`, fuera de banda) | **pendiente** — la regla v1.0 era imposible de aplicar | E11 |
+| 1.2 | Muestras especiales (`0 Hz`, fuera de banda) | **regla de sistema implementada (E11, #12)**: muestra `0 Hz` con banda `null` (blanca), emisor nulificador y receptores `acceptsZeroHz`; el uso en N3 llega con PUZ-03-D/ENM-02 | E11 |
 | 2 | Ranuras | implementado | E03 |
 | 2.1 | Descartar muestra | **pendiente** — no existía la acción | E11 |
 | 3.1 | Absorber | implementado | E03 |
@@ -75,6 +75,7 @@ Convención de ids: `em.n1.turbina`, `rx.n1.motor`. El grupo `<FrequencyNode>` s
 - Solo los tramos de riel tratables de N3 aceptan `0 Hz` ([SPEC 07 §2](07-enemigos.md)); todo receptor estándar lo rechaza con motivo `0hz`.
 - La regla v1.0 («absorbiendo un mecanismo detenido o invirtiendo una muestra hasta anularla») queda anulada: contradecía §3.1 (no se absorbe de un mecanismo inactivo) y el sistema puro ya rechaza esa captura.
 - **Fuera de banda:** la frecuencia caótica del Corazón del jefe ([SPEC 08 §4](08-jefe-final.md)). Mismo tratamiento visual en blanco.
+- **Implementación (E11, issue #12):** `FrequencySample.band` es `Band | null` — `null` = muestra especial (blanca, `SPECIAL_SAMPLE_COLOR` en `frequency.config.ts`, única fuente cromática). `createCapture` de un emisor `baseHz: 0` produce banda `null` (sin fingir banda). Los receptores declaran `acceptsZeroHz: true` (prop de `FrequencyNode` + `FrequencyNodeData`): aceptan SOLO `0 Hz`; un receptor estándar la rechaza con motivo `0hz` y una muestra con banda en un receptor `acceptsZeroHz` es `band-mismatch`. `effectForBand(def, null)` no tabla efecto — el frenado lo aplica el consumidor de `frequency:injected` (ENM-02). El validador de datos (SPEC 13 §12.3) admite el emisor nulificador (hz 0, sin bandas). Guardado: `SavedSlot.band` admite `null` (schema v1 sin cambio). Sandbox `?scene=frequency`: `em.nul.1` (blanco) + `rx.zero.1`; puente `__fillSlot(0)` inyecta la muestra especial.
 
 ---
 

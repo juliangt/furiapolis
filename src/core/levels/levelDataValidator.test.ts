@@ -308,6 +308,27 @@ describe('validateLevelData — broken fixtures fail per check', () => {
     expectFailure(input, 'band-hz-mismatch');
   });
 
+  it('RF-017 nullifier emitter (0 Hz, no bands) validates clean', () => {
+    const input = clone();
+    input.nodes = [...input.nodes, { id: 'em.n3.nul', kind: 'emitter', bands: [], hz: 0 }];
+    const result = validateLevelData(input, ctx);
+    expect(result.ok, JSON.stringify(result.errors)).toBe(true);
+  });
+
+  it('RF-017 nullifier emitter must declare no bands', () => {
+    const input = clone();
+    input.nodes = [...input.nodes, { id: 'em.n3.nul', kind: 'emitter', bands: ['baja'], hz: 0 }];
+    expectFailure(input, 'band-hz-mismatch');
+  });
+
+  it('RF-017 emitter requires a non-negative hz', () => {
+    const input = clone();
+    const aux = input.nodes.find((node) => node.id === 'em.n1.aux');
+    expect(aux).toBeDefined();
+    aux!.hz = -1;
+    expectFailure(input, 'band-hz-mismatch');
+  });
+
   it('§12.4 unregistered kit asset', () => {
     const input = clone();
     input.kit[0].asset = 'kit.not-in-registry';
