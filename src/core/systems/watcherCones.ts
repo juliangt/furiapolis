@@ -50,10 +50,17 @@ export interface WatcherConeRegistration {
 
 const registrations = new Map<string, WatcherConeRegistration>();
 const listeners = new Set<() => void>();
+/**
+ * Cached snapshot array, invalidated on every registry change. Identity-stable
+ * between changes so `useSyncExternalStore` consumers (scene/vision) can rely
+ * on `Object.is` snapshot comparison without render loops.
+ */
+let snapshot: WatcherConeRegistration[] = [];
 
 /** Registers one Watcher cone. Returns the unregister fn (effect cleanup). */
 export function registerWatcherCone(registration: WatcherConeRegistration): () => void {
   registrations.set(registration.id, registration);
+  snapshot = [...registrations.values()];
   for (const listener of listeners) listener();
   return () => {
     // Identity guard: a re-registered entry (same id, new state object) must
@@ -61,13 +68,17 @@ export function registerWatcherCone(registration: WatcherConeRegistration): () =
     if (registrations.get(registration.id) === registration) {
       registrations.delete(registration.id);
     }
+    snapshot = [...registrations.values()];
     for (const listener of listeners) listener();
   };
 }
 
-/** Snapshot of the current registrations (Vision re-renders on mount/unmount only). */
+/**
+ * Snapshot of the current registrations (Vision re-renders on mount/unmount
+ * only). Identity-stable between registry changes (see `snapshot` above).
+ */
 export function getWatcherConeRegistrations(): WatcherConeRegistration[] {
-  return [...registrations.values()];
+  return snapshot;
 }
 
 /** Change notification (registration lifetime only — never per frame). */
@@ -81,6 +92,7 @@ export function subscribeWatcherCones(listener: () => void): () => void {
 /** Clears the registry (level teardown / tests). */
 export function resetWatcherCones(): void {
   registrations.clear();
+  snapshot = [];
   for (const listener of listeners) listener();
 }
 

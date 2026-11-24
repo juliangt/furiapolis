@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
 import {
@@ -48,15 +48,15 @@ import { isWatcherAcquired } from '@/core/systems/watcherFsm';
  */
 export function WatcherCones() {
   // Registration lifetime only (watcher mount/unmount fires the listener).
-  const [registrations, setRegistrations] = useState<WatcherConeRegistration[]>(
+  // External-store subscription (`useSyncExternalStore`): the registry is
+  // mutated by SIBLING effects (the Watchers' register effects fire their
+  // notify BEFORE this component's subscribe in tree order), so a plain
+  // render-time snapshot + effect subscription loses those notifications —
+  // the store hook re-reads the snapshot consistently around subscription,
+  // closing that mount-order race (StrictMode double-mount included).
+  const registrations = useSyncExternalStore(
+    subscribeWatcherCones,
     getWatcherConeRegistrations,
-  );
-  useEffect(
-    () =>
-      subscribeWatcherCones(() => {
-        setRegistrations(getWatcherConeRegistrations());
-      }),
-    [],
   );
 
   return (
@@ -130,6 +130,7 @@ function WatcherCone({ registration }: { registration: WatcherConeRegistration }
 
     // Frame-side pose from the SAME values the detection used this frame
     // (entity-mutated registry state — no React involvement).
+    if (!group.visible) group.visible = true;
     const { state } = registration;
     group.position.set(state.eyeX, state.eyeY, state.eyeZ);
     group.rotation.y = state.yaw;
