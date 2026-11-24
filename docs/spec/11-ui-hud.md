@@ -77,8 +77,8 @@
 
 - `ui/` solo lee stores y runtimes de `core` y emite acciones a stores o eventos. No importa `scene/` ni `entities/` (única excepción: `DebugPanel` lee el caché de assets).
 - Nada de estado React por frame: suscripciones atómicas por selector y escritura directa al DOM para los progresos.
-- Existentes: `HUD.tsx` (compone), `Reticle.tsx`, `SlotHUD.tsx`, `LoadingScreen.tsx`, `DebugPanel.tsx`, `LevelCompletedOverlay.tsx`.
-- Previstos: `InteractPrompt.tsx`, `StabilityEdge.tsx`, `BalanceOverlay.tsx`, `BalanceMarker.tsx`, `PauseMenu.tsx`, `SettingsScreen.tsx`, `MainMenu.tsx`, `DesyncScreen.tsx`, `EndScreen.tsx`, `Subtitles.tsx`.
+- Existentes: `HUD.tsx` (compone), `Reticle.tsx`, `SlotHUD.tsx`, `LoadingScreen.tsx`, `DebugPanel.tsx`, `LevelCompletedOverlay.tsx`, `InteractionPrompt.tsx`, `BalanceOverlay.tsx`, `BalanceMarker.tsx`, `Subtitles.tsx` (E09b, issue #41: caja inferior bus-only por canal, RF-093 — ver SPEC 10 §6).
+- Previstos: `StabilityEdge.tsx`, `PauseMenu.tsx`, `SettingsScreen.tsx`, `MainMenu.tsx`, `DesyncScreen.tsx`, `EndScreen.tsx`.
 - CSS propio por componente (`ui.css`); sin frameworks CSS nuevos.
 
 ---

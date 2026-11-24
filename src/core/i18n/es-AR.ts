@@ -30,6 +30,21 @@ export const ES_AR_DICTIONARY = {
   'hud.quality': 'Calidad: {label}',
   'hud.debugToggle': 'Debug',
 
+  // --- Subtítulos (RF-093, SPEC 10 §6 / issue #41 parte 3): nombre del
+  // --- canal por línea y pista de salto --------------------------------------
+  'story.channel.claraTube': 'TUBO ACÚSTICO — CLARA',
+  'story.channel.vanceScreen': 'PANTALLA — VANCE',
+  'story.channel.vargaSpeaker': 'ALTAVOZ — DR. VARGA',
+  'story.subtitles.skipHint': 'saltar',
+  // Dev-only fixture lines (DebugPanel narrative buttons, issue #41): same
+  // convention as `balance.demo.*` — dev entries live in the catalog too.
+  'story.dev.clara.1':
+    'Kael, ¿me escuchás por el tubo? Absorbé la frecuencia del emisor: el Diapasón la guarda en un ranura.',
+  'story.dev.clara.2':
+    'Ahora inyectala en el receptor, despacio, para que la máquina no se desafine.',
+  'story.dev.vance.1':
+    'La ciudad agradece el orden, Afinador. La Torre registra cada una de sus intervenciones.',
+
   // --- End-of-demo panel (E07e part 3: last level completed — E08's
   // --- valve/balance screen replaces it) ------------------------------------
   'campaign.demoEnd.title': 'FIN DE LA DEMO',

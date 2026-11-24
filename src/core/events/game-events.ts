@@ -239,6 +239,12 @@ export interface GameEventMap {
   'story:beat-started': {
     beatId: string;
     channel: 'clara-tube' | 'vance-screen' | 'varga-speaker';
+    /**
+     * The beat's line keys, in order — the subtitle layer (ui/) resolves
+     * them via `t()` at display time so it never reads the story engine
+     * directly (RF-093: subtitles listen to the bus ONLY).
+     */
+    lines: string[];
   };
   /** Story beat finished (completed or skipped — SPEC 10 §1.1). */
   'story:beat-completed': { beatId: string };

@@ -11,6 +11,7 @@ import { SlotHUD } from './SlotHUD';
 import { InteractionPrompt } from './InteractionPrompt';
 import { LevelCompletedOverlay } from './LevelCompletedOverlay';
 import { BalanceOverlay } from './BalanceOverlay';
+import { Subtitles } from './Subtitles';
 import './ui.css';
 
 /**
@@ -63,6 +64,8 @@ export function HUD() {
       {phase === 'playing' && <InteractionPrompt />}
       {/* Balance tally marker (RF-042): gameplay only. */}
       {phase === 'playing' && <BalanceMarker />}
+      {/* Story subtitles (RF-093, issue #41 part 3): gameplay only. */}
+      {phase === 'playing' && <Subtitles />}
 
       {/* Balance decision screen (RF-104, E08 part 4): opened by the
           level-end BalanceValve via `balanceUiStore`. */}

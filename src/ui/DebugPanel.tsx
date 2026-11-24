@@ -1,5 +1,13 @@
 import { CAMERA_CONFIG, QUALITY_CONFIG } from '@/core/config';
-import { selectEntityCount, useDebugStore, useGameStore, useSettingsStore } from '@/core/store';
+import { gameEvents } from '@/core/events';
+import type { StoryBeat } from '@/core/systems/story';
+import {
+  selectEntityCount,
+  useDebugStore,
+  useGameStore,
+  useSettingsStore,
+  useStoryStore,
+} from '@/core/store';
 import { assetCache } from '@/assets-pipeline/loaders/AssetCache';
 import { useEffect, useState } from 'react';
 import './ui.css';
@@ -20,6 +28,44 @@ function countDecorationDraws(): number {
     if (mesh.isInstancedMesh && mesh.userData?.decoInstance) count += 1;
   });
   return count;
+}
+
+/**
+ * Dev-only story fixture (issue #41 part 3 verification): two beats with
+ * fake zone triggers, fired from the buttons below. They exercise timing
+ * (RF-093), skip (interact) and FIFO queueing (the second button fires
+ * while the first is still playing). Lines are catalog keys (RF-109) —
+ * dev-only entries in the dictionary, same convention as `balance.demo.*`.
+ */
+const DEV_STORY_BEATS: StoryBeat[] = [
+  {
+    id: 'dev.beat.clara',
+    levelId: 'level-01',
+    channel: 'clara-tube',
+    trigger: { kind: 'zone', volumeId: 'dev.zone.clara' },
+    lines: ['story.dev.clara.1', 'story.dev.clara.2'],
+    unique: false,
+  },
+  {
+    id: 'dev.beat.vance',
+    levelId: 'level-01',
+    channel: 'vance-screen',
+    trigger: { kind: 'zone', volumeId: 'dev.zone.vance' },
+    lines: ['story.dev.vance.1'],
+    unique: false,
+  },
+];
+
+/** Loaded-once flag: re-calling setStoryLevel mid-beat would drop the queue. */
+let devStoryLoaded = false;
+
+/** Fires one dev fixture beat through the real bus path (storyStore). */
+function fireDevStoryBeat(volumeId: string): void {
+  if (!devStoryLoaded) {
+    useStoryStore.getState().setStoryLevel('level-01', DEV_STORY_BEATS);
+    devStoryLoaded = true;
+  }
+  gameEvents.emit('trigger:entered', { id: volumeId });
 }
 
 /**
@@ -137,6 +183,16 @@ export function DebugPanel() {
           Modo daltónico
         </label>
       </div>
+      {import.meta.env.DEV && (
+        <div className="debug-panel__toggles">
+          <button type="button" onClick={() => fireDevStoryBeat('dev.zone.clara')}>
+            Narrativa: beat de Clara
+          </button>
+          <button type="button" onClick={() => fireDevStoryBeat('dev.zone.vance')}>
+            Narrativa: beat de Vance (encola)
+          </button>
+        </div>
+      )}
     </aside>
   );
 }

@@ -15,7 +15,7 @@ Construir el sistema que reproduce la historia: los tubos acústicos de Clara, l
 
 - [x] **Assets.** `prop.voice-tube` y `prop.vance-screen` según sus prompts; registro y `assets:verify`.
 - [x] **Reglas de beats.** Datos de `story` (id, nivel, canal, disparador, líneas por clave, único o repetible) y el motor de disparo en `core`, con tests de antirrebote.
-- [ ] **Subtítulos.** `Subtitles.tsx`: nombre del canal, duración mínima de 2 s + 1 s por cada 15 caracteres, salto con la acción de interactuar; escucha solo el bus.
+- [x] **Subtítulos.** `Subtitles.tsx`: nombre del canal, duración mínima de 2 s + 1 s por cada 15 caracteres, salto con la acción de interactuar; escucha solo el bus.
 - [ ] **Firma sonora por personaje.** Murmullo sintético bajo cada línea (grave para Vance, cálido para Clara), sin voces grabadas.
 - [ ] **Interludio de mejora de ranura.** Escena genérica con la Confitería del Molino de fondo (`landmark.molino-aereo` o tarjeta), cámara scripted y una línea de Clara; actualiza `slotsUnlocked` y guarda.
 - [ ] **Beats de N1.** Clara en el tubo del andén y Vance al reactivar la subestación. Sesión de juego que comprueba que ningún beat bloquea el control.
@@ -93,3 +93,38 @@ Construir el sistema que reproduce la historia: los tubos acústicos de Clara, l
   nivel, antirrebote con re-entrada/respawn/guardado, cooldown, cola FIFO,
   validación de claves) + 2 casos nuevos en `saveStore.test.ts` (latch de
   beat y carga legacy).
+
+### Parte 3 — Subtítulos (RF-093)
+
+- `ui/Subtitles.tsx`: escucha SOLO el bus (`story:beat-started` /
+  `story:beat-completed`); el payload del evento se amplió con
+  `lines: string[]` (claves del catálogo) para que la UI resuelva el texto
+  con `t()` sin leer el motor ni recibir props de la escena.
+- Runtime conductor en `core/store/storyStore.ts`: posee el estado del
+  motor puro (no reactivo), mapea `trigger:entered`/`level:completed`/
+  `balance:decision-confirmed` a `StoryEngineEvent`, emite
+  `story:beat-started`/`story:beat-completed`, y latcha únicos en
+  `saveStore.markStoryBeatFired` AL EMPEZAR. `setStoryLevel(levelId,
+  beats)` declara el registro del nivel (la composición de nivel lo llama;
+  re-siembra el antirrebote desde el guardado). `advanceStoryBeat()`
+  completa O salta con la misma liberación de cola; lo llama la UI al
+  terminar la última línea o al pulsar interactuar (E / X de mando, bordes
+  por `keydown` + sondeo rAF solo con subtítulo en pantalla).
+- Duración RF-093: `subtitleLineDurationMs` en
+  `core/config/story.config.ts` (2 s + 1 s por cada 15 caracteres del
+  texto RESUELTO, chunk parcial cuenta como completo), con tests
+  (`story.config.test.ts`) y 9 casos de integración bus→motor→bus en
+  `storyStore.test.ts`.
+- Estilo por canal en `ui.css` (`.subtitles--clara-tube` bronce cálido
+  izquierdo, `.subtitles--vance-screen` monocromo centrado,
+  `.subtitles--varga-speaker` neutro); tamaño configurable vía
+  `--subtitles-size`; nombres de canal y pista de salto en el catálogo
+  (`story.channel.*`, `story.subtitles.skipHint`). Con `settings.subs` en
+  OFF no dibuja pero los timers/salto siguen (los beats nunca se atascan).
+- Puente dev: botones «Narrativa» del `DebugPanel` (solo
+  `import.meta.env.DEV`) disparan beats de prueba por la ruta real del bus
+  (clic → `trigger:entered` → motor → subtítulo), útil para probar encolado
+  FIFO y salto. Verificado en navegador: canal/clase correcta por beat,
+  cola FIFO (Vance espera a Clara), salto línea a línea y cierre de beat,
+  autoavance (~8 s para ~90 caracteres), consola limpia. Nota: un guardado
+  viejo con `subs: false` oculta los subtítulos — comportamiento esperado.

@@ -9,3 +9,4 @@ export * from './saveStore';
 export * from './campaignStore';
 export * from './checkpointStore';
 export * from './balanceUiStore';
+export * from './storyStore';
