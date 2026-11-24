@@ -1,6 +1,6 @@
 # ETAPA 08 — Nivel 1 art pass + Balanza v1
 
-**Estado:** en curso (partes 1–2 hechas) · **Issue:** [#9](https://github.com/juliangt/furiapolis/issues/9) · **Tamaño:** M · **Depende de:** E07b, E07c, E07d, E07e · **Hito:** cierra **M1 (slice jugable)** · **Spec:** [05 §4](../spec/05-estabilidad-progreso.md), [09 §N1](../spec/09-niveles.md), [11 §3](../spec/11-ui-hud.md), [12 §3](../spec/12-audio-procedural.md)
+**Estado:** en curso (partes 1–6 hechas) · **Issue:** [#9](https://github.com/juliangt/furiapolis/issues/9) · **Tamaño:** M · **Depende de:** E07b, E07c, E07d, E07e · **Hito:** cierra **M1 (slice jugable)** · **Spec:** [05 §4](../spec/05-estabilidad-progreso.md), [09 §N1](../spec/09-niveles.md), [11 §3](../spec/11-ui-hud.md), [12 §3](../spec/12-audio-procedural.md)
 **Bugs que cierra esta etapa:** [#35](https://github.com/juliangt/furiapolis/issues/35).
 
 ## Objetivo
@@ -22,7 +22,7 @@ Convertir el N1 graybox en la pieza de vitrina del proyecto y cerrar el bucle de
 - [x] **Válvula y pantalla de Balanza.** Entidad `BalanceValve` (`game.balance-valve`) al final del funicular, pantalla diegética en dos pasos (RF-104) y marcador en HUD (RF-042). El panel provisional de fin de nivel se sustituye por este flujo. El checkpoint posterior a la decisión debe apuntar a la entrada del nivel siguiente. *(E08 part 4 — see notes below.)*
 - [x] **Matriz de efectos aplicable.** Los parámetros base del nivel (conteos, velocidad de plataformas, ventanas de tiempo) salen de los datos y reciben los multiplicadores de `balanceStore`; demostración antes/después en la sala de pruebas o en N1. *(E08 part 5 — see notes below.)*
 - [ ] **Sombras expresionistas (opcional).** Las sombras se alargan con la Estabilidad (RF-030) si el presupuesto de render lo permite.
-- [ ] **Pase de rendimiento.** N1 completo dentro de 16.6 ms a 1080p; medir en hardware real el coste de la Visión (deuda de E04) y anotar los números.
+- [ ] **Pase de rendimiento.** N1 completo dentro de 16.6 ms a 1080p; medir en hardware real el coste de la Visión (deuda de E04) y anotar los números. *(Código hecho en E08 part 6 — #46 cerrado, ver notas; la confirmación a 16.6 ms y la medición de la Visión en hardware real quedan para el playtest, y el batching global de kit es #47, antes de E20.)*
 - [ ] **Playtest externo de aceptación (M1).** 1–2 personas ajenas al proyecto juegan N1 de principio a fin sin ayuda, en un build de producción; después explican qué hace el Diapasón. Es también el playtest que E07 dejó pendiente.
 
 ## Entregables
@@ -335,3 +335,64 @@ issue #9. Bridge readback proves the matrix live: cristal
 `{steamDensity:1.25, carrierSpeed:1.15, timedWindow:0.9, steamWindow:1.25,
 lampEmissive:1.25}` (disc omega 0.805 rad/s), hierro `{0.75, 0.85, 1.1,
 0.75, 0.75}` (omega 0.595 rad/s). Console clean in both runs.
+
+### E08 part 6 — HUD de ranuras v1 + pase de rendimiento N1 (issue #9)
+
+**HUD de ranuras v1 (SPEC 11 §2/§3).** `SlotHUD` gets its first art pass
+(definitive art stays E19): the bottom-center strip becomes THREE ART DÉCO
+MEDALLIONS, top right per the SPEC 11 §2 permanent-HUD table — ink disc in a
+stepped brass ring, active slot wears the brass frame (double gold ring +
+glow + lift), empty/locked rings dashed, locked keeps its reason caption
+(catalog, no new hardcoded strings). Filled slots show the band-colored disc
+plus a caption line (exact Hz + phase word); the phase gets DUAL CHANNEL
+(SPEC 11 §4): a triangle glyph that flips 180° when inverted ("icono girado")
+next to the word. Colorblind mode now applies the band's distinguishing
+pattern (SPEC 04 §6 dashed/dotted/double) as the disc outline, subscribed
+atomically from `settingsStore`. Subscription discipline unchanged (atomic
+selectors; channel progress still written straight to the DOM at ~10 Hz).
+
+**Perf pass (#46, player subtree).** `scripts/blender/chr02_diapason.py`
+gained a merge-by-material pass before export: only the animated subtrees
+stay separate (3 `IndicatorSlot` pivots' frame+crystal, `ActiveSlotFlag`);
+all static rigid meshes (coil turns, rivets, straps, diaphragm holes...) are
+joined into ONE mesh per material, transforms baked, parented to the root.
+Result: the .glb goes from 40 meshes/40 primitives to 8 meshes/11
+primitives (27.6 KB, was 60.7 KB); named nodes intact (mount check +
+`assets:verify` green). `DiapasonTool` additionally sets
+`castShadow={false}` (wrist tool shadow = invisible noise) so the merged
+meshes also leave the key light's shadow pass.
+
+**Perf measurements (headless, DEV build, chrome-headless-shell +
+SwiftShader @1280×720; ABSOLUTE FPS NOT MEANINGFUL — throttled GL; only
+relative counts are exact, from `window.__renderInfo` + scene traversal,
+same landmark, stashed/unstashed tree):**
+
+| View | Metric | Before | After | Δ |
+| --- | --- | --- | --- | --- |
+| tracks-room-west | total draw calls (main+shadow) | 12,963 | 12,894 | **−69** |
+| tracks-room-west | visible scene meshes | 12,527 | 12,498 | −29 |
+| tracks-room-west | rendered triangles | 473,799 | 470,511 | −3,288 (shadow pass no longer renders the tool) |
+| tracks-room-west | player subtree meshes | 41 | 12 | **−29** |
+| balanza | total draw calls | 11,737 | 11,720 | −17 (player mostly out of frame) |
+
+Player subtree = 12 meshes (1 skinned `KaelMesh` + 11 Diapasón primitives),
+tris unchanged (4,380 — pure draw-call merge, zero visual loss).
+
+**Scope notes.** Light budget re-audited: N1 manifest has exactly ONE
+dynamic-shadow light (the key; `castShadow` follows the quality preset),
+3 shadow-free spot pools, 3 point accents, emissive decoration — rule
+honored; no cheap win there. Texture sizes fine (assets are tiny Draco
+.glbs; HUD/world band textures are procedural). Quality presets already
+disable the shadow pass entirely on Baja and the postfx pipeline by preset.
+The ~11–13 k global draw calls are the ~130 un-batched kit .glb instances —
+that is **issue #47 (kit batching), explicitly out of scope here, before
+E20**; it remains the dominant cost.
+
+**Verification.** Gate green: typecheck / lint / test (590) / build /
+`assets:verify` (34 assets, 0 errors). Browser (localhost:5173, campaign
+boot): HUD medallions render top right — active slot 1 with brass ring,
+slots 2/3 dashed with "BLOQUEADA · REQUIERE N2/N5" captions, VACÍA status,
+mode strip below; Kael + Diapasón render unchanged in-scene (merged mesh);
+console clean. Absolute 60 FPS @1080p confirmation (DoD 3) and the real-
+hardware Visión cost measurement (E04 debt) need the human playtest —
+DoD items 1 and 3 stay open for that reason.
