@@ -16,7 +16,7 @@ Dos cosas que el hito M1 necesita y nadie había puesto en el plan: que el build
 - [x] **Catálogo de textos.** `core/i18n` (módulo hoja) con `t(key, params)` y el diccionario `es-AR`. Migrar las cadenas de `LoadingScreen`, `HUD`, `DebugPanel`, las tablas de etiquetas de `core/config` y los cinco carteles de N1. Test de guardería que falla si aparece una cadena en español fuera del catálogo.
 - [x] **Glifos de acción.** `core/input` expone el último dispositivo usado; la interfaz resuelve el token `{action:<nombre>}` a tecla o botón. Los carteles de N1 dejan de contener `[Q]`.
 - [x] **Flujo de campaña v0.** `Experience` carga por defecto el nivel del guardado (o N1 en partida nueva); `level:completed` avanza al siguiente nivel cuando exista y hoy muestra el panel de fin de demo. Las escenas `?scene=` quedan solo en desarrollo y la demo del scaffold deja de ser la escena por defecto.
-- [ ] **Precarga por nivel.** Precargar los assets del nivel actual (y no todo el registry) durante la pantalla de carga.
+- [x] **Precarga por nivel.** Precargar los assets del nivel actual (y no todo el registry) durante la pantalla de carga.
 - [ ] **Verificación en build de producción.** `npm run build && npm run preview`: se juega N1 de principio a fin, el guardado se aplica al arrancar y la consola está limpia.
 
 ## Entregables
@@ -35,6 +35,16 @@ Dos cosas que el hito M1 necesita y nadie había puesto en el plan: que el build
 - **Migración de cadenas:** es mecánica pero toca muchos archivos. Hacerla en una sola parte y valerse del test de guardería para no dejar ninguna fuera.
 
 ## Notas de implementación
+
+### Tarea 4 — Precarga por nivel (hecha)
+
+- `assets-pipeline/loaders/preload.ts`: `preloadRegistry()` → `preloadAssets(ids)` — descarga solo el conjunto de ids dado (dedupe; id desconocido lanza igual que en consumo). `useGLTF.preload` alimenta `DefaultLoadingManager`, así que `useProgress` (LoadingScreen) sigue siendo progreso REAL, ahora con el scope justo.
+- `scene/levels/index.ts`: `PLAYER_ASSET_IDS` (`char.kael` + `tool.diapason`, el jugador se monta en todos los niveles), `levelAssetIds(kit)` (ids distintos colocados por los datos del nivel + jugador, puro, testeado) y `LEVEL_ASSET_IDS` (id de nivel → conjunto; total contra `LEVELS`) + `preloadLevelAssets(levelId)` (no-op fail-safe con id desconocido). Respetan la invariante: core/config no cambia; scene compone, ui sigue leyendo solo `useProgress`.
+- Entry (`main.tsx`): tras `bootFromSave()` precarga el nivel de arranque (antes montaba React). `CampaignScene`: en `level:completed` con siguiente, precarga el nivel ANTES de `advanceTo` — la pantalla de carga remontada (`key={levelId}`) ya encuentra las descargas en vuelo y el botón Entrar nunca destella.
+- Verificado (dev, `http://localhost:5173`): la red trae exactamente 15 .glb (13 piezas de kit distintas de N1 + kael + diapason; antes 24 = todo el registry — faltan test.*, walkway-stairs, column-artdeco, dome-copper, facade-artdeco, mansard-roof, railing-curve, gear-small); la pantalla llega a 100% ("Sistemas listos") y habilita Entrar solo al completar; N1 monta y se juega; consola sin errores ni warnings tras 6 s de juego (colector de `console.error/warn` + `window.onerror`).
+- Tests: `src/scene/levels/levelAssets.test.ts` (jugador siempre incluido, todos los kits de N1 cubiertos, dedupe, solo ids del registry, estrictamente menor que el registry).
+
+## Notas de implementación (previas)
 
 ### Tarea 3 — Flujo de campaña v0 (hecha)
 

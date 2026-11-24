@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { getNextLevelId } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { useCampaignStore } from '@/core/store';
-import { LEVEL_COMPONENTS } from './levels';
+import { LEVEL_COMPONENTS, preloadLevelAssets } from './levels';
 
 /**
  * Campaign scene (E07e part 3, issue #40): composes the CURRENT campaign
@@ -26,7 +26,13 @@ export function CampaignScene() {
   useEffect(() => {
     return gameEvents.on('level:completed', ({ levelId: completedId }) => {
       const next = getNextLevelId(completedId);
-      if (next) useCampaignStore.getState().advanceTo(next);
+      if (next) {
+        // Per-level preloading (E07e part 4, RF-084): start the next level's
+        // downloads BEFORE rewinding to `loading`, so the remounted loading
+        // screen reports real progress for exactly those assets.
+        preloadLevelAssets(next);
+        useCampaignStore.getState().advanceTo(next);
+      }
       // No next: end-of-demo — `LevelCompletedOverlay` reacts to the same
       // event; nothing to do here.
     });

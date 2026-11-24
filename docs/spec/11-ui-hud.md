@@ -14,7 +14,7 @@
 | `SlotHUD` | hecho (E03): 3 ranuras, activa destacada, bloqueada con motivo, banda y fase, barra de canal | arte en E19 |
 | Feedback de Estabilidad | hecho (E05) como viñeta y aberración; sin patrón de borde | E19 |
 | `HUD` (marco del scaffold) | marca, fase, botón de pausa, calidad, modos de cámara, botón de Depuración | se sustituye en E19 |
-| `LoadingScreen` | del scaffold: progreso real de `useProgress`, entrada con `Enter` o botón | E19 |
+| `LoadingScreen` | progreso real de `useProgress` sobre la precarga del nivel actual (no todo el registry, E07e parte 4); entrada con `Enter` o botón | E19 |
 | `DebugPanel` | FPS, ms de frame, draw calls, coste de la Visión, entidades, assets, física wireframe, modo daltónico | E19 |
 | `LevelCompletedOverlay` | provisional (E07): panel de fin de nivel, una vez por sesión | E08 |
 | Prompts de interacción | hecho (E07b) | E07b |
@@ -54,7 +54,7 @@
 | Pantalla | Contenido | Notas | Estado |
 | --- | --- | --- | --- |
 | **Menú principal** | Título Art Déco + Nueva partida / Continuar (si hay guardado) / Ajustes | Fondo: ciudad 3D con cámara cinemática lenta | pendiente |
-| **Carga** | Progreso real de `useProgress` + rótulo del nivel y su cota | RF-107 | parcial |
+| **Carga** | Progreso real de `useProgress` sobre los assets del nivel actual (E07e parte 4) + rótulo del nivel y su cota | RF-107 | parcial |
 | **Pausa** | Reanudar / Ajustes / Volver al menú | Congela física **y** toda la simulación (RF-105) | pendiente |
 | **Ajustes** | Calidad, sensibilidad, 4 volúmenes, subtítulos y tamaño, modo daltónico, reducir aberración | Persiste al instante (RF-106) | pendiente |
 | **Balanza** | Válvula en primer plano + dos palancas con consecuencias + cómputo; confirmación en dos pasos | RF-104 | pendiente |
