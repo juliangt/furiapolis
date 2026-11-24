@@ -9,7 +9,6 @@ import {
 } from 'three';
 import type { RapierRigidBody } from '@react-three/rapier';
 import { useRapier } from '@react-three/rapier';
-import { Ray } from '@dimforge/rapier3d-compat';
 import { BlenderAsset, useBlenderModel, type NamedNodeMap } from '@/assets-pipeline';
 import {
   WATCHER_DETECTION_CONFIG,
@@ -19,7 +18,13 @@ import {
 } from '@/core/config';
 import type { WatcherPoint } from '@/core/systems/watcherFsm';
 import { gameEvents } from '@/core/events';
-import { evaluateDetection, stepDetectionHysteresis } from '@/core/systems/detection';
+import {
+  createHysteresisState,
+  evaluateDetection,
+  stepDetectionHysteresis,
+  type HysteresisState,
+} from '@/core/systems/detection';
+import { createOcclusionQuery } from './detectionOcclusion';
 import {
   createWatcherFsmState,
   resolveWatcherClip,
@@ -98,7 +103,7 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
   const initialFsm = createWatcherFsmState();
   const initialYaw = route.initialYaw ?? initialYawToFirstWaypoint(route);
   const fsmRef = useRef<WatcherFsmState>(createWatcherFsmState());
-  const hysteresisSRef = useRef(0);
+  const hysteresisRef = useRef<HysteresisState>(createHysteresisState());
   const waypointIndexRef = useRef(0);
   const yawRef = useRef(initialYaw);
   const pulseRef = useRef<{ origin: WatcherPoint; radius: number } | null>(null);
@@ -147,7 +152,7 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
     () =>
       gameEvents.on('player:died', () => {
         fsmRef.current = resetWatcherFsm(fsmRef.current);
-        hysteresisSRef.current = 0;
+        hysteresisRef.current = createHysteresisState();
       }),
     [],
   );
@@ -166,34 +171,9 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
     return action;
   };
 
-  // --- Occlusion query (Rapier raycast, excluding the player body) --------
-  const isBlocked = useMemo(() => {
-    return (from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }) => {
-      const dx = to.x - from.x;
-      const dy = to.y - from.y;
-      const dz = to.z - from.z;
-      const length = Math.hypot(dx, dy, dz);
-      if (length < 1e-4) return false;
-      const ray = new Ray(
-        { x: from.x, y: from.y, z: from.z },
-        { x: dx / length, y: dy / length, z: dz / length },
-      );
-      const hit = world.castRay(
-        ray,
-        length,
-        true,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        (collider) => {
-          const parent = collider.parent();
-          return parent === null || parent.handle !== playerRuntime.rigidBodyHandle;
-        },
-      );
-      return hit !== null && hit.timeOfImpact < length - 0.15;
-    };
-  }, [world]);
+  // --- Occlusion query (shared Rapier filter: static geometry + declared
+  //     dynamic occluders; player body excluded — E09 part 3 semantics) ----
+  const isBlocked = useMemo(() => createOcclusionQuery(world), [world]);
 
   // --- Per-frame behavior (the SPEC 02 §2 extension point) -----------------
   const onTick = (body: RapierRigidBody) => {
@@ -217,12 +197,13 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
 
     const detection = evaluateDetection(_eye, _forward, _target, foci, isBlocked);
     const hyst = stepDetectionHysteresis(
-      hysteresisSRef.current,
+      hysteresisRef.current,
       detection.conditionsMet,
       delta,
       WATCHER_DETECTION_CONFIG.hysteresisS,
+      WATCHER_DETECTION_CONFIG.hysteresisReleaseGraceS,
     );
-    hysteresisSRef.current = hyst.elapsedS;
+    hysteresisRef.current = hyst.state;
     // Acquired-mode visibility: cone + LOS, no illumination (SPEC 07 §0.1 —
     // shadow only protects BEFORE detection).
     const targetVisible = detection.inCone && detection.lineOfSight;
@@ -267,7 +248,7 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
     debug.lineOfSight = detection.lineOfSight;
     debug.illuminated = detection.illuminated;
     debug.detected = hyst.detected;
-    debug.confirmedS = hyst.elapsedS;
+    debug.confirmedS = hyst.state.confirmedS;
     debug.targetVisible = targetVisible;
     debug.waypointIndex = waypointIndexRef.current;
     debug.yaw = yawRef.current;

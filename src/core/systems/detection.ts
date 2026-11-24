@@ -9,8 +9,10 @@ import type { Vec3Like } from './volumeShapes';
  * #10): a Watcher detects Kael only when ALL THREE conditions hold —
  *
  * 1. CONE: Kael is inside the watcher's 60° × 20 m vision cone.
- * 2. LINE OF SIGHT: no collider blocks the ray from the watcher's eye to the
- *    target.
+ * 2. LINE OF SIGHT: no collider blocks the rays from the watcher's eye to
+ *    the player CAPSULE (E09 part 3: representative sample points — center +
+ *    head; sight passes if ANY sample is unobstructed, so a knee-high
+ *    occluder cannot hide a standing Kael).
  * 3. ILLUMINATED: Kael is lit by at least one ACTIVE zone focus (reflector,
  *    turret...) with clear line of sight from that focus. A dark corridor
  *    makes him invisible even inside the cone.
@@ -23,8 +25,10 @@ import type { Vec3Like } from './volumeShapes';
 
 /**
  * Callback that reports whether a segment `from → to` is blocked by scene
- * geometry (any collider, excluding the entities involved). Implemented at
- * scene level with a Rapier raycast.
+ * geometry (any DETECTION OCCLUDER — static level geometry plus explicitly
+ * registered dynamic occluders — excluding the entities involved). A shared
+ * scene-side implementation lives in `entities/detectionOcclusion.ts`; the
+ * semantics live in `core/systems/detectionOccluders.ts`.
  */
 export type OcclusionQuery = (from: Vec3Like, to: Vec3Like) => boolean;
 
@@ -52,8 +56,37 @@ export function isInsideCone(
 }
 
 /**
- * Condition 2 — line of sight from `eye` to `target` through the injected
- * occlusion query (scene raycast). Symmetric segment: the cast is eye → target.
+ * E09 part 3 — vertical sample points on the player capsule. `target` is the
+ * capsule CENTER; each offset in `offsetsM` (from `capsuleSampleOffsetsM`)
+ * lifts one sample. The eye ray is cast per sample so partial-height
+ * occluders behave per SPEC 07 §0.1: only geometry tall enough to cover
+ * EVERY sample hides the capsule.
+ */
+export function capsuleSamplePoints(
+  center: Vec3Like,
+  offsetsM: readonly number[],
+): { x: number; y: number; z: number }[] {
+  return offsetsM.map((dy) => ({ x: center.x, y: center.y + dy, z: center.z }));
+}
+
+/**
+ * Condition 2 — capsule-aware line of sight: UNOBSTRUCTED if ANY capsule
+ * sample point has a clear ray from the eye (shortest path wins — a wall
+ * covering the center but not the head does not hide a standing Kael).
+ */
+export function hasCapsuleLineOfSight(
+  eye: Vec3Like,
+  targetCenter: Vec3Like,
+  offsetsM: readonly number[],
+  isBlocked: OcclusionQuery,
+): boolean {
+  const samples = capsuleSamplePoints(targetCenter, offsetsM);
+  return samples.some((sample) => !isBlocked(eye, sample));
+}
+
+/**
+ * Condition 2 (point variant) — line of sight to a single point through the
+ * injected occlusion query. Used for focus→target rays (condition 3).
  */
 export function hasLineOfSight(eye: Vec3Like, target: Vec3Like, isBlocked: OcclusionQuery): boolean {
   return !isBlocked(eye, target);
@@ -83,7 +116,7 @@ export function isIlluminated(
 export interface DetectionEval {
   /** Condition 1: target inside the vision cone. */
   inCone: boolean;
-  /** Condition 2: clear line of sight eye → target. */
+  /** Condition 2: clear line of sight eye → capsule (any sample point). */
   lineOfSight: boolean;
   /** Condition 3: target lit by at least one active zone focus. */
   illuminated: boolean;
@@ -91,10 +124,26 @@ export interface DetectionEval {
   conditionsMet: boolean;
 }
 
+/** Tunables of one detection evaluation (all defaulted from config). */
+export interface DetectionParams {
+  /** FULL cone angle (rad). */
+  coneAngle?: number;
+  /** Cone slant reach (m). */
+  coneDistance?: number;
+  /** Capsule sample offsets from the capsule center (m). */
+  capsuleSampleOffsetsM?: readonly number[];
+}
+
+export const DEFAULT_DETECTION_PARAMS: Required<DetectionParams> = {
+  coneAngle: WATCHER_DETECTION_CONFIG.coneAngle,
+  coneDistance: WATCHER_DETECTION_CONFIG.coneDistance,
+  capsuleSampleOffsetsM: WATCHER_DETECTION_CONFIG.capsuleSampleOffsetsM,
+};
+
 /**
  * Full three-condition evaluation for one frame. `eye` is the watcher eye
  * anchor; `forward` the watcher's vision direction (unit); `target` the
- * player capsule center.
+ * player capsule CENTER (samples are derived from it — E09 part 3).
  */
 export function evaluateDetection(
   eye: Vec3Like,
@@ -102,36 +151,74 @@ export function evaluateDetection(
   target: Vec3Like,
   foci: readonly LightFocusParams[],
   isBlocked: OcclusionQuery,
-  params: { coneAngle: number; coneDistance: number } = {
-    coneAngle: WATCHER_DETECTION_CONFIG.coneAngle,
-    coneDistance: WATCHER_DETECTION_CONFIG.coneDistance,
-  },
+  params: DetectionParams = {},
 ): DetectionEval {
-  const inCone = isInsideCone(eye, forward, target, params.coneAngle, params.coneDistance);
-  const lineOfSight = inCone ? hasLineOfSight(eye, target, isBlocked) : false;
+  const p: Required<DetectionParams> = {
+    coneAngle: params.coneAngle ?? DEFAULT_DETECTION_PARAMS.coneAngle,
+    coneDistance: params.coneDistance ?? DEFAULT_DETECTION_PARAMS.coneDistance,
+    capsuleSampleOffsetsM: params.capsuleSampleOffsetsM ?? DEFAULT_DETECTION_PARAMS.capsuleSampleOffsetsM,
+  };
+  const inCone = isInsideCone(eye, forward, target, p.coneAngle, p.coneDistance);
+  const lineOfSight = inCone
+    ? hasCapsuleLineOfSight(eye, target, p.capsuleSampleOffsetsM, isBlocked)
+    : false;
   const illuminated = inCone && lineOfSight ? isIlluminated(target, foci, isBlocked) : false;
   const conditionsMet = inCone && lineOfSight && illuminated;
   return { inCone, lineOfSight, illuminated, conditionsMet };
 }
 
 /**
- * Detection hysteresis (SPEC 07 §1): the three conditions must hold
- * CONTINUOUSLY for `hysteresisS` before `detected` flips true (no flicker on
- * cone borders — mandatory per plan risk), and a single frame without them
- * drops it. Pure accumulator: the caller keeps `elapsed` in a ref.
+ * Mutable-per-frame accumulator state of the detection hysteresis. The
+ * caller owns one instance (in a ref) and passes it back every frame; the
+ * step function is pure (returns a new object).
+ */
+export interface HysteresisState {
+  /** Seconds the conditions have held continuously (confirm accumulator). */
+  confirmedS: number;
+  /** Seconds since the conditions first dropped while confirmed (release accumulator). */
+  lostS: number;
+}
+
+/** Fresh hysteresis accumulator. */
+export function createHysteresisState(): HysteresisState {
+  return { confirmedS: 0, lostS: 0 };
+}
+
+/**
+ * Detection hysteresis, edge-stable (SPEC 07 §1 + E09 part 3):
  *
- * @param elapsedS  time already accumulated (s; carries across frames)
- * @param conditionsMet  this frame's three-condition result
- * @param deltaS  frame time (s)
- * @param hysteresisS  confirm threshold (s)
- * @returns `{ elapsedS, detected }`
+ * - CONFIRM: the three conditions must hold CONTINUOUSLY for `hysteresisS`
+ *   before `detected` flips true (no flicker on cone borders — mandatory
+ *   per plan risk).
+ * - RELEASE (part 3): once confirmed, `detected` holds for
+ *   `releaseGraceS` after the conditions first drop, so a single frame
+ *   grazing out of the cone border does not flicker the confirmed state;
+ *   only after the full grace (or while not yet confirmed) does the
+ *   accumulator reset and require the full confirm time again.
+ *
+ * Pure: returns a new state; the caller stores it in a ref.
  */
 export function stepDetectionHysteresis(
-  elapsedS: number,
+  state: HysteresisState,
   conditionsMet: boolean,
   deltaS: number,
   hysteresisS: number,
-): { elapsedS: number; detected: boolean } {
-  const elapsed = conditionsMet ? elapsedS + deltaS : 0;
-  return { elapsedS: elapsed, detected: elapsed >= hysteresisS };
+  releaseGraceS = 0,
+): { state: HysteresisState; detected: boolean } {
+  if (conditionsMet) {
+    const confirmed = state.confirmedS + deltaS;
+    return {
+      state: { confirmedS: confirmed, lostS: 0 },
+      detected: confirmed >= hysteresisS,
+    };
+  }
+  const wasDetected = state.confirmedS >= hysteresisS;
+  if (wasDetected && state.lostS + deltaS <= releaseGraceS) {
+    // Inside the release grace: hold the confirmation.
+    return {
+      state: { confirmedS: state.confirmedS, lostS: state.lostS + deltaS },
+      detected: true,
+    };
+  }
+  return { state: createHysteresisState(), detected: false };
 }

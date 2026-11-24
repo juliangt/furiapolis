@@ -2,23 +2,29 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Group, MeshStandardMaterial, Object3D } from 'three';
 import { ConeGeometry, Quaternion, Vector3 } from 'three';
+import type { RapierRigidBody } from '@react-three/rapier';
 import { CuboidCollider, RigidBody, useRapier } from '@react-three/rapier';
-import { Ray } from '@dimforge/rapier3d-compat';
+import { registerDetectionOccluder } from '@/core/systems';
 import {
   SPAWN_CONFIG,
   WATCHER_DETECTION_CONFIG,
   WORLD_PALETTE,
+  type DetectionOccluderDef,
   type LightFocusParams,
   type Vec3,
   type WatcherRouteDef,
 } from '@/core/config';
 import {
+  createHysteresisState,
   evaluateDetection,
   stepDetectionHysteresis,
   type DetectionEval,
+  type HysteresisState,
 } from '@/core/systems/detection';
 import { playerRuntime, requestTeleport } from '@/entities';
 import { Player } from '@/entities/Player';
+import { createOcclusionQuery } from '@/entities/detectionOcclusion';
+import { DetectionOccluder } from '@/entities/DetectionOccluder';
 import { useSettingsStore } from '@/core/store';
 import { WatcherAutomaton } from '@/entities';
 import { WatcherClipViewer } from './WatcherClipViewer';
@@ -64,8 +70,10 @@ const WATCHER_ROUTE: WatcherRouteDef = {
  *
  * Reading the state (dev bridges):
  * - `__stealthProto()` → latest per-frame evaluation
- *   `{ inCone, lineOfSight, illuminated, conditionsMet, detected, confirmedS, playerPos, focusActive }`.
+ *   `{ inCone, lineOfSight, illuminated, conditionsMet, detected, confirmedS, playerPos, focusActive, gateClosed }`.
  * - `__setFocus(active)` → toggles the reflector (condition 3 on/off).
+ * - `__setGate(closed)` → slides the DYNAMIC detection gate (E09 part 3:
+ *   blocks rays only while closed — declared-occluder semantics).
  * - `__teleport(x, z, y?)` → same player teleport as the other sandboxes.
  * - `__tpTest(inCone, lit, occluded)` → teleports to the matching probe
  *   spot (see PROBE_SPOTS) for repeatable three-condition checks.
@@ -86,7 +94,31 @@ const SWEEP_HALF_ANGLE = (20 * Math.PI) / 180;
 const SWEEP_PERIOD_S = 8;
 
 /** Freestanding occluder wall that breaks condition 2 (mid-cone). */
-const OCCLUDER = { position: [0, 1.25, 3] as Vec3, size: [3, 2.5, 0.4] as [number, number, number] };
+/**
+ * Occluders (E09 part 3 — level-data semantics, `DetectionOccluderDef`):
+ * - `occluder.proto`: STATIC freestanding wall (fixed collider — blocks
+ *   detection rays by default, no registration) that breaks condition 2
+ *   mid-cone. Its mesh casts real shadows: the geometry that blocks the
+ *   raycast is the geometry the player sees shade the room.
+ * - `gate.proto`: DYNAMIC gate on a kinematic body — it blocks detection
+ *   ONLY because level data declares `dynamic: true` and the component
+ *   registers the handle in `core/systems/detectionOccluders.ts`. Toggle
+ *   with `__setGate(false)` (slides up; loose dynamic props never occlude).
+ */
+const OCCLUDER_DEF: DetectionOccluderDef = {
+  id: 'occluder.proto',
+  position: [0, 1.25, 3],
+  size: [6, 2.5, 0.8],
+};
+const GATE_DEF: DetectionOccluderDef = {
+  id: 'gate.proto',
+  position: [8, 1.25, 1],
+  size: [3, 2.5, 0.4],
+  dynamic: true,
+};
+/** Gate Y: closed (blocking) vs open (raised out of sight-lines). */
+const GATE_Y_CLOSED = 1.25;
+const GATE_Y_OPEN = 3.75;
 
 /**
  * Zone reflectors (condition 3). Each is a local light pool (the prototype
@@ -126,6 +158,7 @@ interface StealthProtoState extends DetectionEval {
   confirmedS: number;
   playerPos: { x: number; y: number; z: number };
   focusActive: boolean;
+  gateClosed: boolean;
 }
 
 export function StealthProtoScene() {
@@ -142,6 +175,9 @@ export function StealthProtoScene() {
   // Visual mirror of the focus flag, event-driven (dev bridge only — NEVER
   // touched in useFrame; AGENTS rule 1 concerns per-frame state).
   const [focusActive, setFocusActive] = useState(FOCI_BASE[0].active);
+  // Dynamic gate (E09 part 3): visual/mount toggle only — the occlusion
+  // registry follows the body mount/unmount, never React state per frame.
+  const [gateClosed, setGateClosed] = useState(true);
   const stateRef = useRef<StealthProtoState>({
     inCone: false,
     lineOfSight: false,
@@ -151,6 +187,7 @@ export function StealthProtoScene() {
     confirmedS: 0,
     playerPos: { ...playerRuntime.position },
     focusActive: FOCI_BASE[0].active,
+    gateClosed: true,
   });
 
   // Dev bridges (mount-scoped, like the other sandboxes).
@@ -166,6 +203,10 @@ export function StealthProtoScene() {
       stateRef.current.focusActive = active;
       setFocusActive(active);
     };
+    bridge.__setGate = (closed: boolean) => {
+      stateRef.current.gateClosed = closed;
+      setGateClosed(closed);
+    };
     bridge.__tpTest = (inCone: boolean, lit: boolean, occluded: boolean) => {
       const spot = !inCone
         ? PROBE_SPOTS.outCone
@@ -180,6 +221,7 @@ export function StealthProtoScene() {
       delete bridge.__stealthProto;
       delete bridge.__teleport;
       delete bridge.__setFocus;
+      delete bridge.__setGate;
       delete bridge.__tpTest;
     };
   }, []);
@@ -198,17 +240,18 @@ export function StealthProtoScene() {
         <CuboidCollider args={[0.5, 4, 12]} position={[16.5, 4, 0]} />
         <CuboidCollider args={[17, 4, 0.5]} position={[0, 4, -12.5]} />
         <CuboidCollider args={[17, 4, 0.5]} position={[0, 4, 12.5]} />
-        {/* Condition 2 occluder: physical so the player can hide behind it. */}
-        <CuboidCollider args={OCCLUDER.size} position={OCCLUDER.position} />
       </RigidBody>
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[32, 24]} />
         <meshStandardMaterial color={COLOR_GROUND} roughness={0.6} metalness={0.15} />
       </mesh>
-      <mesh position={OCCLUDER.position}>
-        <boxGeometry args={[OCCLUDER.size[0] * 2, OCCLUDER.size[1], OCCLUDER.size[2] * 2]} />
-        <meshStandardMaterial color="#3a4468" roughness={0.8} metalness={0.1} />
-      </mesh>
+
+      {/* Condition 2 STATIC occluder (level-data def): physical + shadow
+          casting — the same geometry blocks the ray and shades the room. */}
+      <DetectionOccluder {...OCCLUDER_DEF} />
+      {/* DYNAMIC gate demo (E09 part 3): blocks detection only while closed
+          (declared occluder on a kinematic body). */}
+      <DetectionGate def={GATE_DEF} closed={gateClosed} />
 
       <ProtoWatcher stateRef={stateRef} fociRef={fociRef} />
 
@@ -224,6 +267,42 @@ export function StealthProtoScene() {
 
       <Player position={SPAWN} />
     </>
+  );
+}
+
+/**
+ * DYNAMIC detection gate (E09 part 3 — declared-occluder demo): a kinematic
+ * body registered in `core/systems/detectionOccluders.ts`. Slides up when
+ * open (out of every sight-line); while closed it blocks detection rays
+ * exactly like static geometry. Loose dynamic bodies never occlude — this
+ * one does only because level data marks `dynamic: true`.
+ */
+function DetectionGate({ def, closed }: { def: DetectionOccluderDef; closed: boolean }) {
+  const bodyRef = useRef<RapierRigidBody>(null);
+  // Declared dynamic occluder: register the body handle (core semantics).
+  useEffect(() => {
+    const handle = bodyRef.current?.handle;
+    if (handle === undefined) return;
+    return registerDetectionOccluder(handle);
+  }, [def.id]);
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    body.setNextKinematicTranslation({
+      x: def.position[0],
+      y: closed ? GATE_Y_CLOSED : GATE_Y_OPEN,
+      z: def.position[2],
+    });
+  }, [closed, def]);
+
+  return (
+    <RigidBody ref={bodyRef} type="kinematicPosition" colliders={false} position={def.position}>
+      <CuboidCollider args={[def.size[0] / 2, def.size[1] / 2, def.size[2] / 2]} />
+      <mesh castShadow receiveShadow>
+        <boxGeometry args={def.size} />
+        <meshStandardMaterial color="#5a6a95" roughness={0.6} metalness={0.3} />
+      </mesh>
+    </RigidBody>
   );
 }
 
@@ -270,6 +349,7 @@ function ProtoWatcher({
 
   // Scratch container (useRef — the react-hooks compiler forbids mutating
   // useMemo-created objects; ref contents mutated inside useFrame only).
+  const hysteresisRef = useRef<HysteresisState>(createHysteresisState());
   const scratchRef = useRef({
     eye: new Vector3(),
     forward: new Vector3(),
@@ -278,38 +358,11 @@ function ProtoWatcher({
   });
 
   /**
-   * Occlusion query injected into the pure detection system: a Rapier ray
-   * from `from` to `to`, excluding the player's rigid body (the endpoint is
-   * the player capsule). Returns true when geometry blocks the segment.
+   * Occlusion query injected into the pure detection system — the SHARED
+   * Rapier filter (E09 part 3): static geometry + declared dynamic
+   * occluders block; the player body and loose dynamic props do not.
    */
-  const isBlocked = useMemo(() => {
-    return (from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }) => {
-      const dx = to.x - from.x;
-      const dy = to.y - from.y;
-      const dz = to.z - from.z;
-      const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      if (length < 1e-4) return false;
-      // The Rapier ray is built per query (the react-hooks compiler forbids
-      // mutating hook-created objects — same pattern as the CameraRig boom).
-      const ray = new Ray({ x: from.x, y: from.y, z: from.z }, { x: dx / length, y: dy / length, z: dz / length });
-      const hit = world.castRay(
-        ray,
-        length,
-        true,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        (collider) => {
-          const parent = collider.parent();
-          return parent === null || parent.handle !== playerRuntime.rigidBodyHandle;
-        },
-      );
-      if (!hit) return false;
-      // Only blocking if it happens clearly before the target point.
-      return hit.timeOfImpact < length - 0.15;
-    };
-  }, [world]);
+  const isBlocked = useMemo(() => createOcclusionQuery(world), [world]);
 
   useFrame((_, delta) => {
     const state = stateRef.current;
@@ -334,21 +387,24 @@ function ProtoWatcher({
     if (headRef.current) headRef.current.rotation.y = yaw;
     if (coneRef.current) coneRef.current.rotation.y = yaw;
 
-    // THREE-CONDITION EVALUATION (pure system, SPEC 07 §0.1).
+    // THREE-CONDITION EVALUATION (pure system, SPEC 07 §0.1; capsule-aware
+    // LOS + edge-stable hysteresis — E09 part 3).
     const evalResult = evaluateDetection(scratch.eye, scratch.dir, scratch.target, foci, isBlocked);
     const hyst = stepDetectionHysteresis(
-      state.confirmedS,
+      hysteresisRef.current,
       evalResult.conditionsMet,
       delta,
       WATCHER_DETECTION_CONFIG.hysteresisS,
+      WATCHER_DETECTION_CONFIG.hysteresisReleaseGraceS,
     );
+    hysteresisRef.current = hyst.state;
 
     state.inCone = evalResult.inCone;
     state.lineOfSight = evalResult.lineOfSight;
     state.illuminated = evalResult.illuminated;
     state.conditionsMet = evalResult.conditionsMet;
     state.detected = hyst.detected;
-    state.confirmedS = hyst.elapsedS;
+    state.confirmedS = hyst.state.confirmedS;
     state.playerPos.x = playerRuntime.position.x;
     state.playerPos.y = playerRuntime.position.y;
     state.playerPos.z = playerRuntime.position.z;
@@ -468,6 +524,9 @@ function FocusFixture({ focus, active }: { focus: LightFocusParams; active: bool
         intensity={active ? 200 : 0}
         color={COLOR_FOCUS_VOLUME}
         penumbra={0.4}
+        castShadow
+        shadow-mapSize-width={1024}
+        shadow-mapSize-height={1024}
       />
       {/* Lit-volume preview: always-visible translucent cone (the player must
           READ where it is lit — SPEC 07 §0.1 light-volume idea; the E09

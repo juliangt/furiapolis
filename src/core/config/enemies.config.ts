@@ -22,7 +22,45 @@ export const WATCHER_DETECTION_CONFIG = {
   eyeHeight: 2.2,
   /** Time the three conditions must hold continuously before confirming detection (s). SPEC 07 §1: 0.3 s. */
   hysteresisS: 0.3,
+  /**
+   * Release grace (s): once confirmed, detection holds this long after the
+   * conditions first drop (E09 part 3 — edge-stable hysteresis: a single
+   * frame grazing out of the cone border must not flicker `detected`).
+   * Confirm is still the full 0.3 s; only RELEASE is smoothed.
+   */
+  hysteresisReleaseGraceS: 0.1,
+  /**
+   * Vertical sample offsets (m) from the player capsule CENTER for the
+   * capsule-aware occlusion rays (E09 part 3, SPEC 07 §0.1 "rayo del ojo
+   * del Vigía a la cápsula"): center (0) + head (+0.6 ≈ y 1.5 on the 1.8 m
+   * capsule). Line of sight passes if ANY sample point is unobstructed —
+   * a knee-high occluder cannot hide a standing Kael's head.
+   */
+  capsuleSampleOffsetsM: [0, 0.6] as const,
 } as const;
+
+/**
+ * Level-data contract for a DETECTION OCCLUDER (E09 part 3, SPEC 07 §0.1
+ * condition 2): a collider that legitimately blocks detection rays. Occluder
+ * semantics — STATIC level geometry (fixed colliders: walls, kit placements)
+ * occludes by default; DYNAMIC bodies (gates, maneuverable covers) occlude
+ * ONLY when declared in level data via this def (`dynamic: true`) and
+ * registered in the occluder registry (`core/systems/detectionOccluders.ts`).
+ * Loose dynamic props (crates, debris) never jam a Watcher's vision.
+ */
+export interface DetectionOccluderDef {
+  /** Unique id (level data; telemetry / dev bridges). */
+  id: string;
+  /** Center position, world space. */
+  position: [number, number, number];
+  /** FULL box dimensions (m). */
+  size: [number, number, number];
+  /**
+   * true = gate/maneuverable cover: register its collider handle so it
+   * blocks detection despite being non-fixed. Default false (static).
+   */
+  dynamic?: boolean;
+}
 
 /**
  * Zone light focus ("reflector") contract shared by every enemy's condition 3
