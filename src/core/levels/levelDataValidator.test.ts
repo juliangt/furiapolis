@@ -607,7 +607,7 @@ const level03: LevelDataInput = {
   floors: LEVEL_03_FLOORS,
   nodes: LEVEL_03_NODES,
   mechanisms: LEVEL_03_MECHANISMS,
-  puzzles: [],
+  puzzles: [{ id: 'PUZ-03-A', receiverIds: [LEVEL_03_GONDOLA.receiverId] }],
   stations: LEVEL_03_STATIONS,
   killVolumes: LEVEL_03_KILL_VOLUMES,
   damageVolumes: [],
@@ -632,6 +632,13 @@ describe('validateLevelData — real LEVEL-03 data (E11 part 2)', () => {
 
   it('covers the manifest stations (muelle A + island)', () => {
     expect(LEVEL_03_STATIONS.map((station) => station.id)).toEqual(LEVELS[2].stationIds);
+  });
+
+  it('manifests PUZ-03-A driven by the gondola receiver (E11 part 5)', () => {
+    expect(LEVELS[2].puzzleIds).toContain('PUZ-03-A');
+    expect(level03.puzzles).toEqual([
+      { id: 'PUZ-03-A', receiverIds: [LEVEL_03_GONDOLA.receiverId] },
+    ]);
   });
 
   it('makes the river crossing deliberately unjumpable (gondola-only)', () => {

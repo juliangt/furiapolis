@@ -1,15 +1,10 @@
-import { useEffect, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useEffect } from 'react';
 import {
   CalibrationStation,
   FrequencyNode,
   KillVolume,
   Player,
-  setReceiverBusy,
-  setReceiverCurrentEffect,
 } from '@/entities';
-import { getFrequencyNode } from '@/entities/frequencyNodeRuntime';
-import { getGameDelta } from '@/core/time';
 import { MovingPlatform } from '@/scene/MovingPlatform';
 import { useSettingsStore } from '@/core/store';
 import {
@@ -37,6 +32,7 @@ import {
   LEVEL_03_WATER_PLANES,
   SPAWN,
 } from './level-03.data';
+import { GondolaPuzzle } from './GondolaPuzzle';
 import { formatActionTokens } from '@/core/input';
 import { t } from '@/core/i18n';
 
@@ -50,45 +46,14 @@ import { t } from '@/core/i18n';
  * muelle B (the island) and the TRANSBORDADOR gondola: a frequency-governed
  * MovingPlatform linear shuttle crossing muelle A ↔ muelle B (deck flush at
  * both extremes, 3 s dwell = legible boarding rhythm; falls respawn at the
- * checkpoint). PUZ-03-A..D (slowdown latch, cranes, container hops, rail
- * hound) land in later parts and mount their own components here.
+ * checkpoint). PUZ-03-A (E11 part 5): the gondola slowdown is a LATCH
+ * (`GondolaPuzzle`) — an accepted MEDIA injection solves it (RF-087
+ * persistence); PUZ-03-B..D (cranes, container hops, rail hound) land in
+ * later parts and mount their own components here.
  *
- * INTERIM (until PUZ-03-A): the governance receiver's effect is cleared by
- * `GondolaEffectTimer` after a hold window so repeat injections are possible
- * — the same placeholder contract the `?scene=platforms` room used. Reached
- * via the campaign flow (N2's Válvula advances through the manifest) or the
- * dev `?level=level-03` bridge (main.tsx).
+ * Reached via the campaign flow (N2's Válvula advances through the manifest)
+ * or the dev `?level=level-03` bridge (main.tsx).
  */
-
-/** Seconds an injected effect stays active before the interim timer clears it. */
-const EFFECT_HOLD_S = 5;
-
-/**
- * Interim effect-hold timer for the gondola receiver (see docstring). Pure
- * frame loop over refs — no React state (rule 1). Game-clock delta (RF-137):
- * the hold freezes while paused. Replaced by the PUZ-03-A puzzle latch.
- */
-function GondolaEffectTimer({ receiverId }: { receiverId: string }) {
-  const holdRef = useRef(0);
-
-  useFrame(() => {
-    const node = getFrequencyNode(receiverId);
-    if (!node) return;
-    const delta = getGameDelta();
-    if (node.currentEffect) {
-      if (holdRef.current === 0) holdRef.current = EFFECT_HOLD_S;
-      holdRef.current = Math.max(0, holdRef.current - delta);
-      if (holdRef.current === 0) {
-        setReceiverCurrentEffect(receiverId, null);
-        setReceiverBusy(receiverId, false);
-      }
-    } else {
-      holdRef.current = 0;
-    }
-  });
-
-  return null;
-}
 
 export function Level03() {
   // Exterior scene: force the third-person player camera (campaign pattern,
@@ -152,8 +117,8 @@ export function Level03() {
           slowSpeedScale: LEVEL_03_GONDOLA.slowSpeedScale,
         }}
       />
-      {/* Interim effect hold (PUZ-03-A replaces this with the real latch). */}
-      <GondolaEffectTimer receiverId={LEVEL_03_GONDOLA.receiverId} />
+      {/* PUZ-03-A: the slowdown latch (solve = accepted MEDIA injection). */}
+      <GondolaPuzzle />
 
       {/* Calibration Stations (≥ 2 per level, SPEC 05 §2): muelle A + island. */}
       {LEVEL_03_STATIONS.map((station) => (

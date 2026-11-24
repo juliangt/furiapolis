@@ -204,10 +204,9 @@ const LEVEL_02: LevelDefinition = {
 // ---------------------------------------------------------------------------
 // LEVEL 3 — Los Diques y el Puente Transbordador (cota 0 m) · SPEC 09 N3
 // FIRST EXTERIOR level: Portuario stratum — blue-grey fog, sodium lamps.
-// E11 part 2 (issue #12): LAYOUT + the transbordador gondola — no puzzles
-// yet (PUZ-03-A..D land in later parts and are appended to `puzzleIds` then;
-// an empty list keeps RF-139 green while the level is a traversal shell,
-// same convention as the N2 part-1 shell).
+  // E11 part 2 (issue #12): LAYOUT + the transbordador gondola; PUZ-03-A
+  // lands in part 5 and PUZ-03-B..D in later parts (appended to
+  // `puzzleIds` as each mounts).
 // ---------------------------------------------------------------------------
 
 const LEVEL_03: LevelDefinition = {
@@ -251,9 +250,10 @@ const LEVEL_03: LevelDefinition = {
   // Spawn on the south outer dock (muelle A), facing east along the waterfront.
   spawn: { position: [-30, 34], yaw: 0 },
   stationIds: ['st-n3-01', 'st-n3-02'],
-  // E11 later parts deliver PUZ-03-A (gondola slowdown) .. PUZ-03-D (rail
-  // hound brake/switch). Empty while the level is a traversal shell.
-  puzzleIds: [],
+  // E11/#12 part 5 delivers PUZ-03-A: inject a MEDIA sample into
+  // `rx.n3.barquilla` to slow the gondola to 25 % — the slowdown LATCHES
+  // (RF-087 persistence) instead of the interim effect-hold timer.
+  puzzleIds: ['PUZ-03-A'],
 };
 
 /** Campaña en orden (SPEC 02 §2.5). Append level-03+ following the shape. */
