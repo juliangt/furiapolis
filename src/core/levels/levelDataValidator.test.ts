@@ -74,6 +74,7 @@ const noProxyAllowedIds = new Set([
   'kit.dome-copper', // background / skyline (KIT-07)
   'kit.mansard-roof', // rooftop dressing (KIT-20)
   'prop.n1.turntable', // PROP-N1-05: pit-floor dressing BELOW kv.n1.foso (E08)
+  'prop.n2.boiler', // PROP-N2-01: hall BACKDROP sunk into the north wall (E10 part 7, walk-through sliver)
 ]);
 const bands = FREQUENCY_BANDS.map((band) => ({ id: band.id, minHz: band.minHz, maxHz: band.maxHz }));
 
