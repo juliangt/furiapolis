@@ -6,15 +6,19 @@
  * `scene/vision/`.
  */
 
-/** Normative schematic palette (SPEC 04 §3). */
-export interface VisionPalette {
-  /** Solid geometry fill: bone white, flat 2-level shading, no color. */
-  solid: string;
-  /** Line work / outlines: ink black, constant screen-space width. */
-  lines: string;
-  /** Sky / background: deep black with a subtle 2 m technical grid (later phases). */
-  background: string;
-}
+  /** Normative schematic palette (SPEC 04 §3). */
+  export interface VisionPalette {
+    /** Solid geometry fill: bone white, flat 2-level shading, no color. */
+    solid: string;
+    /** Line work / outlines: ink black, constant screen-space width. */
+    lines: string;
+    /** Sky / background: deep black with a subtle 2 m technical grid (later phases). */
+    background: string;
+    /** Player ink-silhouette fill (SPEC 04 §3: Kael row). */
+    ink: string;
+    /** Player ink-silhouette contour (SPEC 04 §3: Kael row — white outline). */
+    playerOutline: string;
+  }
 
 /** Mesh-exclusion categories (SPEC 04 §3 rows that get their own treatment). */
 export type VisionExclusionCategory =
@@ -35,6 +39,8 @@ export const VISION_CONFIG = {
     solid: '#EDEAE2',
     lines: '#141414',
     background: '#141414',
+    ink: '#141414',
+    playerOutline: '#FFFFFF',
   } satisfies VisionPalette,
 
   /** On/off cross-fade duration in seconds (issue #5). */
@@ -92,6 +98,29 @@ export const VISION_CONFIG = {
     { category: 'hud-sprite', reason: '3D HUD sprites must stay readable over the blueprint.' },
     { category: 'ghost-reveal', reason: 'Ghost/reveal-layer meshes get their own phase (outlines + reveal).' },
   ] satisfies readonly VisionExclusionRule[],
+
+  /**
+   * Per-mesh/group treatment tag (SPEC 04 §3, E07d phase 6): set
+   * `userData.visionTreatment = 'ink-silhouette'` on a mesh or group and the
+   * schematic swap assigns the dedicated ink-silhouette materials (black fill
+   * + white inverted-hull outline) instead of the shared bone-white fill.
+   * The tag is inherited down the subtree (checked in the same traversal as
+   * the exclusions), so tagging the player root covers its skinned meshes and
+   * any tool mounted on them. Value is a treatment id from `treatments`.
+   */
+  treatmentTag: 'visionTreatment' as const,
+
+  /** Treatment ids for `treatmentTag` (SPEC 04 §3 rows). */
+  treatments: {
+    /** Kael under Vision: black fill + white contour, reads as ink silhouette. */
+    'ink-silhouette': true,
+  } as Record<string, true>,
+
+  /** Ink-silhouette treatment parameters (SPEC 04 §3, Kael row). */
+  inkSilhouette: {
+    /** Contour shell width in world units (inverted-hull offset along normals). */
+    outlineWidthM: 0.022,
+  },
 
   /**
    * Per-mesh reveal-layer tag (SPEC 04 §2 pass 3, E04 phase 4): set

@@ -8,7 +8,7 @@ import {
   type Object3D,
 } from 'three';
 import { BlenderAsset, useBlenderModel, type NamedNodeMap } from '@/assets-pipeline';
-import { ANIMATION_CONFIG } from '@/core/config';
+import { ANIMATION_CONFIG, VISION_CONFIG } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { resolveAnimation, type KaelClipName } from '@/core/systems/animation';
 import { getGameDelta } from '@/core/time';
@@ -204,7 +204,15 @@ export function KaelModel() {
 
   return (
     <>
-      <BlenderAsset asset="char.kael" onNodesReady={handleNodes} />
+      {/* Schematic Vision (E07d part 6, SPEC 04 §3): the ink-silhouette
+          treatment tag is inherited down the subtree, covering every skinned
+          mesh — and the Diapasón portaled into ForkMount, whose brass keeps
+          silhouette under Vision per the spec row. */}
+      <BlenderAsset
+        asset="char.kael"
+        onNodesReady={handleNodes}
+        userData={{ [VISION_CONFIG.treatmentTag]: 'ink-silhouette' }}
+      />
       {forkMount
         ? createPortal(
             // Position zero: the anchor carries the placement; only the
