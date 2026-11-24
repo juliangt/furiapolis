@@ -1,0 +1,303 @@
+import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
+import type { DecorRun } from '../decorationInstances';
+import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
+
+/**
+ * LEVEL-02 DATA — "La Usina del Riachuelo" (cota −30 m, SPEC 09 N2).
+ *
+ * E10 PART 1 — vertical boiler-hall LAYOUT only (no puzzles yet: PUZ-02-A..C
+ * land in parts 2-4 and mount their own components; the manifest still lists
+ * no puzzles). Pure transforms — `Level02.tsx` maps the arrays onto the
+ * framework pieces. First level with ELEVATION: every height change uses
+ * KIT-18 walkway-stairs flights (6 steps of 0.25 m < the 0.35 m autostep) or
+ * slabs — never a ramp (SPEC 06/13 §10).
+ *
+ * The hall is an industrial cathedral on the ground ring (x 200..236,
+ * z −12..12, top y 0.1) with a central "canal de agua oscura" PIT
+ * (x 210..226, z −6..6, floor at y −7 over a kill volume — falls into it
+ * respawn at the checkpoint; falls OUTSIDE the pit just land back on the
+ * ground ring: replay time, never Stability, per the plan's risk note).
+ *
+ * The intended route is a COUNTERCLOCKWISE SPIRAL (viewed from above,
+ * north = −z) climbing around the pit toward a platform at its CENTER:
+ *
+ *   ① Spawn + st-n2-01     ground ring, west band (x 200..210)
+ *   ② South lane           ground strip z 9..12 east under nothing (the
+ *                           elevated ring starts one lane IN, z 6..9)
+ *   ③ Flight S1            stairs ground → A (0.1 → 1.6) at x 226..228
+ *   ④ Segment A            south elevated ring, top 1.6 (x 210..236, z 6..9)
+ *   ⑤ Flight S2            stairs A → B (1.6 → 3.1), rising west at x 208..210
+ *   ⑥ Segment B            SW corner, top 3.1 (x 200..208, z 6..9)
+ *   ⑦ Flight S3            stairs B → C (3.1 → 4.6), rising north at z 4..6
+ *   ⑧ Segment C            west elevated ring, top 4.6 (x 200..203, z −6..4)
+ *   ⑨ Flight S4            stairs C → D (4.6 → 6.1), rising north at z −6..−4
+ *   ⑩ Segment D            north elevated ring, top 6.1 (x 200..226, z −9..−6)
+ *   ⑪ Bridge               over the pit → ⑫ SUMMIT platform at the CENTER
+ *                           (x 215..221, z −3..3, top 6.1) with st-n2-02 and
+ *                           the future PUZ-02-A arena / Válvula #2 site.
+ *
+ * Headroom rule (SPEC 13 §10 ≥ 2 m): every elevated segment hovers ≥ 2 m
+ * over the walkable ground beneath it EXCEPT segment A (bottom 1.4 m) — the
+ * ground lane under A (z 6..9) is therefore blocked by its collider and the
+ * ground route uses the outer lane z 9..12 (3 m wide ≥ 1.2 m minimum).
+ * Railings (KIT-08, solid, jumpable) dress the OUTER edges of segments whose
+ * underside clears 2.5 m+ (B/C/D + bridge sides) — a fall over an unrailed
+ * edge lands on the ground ring or (pit edges, deliberately open) respawns
+ * at the checkpoint.
+ *
+ * HITO-03 backdrop: `landmark.usina` is NOT produced yet (docs/blender/
+ * ASSET-IDS.md: pending). The hall interior is kit-composed per the plan
+ * ("el interior se compone con kit; el hito es la cáscara exterior"); the
+ * monumental-caldera silhouettes along the north wall are a documented
+ * placeholder card (`BoilerSilhouettes` in Level02.tsx) to be replaced by
+ * the HITO-03 shell / art pass.
+ *
+ * Gameplay rules (puzzles, valve, interlude) are NOT here — E10 parts 2-4.
+ */
+
+/** Single source of truth: the level manifest from core config. */
+export const LEVEL_02 = LEVELS[1];
+
+/** Spawn vector (capsule-derived Y + plate top offset, same as N1). */
+export const SPAWN: Vec3 = [
+  LEVEL_02.spawn.position[0],
+  SPAWN_CONFIG.capsuleHeight / 2 + 0.1,
+  LEVEL_02.spawn.position[1],
+];
+
+// ---------------------------------------------------------------------------
+// Kit layout (registered kit.* ids only — rule 3). Builders mirror level-01.
+// ---------------------------------------------------------------------------
+
+/** Straight brick wall run along X at height y (module: 4×0.5×4, base origin). */
+function wallRunX(xs: readonly number[], z: number, y = 0): KitPiecePlacement[] {
+  return xs.map((x) => ({ asset: 'kit.wall-brick-straight', position: [x, y, z] }));
+}
+/** Wall run along Z (rotated straight modules). */
+function wallRunZ(zs: readonly number[], x: number, y = 0): KitPiecePlacement[] {
+  return zs.map((z) => ({
+    asset: 'kit.wall-brick-straight',
+    position: [x, y, z],
+    rotationY: Math.PI / 2,
+  }));
+}
+/** 2×2 m plate-floor row along X (visual; collision comes from the slabs). */
+function plateRunX(x0: number, count: number, z: number, y: number): KitPiecePlacement[] {
+  return Array.from({ length: count }, (_, i): KitPiecePlacement => ({
+    asset: 'kit.plate-floor',
+    position: [x0 + i * 2, y, z],
+  }));
+}
+/** 2×2 m plate-floor column along Z (visual; collision comes from the slabs). */
+function plateRunZ(z0: number, count: number, x: number, y: number): KitPiecePlacement[] {
+  return Array.from({ length: count }, (_, i): KitPiecePlacement => ({
+    asset: 'kit.plate-floor',
+    position: [x, y, z0 + i * 2],
+  }));
+}
+/** Railing run along X at base height y (2 m solid modules). */
+function railingRunX(xs: readonly number[], z: number, y: number): KitPiecePlacement[] {
+  return xs.map((x) => ({ asset: 'kit.railing-straight', position: [x, y, z] }));
+}
+/** Railing run along Z at base height y (rotated 2 m solid modules). */
+function railingRunZ(zs: readonly number[], x: number, y: number): KitPiecePlacement[] {
+  return zs.map((z) => ({
+    asset: 'kit.railing-straight',
+    position: [x, y, z],
+    rotationY: Math.PI / 2,
+  }));
+}
+
+export const LEVEL_02_KIT: KitPiecePlacement[] = [
+  // ── Hall perimeter: two brick tiers (8 m cathedral walls) + end caps. ──
+  ...wallRunX([202, 206, 210, 214, 218, 222, 226, 230, 234], -12.25),
+  ...wallRunX([202, 206, 210, 214, 218, 222, 226, 230, 234], -12.25, 4),
+  ...wallRunX([202, 206, 210, 214, 218, 222, 226, 230, 234], 12.25),
+  ...wallRunX([202, 206, 210, 214, 218, 222, 226, 230, 234], 12.25, 4),
+  ...wallRunZ([-10, -6, -2, 2, 6, 10], 199.75),
+  ...wallRunZ([-10, -6, -2, 2, 6, 10], 199.75, 4),
+  ...wallRunZ([-10, -6, -2, 2, 6, 10], 236.25),
+  ...wallRunZ([-10, -6, -2, 2, 6, 10], 236.25, 4),
+
+  // ── The spiral: 4 KIT-18 flights (origin = base of the LOWER end; each
+  //    flight rises 1.5 m over 2 m of +X local advance). ──
+  { asset: 'kit.walkway-stairs', position: [227, 0.1, 7.5] }, // S1 ground → A
+  { asset: 'kit.walkway-stairs', position: [209, 1.6, 7.5], rotationY: Math.PI }, // S2 A → B
+  { asset: 'kit.walkway-stairs', position: [202, 3.1, 5], rotationY: Math.PI / 2 }, // S3 B → C
+  { asset: 'kit.walkway-stairs', position: [201.5, 4.6, -5], rotationY: Math.PI / 2 }, // S4 C → D
+
+  // ── Elevated walkway plate dressing (visual; slab colliders below). ──
+  ...plateRunX(211, 13, 7.5, 1.5), // segment A top 1.6
+  ...plateRunX(201, 4, 7.5, 3.0), // segment B top 3.1
+  ...plateRunZ(-5, 5, 201.5, 4.5), // segment C top 4.6 (runs along Z)
+  ...plateRunX(201, 13, -7.5, 6.0), // segment D top 6.1
+  ...plateRunX(216, 3, -4.5, 6.0), // bridge top 6.1
+  ...plateRunX(216, 3, -1, 6.0), // summit platform top 6.1
+  ...plateRunX(216, 3, 1.5, 6.0), // summit platform south half
+
+  // ── Railings (outer edges only; underside ≥ 2.5 m so ground lanes with
+  //    ≥ 2 m headroom stay walkable beneath the floating modules). ──
+  ...railingRunX([201, 203, 205, 207], 9.1, 3.1), // B outer (south)
+  ...railingRunZ([7, 9], 199.9, 3.1), // B outer (west)
+  ...railingRunZ([-5, -3, -1, 1, 3], 199.9, 4.6), // C outer (west)
+  ...railingRunX([201, 203, 205, 207, 209, 211, 213, 215, 217, 219, 221, 223, 225], -9.1, 6.1), // D outer (north)
+  ...railingRunZ([-7, -8.9], 199.9, 6.1), // D outer (west)
+  ...railingRunZ([-4.5, -5.5], 214.9, 6.1), // bridge west side
+  ...railingRunZ([-4.5, -5.5], 221.1, 6.1), // bridge east side
+
+  // ── Industrial dressing (foundry columns, gears, valves, pipes, lamps). ──
+  { asset: 'kit.column-foundry', position: [202, 0, -10] },
+  { asset: 'kit.column-foundry', position: [202, 0, 10] },
+  { asset: 'kit.column-foundry', position: [234, 0, -10] },
+  { asset: 'kit.column-foundry', position: [234, 0, 10] },
+  { asset: 'kit.column-foundry', position: [218, 0, 10] },
+  { asset: 'kit.column-foundry', position: [218, 0, -10] },
+  { asset: 'kit.gear-large', position: [206, 1.5, -10.5] },
+  { asset: 'kit.gear-medium', position: [207.5, 1, -10.5] },
+  { asset: 'kit.gear-medium', position: [232, 1, 10.5] },
+  { asset: 'kit.valve-giant', position: [233, 0, -10] },
+  { asset: 'kit.valve-giant', position: [204, 0, 10.5] },
+  // Overhead pipe runs (≥ 2.2 m: registry 'none' preset allowed, SPEC 13 §2.1).
+  { asset: 'kit.pipe-straight', position: [212, 7.5, 10.9] },
+  { asset: 'kit.pipe-straight', position: [216, 7.5, 10.9] },
+  { asset: 'kit.pipe-elbow', position: [220, 7.5, 10.9] },
+  { asset: 'kit.pipe-straight', position: [204, 7.5, -10.9], rotationY: Math.PI / 2 },
+  { asset: 'kit.pipe-elbow', position: [204, 7.5, -6.9] },
+  // Monumental lamps on the ground ring (spawn corner + far corners).
+  { asset: 'kit.lamp-monumental', position: [203, 0, 6] },
+  { asset: 'kit.lamp-monumental', position: [209, 0, -10] },
+  { asset: 'kit.lamp-monumental', position: [232, 0, 10] },
+  { asset: 'kit.lamp-monumental', position: [233, 0, -7] },
+];
+
+// ---------------------------------------------------------------------------
+// Physics floors — fixed CuboidColliders under every walkable area (kit
+// plate-floor pieces are VISUAL only). Ground ring top y 0.1; the elevated
+// spiral slabs are 0.2 m thick (walkway plates sit on top); the pit floor
+// sits at y −7 under the canal kill volume.
+// ---------------------------------------------------------------------------
+
+export interface LevelFloorSlab {
+  position: Vec3;
+  size: Vec3;
+  visible?: boolean;
+}
+
+export const LEVEL_02_FLOORS: LevelFloorSlab[] = [
+  // Ground ring (split around the central pit x 210..226, z −6..6).
+  { position: [205, -0.4, 0], size: [10, 1, 24] }, // west band
+  { position: [231, -0.4, 0], size: [10, 1, 24] }, // east band
+  { position: [218, -0.4, 9], size: [16, 1, 6] }, // south band
+  { position: [218, -0.4, -9], size: [16, 1, 6] }, // north band
+  // Elevated spiral slabs (0.2 m thick; tops = center y + 0.1).
+  { position: [223, 1.5, 7.5], size: [26, 0.2, 3] }, // A south ring, top 1.6
+  { position: [204, 3.0, 7.5], size: [8, 0.2, 3] }, // B SW corner, top 3.1
+  { position: [201.5, 4.5, -1], size: [3, 0.2, 10] }, // C west ring, top 4.6
+  { position: [213, 6.0, -7.5], size: [26, 0.2, 3] }, // D north ring, top 6.1
+  { position: [218, 6.0, -4.5], size: [6, 0.2, 3] }, // bridge over the pit
+  { position: [218, 6.0, 0], size: [6, 0.2, 6] }, // SUMMIT center platform
+  // Central pit (canales de agua oscura): shell walls + floor 7 m down.
+  { position: [210, -3.45, 0], size: [0.5, 7, 12] },
+  { position: [226, -3.45, 0], size: [0.5, 7, 12] },
+  { position: [218, -3.45, -6], size: [16, 7, 0.5] },
+  { position: [218, -3.45, 6], size: [16, 7, 0.5] },
+  { position: [218, -7.1, 0], size: [16, 0.2, 12] },
+];
+
+// ---------------------------------------------------------------------------
+// Decoration (RF-123): rivet rows on the hall walls, ceiling stringers,
+// sodium lamp posts + emissive heads, additive light shafts over the pit and
+// the summit. Same 4 instanced presets as N1 (≤ 8 draw calls, budget < 50).
+// ---------------------------------------------------------------------------
+
+export const LEVEL_02_DECORATION: DecorRun[] = [
+  // Rivet rows, hall walls (z ±12.25), two heights.
+  ...[-12.19, 12.19].flatMap((z): DecorRun[] => [
+    { preset: 'rivet', origin: [201, 2.2, z], direction: [1, 0, 0], count: 17, spacing: 1, pitch: Math.PI / 2 },
+    { preset: 'rivet', origin: [201, 5.8, z], direction: [1, 0, 0], count: 17, spacing: 1, pitch: Math.PI / 2 },
+  ]),
+  // Rivet rows, end caps (x 199.75 / 236.25).
+  ...[199.69, 236.31].flatMap((x): DecorRun[] => [
+    { preset: 'rivet', origin: [x, 2.2, -11], direction: [0, 0, 1], count: 11, spacing: 1, pitch: 0 },
+    { preset: 'rivet', origin: [x, 5.8, -11], direction: [0, 0, 1], count: 11, spacing: 1, pitch: 0 },
+  ]),
+  // Ceiling stringers across the hall crown.
+  { preset: 'beam', origin: [206, 8.2, -11], direction: [0, 0, 1], count: 5, spacing: 5.4 },
+  { preset: 'beam', origin: [218, 8.2, -11], direction: [0, 0, 1], count: 5, spacing: 5.4 },
+  { preset: 'beam', origin: [230, 8.2, -11], direction: [0, 0, 1], count: 5, spacing: 5.4 },
+  // Sodium lamp posts (ground ring; posts ride the 0.1 slab like N1).
+  ...[
+    [206, 11],
+    [218, -11],
+    [231, 11],
+    [228, -11],
+    [201.5, -2],
+    [234, 3],
+  ].flatMap(([x, z]): DecorRun[] => [
+    { preset: 'lamp-post', origin: [x, 1.6, z], count: 1 },
+    { preset: 'lamp-head', origin: [x, 3.2, z], count: 1 },
+  ]),
+  // Additive light shafts (cheap volumetric) over the set pieces.
+  { preset: 'light-shaft', origin: [206, 2.6, 9], count: 1 },
+  { preset: 'light-shaft', origin: [218, 2.2, 0], count: 1 },
+  { preset: 'light-shaft', origin: [218, 7.5, 0], count: 1 },
+  { preset: 'light-shaft', origin: [213, 7.3, -7.5], count: 1 },
+];
+
+// ---------------------------------------------------------------------------
+// Calibration Stations (SPEC 05 §2): st-n2-01 at the spawn ring, st-n2-02 on
+// the SUMMIT center platform (the future PUZ-02-A goal / Válvula #2 spot).
+// ---------------------------------------------------------------------------
+
+export const LEVEL_02_STATIONS: Array<{ id: string; levelId: string; position: Vec3 }> = [
+  { id: 'st-n2-01', levelId: LEVEL_02.id, position: [206, 0, 9] },
+  { id: 'st-n2-02', levelId: LEVEL_02.id, position: [218, 6.1, 0] },
+];
+
+// ---------------------------------------------------------------------------
+// KillVolumes — the canal pit (fall = checkpoint respawn; the pit is the
+// ONLY deadly fall: every other fall lands back on the ground ring) plus the
+// mandatory global catcher spanning the whole level footprint (RF-139 §12.5).
+// ---------------------------------------------------------------------------
+
+export const LEVEL_02_KILL_VOLUMES: Array<{ id: string; position: Vec3; size: Vec3 }> = [
+  { id: 'kv.n2.canal', position: [218, -5, 0], size: [16, 4, 12] },
+  { id: 'kv.n2.global', position: [218, -9, 0], size: [40, 4, 28] },
+];
+
+// ---------------------------------------------------------------------------
+// Diegetic signs (RF-109): catalog keys resolved via `t` at render time.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_02_SIGNS: LevelSignPlacement[] = [
+  // Depth plate at spawn, mounted on the west cap wall (faces east).
+  { text: 'level-02.sign.cota', position: [200.6, 1.8, 9], rotationY: Math.PI / 2 },
+  // Route hint beside flight S1 (mounted on the east cap wall, faces west —
+  // readable while walking the ground ring toward the climb).
+  { text: 'level-02.sign.calderas', position: [235.6, 2.5, 7.5], rotationY: -Math.PI / 2 },
+  // Summit plate on the center platform (faces −z, toward the bridge arrival).
+  { text: 'level-02.sign.cima', position: [218, 6.9, 2.5], rotationY: Math.PI },
+];
+
+// ---------------------------------------------------------------------------
+// Navigation landmarks — dev bridge `__tpLandmark(name)` teleports through
+// these; the ordered list IS the documented start → summit walk.
+// ---------------------------------------------------------------------------
+
+export interface LevelLandmark {
+  name: string;
+  position: [number, number];
+  hint: string;
+}
+
+export const LEVEL_02_LANDMARKS: readonly LevelLandmark[] = [
+  { name: 'spawn', position: [203, 9], hint: 'ground ring west — st-n2-01 + cota sign' },
+  { name: 'south-lane', position: [220, 10.5], hint: 'outer ground lane z 9..12 (segment A blocks z 6..9)' },
+  { name: 'climb-base', position: [227, 7.5], hint: 'flight S1: ground → segment A (top 1.6)' },
+  { name: 'walk-a', position: [218, 7.5], hint: 'segment A, south elevated ring (top 1.6); pit edge open at z 6' },
+  { name: 'walk-b', position: [204, 7.5], hint: 'segment B after flight S2 (top 3.1)' },
+  { name: 'walk-c', position: [201.5, 1], hint: 'segment C after flight S3 (top 4.6)' },
+  { name: 'walk-d', position: [213, -7.5], hint: 'segment D after flight S4 (top 6.1)' },
+  { name: 'bridge', position: [218, -4.5], hint: 'bridge over the canal pit — pit edges open (kill volume below)' },
+  { name: 'summit', position: [218, 0], hint: 'SUMMIT center platform — st-n2-02 + future PUZ-02-A / Válvula #2' },
+];

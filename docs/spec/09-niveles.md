@@ -42,6 +42,8 @@ Recorrido lineal de oeste a este (x de −37 a 76), sin cambios de cota en la ru
 
 ## Nivel 2 — La Usina del Riachuelo (cota −30 m) · Mecánica nueva: Invertir Fase
 
+> **Implementación (E10 parte 1):** layout graybox jugable en `scene/levels/level-02/`. Sala de calderas vertical (x 200..236, z −12..12) con foso central de canales (kill volume `kv.n2.canal` + catcher global) y ruta en espiral de 4 tramos KIT-18 (peldaños 0.25 m) hacia la plataforma central a y 6.1 (`st-n2-02`). Sin puzles ni peligros todavía (PUZ-02-A..C y vapor llegan en las partes 2-4); HITO-03 pendiente — el interior es kit + tarjeta de siluetas documentada. Acceso dev: `?level=level-02`.
+
 - **Ambiente:** catedral industrial de ladrillo (HITO-03 como envolvente interior), calderas monumentales, pasarelas sobre canales de agua oscura, turbina de 20 m. Estrato Abisal.
 - **Puzles:** `PUZ-02-A` escalar la sala central alternando pistones ascendentes y descendentes con fase invertida · `PUZ-02-B` equilibrar 4 calderas (inyectar la misma frecuencia media con distintas fases según el medidor) · `PUZ-02-C` desactivar la válvula maestra antes del estallido (timer de 90 s, legible en escena).
 - **Física:** es el primer nivel con desnivel. Los pistones son transportadores verticales con ciclo (RF-134); los cambios de altura usan escalones de ≤ 0.35 m (KIT-18) o plataformas. Los canales no son accesibles: caer a uno es caída al vacío. El vapor es **intermitente** (ciclos on/off, RF-133).

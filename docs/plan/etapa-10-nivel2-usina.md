@@ -13,7 +13,8 @@ Nivel de la Usina con la mecánica nueva **Invertir Fase** en puzles de pistones
 
 ## Tareas (una por parte, en orden)
 
-- [ ] Layout: sala de calderas vertical con recorrido de pistones al centro. Primer nivel con desnivel: escalones ≤ 0.35 m o plataformas.
+- [x] Layout: sala de calderas vertical con recorrido de pistones al centro. Primer nivel con desnivel: escalones ≤ 0.35 m o plataformas.
+  - **Hecho (E10 parte 1):** módulo `scene/levels/level-02/` (`level-02.data.ts` + `Level02.tsx`) + entrada en el manifiesto (`getNextLevelId('level-01') → 'level-02'`; la campaña avanza tras la Válvula #1). Sala de calderas en x 200..236 / z −12..12 con foso central de canales (x 210..226, z −6..6, suelo a −7 sobre kill volume `kv.n2.canal`; caer = respawn en checkpoint, nunca Stability). Ruta: espiral antihoraria en 4 tramos KIT-18 (peldaños de 0.25 m < autostep 0.35) — A sur y 1.6 → B SO y 3.1 → C oeste y 4.6 → D norte y 6.1 → puente → plataforma CIMERA central (x 215..221, z −3..3, y 6.1) con `st-n2-02`. Verificada en navegador con `?level=level-02` (puente dev nuevo en `main.tsx`): raycast de superficies exactas en cada tramo, kill volume del canal disparado y respawn en el checkpoint; N1 intacto. SIN puzles aún (partes 2-4; `puzzleIds` vacío en el manifiesto hasta entonces). HITO-03 (`landmark.usina`) no producido: interior compuesto con kit + tarjeta de siluetas documentada (`BoilerSilhouettes`) para el art pass. Validador RF-139 en verde para level-02 (tests en `levelDataValidator.test.ts`).
 - [ ] `PUZ-02-A` escalada por pistones alternos con fase invertida — el puzle-escuela de la mecánica — sobre los transportadores verticales de E07c.
 - [ ] `PUZ-02-B` 4 calderas con medidores visibles y presión estabilizable.
 - [ ] `PUZ-02-C` válvula maestra con timer de 90 s legible (indicador mecánico en escena, no HUD abstracto).

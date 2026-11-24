@@ -5,6 +5,7 @@ import { attachInterlude } from '@/core/store/interludeStore';
 import { attachCheckpointCapture } from '@/core/store/checkpointStore';
 import { attachSavePersistence, useSaveStore } from '@/core/store/saveStore';
 import { useCampaignStore } from '@/core/store/campaignStore';
+import { LEVELS } from '@/core/config';
 import { preloadLevelAssets } from '@/scene/levels';
 import App from '@/App';
 import '@/index.css';
@@ -31,6 +32,17 @@ useSaveStore.getState().loadSave();
 // save). Runs before React mounts so Experience composes the right level
 // on its first render.
 useCampaignStore.getState().bootFromSave();
+// Dev-only boot override (`?level=level-02`, E10 part 1): boot straight into
+// a manifest level for traversal verification, bypassing the save's levelId.
+// Statically dev-gated like the `?scene=` sandboxes — production builds
+// never read the query string. Unknown ids are ignored (fail-safe).
+{
+  const devLevel =
+    import.meta.env.DEV && new URLSearchParams(window.location.search).get('level');
+  if (devLevel && LEVELS.some((entry) => entry.id === devLevel)) {
+    useCampaignStore.setState({ levelId: devLevel });
+  }
+}
 // Per-level preloading (E07e part 4, RF-084): fetch ONLY the boot level's
 // assets (kit pieces + player) instead of the whole registry. The downloads
 // register in DefaultLoadingManager, so the loading screen reports real

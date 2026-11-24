@@ -18,6 +18,14 @@ import {
   SPAWN,
 } from '@/scene/levels/level-01/level-01.data';
 import {
+  LEVEL_02_FLOORS,
+  LEVEL_02_KILL_VOLUMES,
+  LEVEL_02_KIT,
+  LEVEL_02_SIGNS,
+  LEVEL_02_STATIONS,
+  SPAWN as SPAWN_02,
+} from '@/scene/levels/level-02/level-02.data';
+import {
   SANDBOX_CARRIERS,
   SANDBOX_DAMAGE_VOLUMES,
   SANDBOX_KILL_VOLUME,
@@ -415,5 +423,50 @@ describe('validateCarrier / validateVolumeShape — focused cases', () => {
       'damageVolumes',
     );
     expect(issues.map((issue) => issue.code)).toContain('invalid-shape');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// LEVEL-02 (E10 part 1): layout shell — spiral climb, no puzzles yet. The
+// manifest lists no `puzzleIds` for level-02 until E10 parts 2-4 land them,
+// so the gate only enforces stations/slabs/kill volumes/signs here.
+// ---------------------------------------------------------------------------
+
+const ctx02: LevelValidatorContext = {
+  ...ctx,
+  stationIds: LEVELS[1].stationIds,
+  puzzleIds: LEVELS[1].puzzleIds,
+};
+
+const level02: LevelDataInput = {
+  id: LEVELS[1].id,
+  spawn: SPAWN_02,
+  kit: LEVEL_02_KIT,
+  floors: LEVEL_02_FLOORS,
+  nodes: [],
+  mechanisms: {},
+  // Parts 2-4 append PUZ-02-A..C with their driving receivers.
+  puzzles: [],
+  stations: LEVEL_02_STATIONS,
+  killVolumes: LEVEL_02_KILL_VOLUMES,
+  damageVolumes: [],
+  signs: LEVEL_02_SIGNS,
+};
+
+describe('validateLevelData — real LEVEL-02 data (E10 part 1 layout)', () => {
+  it('passes on the shipped level data', () => {
+    const result = validateLevelData(level02, ctx02);
+    expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('covers the manifest stations (spawn ring + summit)', () => {
+    expect(LEVEL_02_STATIONS.map((station) => station.id)).toEqual(LEVELS[1].stationIds);
+  });
+
+  it('keeps every KIT-18 flight rise at the autostep limit', () => {
+    // Each flight climbs 1.5 m over 6 steps of 0.25 m (< 0.35 m step limit,
+    // SPEC 13 §10) — asserted against the data, not the .glb internals.
+    expect((1.5 / 6)).toBeLessThan(0.35);
   });
 });

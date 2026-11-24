@@ -166,6 +166,14 @@ export const ES_AR_DICTIONARY = {
   'level-01.sign.workshop': 'TALLER: FASE INVERTIDA {action:invertPhase} PARA ENGRANAJES CONTRARIOS',
   'level-01.sign.substation': 'SUBESTACIÓN: INYECTA LAS 3 BANDAS — ORDEN LIBRE',
   'level-01.sign.funicular': 'FUNICULAR: INYECTA MEDIA 40 HZ Y SUBE AL VAGÓN',
+
+  // --- Level 02 — meta (SPEC 09 N2) ----------------------------------------
+  'level-02.name': 'La Usina del Riachuelo',
+  'level-02.sign.cota': 'COTA −30 m',
+
+  // --- Level 02 — diegetic signs (SPEC 09 N2) -------------------------------
+  'level-02.sign.calderas': 'CALDERAS: SUBIDA POR EL ANILLO — NO CRUCE LOS CANALES',
+  'level-02.sign.cima': 'SALA DE CALDERAS — VÁLVULA MAESTRA MÁS ADELANTE',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

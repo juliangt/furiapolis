@@ -3,6 +3,8 @@ import { preloadAssets } from '@/assets-pipeline';
 import type { ModelAssetId } from '@/assets-pipeline/registry';
 import { LEVEL_01_KIT } from './level-01/level-01.data';
 import { Level01 } from './level-01/Level01';
+import { LEVEL_02_KIT } from './level-02/level-02.data';
+import { Level02 } from './level-02/Level02';
 
 /**
  * Campaign level registry (E07e part 3, SPEC 02 §2.5): maps manifest level
@@ -15,6 +17,7 @@ import { Level01 } from './level-01/Level01';
  */
 export const LEVEL_COMPONENTS: Readonly<Record<string, ComponentType>> = {
   'level-01': Level01,
+  'level-02': Level02,
 };
 
 // ---------------------------------------------------------------------------
@@ -62,9 +65,13 @@ const LEVEL_01_MECHANISM_ASSETS = [
   'game.balance-valve', // E08 part 4: BalanceValve console (entity-mounted)
 ] as const;
 
+/** E10 part 1: N2 places no puzzle mechanisms yet — only the stations. */
+const LEVEL_02_MECHANISM_ASSETS = ['game.calibration-station'] as const;
+
 /** Per-level asset id sets, keyed by manifest level id. Total vs `LEVELS`. */
 const LEVEL_ASSET_IDS: Readonly<Record<string, readonly ModelAssetId[]>> = {
   'level-01': levelAssetIds(LEVEL_01_KIT, [...LEVEL_01_MECHANISM_ASSETS]),
+  'level-02': levelAssetIds(LEVEL_02_KIT, [...LEVEL_02_MECHANISM_ASSETS]),
 };
 
 /**
