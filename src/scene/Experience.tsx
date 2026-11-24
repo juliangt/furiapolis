@@ -17,6 +17,7 @@ import { KitShowcase } from './sandbox/KitShowcase';
 import { StealthProtoScene } from './sandbox/StealthProtoScene';
 import { MovingPlatformRoom } from './sandbox/MovingPlatformRoom';
 import { WaterChamberRoom } from './sandbox/WaterChamberRoom';
+import { TurretTestRoom } from './sandbox/TurretTestRoom';
 import { CampaignScene } from './CampaignScene';
 import { SchematicVision } from './vision/SchematicVision';
 import { forceInputDevice } from '@/core/input';
@@ -76,6 +77,14 @@ const WATER_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'water';
 
 /**
+ * Turret TEST ROOM (E13 part 1, issue #14): `?scene=turret` — ENM-03
+ * Searchlight Turret proving ground (sweep → lock → absorb → frozen, beam
+ * occlusion). Statically dev-gated like the other sandboxes.
+ */
+const TURRET_SCENE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'turret';
+
+/**
  * Dev-only glyph preview bridge (SPEC 11 §6, issue #40 E07e part 2):
  * `?device=gamepad` forces the last-device state so pad glyphs (LB, X…)
  * render without hardware; `?device=keyboard` forces key names. Production
@@ -111,7 +120,8 @@ export function Experience() {
     !BALANCE_SCENE_ACTIVE &&
     !STEALTH_SCENE_ACTIVE &&
     !PLATFORMS_SCENE_ACTIVE &&
-    !WATER_SCENE_ACTIVE;
+    !WATER_SCENE_ACTIVE &&
+    !TURRET_SCENE_ACTIVE;
 
   // Stratum postFX preset (E08 part 2): campaign levels reference it from
   // the manifest; dev sandboxes keep the neutral scaffold look.
@@ -193,6 +203,10 @@ export function Experience() {
           /* WaterChamber verification room (E12 N4 / issue #13 part 1):
              sealed chamber, pump-driven water level, floating platforms. */
           <WaterChamberRoom />
+        ) : TURRET_SCENE_ACTIVE ? (
+          /* Turret verification room (E13 part 1 / issue #14): ENM-03
+             sweep → lock → absorb → frozen, occluded beam volume. */
+          <TurretTestRoom />
         ) : DEMO_ACTIVE ? (
           /* Scaffold demo (dev-only since E07e part 3): WorldBounds' solid
              floor + minimal physics fixtures demonstrating the physics →

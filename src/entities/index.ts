@@ -33,6 +33,8 @@ export { KinematicCarrier } from './KinematicCarrier';
 export type { KinematicCarrierProps } from './KinematicCarrier';
 export { RailHound } from './RailHound';
 export type { RailHoundProps } from './RailHound';
+export { SearchlightTurret } from './SearchlightTurret';
+export type { SearchlightTurretProps } from './SearchlightTurret';
 export { WatcherAutomaton } from './WatcherAutomaton';
 export type { WatcherAutomatonProps } from './WatcherAutomaton';
 export { DetectionOccluder } from './DetectionOccluder';

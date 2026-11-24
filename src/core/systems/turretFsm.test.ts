@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createFrozenTurretState,
+  createTurretFsmState,
+  isTurretBeamLive,
+  isTurretLockEdge,
+  stepTurretFsm,
+} from './turretFsm';
+import { TURRET_FSM_CONFIG } from '../config';
+
+const HALF_ARC = Math.PI / 4;
+const STEP = 0.016;
+const inputs = (beamOnPlayer = false, absorbedEdge = false) => ({ beamOnPlayer, absorbedEdge });
+
+describe('turretFsm (SPEC 07 §3, E13 part 1)', () => {
+  it('sweeps at the SPEC speed (15°/s), ping-ponging at the arc ends', () => {
+    const s0 = createTurretFsmState();
+    expect(s0.state).toBe('sweep');
+    const s1 = stepTurretFsm(s0, inputs(), 1, HALF_ARC);
+    expect(s1.yaw).toBeCloseTo(TURRET_FSM_CONFIG.sweepSpeedRadS);
+    expect(s1.sweepDir).toBe(1);
+    // Sweep past the +arc end: the rotor clamps to the arc and flips.
+    let s = s1;
+    for (let i = 0; i < 21; i++) s = stepTurretFsm(s, inputs(), 0.1, HALF_ARC);
+    expect(s.yaw).toBeLessThanOrEqual(HALF_ARC);
+    expect(s.sweepDir).toBe(-1);
+    // The yaw never leaves the arc, in either direction.
+    let crossed = false;
+    for (let i = 0; i < 400; i++) {
+      s = stepTurretFsm(s, inputs(), 0.1, HALF_ARC);
+      expect(Math.abs(s.yaw)).toBeLessThanOrEqual(HALF_ARC);
+      if (s.yaw === -HALF_ARC) crossed = true;
+    }
+    expect(crossed).toBe(true);
+  });
+
+  it('sweep → lock when the beam touches the player (rotor holds its yaw)', () => {
+    const s0 = createTurretFsmState();
+    const s1 = stepTurretFsm(s0, inputs(), 1, HALF_ARC);
+    const s2 = stepTurretFsm(s1, inputs(true), STEP, HALF_ARC);
+    expect(s2.state).toBe('lock');
+    expect(s2.yaw).toBe(s1.yaw); // rotor holds — the spec defines no tracking
+    // Holding continues while the beam stays on the player.
+    const s3 = stepTurretFsm(s2, inputs(true), 2, HALF_ARC);
+    expect(s3.state).toBe('lock');
+    expect(s3.yaw).toBe(s2.yaw);
+  });
+
+  it('lock → sweep once the beam leaves the player (resumes same direction)', () => {
+    const held = { ...createTurretFsmState(0.2), state: 'lock' as const };
+    const s = stepTurretFsm(held, inputs(false), STEP, HALF_ARC);
+    expect(s.state).toBe('sweep');
+    // Direction memory: a lock entered while sweeping + resumes sweeping +.
+    expect(s.sweepDir).toBe(1);
+    const after = stepTurretFsm(s, inputs(false), 0.1, HALF_ARC);
+    expect(after.yaw).toBeGreaterThan(s.yaw);
+  });
+
+  it('absorb freezes from sweep AND lock, holding the exact current yaw', () => {
+    const sweeping = stepTurretFsm(createTurretFsmState(), inputs(), 1.234, HALF_ARC);
+    const frozenFromSweep = stepTurretFsm(sweeping, inputs(false, true), STEP, HALF_ARC);
+    expect(frozenFromSweep.state).toBe('frozen');
+    expect(frozenFromSweep.yaw).toBe(sweeping.yaw);
+
+    const locked = { ...createTurretFsmState(-0.5), state: 'lock' as const };
+    const frozenFromLock = stepTurretFsm(locked, inputs(true, true), STEP, HALF_ARC);
+    expect(frozenFromLock.state).toBe('frozen');
+    expect(frozenFromLock.yaw).toBe(-0.5);
+  });
+
+  it('frozen is permanent: never moves, never re-locks, ignores absorbs', () => {
+    const frozen = createFrozenTurretState(0.4);
+    let s = frozen;
+    for (let i = 0; i < 100; i++) {
+      s = stepTurretFsm(s, inputs(i % 2 === 0, true), 0.1, HALF_ARC);
+      expect(s.state).toBe('frozen');
+      expect(s.yaw).toBe(0.4);
+    }
+  });
+
+  it('beam live in sweep/lock, dead when frozen; lock edge only sweep → lock', () => {
+    expect(isTurretBeamLive(createTurretFsmState())).toBe(true);
+    expect(isTurretBeamLive(createFrozenTurretState())).toBe(false);
+    const sweep = createTurretFsmState();
+    const lock = stepTurretFsm(sweep, inputs(true), STEP, HALF_ARC);
+    expect(isTurretLockEdge(sweep, lock)).toBe(true);
+    expect(isTurretLockEdge(lock, stepTurretFsm(lock, inputs(true), STEP, HALF_ARC))).toBe(false);
+  });
+});

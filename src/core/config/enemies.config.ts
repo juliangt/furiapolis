@@ -199,3 +199,80 @@ export interface RailHoundDef {
   /** Initial facing yaw (rad, 0 = +Z; default: toward the first leg). */
   initialYaw?: number;
 }
+
+/**
+ * Searchlight Turret FSM parameters (SPEC 07 §3, E13 part 1, issue #14).
+ * The spec fixes the sweep SPEED (15°/s) and the drain (25/s via the
+ * `turret-beam` harmony source); arc, pitch and range are level-data shape
+ * (the spec's "barre un arco" leaves the arc to the placement) — this config
+ * carries only the spec-normative numbers plus the beam defaults.
+ */
+export const TURRET_FSM_CONFIG = {
+  /** Yaw sweep speed (rad/s). SPEC 07 §5 table: 15°/s. */
+  sweepSpeedRadS: 15 * deg2rad,
+  /**
+   * Beam reach (m). SPEC 07 §3: "se detiene en la primera geometría" — the
+   * raycast caps it; the default is the midpoint of the SPEC 05 §1.1
+   * `turret-beam` tunable range (15–35).
+   */
+  beamRangeM: 25,
+  /**
+   * Beam hit radius (m) around the beam SEGMENT: the player counts as
+   * touched when the capsule center sits closer than this to the ray (the
+   * lens is a searchlight, not a laser — the cone widens with distance, and
+   * a constant radius keeps the drain legible and dodgeable-by-design).
+   */
+  beamHitRadiusM: 0.7,
+  /**
+   * Player capsule radius approximation (m) added to the segment test —
+   * the spec says the beam damages "mientras intersecta la cápsula".
+   */
+  capsuleRadiusM: 0.45,
+  /** Motor emitter frequency (Hz). SPEC 07 §3: media, ~48 Hz. */
+  motorFrequencyHz: 48,
+  /**
+   * LOCK-tracking yaw rate (rad/s): SPEC 07 §3 has no tracking speed — the
+   * lock HOLDS the yaw at which the beam caught the player (the FSM
+   * `sweep → lock` freezes the rotor; the player escapes by leaving the
+   * beam line, and the turret resumes sweeping where it stopped).
+   */
+  lockTrackRadS: 0,
+  /**
+   * Persistence latch prefix: a frozen turret writes
+   * `turret.frozen.<def.id>` into `saveStore.puzzlesSolved` (RF-063 — the
+   * freeze is permanent "hasta nueva inyección"; the flag restores it
+   * across sessions like the PUZ latches).
+   */
+  frozenFlagPrefix: 'turret.frozen.',
+} as const;
+
+/**
+ * Level-data contract for a Searchlight Turret mount (E13 part 1). The N4
+ * support data (`LEVEL_04_TURRET_MOUNTS`, E12) predates this def: the full
+ * behavior mounts from THIS contract (E13 part 2 retrofits N4).
+ */
+export interface TurretDef {
+  /** Unique spawn id (telemetry / dev bridges / save latch suffix). */
+  id: string;
+  /** Mount base position, world space (wall plate center). */
+  position: [number, number, number];
+  /** Facing yaw (rad, 0 = +Z): the wall normal direction. */
+  yaw: number;
+  /** Sweep arc HALF-amplitude around the facing yaw (rad). */
+  sweepHalfArcRad: number;
+  /** Fixed pitch of the beam below horizontal (rad, positive = aiming down). */
+  pitchDownRad: number;
+  /** Beam reach override (m; default `TURRET_FSM_CONFIG.beamRangeM`). */
+  beamRangeM?: number;
+  /**
+   * Emitter id for the absorbable motor (media ~48 Hz). Defaults to
+   * `turret.motor.<id>` — override only to wire a specific puzzle path.
+   */
+  motorEmitterId?: string;
+  /**
+   * Initial facing offset within the arc at mount (rad, relative to the
+   * facing yaw): a RESTORED frozen turret starts here (the freeze angle
+   * itself is not saved — RF-063 keeps the latch, the level keeps the arc).
+   */
+  initialYawOffset?: number;
+}

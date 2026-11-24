@@ -13,7 +13,7 @@ El nivel de sigilo: avenida monumental vigilada donde la sombra es herramienta (
 
 ## Tareas (una por parte, en orden)
 
-- [ ] Torreta (ENM-03, `enemy.searchlight-turret`): FSM `sweep`, `lock`, `frozen`; haz como volumen orientado con oclusión; drenaje de 25/s; su motor es un emisor apuntable.
+- [x] Torreta (ENM-03, `enemy.searchlight-turret`): FSM `sweep`, `lock`, `frozen`; haz como volumen orientado con oclusión; drenaje de 25/s; su motor es un emisor apuntable. **HECHA (parte 1, issue #14):** asset registrado (~3.2k tris, 146 KB, sin clips — barrido procedural); FSM pura `core/systems/turretFsm.ts` (15°/s, arco por datos de nivel, lock = rotor fijo, frozen permanente RF-063 con latch `turret.frozen.<id>` en `puzzlesSolved`); haz = cono ámbar translúcido escalado sobre el raycast desde `LensNode` (para en la primera geometría, filtro D-17 — el jugador no lo para: drena); motor = emisor media ~48 Hz en el registro de frecuencia (`turret.motor.<id>`, ancla `MotorHousing`) absorbible → frozen + latch; lock emite `watcher:shrieked` (alerta a Vigías cercanos). Sala dev `?scene=turret` (puentes `__turrets[id]`, `__absorbTurret`, `__die`). Verificado en navegador: barrido ida/vuelta, lock al tocar, absorb → frozen en el ángulo exacto y restaurado tras recarga. Integración en N4 = siguiente parte.
 - [ ] **Integrar la torreta en N4** (el soporte quedó colocado en E12).
 - [ ] Reflectores: rotor gobernado por frecuencia que actúa como foco de detección según el modelo de E09 (D-17); su volumen de luz se dibuja en Visión Esquemática.
 - [ ] Layout de la avenida con 3 zonas de vigilancia y corredores de sombra diseñados; el Obelisco (HITO-05) cierra la perspectiva.

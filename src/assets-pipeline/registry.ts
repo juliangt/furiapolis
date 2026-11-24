@@ -487,6 +487,20 @@ export const MODEL_ASSETS = {
     // BaseActor; the mesh never collides (RF-131, same as the watcher).
     collider: { kind: 'none' },
   },
+  // E13 part 1 — third enemy (ENM-03), see docs/blender/enemigos/.
+  'enemy.searchlight-turret': {
+    url: '/models/enemies/searchlight-turret.glb',
+    // 146 KB < 200 KB → draco off (ENM-03 prompt export rule).
+    draco: false,
+    source: 'blender-export',
+    // NO clips: the sweep is procedural — the turret FSM rotates the
+    // Object3D joints (`BaseYaw` yaw / `ArmPitch` pitch). `LensNode` is the
+    // beam raycast origin (front-face center, forward +Z at export) and
+    // `MotorHousing` anchors the absorbable media (~48 Hz) emitter.
+    // No proxy: the SearchlightTurret entity mounts its own fixed body +
+    // housing collider over the BaseActor (mesh never collides, RF-131).
+    collider: { kind: 'none' },
+  },
   // E10 part 7 — N2 hero props (PROP-N2-01..04) + GAME-06, see docs/blender/.
   'prop.n2.boiler': {
     url: '/models/props/n2-boiler.glb',
