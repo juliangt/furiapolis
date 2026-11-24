@@ -7,6 +7,7 @@ import { getFrequencyNode } from '@/entities/frequencyNodeRuntime';
 import type { Band, LightFocusParams } from '@/core/config';
 import {
   reflectorAimDirection,
+  reflectorCastsShadow,
   registerReflectorFocus,
   stepReflectorRotor,
 } from '@/core/systems/reflectorFocus';
@@ -156,11 +157,9 @@ export function ShadowCaster({ config, frequency }: ShadowCasterProps) {
     if (yawJoint) yawJoint.rotation.y = yaw;
 
     // 4. Shadow-budget proximity rule (SPEC 09 §N5): only reflectors within
-    //    `castShadowRadius` of the camera pay the shadow map.
-    const dx = state.camera.position.x - config.origin[0];
-    const dy = state.camera.position.y - config.origin[1];
-    const dz = state.camera.position.z - config.origin[2];
-    const near = dx * dx + dy * dy + dz * dz <= castShadowRadius * castShadowRadius;
+    //    `castShadowRadius` of the camera pay the shadow map (pure rule in
+    //    core/systems/reflectorFocus — unit-tested).
+    const near = reflectorCastsShadow(config.origin, state.camera.position, castShadowRadius);
     const light = lightRef.current;
     if (light && light.castShadow !== near) light.castShadow = near;
 

@@ -7,6 +7,7 @@ import {
   reflectorCoversPoint,
   reflectorFocusCount,
   registerReflectorFocus,
+  reflectorCastsShadow,
   resetReflectorFoci,
   stepReflectorRotor,
   subscribeReflectorFoci,
@@ -141,5 +142,33 @@ describe('reflectorCoversPoint', () => {
     focus.active = false;
     expect(reflectorCoversPoint('reflector.a', { x: 0, y: 1, z: 0 })).toBe(false);
     expect(reflectorCoversPoint('missing', { x: 0, y: 1, z: 0 })).toBe(false);
+  });
+});
+
+describe('reflectorCastsShadow (shadow-budget proximity rule, SPEC 09 §N5)', () => {
+  const ORIGIN = [25, 7, 9] as const;
+  const RADIUS = 40;
+
+  it('casts inside the radius, stops outside, boundary inclusive', () => {
+    expect(reflectorCastsShadow(ORIGIN, { x: 25, y: 1, z: 9 }, RADIUS)).toBe(true);
+    expect(reflectorCastsShadow(ORIGIN, { x: 65, y: 1, z: 9 }, RADIUS)).toBe(false); // 40+ m east
+    // Exactly ON the sphere counts as near (the write is `<=`).
+    expect(reflectorCastsShadow(ORIGIN, { x: 25, y: 7, z: 9 - RADIUS }, RADIUS)).toBe(true);
+  });
+
+  it('the shadow-light count does NOT scale with the reflector count', () => {
+    // E13 part 7 budget proof: however many reflectors the level mounts, with
+    // the camera parked at ONE of them only that one pays a shadow map —
+    // adding distant reflectors adds lights, never shadow lights.
+    const camera = { x: 25, y: 1, z: -6 };
+    for (const total of [4, 3, 40]) {
+      const origins = Array.from({ length: total }, (_, i) => [
+        25 + i * 50, // 50 m spacing: only reflector 0 is within 40 m
+        7,
+        9,
+      ] as const);
+      const casting = origins.filter((o) => reflectorCastsShadow(o, camera, RADIUS)).length;
+      expect(casting).toBe(1);
+    }
   });
 });

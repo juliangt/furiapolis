@@ -122,6 +122,25 @@ export function collectIlluminationFoci(
 }
 
 /**
+ * Shadow-budget proximity rule (SPEC 09 §N5, E13 part 7): a reflector's
+ * spotlight only PAYS A SHADOW MAP within `radiusM` of the camera (default
+ * 40 m — distant reflectors still light and still feed detection, they just
+ * stop casting shadows). Pure so the budget is unit-testable; ShadowCaster
+ * applies the result per frame as a plain `light.castShadow` property write
+ * (no React state).
+ */
+export function reflectorCastsShadow(
+  origin: readonly [number, number, number],
+  camera: Vec3Like,
+  radiusM: number,
+): boolean {
+  const dx = camera.x - origin[0];
+  const dy = camera.y - origin[1];
+  const dz = camera.z - origin[2];
+  return dx * dx + dy * dy + dz * dz <= radiusM * radiusM;
+}
+
+/**
  * Rotor step (pure): advances the aim yaw while the reflector is GOVERNED
  * (a receiver injection is in effect — receiver-controlled rotor, same
  * governance discipline as the crane rotors). Yaw wraps into [-π, π) so the

@@ -256,7 +256,7 @@ function DecorInstancedMesh({
       metalness: preset.material.metalness,
       emissive: preset.material.emissive ?? '#000000',
       emissiveIntensity: (preset.material.emissiveIntensity ?? 0) * emissiveIntensityScale,
-      transparent: preset.material.additive,
+      transparent: preset.material.additive === true,
       blending: preset.material.additive ? AdditiveBlending : NormalBlending,
       depthWrite: !preset.material.additive,
       opacity: preset.material.additive ? 0.16 : 1,
