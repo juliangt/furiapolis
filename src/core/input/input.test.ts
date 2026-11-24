@@ -224,6 +224,26 @@ describe('keyboard and gamepad equivalence', () => {
     const snapshot = readInput();
     expect(snapshot.move).toEqual({ x: 0, y: 0 });
   });
+
+  it('KeyX and D-pad ↑ both press discardSample with edge semantics (RF-058)', () => {
+    attachInput(target);
+    dispatchKey(target, 'keydown', 'KeyX');
+    const kb = readInput();
+    expect(kb.discardSample.pressed).toBe(true);
+    expect(readInput().discardSample.pressed).toBe(false); // edge only
+    dispatchKey(target, 'keyup', 'KeyX');
+    detachInput();
+    resetInput();
+
+    // D-pad ↑ = button 12 (standard mapping, SPEC 06 §3).
+    const pad = Array.from({ length: 12 }, () => 0 as const);
+    setGamepadSource(() => [fakeGamepad([], [...pad, { pressed: true }])]);
+    const gp = readInput();
+    expect(gp.discardSample.pressed).toBe(true);
+    expect(readInput().discardSample.pressed).toBe(false);
+    detachInput();
+    resetInput();
+  });
 });
 
 /** Dispatches a synthetic wheel event on a plain EventTarget. */

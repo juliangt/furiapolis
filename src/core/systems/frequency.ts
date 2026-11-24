@@ -252,6 +252,27 @@ export function invertPhase(sample: FrequencySample): FrequencySample {
 }
 
 // ---------------------------------------------------------------------------
+// Discard sample (SPEC 03 §2.1, RF-058)
+// ---------------------------------------------------------------------------
+
+/**
+ * Empty the ACTIVE slot, discarding its captured content (RF-058: no cost,
+ * no cooldown — a filled slot stays filled until overwritten or discarded).
+ * Returns the SAME array reference when nothing changes (empty or locked
+ * active slot → no-op) so the store can skip the write, mirroring
+ * `commitCapture`'s contract.
+ */
+export function discardActiveSample(
+  slots: readonly SlotState[],
+  activeIndex: number,
+): SlotState[] {
+  if (slots[activeIndex]?.kind !== 'filled') return [...slots];
+  const next = [...slots];
+  next[activeIndex] = { kind: 'empty' };
+  return next;
+}
+
+// ---------------------------------------------------------------------------
 // Targeting — overlapped emitters (SPEC 03 §4, §7 case 3)
 // ---------------------------------------------------------------------------
 

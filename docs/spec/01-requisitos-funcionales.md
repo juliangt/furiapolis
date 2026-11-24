@@ -81,7 +81,7 @@
 | RF-055 | Compuertas y puentes levadizos con estados cerrado/abriendo/abierto; nunca empujan al jugador | Nada de clipping entre compuerta y jugador durante la animación | P0 | parcial (E07). Compuertas de N1 retiran su collider al abrir; puente levadizo pendiente |
 | RF-056 | Reflectores móviles: su rotación sigue una frecuencia inyectada y proyecta sombras reales | Girar un reflector crea corredores de sombra que los Autómatas no penetran con detección | P0 | pendiente (E13) |
 | RF-057 | La puntería exige línea de visión entre Kael y el nodo; el alcance se mide desde Kael | Un emisor tras un muro no es objetivo válido; a 12 m de Kael el nodo está en el límite | P0 | hecho (E07b) |
-| RF-058 | **Descartar muestra**: acción que vacía la ranura activa (SPEC 03 §2.1) | Tras descartar, la ranura aparece vacía y el Enjambre deja de considerarla | P0 | pendiente (E11) |
+| RF-058 | **Descartar muestra**: acción que vacía la ranura activa (SPEC 03 §2.1) | Tras descartar, la ranura aparece vacía y el Enjambre deja de considerarla | P0 | hecho (E11, issue #12): acción `X` / D-pad ↑ (`discardSample`), `toolStore.discardActiveSlot` + evento `tool:sample-discarded`, HUD destella y retícula parpadea; ranura vacía/bloqueada = no-op |
 
 ## 7. Enemigos (RF-060…RF-066) — detalle en [SPEC 07](07-enemigos.md)
 

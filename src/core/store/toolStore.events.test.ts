@@ -73,6 +73,29 @@ describe('invert event flow (SPEC 03 §3.3)', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Discard flow (SPEC 03 §2.1, RF-058)
+// ---------------------------------------------------------------------------
+
+describe('discard event flow (SPEC 03 §2.1 / RF-058)', () => {
+  it('empties the active slot and emits tool:sample-discarded', () => {
+    fillActiveSlot(1);
+    const discard = record('tool:sample-discarded');
+
+    expect(useToolStore.getState().discardActiveSlot()).toBe(true);
+    expect(selectActiveSlot(useToolStore.getState())).toEqual({ kind: 'empty' });
+    expect(discard.payloads).toEqual([{ slotIndex: 0 }]);
+    discard.off();
+  });
+
+  it('is a no-op (no event) when the active slot is empty', () => {
+    const discard = record('tool:sample-discarded');
+    useToolStore.getState().discardActiveSlot();
+    expect(discard.payloads).toEqual([]);
+    discard.off();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Pulse flow (SPEC 03 §3.4, §7 case 4)
 // ---------------------------------------------------------------------------
 

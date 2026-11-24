@@ -27,6 +27,7 @@ import { InteractionSystem } from '../InteractionSystem';
 import { AbsorbSystem } from '../AbsorbSystem';
 import { InjectSystem } from '../InjectSystem';
 import { InvertSystem } from '../InvertSystem';
+import { DiscardSystem } from '../DiscardSystem';
 import { PulseSystem } from '../PulseSystem';
 import { FogDissipator } from '../FogDissipator';
 
@@ -601,6 +602,7 @@ export function LevelFrequencySystems() {
       <AbsorbSystem />
       <InjectSystem />
       <InvertSystem />
+      <DiscardSystem />
       <PulseSystem />
     </>
   );

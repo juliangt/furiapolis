@@ -148,6 +148,16 @@ export function attachAudio(
       const band: Band = sample ? audioBand(sample.band) : 'media';
       engine.playTone(invertBlipSpec(band, hz), 'ui');
     }),
+    // RF-058 (SPEC 03 §2.1): the discarded sample plays a short downward
+    // blip — reuse the inversion blip pitched at the sample being emptied.
+    gameEvents.on('tool:sample-discarded', ({ slotIndex }) => {
+      const slot = useToolStore.getState().slots[slotIndex];
+      const sample = slot && slot.kind === 'filled' ? slot.sample : null;
+      engine.playTone(
+        invertBlipSpec(sample ? audioBand(sample.band) : 'media', sample ? sample.hz : 0),
+        'ui',
+      );
+    }),
     gameEvents.on('pulse:released', () => {
       engine.playTone(pulseBoomSpec(), 'mechanics');
     }),

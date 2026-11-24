@@ -26,6 +26,7 @@ import { InteractionSystem } from '@/scene/InteractionSystem';
 import { AbsorbSystem } from '@/scene/AbsorbSystem';
 import { InjectSystem } from '@/scene/InjectSystem';
 import { InvertSystem } from '@/scene/InvertSystem';
+import { DiscardSystem } from '@/scene/DiscardSystem';
 import { PulseSystem } from '@/scene/PulseSystem';
 import { RevealLayers } from '@/scene/vision/RevealLayers';
 import { RevealCone } from '@/scene/vision/RevealCone';
@@ -735,6 +736,7 @@ export function FrequencyScene() {
       <InjectSystem />
       {/* --- Invert mode (part 7): pressed-edge phase toggle on the slot. --- */}
       <InvertSystem />
+      <DiscardSystem />
       {/* --- Pulse mode (part 7): 0.6 s hold -> area event + Stability cost. */}
       <PulseSystem />
 

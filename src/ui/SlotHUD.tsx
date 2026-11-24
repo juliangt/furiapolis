@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { SLOT_CONFIG, TOOL_HUD_LABELS, sampleBandColor, sampleBandPattern } from '@/core/config';
+import { gameEvents } from '@/core/events';
 import { useSettingsStore, useToolStore, type ToolMode } from '@/core/store';
 import type { SlotState } from '@/core/systems/frequency';
 import './ui.css';
@@ -28,11 +29,18 @@ interface SlotViewProps {
  * rotated icon). The colorblind mode swaps the ring border style for the
  * band's distinguishing pattern (SPEC 11 §4 / SPEC 04 §6).
  */
-function SlotCell({ slot, index, active, colorblind }: SlotViewProps) {
+function SlotCell({
+  slot,
+  index,
+  active,
+  colorblind,
+  flash,
+}: SlotViewProps & { flash: boolean }) {
   const classes = ['slot-hud__cell'];
   if (active) classes.push('slot-hud__cell--active');
   if (slot.kind === 'locked') classes.push('slot-hud__cell--locked');
   if (slot.kind === 'empty') classes.push('slot-hud__cell--empty');
+  if (flash) classes.push('slot-hud__cell--flash');
   const inverted = slot.kind === 'filled' && slot.sample.phase === -1;
   if (inverted) classes.push('slot-hud__cell--inverted');
 
@@ -104,7 +112,24 @@ export function SlotHUD() {
   // Channeling visibility: React state flips only on the active→idle edges
   // of the capture / pulse-charge sessions, never per frame.
   const [channeling, setChanneling] = useState(false);
+  // RF-058: brief flash on the slot that was just discarded (event rate).
+  const [flashSlot, setFlashSlot] = useState<number | null>(null);
   const fillRef = useRef<HTMLDivElement>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return gameEvents.on('tool:sample-discarded', ({ slotIndex }) => {
+      if (flashTimer.current !== null) clearTimeout(flashTimer.current);
+      setFlashSlot(slotIndex);
+      flashTimer.current = setTimeout(() => setFlashSlot(null), 250);
+    });
+  }, []);
+  useEffect(
+    () => () => {
+      if (flashTimer.current !== null) clearTimeout(flashTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     let previous = false;
@@ -150,6 +175,7 @@ export function SlotHUD() {
             index={index}
             active={index === activeSlotIndex}
             colorblind={colorblind}
+            flash={flashSlot === index}
           />
         ))}
       </div>

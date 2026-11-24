@@ -197,6 +197,40 @@ describe('invertActivePhase', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Discard sample (SPEC 03 §2.1, RF-058)
+// ---------------------------------------------------------------------------
+
+describe('discardActiveSlot (SPEC 03 §2.1 / RF-058)', () => {
+  it('empties the active filled slot, discarding the sample', () => {
+    fillSlot(0, sample(18.5, 'baja'));
+    expect(useToolStore.getState().discardActiveSlot()).toBe(true);
+    expect(useToolStore.getState().slots[0]).toEqual({ kind: 'empty' });
+  });
+
+  it('is a no-op on an empty active slot', () => {
+    expect(useToolStore.getState().discardActiveSlot()).toBe(false);
+    expect(useToolStore.getState().slots[0]).toEqual({ kind: 'empty' });
+  });
+
+  it('is a no-op on a locked active slot', () => {
+    useToolStore.setState({ activeSlotIndex: 1 }); // locked in the base state
+    expect(useToolStore.getState().discardActiveSlot()).toBe(false);
+    expect(useToolStore.getState().slots[1]).toEqual({ kind: 'locked' });
+  });
+
+  it('only affects the active slot', () => {
+    fillSlot(0, sample(18.5, 'baja'));
+    fillSlot(1, sample(45, 'media'));
+    useToolStore.setState({ activeSlotIndex: 1 });
+
+    useToolStore.getState().discardActiveSlot();
+
+    expect(useToolStore.getState().slots[0]).toEqual({ kind: 'filled', sample: sample(18.5, 'baja') });
+    expect(useToolStore.getState().slots[1]).toEqual({ kind: 'empty' });
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Capture progress / cancel (data for Part 5 channeling)
 // ---------------------------------------------------------------------------
 

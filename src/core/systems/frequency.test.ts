@@ -4,6 +4,7 @@ import {
   classifyBand,
   commitCapture,
   createSlots,
+  discardActiveSample,
   effectForBand,
   invertPhase,
   isZeroHz,
@@ -309,6 +310,28 @@ describe('invertPhase', () => {
     const s = sample(18.5, 'baja');
     expect(invertPhase(s)).toEqual({ ...s, phase: -1 });
     expect(invertPhase(invertPhase(s))).toEqual(s);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Discard sample (SPEC 03 §2.1, RF-058)
+// ---------------------------------------------------------------------------
+
+describe('discardActiveSample (SPEC 03 §2.1 / RF-058)', () => {
+  it('empties the active filled slot, keeping the others', () => {
+    const slots: SlotState[] = [filled(sample(18.5, 'baja')), filled(sample(45, 'media')), { kind: 'locked' }];
+    const next = discardActiveSample(slots, 1);
+    expect(next[1]).toEqual({ kind: 'empty' });
+    expect(next[0]).toEqual(slots[0]);
+    expect(next[2]).toEqual({ kind: 'locked' });
+    // Original array is not mutated.
+    expect(slots[1]).toEqual(filled(sample(45, 'media')));
+  });
+
+  it('is a no-op on an empty or locked active slot', () => {
+    const slots: SlotState[] = [{ kind: 'empty' }, { kind: 'locked' }, { kind: 'empty' }];
+    expect(discardActiveSample(slots, 0)).toEqual(slots);
+    expect(discardActiveSample(slots, 1)).toEqual(slots);
   });
 });
 

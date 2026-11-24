@@ -128,6 +128,12 @@ export interface GameEventMap {
    */
   'tool:invert-toggled': { slotIndex: number; phase: 1 | -1 };
   /**
+   * Active slot's sample DISCARDED (SPEC 03 §2.1 / RF-058). Emitted by
+   * `toolStore.discardActiveSlot` only when a filled slot actually emptied.
+   * The HUD slot flashes and shows empty; the reticle blinks as in inversion.
+   */
+  'tool:sample-discarded': { slotIndex: number };
+  /**
    * Resonance Pulse released (SPEC 03 §3.4 / RF-019, issue #4 part 7).
    * Generic area event: concrete effects (watcher stun E09, desync zones E05)
    * subscribe to this later. `origin` is structural xyz — `core/events`

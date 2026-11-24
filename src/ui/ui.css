@@ -378,6 +378,14 @@
   border-color: rgba(220, 224, 235, 0.9);
 }
 
+/* RF-058: discarding a sample blinks the reticle like an inversion (SPEC 03
+   §2.1 "la retícula parpadea como en la inversión"). */
+.reticle--discard .reticle__ring {
+  transform: scale(1.3);
+  border-style: dashed;
+  border-color: rgba(220, 224, 235, 0.9);
+}
+
 .reticle--pulse .reticle__ring {
   transform: scale(1.8);
   border-color: rgba(69, 200, 216, 0.9);
@@ -466,6 +474,21 @@
 
 .slot-hud__cell--empty .slot-hud__medal {
   border-style: dashed;
+}
+
+/* RF-058: the discarded slot flashes bright once, then reads as empty. */
+.slot-hud__cell--flash .slot-hud__medal {
+  animation: slot-hud-flash 250ms ease-out;
+}
+
+@keyframes slot-hud-flash {
+  0% {
+    box-shadow: 0 0 14px 4px rgba(237, 234, 226, 0.85);
+    border-color: rgba(237, 234, 226, 0.95);
+  }
+  100% {
+    box-shadow: none;
+  }
 }
 
 /* Inverted phase: dashed brass ring around the medallion (double channel). */

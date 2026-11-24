@@ -13,7 +13,7 @@
 | 1 | Modelo de datos y bandas | implementado | E03 |
 | 1.2 | Muestras especiales (`0 Hz`, fuera de banda) | **regla de sistema implementada (E11, #12)**: muestra `0 Hz` con banda `null` (blanca), emisor nulificador y receptores `acceptsZeroHz`; el uso en N3 llega con PUZ-03-D/ENM-02 | E11 |
 | 2 | Ranuras | implementado | E03 |
-| 2.1 | Descartar muestra | **pendiente** — no existía la acción | E11 |
+| 2.1 | Descartar muestra | **implementado (E11, #12)**: `X` / D-pad ↑ → `toolStore.discardActiveSlot` + HUD destello y retícula | E11 |
 | 3.1 | Absorber | implementado | E03 |
 | 3.2 | Inyectar | implementado | E03 |
 | 3.3 | Invertir Fase | implementado | E03 |

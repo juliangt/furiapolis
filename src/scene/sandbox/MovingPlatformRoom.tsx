@@ -17,6 +17,7 @@ import { TargetingSystem } from '@/scene/TargetingSystem';
 import { AbsorbSystem } from '@/scene/AbsorbSystem';
 import { InjectSystem } from '@/scene/InjectSystem';
 import { InvertSystem } from '@/scene/InvertSystem';
+import { DiscardSystem } from '@/scene/DiscardSystem';
 import { MovingPlatform, type MovingPlatformConfig } from '@/scene/MovingPlatform';
 
 /**
@@ -176,6 +177,7 @@ export function MovingPlatformRoom() {
       <AbsorbSystem />
       <InjectSystem />
       <InvertSystem />
+      <DiscardSystem />
 
       {/* --- Floor + perimeter (self-contained room). ---------------------- */}
       <RigidBody type="fixed" colliders={false}>
