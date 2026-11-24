@@ -1,6 +1,6 @@
 # ETAPA 07d — Personaje jugable: Kael riggeado, Diapasón y animación
 
-**Estado:** por empezar · **Issue:** [#39](https://github.com/juliangt/furiapolis/issues/39) · **Tamaño:** M · **Depende de:** E02, E03, E06 (es independiente de E07; puede correr en paralelo con E07b y E07c) · **Hito:** M1 · **Spec:** [06 §1.3](../spec/06-personaje-camara-input.md), [04 §3](../spec/04-vision-esquematica.md) · **Prompts:** [CHR-01](../blender/personajes/CHR-01-kael.md), [CHR-02](../blender/personajes/CHR-02-diapason.md)
+**Estado:** hecha · **Issue:** [#39](https://github.com/juliangt/furiapolis/issues/39) · **Tamaño:** M · **Depende de:** E02, E03, E06 (es independiente de E07; puede correr en paralelo con E07b y E07c) · **Hito:** M1 · **Spec:** [06 §1.3](../spec/06-personaje-camara-input.md), [04 §3](../spec/04-vision-esquematica.md) · **Prompts:** [CHR-01](../blender/personajes/CHR-01-kael.md), [CHR-02](../blender/personajes/CHR-02-diapason.md)
 
 ## Objetivo
 
@@ -14,12 +14,12 @@ Sustituir la cápsula por Kael: modelo riggeado, Diapasón en el antebrazo y una
 ## Tareas (una por parte, en orden)
 
 - [x] **Asset `char.kael`.** Producción con script de Blender headless si el modelado lo permite (misma vía que el kit); armature con los huesos del prompt; nodos `ForkMount`, `HandL_Grip`, `HandR_Grip`, `Head_Top`, `VisorMonocle`; 12 clips **in place**. Draco, registro, `assets:verify`.
-- [ ] **Asset `tool.diapason`.** Producción y montaje en `ForkMount`; los nodos `IndicatorSlot0..2` giran hacia la ranura activa.
+- [x] **Asset `tool.diapason`.** Producción y montaje en `ForkMount`; los nodos `IndicatorSlot0..2` giran hacia la ranura activa.
 - [x] **Máquina de animación (reglas).** Resolver de prioridad puro en `core/systems` (estado del controlador + eventos → clip, modo de reproducción y velocidad), con tests.
 - [x] **Máquina de animación (integración).** `AnimationMixer` en el jugador, sin estado React por frame; fundidos de 0.15–0.25 s; detección de aterrizaje; `hurt` sin alterar el desplazamiento.
 - [x] **Sin patinado.** Velocidad de reproducción de `walk` y `run` proporcional a la velocidad real.
 - [x] **Visión Esquemática.** Kael con contorno blanco y relleno negro.
-- [ ] **Revisión en la sala de pruebas.** Recorrer los doce estados del controlador en `?scene=sandbox` y en N1; medir el coste del esqueleto; anotarlo en la issue.
+- [x] **Revisión en la sala de pruebas.** Recorrer los doce estados del controlador en `?scene=sandbox` y en N1; medir el coste del esqueleto; anotarlo en la issue.
 
 ## Entregables
 
@@ -27,11 +27,11 @@ Sustituir la cápsula por Kael: modelo riggeado, Diapasón en el antebrazo y una
 
 ## DoD
 
-1. RF-009 verificado: cada estado del controlador reproduce su clip.
-2. Sin patinado apreciable caminando, corriendo y canalizando.
-3. La cápsula de colisión no cambia: los puzles de N1 y las pruebas de E07 siguen pasando igual.
-4. `char.kael` ≤ 40.000 tris y ≤ 3 MB; `npm run assets:verify` en verde.
-5. `npm run typecheck && npm run lint && npm run test && npm run build` en verde; documentación actualizada.
+1. [x] RF-009 verificado: cada estado del controlador reproduce su clip.
+2. [x] Sin patinado apreciable caminando, corriendo y canalizando (con la limitación de cadencia documentada en la parte 5).
+3. [x] La cápsula de colisión no cambia: los puzles de N1 y las pruebas de E07 siguen pasando igual.
+4. [x] `char.kael` ≤ 40.000 tris y ≤ 3 MB; `npm run assets:verify` en verde.
+5. [x] `npm run typecheck && npm run lint && npm run test && npm run build` en verde; documentación actualizada.
 
 ## Riesgos
 
@@ -95,3 +95,17 @@ Sustituir la cápsula por Kael: modelo riggeado, Diapasón en el antebrazo y una
 - **Contorno blanco (cascarón invertido):** por malla de tinta se clona la malla con un `MeshBasicMaterial` blanco `BackSide` (`palette.playerOutline`) desplazado `inkSilhouette.outlineWidthM` (0.022 m) a lo largo de las normales en `onBeforeCompile`, escalado por `uVisionMix` (el contorno crece con la rampa). El clon se añade como HIJO de la malla, etiquetado `excludeVision` para que el re-escaneo nunca lo levante; los clones `SkinnedMesh` comparten el esqueleto original (deforman con la animación) y la geometría/material son compartidos (el teardown es solo `removeFromParent`, en el restore junto con el material original).
 - **Verificación en navegador** (`?scene=sandbox` y `?scene=level1`): con Visión activa Kael se lee como silueta de tinta — relleno negro, contorno blanco constante, pose y Diapasón legibles contra el mundo blanco hueso y contra el fondo profundo; al salir, materiales originales restaurados exactamente (sin cascarones residuales) en ambas escenas. Consola limpia (`error` + `unhandledrejection` monitorizados). Nota de entorno: el panel del navegador integrado limita rAF (hasta ~1 FPS y con pausas), por lo que la rampa de 0.3 s tarda en completarse en las capturas; en hardware real corre a 60 FPS (el coste del pase no cambia — mismo compositor de E04). Los tonos cálidos de N1 tiñen levemente el relleno (lambert × rig del nivel), aceptado y anotado en SPEC 04.
 - **Gate:** `typecheck`, `lint`, `test` (545), `build` en verde.
+
+### Parte 7 — Revisión en la sala de pruebas (issue #39)
+
+- **Telemetría DEV nueva** (se tira en producción): `window.__kaelAnim` ({clip, speed, hurtOverlay}) desde `KaelModel`, `window.__renderInfo` ({calls, triangles}, exactos por frame: el sampler toma posesión de `gl.info` con `autoReset=false` en DEV) y `window.__scene` en `StatsSampler`; `pulse:released`/`pulse:rejected` añadidos al registro de `LevelToolBridge`.
+- **Método:** recorrido automatizado con Chrome headless (puppeteer-core + chrome-headless-shell, SwiftShader) sobre el dev server: entradas reales de teclado/ratón, puentes DEV (`__tp`/`__teleport`, `__die`, `__fall`, `__fillSlot`, `__setMode`, `__harmonyState`) y muestreo de `__kaelAnim` a 20 Hz. Sin errores de consola (`error` + `pageerror`) en toda la sesión.
+- **Los 12 estados, veredicto (clip observado en `?scene=sandbox` para locomoción, `?scene=frequency` para jugabilidad y N1):**
+  - `idle` ✅ · `walk` ✅ (stridesync 1.00 en crucero) · `run` ✅ (0.94 en crucero; 0.60 = acoto durante aceleración) · `jump` ✅ · `fall` ✅ · `land` ✅ (ambas escenas) · `absorb` ✅ (canal parado; canal en movimiento → `walk` sincronizado, desviación de la parte 5 funcionando) · `inject` ✅ (clip tras `frequency:injected` apuntando a `rx.media.1` en el sandbox de frecuencias; misma vía que N1) · `pulse` ✅ (clip en el sandbox de frecuencias; en N1 el evento `pulse:released` dispara y el HUD muestra CANALIZANDO — el clip de 0.8 s de juego no lo pilla el muestreo con frame de software de ~250 ms) · `hurt` ✅ (overlay 0.5 s sobre la locomoción, vapor de la subestación en N1 y volúmenes del sandbox) · `calibrate` ✅ (canal de 2 s completo, estación `st-n1-01` en N1 y en el sandbox) · `death` ✅ por desincronización (una vez) y `fall` ✅ en muerte por caída (bucle), con respawn → `idle` limpio en ambos.
+  - Nota de entorno: `?scene=sandbox` (física) no monta sistemas de jugabilidad (Pulso/Absorber/Inyectar/Interacción) — por diseño; los estados de jugabilidad se recorrieron en `?scene=frequency` y N1.
+- **Coste del esqueleto (N1, 1280×720):** escena sin jugador 11.118 draw calls / 367.435 tris; con Kael 11.203 / 376.231 → **+85 draw calls y +8.796 tris (~2,4 % de los tris en pantalla)**. Subárbol del jugador: 41 mallas (1 skineada `KaelMesh` de 1.092 tris + 40 mallas rígidas del Diapasón, 3.288 tris totales 4.380 con la malla) → ~×2 por pase de sombras. Sandbox de física completo: 157 calls / 10.345 tris. Presupuesto de física intacto (colisionadores 218, cinemáticos 4, raycasts 1/frame, física 0,02 ms — sin cambios de E07c). Delta de frame medido solo en software GL (no representativo); en el navegador integrado con hardware real la sesión de las partes 4–6 mantuvo 60 FPS.
+- **Triaje:**
+  - (a) Arreglado aquí: telemetría DEV anterior; eventos de pulso en el puente. Nada de juego que corregir — los 12 estados y las transiciones son correctos.
+  - (b) Seguimiento: el Diapasón aporta 40 mallas rígidas (≈ 80 draw calls con sombras del jugador) — issue de fusión de geometría; N1 base ≈ 11,1 k draw calls (granularidad del kit E01/E06) — issue de optimización E20. Enlazados desde la issue #39.
+  - (c) Aceptado: no-patinado absoluto inalcanzable sin reautorar cadencia (parte 5); `inject` al fin del cast (parte 4); canalización en movimiento con locomoción (parte 5); coste de frame medible solo de forma relativa en entornos de software GL.
+- **DoD:** RF-009 verificado (tabla anterior); cápsula sin cambios (tests de E07b/E07c en verde, presupuesto de física idéntico, puzzles de N1 intactos — suite completa en verde); `char.kael` 1.092 tris / 105 KB y `npm run assets:verify` en verde; gate completo verde.

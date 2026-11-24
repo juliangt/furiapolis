@@ -423,6 +423,8 @@ export function LevelToolBridge() {
       'frequency:absorbed',
       'frequency:injected',
       'frequency:rejected',
+      'pulse:released',
+      'pulse:rejected',
       'tool:invert-toggled',
       'tool:mode-changed',
       'tool:slot-changed',

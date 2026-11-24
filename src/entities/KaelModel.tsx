@@ -189,6 +189,16 @@ export function KaelModel() {
       action.setEffectiveTimeScale(decision.speed);
     }
 
+    // DEV telemetry (E07d review session): current clip + overlay for the
+    // browser walk-through. Never shipped — stripped from prod builds.
+    if (import.meta.env.DEV) {
+      (window as unknown as Record<string, unknown>).__kaelAnim = {
+        clip: decision.clip,
+        speed: decision.speed,
+        hurtOverlay: overlayRef.current !== null,
+      };
+    }
+
     // --- Hurt overlay starts ON TOP (locomotion clip untouched) ------------
     if (decision.overlay && !overlayRef.current) {
       const hurtAction = ensureAction('hurt');
