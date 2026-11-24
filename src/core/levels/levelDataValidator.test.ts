@@ -73,11 +73,13 @@ import {
   LEVEL_05_NODES,
   LEVEL_05_OCCLUDERS,
   LEVEL_05_PUZZLE_A,
+  LEVEL_05_PUZZLE_B,
   LEVEL_05_REFLECTORS,
   LEVEL_05_REFLECTOR_SHADOW_YAW,
   LEVEL_05_ALIGN_TOLERANCE_RAD,
   LEVEL_05_SIGNS,
   LEVEL_05_STATIONS,
+  LEVEL_05_TURRET_MOUNTS,
   LEVEL_05_WATCHER_ROUTES,
   LEVEL_05_MECHANISMS,
   SPAWN as SPAWN_05,
@@ -1102,5 +1104,20 @@ describe('validateLevelData — real LEVEL-05 data (E13 part 3)', () => {
     // PUZ-05-A alignment tolerance is a legible parking window (~±0.12 rad).
     expect(LEVEL_05_ALIGN_TOLERANCE_RAD).toBeGreaterThan(0);
     expect(LEVEL_05_ALIGN_TOLERANCE_RAD).toBeLessThan(0.3);
+  });
+
+  it('manifests PUZ-05-B as a non-frequency-driven motor-absorb pair (E13 part 5)', () => {
+    // PUZ-05-B is driven by ABSORB commits on the turret motor EMITTERS (no
+    // receiver) — deliberately not in the fixture's puzzles list (the
+    // PUZ-04-C convention); its contract is asserted here on the data.
+    expect(LEVELS[4].puzzleIds).toContain('PUZ-05-B');
+    expect(level05.puzzles.map((p) => p.id)).not.toContain('PUZ-05-B');
+    // Exactly the first two mounts are the puzzle pair; the third stays
+    // ambient.
+    expect(LEVEL_05_PUZZLE_B.turretIds).toEqual(['turret.n5.1', 'turret.n5.2']);
+    expect(LEVEL_05_PUZZLE_B.turretIds.length).toBeLessThan(LEVEL_05_TURRET_MOUNTS.length);
+    for (const turretId of LEVEL_05_PUZZLE_B.turretIds) {
+      expect(LEVEL_05_TURRET_MOUNTS.some((mount) => mount.id === turretId)).toBe(true);
+    }
   });
 });

@@ -263,6 +263,20 @@ export const LEVEL_05_TURRET_MOUNTS: TurretDef[] = [
   },
 ];
 
+/**
+ * PUZ-05-B manifest block (E13 part 5): the FIRST TWO mounts are the puzzle
+ * turrets (their motors are absorbable media emitters — SPEC 07 §3); the
+ * third stays an ambient threat covering the station approach. The puzzle
+ * latches when BOTH motors are absorbed (the turret entity writes
+ * `turret.frozen.<id>` per RF-063; PUZ-05-B reads the pair). NO frequency
+ * receiver drives it (the motor is an EMITTER — PUZ-04-C convention: the
+ * validator fixture lists frequency-driven puzzles only).
+ */
+export const LEVEL_05_PUZZLE_B = {
+  puzzleId: 'PUZ-05-B' as const,
+  turretIds: ['turret.n5.1', 'turret.n5.2'],
+};
+
 // ---------------------------------------------------------------------------
 // Nodes/mechanisms — PUZ-05-A (E13 part 4): the three media governance
 // receivers. These are mounted THROUGH ShadowCaster's `frequency` binding

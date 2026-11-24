@@ -39,6 +39,7 @@ import {
   SPAWN,
 } from './level-05.data';
 import { Puzzle05A } from './Puzzle05A';
+import { Puzzle05B } from './Puzzle05B';
 
 /**
  * LEVEL 05 entry — "Las Galerías de la Avenida Colosal" (SPEC 09 N5, E13
@@ -127,6 +128,11 @@ export function Level05() {
           NOTE: the governance receivers mount THROUGH the ShadowCasters
           above — LEVEL_05_NODES mirrors them for the validator only. */}
       <Puzzle05A />
+
+      {/* PUZ-05-B: the two LIVE puzzle turrets on the façade brackets (sweep,
+          beam drain, absorbable motor) + the RF-087 pair latch. The third
+          mount stays data-only ambient for now (station approach). */}
+      <Puzzle05B />
 
       {/* Base garrison (SPEC 07 §5: Vigía ×4 before the Balanza): three
           avenue crossers + the long sidewalk beat. The Balanza rounding
