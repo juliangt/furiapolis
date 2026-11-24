@@ -285,6 +285,9 @@ export const LEVEL_02_SIGNS: LevelSignPlacement[] = [
   // PUZ-02-B hint plate beside the caldera-1 gauge (SE corner boiler; faces
   // west along the south ground lane). Invert glyph token (RF-109).
   { text: 'level-02.sign.presion', position: [235.6, 2, 10.2], rotationY: -Math.PI / 2 },
+  // PUZ-02-C hint plate beside the engagement pad on the west band (mounted
+  // on the west cap wall, faces east — read while standing on the pad).
+  { text: 'level-02.sign.valvula', position: [200.6, 1.6, 1], rotationY: Math.PI / 2 },
 ];
 
 // ---------------------------------------------------------------------------
@@ -313,6 +316,8 @@ export const LEVEL_02_LANDMARKS: readonly LevelLandmark[] = [
   { name: 'boiler-2', position: [232, 7.5], hint: 'PUZ-02-B caldera-2 gauge — segment A east end (faces west)' },
   { name: 'boiler-3', position: [204.5, 6.6], hint: 'PUZ-02-B caldera-3 gauge — segment B (faces north); em.n2.calderas repeater beside it' },
   { name: 'boiler-4', position: [206.5, -6.6], hint: 'PUZ-02-B caldera-4 gauge — segment D (faces south)' },
+  { name: 'valve-pad', position: [207.5, 1], hint: 'PUZ-02-C engagement pad — starts the 90 s cycle (em.n2.pistones beside it for a fresh sample)' },
+  { name: 'master-valve', position: [218, -1.5], hint: 'PUZ-02-C master valve on the summit north edge — governor dial + rx.n2.valvula over it' },
 ];
 
 // ---------------------------------------------------------------------------
@@ -373,6 +378,16 @@ export const LEVEL_02_NODES: FrequencyNodeProps[] = [
   { id: 'em.n2.calderas', kind: 'emitter', bands: ['media'], hz: 40, position: [203.5, 4.3, 7.5] },
   // PUZ-02-B receivers: one per boiler, floating over each gauge.
   ...BOILER_RECEIVER_NODES,
+  // PUZ-02-C receiver: floats over the master valve on the summit (media
+  // band, direction 1 — any phase injection disarms; busy-locked until the
+  // cycle runs, see MasterValve).
+  {
+    id: 'rx.n2.valvula',
+    kind: 'receiver',
+    bands: ['media'],
+    effects: { media: { direction: 1 } },
+    position: [218, 8.4, -2.3],
+  },
 ];
 
 /** Receiver → mechanism map (validator §12.3: every receiver is consumed). */
@@ -382,6 +397,7 @@ export const LEVEL_02_MECHANISMS: Record<string, string> = {
   'rx.n2.caldera-2': 'boiler-pressure',
   'rx.n2.caldera-3': 'boiler-pressure',
   'rx.n2.caldera-4': 'boiler-pressure',
+  'rx.n2.valvula': 'master-valve',
 };
 
 export const LEVEL_02_PISTONS = {
@@ -479,4 +495,69 @@ export const LEVEL_02_BOILERS = {
     { key: 'sudoeste', base: [205, 3.1, 7.8] as Vec3, rotationY: Math.PI }, // segment B, gauge faces north (−z)
     { key: 'norte', base: [206, 6.1, -8.3] as Vec3, rotationY: 0 }, // segment D, gauge faces south (+z)
   ],
+} as const;
+
+// ---------------------------------------------------------------------------
+// PUZ-02-C — master valve with a 90 s in-scene timer (E10 part 4, SPEC 09
+// §N2: "desactivar la válvula maestra antes del estallido (timer de 90 s,
+// legible en escena)"). PURE MODEL lives in `core/systems/timer.ts` (+ the
+// scene runtime in `masterValveRuntime.ts`); the tuning constants live HERE
+// (level data = mechanism constants, SPEC 13 §12.2):
+//
+// FLOW (tension puzzle — the whole level is the timer's arena):
+//   1. GATE: PUZ-02-B solved arms the master valve (part-3 decision: C
+//      consumes the B latch). Unsolved, the pad is inert and the receiver is
+//      busy-locked (injections reject — §7 case 2).
+//   2. ENGAGE (fair start): stepping on the PAD beside the piston boarding
+//      panel (west band, x 207.5 — the climb's base) starts the 90 s cycle.
+//      The player chooses when to engage; nothing ticks before that.
+//   3. RACE: climb to the summit (pistons — the fast route — or the spiral)
+//      and inject MEDIA 40 Hz into `rx.n2.valvula`, floating over the valve
+//      on the summit's north edge. The pad's panel emitter (`em.n2.pistones`,
+//      40 Hz) is right beside the trigger, so a fresh sample is always one
+//      absorb away (SPEC 13 §12.7 spirit: the sample exists where the cycle
+//      starts).
+//   4. TIMER READING (never HUD): the valve carries a mechanical governor —
+//      a flywheel that winds DOWN as the cycle drains plus a red alarm lamp
+//      blinking faster in the last stretch — legible from the climb, the
+//      spiral ring D and the summit itself.
+//   5. SOLVE: injection during a running cycle latches `PUZ-02-C` (valve
+//      disarmed: wheel stopped, lamp steady band-color). Persisted via the
+//      save registry (RF-087).
+//   6. FAILURE (legible, recoverable): expiry fires an alarm chord + red
+//      flash, then a checkpoint reset (`player:fell` emission — same channel
+//      as the kill volumes). No soft-lock: the pad re-arms and the cycle
+//      state NEVER persists (a remount or death always resets to idle — no
+//      half-run resumes).
+//
+// BALANZA (SPEC 05 §4.2): the `timer-window` consumer scales the cycle
+// duration (cristal ×0.9 harder / hierro ×1.1 gentler), applied at engage
+// time by `MasterValve` via `useBalanceScaledParams` — never mid-cycle.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_02_VALVE = {
+  /** Save-registry puzzle id (RF-087 family persistence latch). */
+  puzzleId: 'PUZ-02-C' as const,
+  /** PUZ-02-B latch that arms the valve (the part-3 gating decision). */
+  gatePuzzleId: 'PUZ-02-B' as const,
+  /** Receiver over the valve — the disarming injection target (media band). */
+  receiverId: 'rx.n2.valvula',
+  /** Engagement trigger id (pad on the west band, at the climb's base). */
+  triggerId: 'tv.n2.valvula',
+  /** Cycle duration, s (SPEC 09 §N2: 90 s; Balanza scales ±10%). */
+  cycleDurationS: 90,
+  /** Engagement pad: trigger box CENTER + full extents (m). */
+  padCenter: [207.5, 1.1, 1] as Vec3,
+  padSize: [4, 2.2, 3] as Vec3,
+  /** Valve assembly: base point on the summit's north edge + yaw facing
+      (faces SOUTH toward the platform — the dial reads from the climb). */
+  valveBase: [218, 6.1, -2.3] as Vec3,
+  rotationY: 0,
+} as const;
+
+/** PUZ-02-C pad trigger placement (Level02 mounts the generic TriggerVolume). */
+export const LEVEL_02_VALVE_TRIGGER = {
+  id: LEVEL_02_VALVE.triggerId,
+  position: LEVEL_02_VALVE.padCenter,
+  size: LEVEL_02_VALVE.padSize,
 } as const;

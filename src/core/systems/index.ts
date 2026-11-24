@@ -12,5 +12,6 @@ export * from './inject';
 export * from './pressure';
 export * from './story';
 export * from './targeting';
+export * from './timer';
 export * from './volumeShapes';
 export * from './watcherCones';

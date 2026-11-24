@@ -4,6 +4,7 @@ import {
   FrequencyNode,
   KillVolume,
   Player,
+  TriggerVolume,
 } from '@/entities';
 import { useStoryStore } from '@/core/store';
 import {
@@ -27,10 +28,12 @@ import {
   LEVEL_02_NODES,
   LEVEL_02_SIGNS,
   LEVEL_02_STATIONS,
+  LEVEL_02_VALVE_TRIGGER,
   SPAWN,
 } from './level-02.data';
 import { PistonClimb } from './PistonClimb';
 import { BoilerPressure } from './BoilerPressure';
+import { MasterValve } from './MasterValve';
 import { t } from '@/core/i18n';
 import { formatActionTokens } from '@/core/input';
 import { useBalanceScaledParams } from '../balanceParams';
@@ -69,8 +72,9 @@ function BoilerSilhouettes() {
  * docstring): maps the `level-02.data.ts` arrays onto the shared pieces.
  * LAYOUT + walkability + checkpoints (E10 part 1: ground ring → spiral of
  * KIT-18 flights around the canal pit → summit center platform) plus the
- * PUZ-02-A piston climb (E10 part 2) and the PUZ-02-B boiler gauges (part 3).
- * PUZ-02-C, steam hazards, story beats and the Válvula #2 land in part 4.
+ * PUZ-02-A piston climb (E10 part 2), the PUZ-02-B boiler gauges (part 3)
+ * and the PUZ-02-C master valve with its 90 s in-scene cycle (part 4).
+ * Steam hazards, story beats and the Válvula #2 land in later parts.
  * Reached via the campaign flow
  * (the N1 exit advances through the manifest) or the dev `?level=level-02`
  * bridge (main.tsx).
@@ -127,6 +131,16 @@ export function Level02() {
       {/* PUZ-02-B: 4 boilers with in-scene mechanical gauges — pressure
           stabilization across the spiral (normal injects, invert vents). */}
       <BoilerPressure />
+
+      {/* PUZ-02-C: engagement pad (starts the 90 s cycle on step-in) + the
+          master valve with its governor timer on the summit (gated by the
+          PUZ-02-B latch; expiry resets to the checkpoint, retryable). */}
+      <TriggerVolume
+        id={LEVEL_02_VALVE_TRIGGER.id}
+        position={LEVEL_02_VALVE_TRIGGER.position}
+        size={LEVEL_02_VALVE_TRIGGER.size}
+      />
+      <MasterValve />
 
       {/* Calibration Stations (≥ 2 per level, SPEC 05 §2): spawn ring + summit. */}
       {LEVEL_02_STATIONS.map((station) => (

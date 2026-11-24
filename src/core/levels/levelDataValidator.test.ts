@@ -27,6 +27,7 @@ import {
   LEVEL_02_PISTONS,
   LEVEL_02_SIGNS,
   LEVEL_02_STATIONS,
+  LEVEL_02_VALVE,
   SPAWN as SPAWN_02,
 } from '@/scene/levels/level-02/level-02.data';
 import {
@@ -460,10 +461,11 @@ const level02: LevelDataInput = {
   floors: LEVEL_02_FLOORS,
   nodes: LEVEL_02_NODES,
   mechanisms: LEVEL_02_MECHANISMS,
-  // PUZ-02-B landed (4 boiler receivers); part 4 appends PUZ-02-C.
+  // PUZ-02-A..C landed (piston, boilers, master valve).
   puzzles: [
     { id: 'PUZ-02-A', receiverIds: [LEVEL_02_PISTONS.receiverId] },
     { id: 'PUZ-02-B', receiverIds: [...LEVEL_02_BOILERS.receiverIds] },
+    { id: 'PUZ-02-C', receiverIds: [LEVEL_02_VALVE.receiverId] },
   ],
   stations: LEVEL_02_STATIONS,
   killVolumes: LEVEL_02_KILL_VOLUMES,
@@ -472,7 +474,7 @@ const level02: LevelDataInput = {
   signs: LEVEL_02_SIGNS,
 };
 
-describe('validateLevelData — real LEVEL-02 data (E10 parts 1-2)', () => {
+describe('validateLevelData — real LEVEL-02 data (E10 parts 1-4)', () => {
   it('passes on the shipped level data', () => {
     const result = validateLevelData(level02, ctx02);
     expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);

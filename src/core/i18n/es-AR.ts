@@ -176,6 +176,7 @@ export const ES_AR_DICTIONARY = {
   'level-02.sign.cima': 'SALA DE CALDERAS — VÁLVULA MAESTRA MÁS ADELANTE',
   'level-02.sign.pistones': 'PISTONES: INYECTA MEDIA 40 HZ — {action:invertPhase} INVIERTE LA FASE Y SUBE EL SEGUNDO PISTÓN',
   'level-02.sign.presion': 'CALDERAS: IGUALA LAS 4 EN LA FRANJA — INYECTAR SUBE, {action:invertPhase} VENTA',
+  'level-02.sign.valvula': 'VÁLVULA MAESTRA: PISÁ LA PLACA Y ARRANCA EL CICLO — 90 S PARA SUBIR E INYECTAR MEDIA 40 HZ',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */
