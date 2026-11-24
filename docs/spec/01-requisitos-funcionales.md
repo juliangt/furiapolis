@@ -109,11 +109,11 @@
 
 | ID | Requisito | Criterio de aceptación | Prio | Estado |
 | --- | --- | --- | --- | --- |
-| RF-080 | 8 niveles verticales en orden fijo (N1 abisal → N8 cúpula), cada uno con objetivo, puzles y válvula final | Cada nivel es completable de principio a fin sin bloqueos | P0 | parcial (E07). N1 jugable en graybox, solo en desarrollo (`?scene=level1`); sin Válvula (E08) |
+| RF-080 | 8 niveles verticales en orden fijo (N1 abisal → N8 cúpula), cada uno con objetivo, puzles y válvula final | Cada nivel es completable de principio a fin sin bloqueos | P0 | parcial (E07, E07e parte 3). N1 jugable en graybox y arrancable en producción (flujo de campaña v0: el build abre el nivel del guardado o N1); sin Válvula (E08) |
 | RF-081 | N1 integra el tutorial de Absorber/Inyectar de forma diegética (sin paneles de texto largos) | Un jugador nuevo completa N1 sin documentación externa | P0 | parcial (E07). Señalización diegética hecha; falta el playtest externo (E08) |
 | RF-082 | Cada nivel introduce **una** mecánica nueva con puzle-escuela y admite introducciones suaves de mecánicas que se consolidan después (matriz en SPEC 09) | Ningún puzle requiere una mecánica no presentada aún | P0 | parcial (E07). N1: Absorber/Inyectar (●), Invertir y plataformas (○) |
 | RF-083 | Cada nivel tiene ≥ 2 Estaciones de Calibración (inicio + pre-clímax) | Morir en cualquier punto implica rehacer como máximo el segmento actual | P0 | hecho en N1 (E07) |
-| RF-084 | Transición entre niveles con pantalla de carga Art Déco y precarga de assets del siguiente | La carga no congela la pestaña (streaming async) | P1 | pendiente (E20) |
+| RF-084 | Transición entre niveles con pantalla de carga Art Déco y precarga de assets del siguiente | La carga no congela la pestaña (streaming async) | P1 | parcial (E07e parte 4). La transición pasa por la pantalla de carga y la precarga es por nivel (boot + `level:completed` precargan el nivel siguiente); falta la división de código (E20) |
 | RF-085 | La cota vertical y el nombre del nivel se muestran al entrar (rótulo diegético) | Rótulo visible 4 s, no bloquea jugabilidad | P2 | pendiente. N1 tiene una placa de cota fija en el spawn |
 | RF-086 | Los **8** hitos arquitectónicos aparecen como exteriores/fondos en los niveles correspondientes | Cada hito es reconocible desde al menos un punto de vista del nivel que lo contiene | P1 | pendiente (E10+) |
 | RF-087 | El estado de puzles de un nivel se restablece coherentemente tras respawn | Ningún puzle queda en estado híbrido tras muerte/respawn | P0 | hecho (E07). Regla refinada en RF-138 |
@@ -141,9 +141,9 @@
 | RF-104 | Pantalla de Balanza: palanca con dos opciones y consecuencias resumidas | Confirmación en dos pasos; muestra cómputo actual | P0 | pendiente (E08) |
 | RF-105 | Pausa (`Esc`) con: reanudar, ajustes, volver al menú; **toda** la simulación se congela | Ningún sistema avanza en pausa | P0 | parcial (E07b). Reloj de juego único y pausa total: `Esc` pausa/reanuda y toda la simulación se congela; ajustes y volver al menú en el menú de pausa quedan para E19 |
 | RF-106 | Ajustes: calidad gráfica, sensibilidad cámara, volúmenes (maestra/ambiente/mecánica/UI), subtítulos ON/OFF, modo daltónico, reducir aberración | Cada ajuste persiste en localStorage y aplica sin recargar | P1 | pendiente (E19). `reduceAberration` existe pero no se persiste |
-| RF-107 | Pantalla de carga Art Déco alimentada por `useProgress` | Muestra progreso real, no fake | P1 | parcial (scaffold). Progreso real; sin rótulo de nivel (E19) |
+| RF-107 | Pantalla de carga Art Déco alimentada por `useProgress` | Muestra progreso real, no fake | P1 | parcial (E07e). Progreso real y scope de precarga = assets del nivel actual (parte 4); sin rótulo de nivel (E19) |
 | RF-108 | Pantalla de Desincronización (muerte) con carga temática breve (< 2 s) y respawn automático | Sin botones obligatorios; flujo continuo | P1 | parcial (E05). Desarme de 1.2 s y respawn hechos; pantalla pendiente (E19) |
-| RF-109 | Todo texto de jugador (HUD, carteles, diálogos) sale de un catálogo de claves; ningún componente lo contiene escrito (SPEC 11 §6) | Una búsqueda de cadenas en español en `ui/` y `scene/` solo devuelve claves | P0 | pendiente (E07e) |
+| RF-109 | Todo texto de jugador (HUD, carteles, diálogos) sale de un catálogo de claves; ningún componente lo contiene escrito (SPEC 11 §6) | Una búsqueda de cadenas en español en `ui/` y `scene/` solo devuelve claves | P0 | **hecha (E07e partes 1–2)** — catálogo `core/i18n` + guardería `catalog.test.ts`; los carteles usan el token `{action:invertPhase}` resuelto al glifo del dispositivo activo (`core/input/glyphs.ts`). Verificado en build de producción (issue #40, sesión 23-11) |
 
 ## 12. Audio procedural (RF-110…RF-116) — detalle en [SPEC 12](12-audio-procedural.md)
 

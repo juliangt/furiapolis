@@ -544,23 +544,24 @@ export const LEVEL_01_KILL_VOLUMES: Array<{ id: string; position: Vec3; size: Ve
 ];
 
 // ---------------------------------------------------------------------------
-// Diegetic signs (placeholder text — i18n migration pending; physical plates).
+// Diegetic signs (RF-109): `text` holds a catalog key, resolved via `t` at
+// render time in Level01.
 // ---------------------------------------------------------------------------
 
 export const LEVEL_01_SIGNS: LevelSignPlacement[] = [
-  { text: LEVEL_01.cota, position: [-35.8, 1.8, 2], rotationY: Math.PI / 2 },
-  { text: 'FUNICULAR → PUERTO', position: [74, 1.8, 3], rotationY: -Math.PI / 2 },
+  { text: 'level-01.sign.cota', position: [-35.8, 1.8, 2], rotationY: Math.PI / 2 },
+  { text: 'level-01.sign.dock', position: [74, 1.8, 3], rotationY: -Math.PI / 2 },
   // PUZ-01-B invert hint (early Invert tutorial, per plan): workshop plate at
   // the west pit edge, between the two rotating-platform receivers. Faces WEST
   // (−x) — the player's approach direction — so the text is readable before
   // crossing (part 8 fix: it previously faced east, showing its back on
   // approach).
-  { text: 'TALLER: FASE INVERTIDA [Q] PARA ENGRANAJES CONTRARIOS', position: [2.2, 1.8, 0], rotationY: -Math.PI / 2 },
+  { text: 'level-01.sign.workshop', position: [2.2, 1.8, 0], rotationY: -Math.PI / 2 },
   // PUZ-01-C hint: free-order injection across the 3 substation bands. Also
   // faces west, readable while walking the Túnel 2 → substation approach.
-  { text: 'SUBESTACIÓN: INYECTA LAS 3 BANDAS — ORDEN LIBRE', position: [40.6, 1.8, -3], rotationY: -Math.PI / 2 },
+  { text: 'level-01.sign.substation', position: [40.6, 1.8, -3], rotationY: -Math.PI / 2 },
   // PUZ-01-D hint: the final injection powers the funicular; board and ride.
-  { text: 'FUNICULAR: INYECTA MEDIA 40 HZ Y SUBE AL VAGÓN', position: [63.2, 1.8, 3.4], rotationY: -Math.PI / 2 },
+  { text: 'level-01.sign.funicular', position: [63.2, 1.8, 3.4], rotationY: -Math.PI / 2 },
 ];
 
 // ---------------------------------------------------------------------------

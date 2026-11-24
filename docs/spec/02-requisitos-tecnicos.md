@@ -51,13 +51,14 @@ Regla de comunicación: lo transversal viaja **solo** por eventos o stores; nunc
 | `core/config/vision.config.ts` | Paleta esquemática, contorno, exclusiones, capas reveladas | hecho |
 | `core/config/environment.config.ts` · `quality.config.ts` · `assets.config.ts` | Iluminación global, presets de calidad, ruta del decodificador Draco | hecho (scaffold) |
 | `core/events/` | `TypedEventBus` + `GameEventMap` | hecho |
-| `core/input/` | `input.ts` (snapshot semántico por frame), `cameraOrbit.ts` (delta de órbita) | hecho |
+| `core/input/` | `input.ts` (snapshot semántico por frame, último dispositivo usado), `glyphs.ts` (glifos por acción/dispositivo), `cameraOrbit.ts` (delta de órbita) | hecho |
 | `core/store/` | 9 stores (§2.2) | hecho |
 | `core/systems/` | `frequency`, `absorb`, `inject`, `pulse`, `targeting`, `calibration`, `harmony`, `balance`, `save`: reglas puras | hecho |
 | `core/audio/` | `engine` (grafo Web Audio), `tones`, `heartbeat`, `hooks` (suscripción al bus) | hecho (v0) |
 | `core/config/enemies.config.ts` | Parámetros FSM de los 4 enemigos | pendiente (E09) |
 | reloj de juego | Delta único de simulación ([SPEC 13 §11](13-fisica-plataformas-peligros.md)) | hecho (E07b) |
-| catálogo de textos | Claves → español ([SPEC 11 §6](11-ui-hud.md)) | pendiente (E07e); hoy las etiquetas conviven en `core/config` |
+| catálogo de textos | Claves → español ([SPEC 11 §6](11-ui-hud.md)) | hecho (E07e parte 1): `core/i18n` con `t(key, params)` + guardería |
+| glifos de acción | Token `{action:<nombre>}` → tecla/botón del último dispositivo ([SPEC 11 §6](11-ui-hud.md)) | hecho (E07e parte 2): `core/input/glyphs.ts` + suscripción `subscribeLastInputDevice` |
 | `core/config/story.config.ts` | Beats narrativos | pendiente (E09b) |
 | `core/config/boss.config.ts` + `bossStore` | Fases del jefe | pendiente (E16) |
 
@@ -129,14 +130,14 @@ Un nivel son tres piezas (receta documentada en `levelFramework.tsx`):
 3. **Entrada** `LevelNN.tsx`: composición fina que mapea los datos sobre las piezas compartidas (`LevelAmbience`, `LevelKit`, `LevelFloors`, `LevelSpawn`, `LevelSign`, `LevelFrequencySystems`) más los mecanismos de puzle propios del nivel.
 
 - Los mecanismos de puzle son componentes de escena (presentación, cinemática y consumo del efecto del receptor). Las **reglas** viven en `core`: validaciones del Diapasón, latches (`saveStore`), Balanza y, más adelante, la cadena de resonancia.
-- No hay división de código por nivel ni flujo de campaña: las escenas se eligen con `?scene=` en `Experience.tsx`, solo en desarrollo. **El build de producción sigue mostrando la demo del scaffold** (E07e).
+- Sin división de código por nivel. **Flujo de campaña v0 (E07e parte 3):** el build de producción arranca en el nivel del guardado (`resolveBootLevelId` sobre el `levelId` del E05) o en N1 en partida nueva — `campaignStore` + `CampaignScene`, con registro de niveles en `scene/levels/index.ts`. `level:completed` con nivel siguiente avanza (persiste el guardado en la entrada del siguiente, fase `loading`, la pantalla de carga cubre la transición); sin nivel siguiente muestra el panel de fin de demo. Las escenas `?scene=` quedan como overrides solo en desarrollo (`import.meta.env.DEV`).
 
 | Escena de desarrollo | Contenido | Etapa |
 | --- | --- | --- |
 | `?scene=sandbox` | Terreno de prueba de control: rampas 15°/30°/45°, escalera de 0.3 m, huecos de salto, pasillo de muros finos, foso letal | E02 |
 | `?scene=frequency` | Sala de pruebas del Diapasón, la Estabilidad, la Calibración y el guardado: 3 emisores, 4 receptores, volúmenes de daño, `st-n1-01` | E03, E05 |
 | `?scene=kit` | Vitrina de las 20 piezas del kit | E06 |
-| `?scene=level1` | N1 en graybox | E07 |
+| `?scene=demo` | Demo del scaffold (fixtures de física + balizas); ya no es la escena por defecto | E07e |
 
 Cada escena de desarrollo expone puentes `window.__*` de verificación (teletransporte, llenado de ranuras, estado del Diapasón). Son código de desarrollo: no llegan al build de producción.
 

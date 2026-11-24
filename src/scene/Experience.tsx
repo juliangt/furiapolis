@@ -13,19 +13,21 @@ import { WorldBounds } from './WorldBounds';
 import { SandboxScene } from './sandbox/SandboxScene';
 import { FrequencyScene } from './sandbox/FrequencyScene';
 import { KitShowcase } from './sandbox/KitShowcase';
-import { Level01 } from './levels/level-01/Level01';
+import { CampaignScene } from './CampaignScene';
 import { SchematicVision } from './vision/SchematicVision';
+import { forceInputDevice } from '@/core/input';
 
 /**
  * Dev-only scene switch: `?scene=sandbox` loads the game-feel graybox
  * sandbox (E02 part 6), `?scene=frequency` the FrequencyNode sandbox
  * (E03 part 3), `?scene=kit` the modular-kit showcase (E06 part 6) and
- * `?scene=level1` the level-01 graybox (E07 part 1) instead of the scaffold
- * demo. Statically evaluated so production builds never even read the query
- * string — the sandboxes and the dev level entry are unreachable outside
- * dev. NOTE: the real campaign flow (default experience = current level,
- * advance on `level:completed`) lands with E07 part 6; until then the
- * scaffold demo remains the default.
+ * `?scene=demo` the original scaffold demo (physics fixtures + beacons).
+ * Statically evaluated so production builds never even read the query
+ * string — the sandboxes and the scaffold demo are unreachable outside
+ * dev. Campaign default (E07e part 3): without `?scene=` every build
+ * composes the saved campaign level (or N1 on a new game) via
+ * `CampaignScene` — `?scene=level1` is gone because the campaign default
+ * already boots N1.
  */
 const SANDBOX_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'sandbox';
@@ -33,8 +35,21 @@ const FREQUENCY_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'frequency';
 const KIT_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'kit';
-const LEVEL1_ACTIVE =
-  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'level1';
+const DEMO_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'demo';
+
+/**
+ * Dev-only glyph preview bridge (SPEC 11 §6, issue #40 E07e part 2):
+ * `?device=gamepad` forces the last-device state so pad glyphs (LB, X…)
+ * render without hardware; `?device=keyboard` forces key names. Production
+ * builds never read the query string — real device detection is the only
+ * path there.
+ */
+{
+  const deviceParam =
+    import.meta.env.DEV && new URLSearchParams(window.location.search).get('device');
+  if (deviceParam === 'gamepad' || deviceParam === 'keyboard') forceInputDevice(deviceParam);
+}
 
 /**
  * Composición principal de la escena. Este archivo NO contiene lógica:
@@ -91,11 +106,7 @@ export function Experience() {
           colliders/cinemáticos/raycasts/tiempo de paso → DebugPanel.
         */}
         <PhysicsStatsSampler />
-        {LEVEL1_ACTIVE ? (
-          /* Level-01 graybox (E07 part 1): declarative composition from the
-             level manifest + data file (see scene/levels/levelFramework.tsx). */
-          <Level01 />
-        ) : KIT_SCENE_ACTIVE ? (
+        {KIT_SCENE_ACTIVE ? (
           /* Kit showcase: static visual scene (E06 part 6) — one instance of
              each of the 20 kit pieces + assembly demos, no physics bodies. */
           <KitShowcase />
@@ -107,7 +118,10 @@ export function Experience() {
           /* Graybox sandbox: builds its own floor/bounds (kill pit needs a
              hole in the ground, so WorldBounds' solid floor is replaced). */
           <SandboxScene />
-        ) : (
+        ) : DEMO_ACTIVE ? (
+          /* Scaffold demo (dev-only since E07e part 3): WorldBounds' solid
+             floor + minimal physics fixtures demonstrating the physics →
+             render loop. */
           <>
             <WorldBounds />
             {/* Cuerpos de prueba mínimos: demuestran el bucle física → render. */}
@@ -133,10 +147,16 @@ export function Experience() {
               position={[0.5, 14, 3.5]}
             />
           </>
+        ) : (
+          /* Campaign flow (E07e part 3): the saved level — or N1 on a new
+             game — composed from the manifest registry; advances on
+             `level:completed` and shows the end-of-demo panel at the end
+             (see CampaignScene + campaignStore). */
+          <CampaignScene />
         )}
       </Physics>
 
-      {!SANDBOX_ACTIVE && !FREQUENCY_SCENE_ACTIVE && !KIT_SCENE_ACTIVE && (
+      {DEMO_ACTIVE && (
         <>
           {/* Escenografía desde el pipeline de Blender (manifiesto de assets). */}
           <BlenderAsset asset="test.monolith" position={[0, 0, 0]} />

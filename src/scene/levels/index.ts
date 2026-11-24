@@ -1,0 +1,58 @@
+import type { ComponentType } from 'react';
+import { preloadAssets } from '@/assets-pipeline';
+import type { ModelAssetId } from '@/assets-pipeline/registry';
+import { LEVEL_01_KIT } from './level-01/level-01.data';
+import { Level01 } from './level-01/Level01';
+
+/**
+ * Campaign level registry (E07e part 3, SPEC 02 §2.5): maps manifest level
+ * ids to their scene entry components. The campaign scene consumes it via
+ * `CampaignScene`; a new level appends both a `LEVELS` entry in
+ * `core/config/levels.config.ts` and a line here — nothing else changes.
+ *
+ * Registry is total against `LEVELS`: a manifest id without an entry falls
+ * back to the first level at the consumption site (config error, fail-safe).
+ */
+export const LEVEL_COMPONENTS: Readonly<Record<string, ComponentType>> = {
+  'level-01': Level01,
+};
+
+// ---------------------------------------------------------------------------
+// Per-level preloading (E07e part 4, issue #40 — RF-084)
+// ---------------------------------------------------------------------------
+
+/**
+ * Assets the PLAYER mounts in every level (the playable body + tool): they
+ * are part of every level's set regardless of what the level data places.
+ */
+const PLAYER_ASSET_IDS = ['char.kael', 'tool.diapason'] as const satisfies readonly ModelAssetId[];
+
+/** Minimal shape of a kit placement for set computation (see LevelKit). */
+interface AssetBearer {
+  asset: ModelAssetId;
+}
+
+/**
+ * Deduplicated asset id set for one level: every distinct kit piece the
+ * level data places + the player assets. Pure — exported for tests.
+ */
+export function levelAssetIds(kit: readonly AssetBearer[]): ModelAssetId[] {
+  const ids = new Set<ModelAssetId>(PLAYER_ASSET_IDS);
+  for (const piece of kit) ids.add(piece.asset);
+  return [...ids];
+}
+
+/** Per-level asset id sets, keyed by manifest level id. Total vs `LEVELS`. */
+const LEVEL_ASSET_IDS: Readonly<Record<string, readonly ModelAssetId[]>> = {
+  'level-01': levelAssetIds(LEVEL_01_KIT),
+};
+
+/**
+ * Kick off the download of ONLY the given level's assets. The fetches land
+ * in DefaultLoadingManager, so `useProgress` (LoadingScreen) reports real
+ * progress and gates the "Entrar" button on actual completion. Unknown ids
+ * are a no-op (fail-safe, same convention as `LEVEL_COMPONENTS`).
+ */
+export function preloadLevelAssets(levelId: string): void {
+  preloadAssets(LEVEL_ASSET_IDS[levelId] ?? []);
+}

@@ -23,9 +23,9 @@
  *     finite/positive sizes everywhere.
  *  6. Declared design gaps within the §10 limits: crossable ≤ 3.5 m,
  *     deliberately unjumpable ≥ 5.0 m (no ambiguous in-between).
- *  7. Sign texts non-empty (INTERIM: until the i18n catalog exists the
- *     texts are hardcoded Spanish per AGENTS.md; the catalog-key check
- *     lands with the i18n migration).
+ *  7. Sign texts are non-empty AND resolvable i18n catalog keys (RF-109,
+ *     SPEC 11 §6): level data never carries written player text — only
+ *     `core/i18n` catalog keys, resolved at render.
  *
  * Plus structural sanity: no NaN/Infinity anywhere, positive volume sizes,
  * valid hazard cycles (period > 0, 0 < onDuration ≤ period), valid carrier
@@ -34,6 +34,7 @@
  */
 
 import type { Band, Vec3 } from '@/core/config';
+import { isTranslationKey } from '@/core/i18n';
 
 // ---------------------------------------------------------------------------
 // Input types (structural — level data files conform without importing this)
@@ -218,7 +219,8 @@ export type LevelIssueCode =
   | 'invalid-cycle'
   | 'invalid-carrier'
   | 'invalid-gap'
-  | 'empty-sign';
+  | 'empty-sign'
+  | 'invalid-sign-key';
 
 export interface LevelValidationResult {
   ok: boolean;
@@ -583,10 +585,20 @@ export function validateLevelData(
     }
   }
 
-  // --- §12.7: signs (interim: non-empty text until the i18n catalog). -----
+  // --- §12.7: signs — non-empty catalog keys (RF-109). ---------------------
   for (const [index, sign] of (level.signs ?? []).entries()) {
     if (!sign.text || sign.text.trim().length === 0) {
       errors.push(err('empty-sign', `signs[${index}]`, 'sign text must not be empty'));
+      continue;
+    }
+    if (!isTranslationKey(sign.text)) {
+      errors.push(
+        err(
+          'invalid-sign-key',
+          `signs[${index}]`,
+          `sign text must be an i18n catalog key, got: "${sign.text}"`,
+        ),
+      );
     }
   }
 

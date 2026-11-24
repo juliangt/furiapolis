@@ -9,7 +9,7 @@
    ⚠️ `SyncableEntity` (frequency interface, spec 03) does NOT exist yet — if a task needs it, create it in `src/entities/` first, then update this rule.
 3. **Register assets BEFORE instantiating**: entry in `src/assets-pipeline/registry.ts`, consume only via `<BlenderAsset asset="id" />` / `useBlenderModel`. Never loose paths or direct `useGLTF`.
 4. **Code, comments, docs and commits in English.** Player-facing content is Spanish via the i18n layer.
-   ⚠️ i18n layer does not exist yet; current UI strings are hardcoded Spanish (pending migration). Never add NEW hardcoded player-facing strings — interim: centralize them in `core/config/`.
+   ✅ The i18n layer now exists: `core/i18n/` (`t(key, params)` + `es-AR` dictionary, RF-109). Never hardcode player-facing strings in `ui/`, `scene/` or level data — add them to the catalog. A guard test (`src/core/i18n/catalog.test.ts`) fails on Spanish literals outside it; dev-only files (e.g. `DebugPanel`) are in its documented allowlist. Legacy interim rule (centralizing strings in `core/config/`) is superseded — config label tables now pull from the catalog.
 
 ## Dependency invariant
 

@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { CuboidCollider } from '@react-three/rapier';
 import type { Mesh } from 'three';
 import { isRidingCarrier } from '@/core/systems/carrier';
-import { bandColor } from '@/core/config';
+import { bandColor, getNextLevelId } from '@/core/config';
 import { useSaveStore } from '@/core/store';
 import { getGameDelta } from '@/core/time';
 import { gameEvents } from '@/core/events';
@@ -38,11 +38,13 @@ import { LEVEL_01, LEVEL_01_FUNICULAR } from './level-01.data';
  *   `onArrive('target')` closes it again at end-of-track (one-way ride —
  *   the carrier never reverses).
  * - LEVEL END: reaching end-of-track emits
- *   `level:completed {levelId: 'level-01', nextLevelId: null}` once and
- *   registers `PUZ-01-D` solved in the save store (RF-087). The UI layer
+ *   `level:completed {levelId: 'level-01', nextLevelId}` once (the next id
+ *   comes from the manifest — `null` while N1 is the last level) and
+ *   registers `PUZ-01-D` solved in the save store (RF-087). The campaign
+ *   scene advances on a non-null `nextLevelId`; the UI layer
  *   (`LevelCompletedOverlay`, mounted by the HUD) listens on the bus and
- *   shows a placeholder overlay — E08/E19 replace it with the real
- *   valve/balance screen.
+ *   shows the end-of-demo panel at the end of the campaign — E08/E19
+ *   replace it with the real valve/balance screen.
  * - PERSISTENCE: reload with the `powered` flag restores the car already
  *   powered (lamps lit, door open, waiting for boarding); reload with
  *   `PUZ-01-D` solved restores the car departed (parked at end-of-track —
@@ -203,7 +205,10 @@ export function FunicularPuzzle() {
     if (!completedRef.current) {
       completedRef.current = true;
       useSaveStore.getState().markPuzzleSolved(puzzleId);
-      gameEvents.emit('level:completed', { levelId: LEVEL_01.id, nextLevelId: null });
+      gameEvents.emit('level:completed', {
+        levelId: LEVEL_01.id,
+        nextLevelId: getNextLevelId(LEVEL_01.id),
+      });
       console.info(`[level-01] ${puzzleId}: ride complete — level:completed emitted`);
     }
   };

@@ -314,6 +314,12 @@ describe('validateLevelData — broken fixtures fail per check', () => {
     input.signs![0].text = '   ';
     expectFailure(input, 'empty-sign');
   });
+
+  it('§12.7 sign text that is not an i18n catalog key (RF-109)', () => {
+    const input = clone();
+    input.signs![0].text = 'TEXTO ESCRITO EN LOS DATOS';
+    expectFailure(input, 'invalid-sign-key');
+  });
 });
 
 // --- Focused unit checks on the shared validators. --------------------------

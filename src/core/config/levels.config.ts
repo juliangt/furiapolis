@@ -1,3 +1,4 @@
+import { t } from '@/core/i18n';
 import type { Vec3 } from './game.config';
 
 /**
@@ -34,7 +35,7 @@ export type PuzzleId = 'PUZ-01-A' | 'PUZ-01-B' | 'PUZ-01-C' | 'PUZ-01-D';
 export interface LevelDefinition {
   /** Stable id used by save/checkpoint (`levelId`). */
   id: string;
-  /** Player-facing name (i18n layer migrates these — pending). */
+  /** Player-facing name (resolved from the i18n catalog, RF-109). */
   name: string;
   /** Depth plate, e.g. −60 m (diegetic sign at spawn). */
   cota: string;
@@ -56,8 +57,8 @@ export interface LevelDefinition {
 
 const LEVEL_01: LevelDefinition = {
   id: 'level-01',
-  name: 'Las Bóvedas del Subte Profundo',
-  cota: 'COTA −60 m',
+  name: t('level-01.name'),
+  cota: t('level-01.sign.cota'),
   stratum: 'abisal',
   ambience: {
     fog: { color: '#c2571e', density: 0.055 },
@@ -81,4 +82,28 @@ export function getLevelConfig(id: string): LevelDefinition {
   const level = LEVELS.find((entry) => entry.id === id);
   if (!level) throw new Error(`[levels.config] unknown level id: ${id}`);
   return level;
+}
+
+/**
+ * Next level in campaign order after `id` (SPEC 02 §2.5), or `null` when `id`
+ * is the last level (end-of-demo / end-of-campaign). Unknown ids also yield
+ * `null` — callers treat that as "no advance".
+ */
+export function getNextLevelId(id: string): string | null {
+  const index = LEVELS.findIndex((entry) => entry.id === id);
+  if (index === -1 || index + 1 >= LEVELS.length) return null;
+  return LEVELS[index + 1].id;
+}
+
+/**
+ * Campaign boot level (E07e part 3): the saved level when the E05 save
+ * carries a valid one (SPEC 02 §4 `levelId`), otherwise the first level of
+ * the manifest (new game). Unknown / stale saved ids fall back cleanly —
+ * a save written against a removed level must never brick the boot.
+ */
+export function resolveBootLevelId(savedLevelId: string | null | undefined): string {
+  if (savedLevelId && LEVELS.some((entry) => entry.id === savedLevelId)) {
+    return savedLevelId;
+  }
+  return LEVELS[0].id;
 }

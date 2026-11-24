@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { CAMERA_CONFIG, QUALITY_CONFIG } from '@/core/config';
-import { useSettingsStore } from '@/core/store';
+import { useCampaignStore, useSettingsStore } from '@/core/store';
 import { Experience } from '@/scene/Experience';
 import { StatsSampler } from '@/scene/StatsSampler';
 import { DebugPanel } from '@/ui/DebugPanel';
@@ -16,6 +16,7 @@ import { LoadingScreen } from '@/ui/LoadingScreen';
  */
 export default function App() {
   const quality = useSettingsStore((state) => state.quality);
+  const campaignLevelId = useCampaignStore((state) => state.levelId);
   const preset = QUALITY_CONFIG[quality];
   const initialMode = CAMERA_CONFIG.modes[CAMERA_CONFIG.defaultModeId];
 
@@ -38,7 +39,10 @@ export default function App() {
         <StatsSampler />
       </Canvas>
 
-      <LoadingScreen />
+      {/* Keyed per campaign level (E07e part 3): `advanceTo` rewinds the
+          phase to `loading` and the levelId change remounts the screen, so
+          the existing loading flow also covers level transitions. */}
+      <LoadingScreen key={campaignLevelId} />
       <HUD />
       <DebugPanel />
     </main>

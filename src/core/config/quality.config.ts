@@ -1,3 +1,5 @@
+import { t } from '@/core/i18n';
+
 export type QualityLevel = 'low' | 'medium' | 'high';
 
 export interface PostProcessingConfig {
@@ -25,7 +27,7 @@ export interface QualityPreset {
  */
 export const QUALITY_CONFIG: Record<QualityLevel, QualityPreset> = {
   low: {
-    label: 'Baja',
+    label: t('quality.label.low'),
     dpr: [0.6, 1],
     shadows: false,
     shadowMapSize: 512,
@@ -36,7 +38,7 @@ export const QUALITY_CONFIG: Record<QualityLevel, QualityPreset> = {
     },
   },
   medium: {
-    label: 'Media',
+    label: t('quality.label.medium'),
     dpr: [1, 1.5],
     shadows: true,
     shadowMapSize: 1024,
@@ -47,7 +49,7 @@ export const QUALITY_CONFIG: Record<QualityLevel, QualityPreset> = {
     },
   },
   high: {
-    label: 'Alta',
+    label: t('quality.label.high'),
     dpr: [1, 2],
     shadows: true,
     shadowMapSize: 2048,

@@ -32,6 +32,8 @@ import { WagonPuzzle } from './WagonPuzzle';
 import { RotatingPitPlatforms } from './RotatingPitPlatforms';
 import { SubstationPuzzle } from './SubstationPuzzle';
 import { FunicularPuzzle } from './FunicularPuzzle';
+import { t } from '@/core/i18n';
+import { formatActionTokens } from '@/core/input';
 
 /**
  * LEVEL 01 entry — "Las Bóvedas del Subte Profundo" (SPEC 09 N1, E07 part 2).
@@ -40,8 +42,8 @@ import { FunicularPuzzle } from './FunicularPuzzle';
  * docstring): maps the `level-01.data.ts` arrays onto the shared pieces.
  * The full graybox path spawn → funicular dock is data-only (five beats:
  * andén → túneles → sala de vías with the pit → subestación → dock).
- * No logic here — puzzle rules (PUZ-01-A..D) and `level:completed`
- * progression land with E07 parts 3/4/6. Reached via `?scene=level1`.
+ * No logic here — rules live in core. Reached through the campaign flow
+ * (E07e part 3: default scene, booted from the save) or dev sandboxes.
  */
 export function Level01() {
   return (
@@ -103,7 +105,7 @@ export function Level01() {
 
       {/* Diegetic depth plates (spawn + funicular dock). */}
       {LEVEL_01_SIGNS.map((sign, index) => (
-        <LevelSign key={index} {...sign} />
+        <LevelSign key={index} {...sign} text={formatActionTokens(t(sign.text))} />
       ))}
 
       {/* Dev-only traversal aid: window.__tpLandmark(name). */}

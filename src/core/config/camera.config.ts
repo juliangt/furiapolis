@@ -1,4 +1,5 @@
 import type { Vec3 } from './game.config';
+import { t } from '@/core/i18n';
 import { PLAYER_CAMERA_CONFIG } from './player.config';
 
 export type CameraModeId = 'orbit' | 'orbit-player' | 'cinematic' | 'surveillance';
@@ -39,7 +40,7 @@ export const CAMERA_CONFIG = {
   modes: {
     orbit: {
       id: 'orbit',
-      label: 'Órbita libre',
+      label: t('camera.mode.orbit'),
       fov: 55,
       position: [16, 11, 16],
       target: [0, 4, 0],
@@ -47,7 +48,7 @@ export const CAMERA_CONFIG = {
     },
     'orbit-player': {
       id: 'orbit-player',
-      label: 'Órbita jugador',
+      label: t('camera.mode.orbitPlayer'),
       // SPEC 06 §2: 60° for the gameplay camera (55° in Schematic Vision, P3).
       fov: 60,
       // Initial pose (behind the spawn point); the rig overrides it every
@@ -58,7 +59,7 @@ export const CAMERA_CONFIG = {
     },
     cinematic: {
       id: 'cinematic',
-      label: 'Cinemática',
+      label: t('camera.mode.cinematic'),
       fov: 42,
       position: [18, 7, 14],
       target: [0, 5, 0],
@@ -73,7 +74,7 @@ export const CAMERA_CONFIG = {
     },
     surveillance: {
       id: 'surveillance',
-      label: 'Vigilancia',
+      label: t('camera.mode.surveillance'),
       fov: 34,
       position: [-24, 19, -26],
       target: [0, 4, 0],

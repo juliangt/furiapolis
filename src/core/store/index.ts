@@ -6,4 +6,5 @@ export * from './settingsStore';
 export * from './debugStore';
 export * from './visionStore';
 export * from './saveStore';
+export * from './campaignStore';
 export * from './checkpointStore';

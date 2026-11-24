@@ -122,8 +122,34 @@ export function getLastInputDevice(): InputDeviceId {
   return lastInputDevice;
 }
 
+type InputDeviceListener = (device: InputDeviceId) => void;
+const deviceListeners = new Set<InputDeviceListener>();
+
+/**
+ * Subscribe to last-device CHANGES (SPEC 11 §6 glyph selection): lets the
+ * UI re-render prompts when the player switches devices. Change-only —
+ * no per-frame notifications. Returns an unsubscribe function.
+ */
+export function subscribeLastInputDevice(listener: InputDeviceListener): () => void {
+  deviceListeners.add(listener);
+  return () => {
+    deviceListeners.delete(listener);
+  };
+}
+
 function markInputDevice(device: InputDeviceId): void {
+  if (lastInputDevice === device) return;
   lastInputDevice = device;
+  for (const listener of deviceListeners) listener(device);
+}
+
+/**
+ * Force the last-device state without any real input (dev bridge and
+ * tests): `?device=gamepad` in development previews pad glyphs without
+ * hardware. Notifies subscribers like a real switch.
+ */
+export function forceInputDevice(device: InputDeviceId): void {
+  markInputDevice(device);
 }
 
 /**
@@ -417,7 +443,7 @@ export function resetInput(): void {
   prevGpSlot.cycle = false;
   lastSlot = 0;
   pendingWheelSteps = 0;
-  lastInputDevice = 'keyboard';
+  markInputDevice('keyboard');
 }
 
 // ---------------------------------------------------------------------------
