@@ -128,6 +128,17 @@ describe('saveStore round-trip', () => {
     expect(useSettingsStore.getState().colorblindMode).toBe(true);
   });
 
+  it('announces puzzle:solved on the bus ONCE per puzzle (E09b part 6)', () => {
+    useSaveStore.setState({ lastCheckpoint: null, puzzlesSolved: [] });
+    const solved: string[] = [];
+    gameEvents.on('puzzle:solved', ({ puzzleId }) => solved.push(puzzleId));
+    useSaveStore.getState().markPuzzleSolved('PUZ-01-C');
+    // Idempotent latch: re-solving never re-emits (the story beat behind it
+    // must not fire twice).
+    useSaveStore.getState().markPuzzleSolved('PUZ-01-C');
+    expect(solved).toEqual(['PUZ-01-C']);
+  });
+
   it('persists per-step puzzle latches into puzzlesSolved (RF-087, schema-pure)', () => {
     useSaveStore.setState({ lastCheckpoint: null, puzzlesSolved: [] });
     useSaveStore.getState().markPuzzleFlag('PUZ-01-C.rx.n1.sub-1');

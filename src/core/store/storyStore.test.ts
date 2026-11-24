@@ -138,6 +138,27 @@ describe('useStoryStore — narrative runtime conductor (issue #41 part 3)', () 
     expect(log.ids()).toEqual(['beat.repeatable']);
   });
 
+  it('maps the bus puzzle:solved event to the puzzle:<id> trigger (E09b part 6)', () => {
+    const log = recordStoryEvents();
+    const beatsWithPuzzle: StoryBeat[] = [
+      ...beats,
+      {
+        id: 'beat.vance.puzzle',
+        levelId: LEVEL,
+        channel: 'vance-screen',
+        trigger: { kind: 'event', eventId: 'puzzle:PUZ-01-C' },
+        lines: ['story.test.line3'],
+        unique: true,
+      },
+    ];
+    useStoryStore.getState().setStoryLevel(LEVEL, beatsWithPuzzle);
+    gameEvents.emit('puzzle:solved', { puzzleId: 'PUZ-01-C' });
+    expect(log.ids()).toEqual(['beat.vance.puzzle']);
+    // Debounce: re-emitting the latch (idempotent save) never replays it.
+    gameEvents.emit('puzzle:solved', { puzzleId: 'PUZ-01-C' });
+    expect(log.ids()).toEqual(['beat.vance.puzzle']);
+  });
+
   it('re-arms a repeatable beat after it finishes (cooldown 0)', () => {
     const log = recordStoryEvents();
     gameEvents.emit('balance:decision-confirmed', {

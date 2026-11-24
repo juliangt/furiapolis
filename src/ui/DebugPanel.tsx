@@ -59,13 +59,24 @@ const DEV_STORY_BEATS: StoryBeat[] = [
 /** Loaded-once flag: re-calling setStoryLevel mid-beat would drop the queue. */
 let devStoryLoaded = false;
 
-/** Fires one dev fixture beat through the real bus path (storyStore). */
-function fireDevStoryBeat(volumeId: string): void {
+/**
+ * Fires one dev fixture beat through the real bus path (storyStore). When
+ * the N1 level composition has registered the REAL beats (E09b part 6), the
+ * buttons trigger those instead of overwriting the registry: Clara through
+ * her zone volume and Vance through the `puzzle:solved` bus event (the same
+ * signal `saveStore.markPuzzleSolved` emits — bus-only, no save write).
+ */
+function fireDevStoryBeat(who: 'clara' | 'vance'): void {
+  if (useStoryStore.getState().levelId === 'level-01') {
+    if (who === 'clara') gameEvents.emit('trigger:entered', { id: 'zone.n1.anden' });
+    else gameEvents.emit('puzzle:solved', { puzzleId: 'PUZ-01-C' });
+    return;
+  }
   if (!devStoryLoaded) {
     useStoryStore.getState().setStoryLevel('level-01', DEV_STORY_BEATS);
     devStoryLoaded = true;
   }
-  gameEvents.emit('trigger:entered', { id: volumeId });
+  gameEvents.emit('trigger:entered', { id: who === 'clara' ? 'dev.zone.clara' : 'dev.zone.vance' });
 }
 
 /**
@@ -200,10 +211,10 @@ export function DebugPanel() {
       </div>
       {import.meta.env.DEV && (
         <div className="debug-panel__toggles">
-          <button type="button" onClick={() => fireDevStoryBeat('dev.zone.clara')}>
-            Narrativa: beat de Clara
+          <button type="button" onClick={() => fireDevStoryBeat('clara')}>
+            Narrativa: beat de Clara (N1)
           </button>
-          <button type="button" onClick={() => fireDevStoryBeat('dev.zone.vance')}>
+          <button type="button" onClick={() => fireDevStoryBeat('vance')}>
             Narrativa: beat de Vance (encola)
           </button>
           <button type="button" onClick={fireDevInterlude}>

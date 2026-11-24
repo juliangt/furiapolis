@@ -210,6 +210,10 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
     set({ puzzlesSolved: [...puzzles, puzzleId] });
     // Persist right away so the latch survives death/respawn and sessions.
     atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved, get().storyBeatsFired));
+    // Announce the latch on the bus ONCE (E09b part 6): the narrative
+    // conductor maps it to `puzzle:<puzzleId>` (SPEC 10 §6 trigger
+    // convention) so event-trigger beats can fire on puzzle solves.
+    gameEvents.emit('puzzle:solved', { puzzleId });
   },
 
   markPuzzleFlag: (flagId) => {

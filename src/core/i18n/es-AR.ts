@@ -45,6 +45,19 @@ export const ES_AR_DICTIONARY = {
   'story.dev.vance.1':
     'La ciudad agradece el orden, Afinador. La Torre registra cada una de sus intervenciones.',
 
+  // --- Beats de N1 (RF-091, SPEC 10 §3 / issue #41 parte 6): Clara contacta
+  // --- a Kael por el tubo del andén; Vance confirma la subestación ---------
+  'story.n1.clara.contacto.1':
+    '¿Kael? Soy Clara. La Voz de los Túneles. Acercate al tubo cuando el vapor apriete: yo siempre estoy del otro lado.',
+  'story.n1.clara.contacto.2':
+    'Ese Diapasón en tu antebrazo guarda frecuencias. Absorbé la del emisor: queda guardada en una ranura, lista.',
+  'story.n1.clara.contacto.3':
+    'Y cuando llegues a un receptor, inyectala despacio. Cada máquina pide su hertz exacto: escuchala antes de darle corriente.',
+  'story.n1.vance.subestacion.1':
+    'Subestación Las Bóvedas: reactivación registrada. Desfase corregido, eficiencia del 100 por ciento. La ciudad agradece el orden, Afinador.',
+  'story.n1.vance.subestacion.2':
+    'La Torre evalúa su rendimiento con interés. Continúe así y habrá más orden que repartir entre los suyos.',
+
   // --- Interludio de mejora de ranura (RF-088, SPEC 10 §3 / issue #41
   // --- parte 5): tarjeta de la Confitería del Molino Aéreo + línea de
   // --- Clara (el beat usa `story.interlude.confiteria.1`) -------------------

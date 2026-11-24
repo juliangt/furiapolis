@@ -115,6 +115,14 @@ gameEvents.on('level:completed', ({ levelId }) => {
   feedEvent({ kind: 'gameplay', eventId: `level:completed:${levelId}` });
 });
 
+// Puzzle latches (E09b part 6): `saveStore.markPuzzleSolved` announces each
+// solve ONCE on the bus; the conductor maps it to the engine's gameplay id
+// `puzzle:<puzzleId>` (SPEC 10 §6 trigger convention — e.g. `puzzle:PUZ-01-C`
+// fires Vance's N1 substation beat).
+gameEvents.on('puzzle:solved', ({ puzzleId }) => {
+  feedEvent({ kind: 'gameplay', eventId: `puzzle:${puzzleId}` });
+});
+
 gameEvents.on('balance:decision-confirmed', () => {
   feedEvent({ kind: 'gameplay', eventId: 'balance:decision-confirmed' });
 });

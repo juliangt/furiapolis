@@ -230,6 +230,15 @@ export interface GameEventMap {
    */
   'level:completed': { levelId: string; nextLevelId: string | null };
   /**
+   * A puzzle latch was registered (RF-087 family, E09b part 6). Emitted by
+   * `saveStore.markPuzzleSolved` ONCE per puzzle (the latch is idempotent, so
+   * re-solving never re-emits). Consumers map it to the story engine's
+   * gameplay id `puzzle:<puzzleId>` (SPEC 10 §6 trigger convention) — e.g.
+   * `puzzle:PUZ-01-C` fires Vance's substation beat. Payload is structural
+   * (ids only).
+   */
+  'puzzle:solved': { puzzleId: string };
+  /**
    * Story beat STARTED (SPEC 10 §6 / RF-094, issue #41). Emitted by the
    * narrative runtime when the pure story engine starts a beat; the
    * subtitle layer listens to the bus ONLY (ui/ ↔ scene/ never import

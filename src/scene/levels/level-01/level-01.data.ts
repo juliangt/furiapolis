@@ -1,4 +1,5 @@
 import type { FrequencyNodeProps, DamageVolumeKind } from '@/entities';
+import type { StoryBeat } from '@/core/systems/story';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
 import type { DecorRun } from '../decorationInstances';
 import { LEVELS, SPAWN_CONFIG, type Band, type Vec3 } from '@/core/config';
@@ -171,6 +172,18 @@ export const LEVEL_01_KIT: KitPiecePlacement[] = [
   // Inactive Sabueso seed (SPEC 09 N1 "siembra decorativa"): gears + valve.
   { asset: 'kit.gear-medium', position: [-31, 1, -5] },
   { asset: 'kit.gear-large', position: [-31, 2.5, -5] },
+  // ── E09b part 6 — narrative channel props (CHR-04/05) ───────────────────
+  // Clara's voice tube, wall-mounted on the andén south wall (inner face
+  // z 7.0): the model's horn protrudes toward −z by default (registry
+  // collider offset z −0.36), so rotationY 0 points it into the room at
+  // speaking height. Its zone trigger (LEVEL_01_TRIGGER_VOLUMES) fires the
+  // Clara contact beat.
+  { asset: 'prop.voice-tube', position: [-31, 1.2, 7.05] },
+  // Vance screen on the substation north wall (inner face z −8.0), rotated
+  // π so the panel faces the room (+z). Panel bbox is y −2.43..1.51 around
+  // the back-face origin (projector pods hang low) → base y 2.5 puts the
+  // panel top at ~4 m and the pods just above the floor slab.
+  { asset: 'prop.vance-screen', position: [48, 2.5, -8.05], rotationY: Math.PI },
   // ── E08 part 1 hero props ──────────────────────────────────────────────
   // PROP-N1-02 locomotive (decorative): parked on the andén siding, clear of
   // the wagon track strip and the walking line (registry solid proxy).
@@ -698,6 +711,51 @@ export const LEVEL_01_BALANCE_VALVE = {
       `level:completed` (the ride is one-shot per session). */
   armOnPuzzle: 'PUZ-01-D',
 };
+
+// ---------------------------------------------------------------------------
+// E09b part 6 — narrative (SPEC 10 §3/§6, RF-091): zone trigger + beats.
+//
+// Clara fires on entering her TriggerVolume (beside the voice tube on the
+// andén — the player walks into it on the way to the tutorial emitters, it
+// deliberately excludes the spawn point so the beat reads as "reaching the
+// tube"). Vance fires on the substation latch via the event convention
+// `puzzle:PUZ-01-C` (storyStore maps the bus `puzzle:solved` payload).
+// Both beats are UNIQUE (RF-094): latched into the save at start, never
+// replayed on re-entry, death or reload. Lines are catalog keys only
+// (RF-109) — the Spanish content lives in `core/i18n/es-AR.ts`
+// (`story.n1.*`).
+// ---------------------------------------------------------------------------
+
+/** Clara zone trigger: box beside the voice tube on the andén walk line. */
+export const LEVEL_01_TRIGGER_VOLUMES: Array<{ id: string; position: Vec3; size: Vec3 }> = [
+  // x −34..−26, z 1..7: the tube is at (−31, z 7); the spawn (−34, z 0)
+  // stays OUTSIDE so the beat fires on approach, not on load.
+  { id: 'zone.n1.anden', position: [-30, 1.2, 4], size: [8, 3, 6] },
+];
+
+/** N1 story beats (SPEC 10 §3 — tutorial diegético + antagonista). */
+export const LEVEL_01_STORY_BEATS: StoryBeat[] = [
+  {
+    id: 'beat.n1.clara-anden',
+    levelId: LEVEL_01.id,
+    channel: 'clara-tube',
+    trigger: { kind: 'zone', volumeId: 'zone.n1.anden' },
+    lines: [
+      'story.n1.clara.contacto.1',
+      'story.n1.clara.contacto.2',
+      'story.n1.clara.contacto.3',
+    ],
+    unique: true,
+  },
+  {
+    id: 'beat.n1.vance-subestacion',
+    levelId: LEVEL_01.id,
+    channel: 'vance-screen',
+    trigger: { kind: 'event', eventId: `puzzle:${LEVEL_01_SUBSTATION.puzzleId}` },
+    lines: ['story.n1.vance.subestacion.1', 'story.n1.vance.subestacion.2'],
+    unique: true,
+  },
+];
 
 // Navigation landmarks — dev bridge `__tpLandmark(name)` teleports through
 // these for headless traversal checks (rAF throttling makes synthetic input
