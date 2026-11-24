@@ -76,7 +76,8 @@ export type PuzzleId =
   | 'PUZ-01-B'
   | 'PUZ-01-C'
   | 'PUZ-01-D'
-  | 'PUZ-02-A';
+  | 'PUZ-02-A'
+  | 'PUZ-02-B';
 
 /** Un nivel de la campaña: orden + ambiente + ids declarativos. */
 export interface LevelDefinition {
@@ -190,9 +191,9 @@ const LEVEL_02: LevelDefinition = {
   // Spawn on the ground ring, west side, facing east along the south lane.
   spawn: { position: [203, 9], yaw: 0 },
   stationIds: ['st-n2-01', 'st-n2-02'],
-  // E10 part 2 delivers PUZ-02-A (alternating piston phase climb); parts 3-4
-  // append 'PUZ-02-B' | 'PUZ-02-C'.
-  puzzleIds: ['PUZ-02-A'],
+  // E10 parts 2-3 deliver PUZ-02-A (alternating piston phase climb) and
+  // PUZ-02-B (boiler pressure stabilization); part 4 appends 'PUZ-02-C'.
+  puzzleIds: ['PUZ-02-A', 'PUZ-02-B'],
 };
 
 /** Campaña en orden (SPEC 02 §2.5). Append level-03+ following the shape. */

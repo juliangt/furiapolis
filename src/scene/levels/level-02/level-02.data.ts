@@ -282,6 +282,9 @@ export const LEVEL_02_SIGNS: LevelSignPlacement[] = [
   // east, readable while standing at the boarding spot). Written as a catalog
   // key with the Invert glyph token (RF-109, same pattern as N1's workshop).
   { text: 'level-02.sign.pistones', position: [207.4, 1.5, 3.5], rotationY: Math.PI / 2 },
+  // PUZ-02-B hint plate beside the caldera-1 gauge (SE corner boiler; faces
+  // west along the south ground lane). Invert glyph token (RF-109).
+  { text: 'level-02.sign.presion', position: [235.6, 2, 10.2], rotationY: -Math.PI / 2 },
 ];
 
 // ---------------------------------------------------------------------------
@@ -306,6 +309,10 @@ export const LEVEL_02_LANDMARKS: readonly LevelLandmark[] = [
   { name: 'bridge', position: [218, -4.5], hint: 'bridge over the canal pit — pit edges open (kill volume below)' },
   { name: 'summit', position: [218, 0], hint: 'SUMMIT center platform — st-n2-02 + future PUZ-02-A / Válvula #2' },
   { name: 'pistons', position: [207.5, 1.5], hint: 'PUZ-02-A boarding edge — emitter + receiver on the west band, pistons in the pit at z 0' },
+  { name: 'boiler-1', position: [232, 9.8], hint: 'PUZ-02-B caldera-1 gauge — ground SE corner (faces north)' },
+  { name: 'boiler-2', position: [232, 7.5], hint: 'PUZ-02-B caldera-2 gauge — segment A east end (faces west)' },
+  { name: 'boiler-3', position: [204.5, 6.6], hint: 'PUZ-02-B caldera-3 gauge — segment B (faces north); em.n2.calderas repeater beside it' },
+  { name: 'boiler-4', position: [206.5, -6.6], hint: 'PUZ-02-B caldera-4 gauge — segment D (faces south)' },
 ];
 
 // ---------------------------------------------------------------------------
@@ -333,6 +340,20 @@ export const LEVEL_02_LANDMARKS: readonly LevelLandmark[] = [
 // player can re-inject the other phase from where they stand).
 // ---------------------------------------------------------------------------
 
+/**
+ * Boiler receivers + a MEDIA repeater (SPEC 13 §12.7 rule: a sample needed
+ * after a risk stretch has a nearby emitter — the repeater stands on segment
+ * B beside caldera-3, so a death anywhere on the spiral never strands the
+ * 40 Hz sample). Receivers float over each gauge (the boiler dressing carries
+ * the body; the node-coil housing only fits ground-level nodes).
+ */
+const BOILER_RECEIVER_NODES: FrequencyNodeProps[] = [
+  { id: 'rx.n2.caldera-1', kind: 'receiver', bands: ['media'], effects: { media: { direction: 1 } }, position: [234, 2.7, 8.95] },
+  { id: 'rx.n2.caldera-2', kind: 'receiver', bands: ['media'], effects: { media: { direction: 1 } }, position: [231.35, 4.2, 7.5] },
+  { id: 'rx.n2.caldera-3', kind: 'receiver', bands: ['media'], effects: { media: { direction: 1 } }, position: [205, 5.7, 5.75] },
+  { id: 'rx.n2.caldera-4', kind: 'receiver', bands: ['media'], effects: { media: { direction: 1 } }, position: [206, 8.7, -6.25] },
+];
+
 export const LEVEL_02_NODES: FrequencyNodeProps[] = [
   // MEDIA source beside the boarding edge (self-contained panel, like N1's
   // substation): the player absorbs 40 Hz, then injects — normal and/or
@@ -348,11 +369,19 @@ export const LEVEL_02_NODES: FrequencyNodeProps[] = [
     housing: 'coil',
     housingRotationY: Math.PI / 2,
   },
+  // MEDIA repeater on segment B, beside the caldera-3 gauge (spec §12.7).
+  { id: 'em.n2.calderas', kind: 'emitter', bands: ['media'], hz: 40, position: [203.5, 4.3, 7.5] },
+  // PUZ-02-B receivers: one per boiler, floating over each gauge.
+  ...BOILER_RECEIVER_NODES,
 ];
 
 /** Receiver → mechanism map (validator §12.3: every receiver is consumed). */
 export const LEVEL_02_MECHANISMS: Record<string, string> = {
   'rx.n2.pistones': 'piston-climb',
+  'rx.n2.caldera-1': 'boiler-pressure',
+  'rx.n2.caldera-2': 'boiler-pressure',
+  'rx.n2.caldera-3': 'boiler-pressure',
+  'rx.n2.caldera-4': 'boiler-pressure',
 };
 
 export const LEVEL_02_PISTONS = {
@@ -389,3 +418,65 @@ export const LEVEL_02_PISTONS = {
     },
   ],
 };
+
+// ---------------------------------------------------------------------------
+// PUZ-02-B — 4 boilers with visible gauges, pressure stabilization (E10 part
+// 3, SPEC 09 §N2: "equilibrar 4 calderas (inyectar la misma frecuencia media
+// con distintas fases según el medidor)"). PURE MODEL lives in
+// `core/systems/pressure.ts`; the tuning constants live HERE (level data =
+// mechanism constants, SPEC 13 §12.2):
+//
+//   - NORMAL-phase injection (direction +1) RAISES pressure by `injectStep`.
+//   - INVERTED-phase injection (RF-013 negates `direction`) LOWERS it.
+//   - Every boiler LEAKS toward ambient at `leakPerSecond` → tuning the last
+//     boiler drains the first: the solve requires all 4 inside the stable
+//     band SIMULTANEOUSLY (latched the instant the condition holds; SPEC 09
+//     defines no hold timer).
+//   - Initial pressures are tuned so each boiler needs a DIFFERENT mix of
+//     phases (see pressure.test.ts: 2·normal / 1·inverted / 1·normal /
+//     3·normal), and a boiler over the band visibly vents (steam puff) —
+//     "according to the gauge" reads without any HUD.
+//
+// ROUTE GATING DECISION (plan intent: puzzles gate progression): the four
+// receivers sit ON the Part-1 spiral's segments (ground south lane → A 1.6 →
+// C 4.6 → D 6.1), each out of inject range from any other segment, so the
+// spiral IS the puzzle's route — traversal is inherent, no extra gate is
+// bolted onto the stairs. The summit itself stays reachable by both routes
+// (spiral + pistons, PUZ-02-A being the schoolhouse); PUZ-02-C (part 4,
+// master valve, ON the summit) will consume the PUZ-02-B latch as its gate —
+// that is where progression actually funnels.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_02_BOILERS = {
+  /** Save-registry puzzle id (RF-087 family persistence latch). */
+  puzzleId: 'PUZ-02-B' as const,
+  /** Receiver consumed per boiler (media band, one per spiral segment). */
+  receiverIds: [
+    'rx.n2.caldera-1',
+    'rx.n2.caldera-2',
+    'rx.n2.caldera-3',
+    'rx.n2.caldera-4',
+  ],
+  /** Stable band (normalized 0..1) — gauges paint it as a colored arc. */
+  stableMin: 0.45,
+  stableMax: 0.65,
+  /** Delta of ONE accepted injection (signed by the delivered phase). */
+  injectStep: 0.2,
+  /** Passive leak toward ambient, units/s (slow: tour-paced, not punishing). */
+  leakPerSecond: 0.004,
+  /** Boiler rating clamp. */
+  maxPressure: 1,
+  /** Initial pressure per boiler — each demands a different phase mix. */
+  initialPressures: [0.2, 0.8, 0.35, 0] as const,
+  /** Boiler shell radius/height m (procedural dressing, no collider). */
+  radius: 1.15,
+  height: 2.4,
+  /** Per-boiler placement: floor point under the boiler base + yaw facing
+      (where the gauge + receiver side points, toward its walkway). */
+  boilers: [
+    { key: 'sur', base: [234, 0.1, 11] as Vec3, rotationY: Math.PI }, // ground SE corner, gauge faces north (−z)
+    { key: 'este', base: [233.4, 1.6, 7.5] as Vec3, rotationY: -Math.PI / 2 }, // segment A east end, gauge faces west (−x)
+    { key: 'sudoeste', base: [205, 3.1, 7.8] as Vec3, rotationY: Math.PI }, // segment B, gauge faces north (−z)
+    { key: 'norte', base: [206, 6.1, -8.3] as Vec3, rotationY: 0 }, // segment D, gauge faces south (+z)
+  ],
+} as const;

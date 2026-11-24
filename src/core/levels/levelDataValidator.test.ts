@@ -18,6 +18,7 @@ import {
   SPAWN,
 } from '@/scene/levels/level-01/level-01.data';
 import {
+  LEVEL_02_BOILERS,
   LEVEL_02_FLOORS,
   LEVEL_02_KILL_VOLUMES,
   LEVEL_02_KIT,
@@ -459,8 +460,11 @@ const level02: LevelDataInput = {
   floors: LEVEL_02_FLOORS,
   nodes: LEVEL_02_NODES,
   mechanisms: LEVEL_02_MECHANISMS,
-  // Parts 3-4 append PUZ-02-B/C with their driving receivers.
-  puzzles: [{ id: 'PUZ-02-A', receiverIds: [LEVEL_02_PISTONS.receiverId] }],
+  // PUZ-02-B landed (4 boiler receivers); part 4 appends PUZ-02-C.
+  puzzles: [
+    { id: 'PUZ-02-A', receiverIds: [LEVEL_02_PISTONS.receiverId] },
+    { id: 'PUZ-02-B', receiverIds: [...LEVEL_02_BOILERS.receiverIds] },
+  ],
   stations: LEVEL_02_STATIONS,
   killVolumes: LEVEL_02_KILL_VOLUMES,
   damageVolumes: [],
@@ -479,8 +483,26 @@ describe('validateLevelData — real LEVEL-02 data (E10 parts 1-2)', () => {
     expect(LEVEL_02_STATIONS.map((station) => station.id)).toEqual(LEVELS[1].stationIds);
   });
 
-  it('lists PUZ-02-A in the manifest', () => {
+  it('lists PUZ-02-A and PUZ-02-B in the manifest', () => {
     expect(LEVELS[1].puzzleIds).toContain('PUZ-02-A');
+    expect(LEVELS[1].puzzleIds).toContain('PUZ-02-B');
+  });
+
+  it('gives PUZ-02-B one driving receiver per boiler, all consumed', () => {
+    expect(LEVEL_02_BOILERS.receiverIds).toHaveLength(LEVEL_02_BOILERS.boilers.length);
+    for (const receiverId of LEVEL_02_BOILERS.receiverIds) {
+      expect(LEVEL_02_NODES.some((node) => node.id === receiverId)).toBe(true);
+      expect(LEVEL_02_MECHANISMS[receiverId]).toBe('boiler-pressure');
+    }
+  });
+
+  it('tunes PUZ-02-B so every boiler starts outside the stable band', () => {
+    // The leak-free snapshot at spawn must demand injections on all 4
+    // boilers; the leak then makes the solve strictly simultaneous
+    // (SPEC 09 §N2: all 4 stable at once, no hold timer).
+    const { initialPressures: p, stableMin, stableMax } = LEVEL_02_BOILERS;
+    const outside = p.filter((pressure) => pressure < stableMin || pressure > stableMax);
+    expect(outside).toHaveLength(p.length);
   });
 
   it('keeps every KIT-18 flight rise at the autostep limit', () => {

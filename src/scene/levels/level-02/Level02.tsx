@@ -30,6 +30,7 @@ import {
   SPAWN,
 } from './level-02.data';
 import { PistonClimb } from './PistonClimb';
+import { BoilerPressure } from './BoilerPressure';
 import { t } from '@/core/i18n';
 import { formatActionTokens } from '@/core/input';
 import { useBalanceScaledParams } from '../balanceParams';
@@ -68,8 +69,9 @@ function BoilerSilhouettes() {
  * docstring): maps the `level-02.data.ts` arrays onto the shared pieces.
  * LAYOUT + walkability + checkpoints (E10 part 1: ground ring → spiral of
  * KIT-18 flights around the canal pit → summit center platform) plus the
- * PUZ-02-A piston climb (E10 part 2). PUZ-02-B/C, steam hazards, story beats
- * and the Válvula #2 land in E10 parts 3-4. Reached via the campaign flow
+ * PUZ-02-A piston climb (E10 part 2) and the PUZ-02-B boiler gauges (part 3).
+ * PUZ-02-C, steam hazards, story beats and the Válvula #2 land in part 4.
+ * Reached via the campaign flow
  * (the N1 exit advances through the manifest) or the dev `?level=level-02`
  * bridge (main.tsx).
  */
@@ -121,6 +123,10 @@ export function Level02() {
           Mounted BEFORE <Player> so its per-frame carry delta lands in the
           controller's same-frame displacement (same pattern as PUZ-01-B). */}
       <PistonClimb />
+
+      {/* PUZ-02-B: 4 boilers with in-scene mechanical gauges — pressure
+          stabilization across the spiral (normal injects, invert vents). */}
+      <BoilerPressure />
 
       {/* Calibration Stations (≥ 2 per level, SPEC 05 §2): spawn ring + summit. */}
       {LEVEL_02_STATIONS.map((station) => (
