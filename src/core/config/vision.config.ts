@@ -178,6 +178,22 @@ export const VISION_CONFIG = {
     rimColor: '#141414',
     rimOpacity: 0.9,
   },
+
+  /**
+   * Reflector lit-volume layer (SPEC 04 §4, E13 part 2 — D-17): each
+   * ShadowCaster registers its LIVE focus in `core/systems/reflectorFocus`
+   * and Vision draws the exact lit volume (same origin/direction/angle the
+   * detection condition 3 consumes). Fill opacity reuses
+   * `reveal.coneOpacity`; the color is distinct from the watcher-cone yellow
+   * so reflector light reads as ENVIRONMENT, not threat.
+   */
+  reflectorVolume: {
+    /** Lit-volume fill: warm lamp tone, distinguishable from watcher cones. */
+    fillColor: '#7FD8C9',
+    /** Solid rim (line work over the fill, same convention as cones). */
+    rimColor: '#141414',
+    rimOpacity: 0.7,
+  },
 } as const;
 
 /** Known reveal layers (E04 phase 4). E09 reuses 'vision-cone' for FSM cones. */

@@ -73,6 +73,7 @@ import {
   SANDBOX_TRIGGER_VOLUMES,
 } from '@/scene/sandbox/sandbox.data';
 import { STEALTH_ROOM_ROUTES_AS_DATA } from '@/scene/sandbox/stealthRoom.data';
+import { SHADOW_ROOM_ROUTE_AS_DATA } from '@/scene/sandbox/shadowRoom.data';
 import {
   LEVEL_DESIGN_LIMITS,
   validateCarrier,
@@ -244,6 +245,12 @@ describe('validateTestRoomData — real sandbox data', () => {
     expect(result.ok).toBe(true);
     // The room must prove the SPEC 07 §5 N5 count: 4 Watchers.
     expect(STEALTH_ROOM_ROUTES_AS_DATA.length).toBe(4);
+  });
+
+  it('passes on the shipped shadow room watcher route (E13 part 2)', () => {
+    const result = validateTestRoomData({ id: 'shadow', watcherRoutes: [SHADOW_ROOM_ROUTE_AS_DATA] });
+    expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
+    expect(result.ok).toBe(true);
   });
 
   it('rejects a watcher route with a single waypoint', () => {

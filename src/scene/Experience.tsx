@@ -18,6 +18,7 @@ import { StealthProtoScene } from './sandbox/StealthProtoScene';
 import { MovingPlatformRoom } from './sandbox/MovingPlatformRoom';
 import { WaterChamberRoom } from './sandbox/WaterChamberRoom';
 import { TurretTestRoom } from './sandbox/TurretTestRoom';
+import { ShadowRoom } from './sandbox/ShadowRoom';
 import { CampaignScene } from './CampaignScene';
 import { SchematicVision } from './vision/SchematicVision';
 import { forceInputDevice } from '@/core/input';
@@ -85,6 +86,15 @@ const TURRET_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'turret';
 
 /**
+ * Shadow VERIFICATION ROOM (E13 part 2, issue #14): `?scene=shadow` — the
+ * ShadowCaster reflector whose REAL shadow breaks Watcher detection (D-17:
+ * reflector as a light focus + LOS), plus the proximity shadow budget.
+ * Statically dev-gated like the other sandboxes.
+ */
+const SHADOW_SCENE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'shadow';
+
+/**
  * Dev-only glyph preview bridge (SPEC 11 §6, issue #40 E07e part 2):
  * `?device=gamepad` forces the last-device state so pad glyphs (LB, X…)
  * render without hardware; `?device=keyboard` forces key names. Production
@@ -121,7 +131,8 @@ export function Experience() {
     !STEALTH_SCENE_ACTIVE &&
     !PLATFORMS_SCENE_ACTIVE &&
     !WATER_SCENE_ACTIVE &&
-    !TURRET_SCENE_ACTIVE;
+    !TURRET_SCENE_ACTIVE &&
+    !SHADOW_SCENE_ACTIVE;
 
   // Stratum postFX preset (E08 part 2): campaign levels reference it from
   // the manifest; dev sandboxes keep the neutral scaffold look.
@@ -207,6 +218,11 @@ export function Experience() {
           /* Turret verification room (E13 part 1 / issue #14): ENM-03
              sweep → lock → absorb → frozen, occluded beam volume. */
           <TurretTestRoom />
+        ) : SHADOW_SCENE_ACTIVE ? (
+          /* Shadow verification room (E13 part 2 / issue #14): ShadowCaster
+             reflector — its real shadow breaks watcher detection; proximity
+             shadow budget. */
+          <ShadowRoom />
         ) : DEMO_ACTIVE ? (
           /* Scaffold demo (dev-only since E07e part 3): WorldBounds' solid
              floor + minimal physics fixtures demonstrating the physics →
