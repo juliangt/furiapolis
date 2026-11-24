@@ -1,6 +1,7 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useRef,
   type ReactNode,
   type RefObject,
@@ -18,6 +19,7 @@ import {
   type WaterChamberConfig,
   type WaterLevelState,
 } from '@/core/systems/waterLevel';
+import { registerWadeVolume } from '@/core/systems/wadeRegistry';
 import { isRidingCarrier } from '@/core/systems/carrier';
 import { getFrequencyNode } from '@/entities/frequencyNodeRuntime';
 import { offerCarrierRide, playerRuntime } from '@/entities/playerRuntime';
@@ -59,8 +61,8 @@ import { BaseActor } from '@/entities/BaseActor';
  * Water rule (SPEC 09 §N4): water NEVER damages — this family emits no
  * damage/hazard of any kind, and deep tanks stay out of reach by geometry
  * (level data). Wade behavior (≤ 0.5 m sheets at 60 % speed) is a PLAYER
- * movement rule, assigned to part 2 of the plan ("Regla del agua"); the
- * constants already live in `core/systems/waterLevel.ts` for it.
+ * movement rule: each chamber registers its sheet in the wade registry
+ * (`core/systems/wadeRegistry.ts`) and the Player probes it per frame.
  *
  * No per-frame React state anywhere: refs + three/Rapier mutations only.
  */
@@ -146,6 +148,24 @@ export function WaterChamber({
     pump: 0,
   });
   const surfaceRef = useRef<Mesh>(null);
+
+  // Wade rule registration (SPEC 09 §N4 part 2): the sheet is wadeable
+  // while its depth stays legal; the Player probes this volume every frame
+  // (live surface getter — the mirror ref object is stable for the body's
+  // lifetime, so the closure never goes stale).
+  useEffect(
+    () =>
+      registerWadeVolume({
+        id,
+        centerX: center[0],
+        centerZ: center[2],
+        halfX: size[0] / 2,
+        halfZ: size[1] / 2,
+        floorY: minLevel,
+        getSurfaceY: () => mirrorRef.current.level,
+      }),
+    [id, center, size, minLevel],
+  );
 
   useFrame(() => {
     // Simulation delta (RF-137): the level freezes while paused/hidden.

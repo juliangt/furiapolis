@@ -4,6 +4,8 @@ import {
   WADE_SPEED_SCALE,
   createWaterLevel,
   floatDeckCenterY,
+  probeWadeDepth,
+  wadeSpeedScale,
   tickWaterLevel,
   type WaterChamberConfig,
   type WaterLevelState,
@@ -103,5 +105,32 @@ describe('waterLevel', () => {
   it('keeps the SPEC 09 N4 wade-rule constants', () => {
     expect(WADE_MAX_DEPTH_M).toBe(0.5);
     expect(WADE_SPEED_SCALE).toBeCloseTo(0.6, 6);
+  });
+});
+
+describe('wade probe (SPEC 09 §N4 water rule, movement side)', () => {
+  const SHEET = { centerX: 0, centerZ: 0, halfX: 4, halfZ: 3, floorY: 0 };
+
+  it('returns 0 outside the sheet footprint', () => {
+    expect(probeWadeDepth(SHEET, 0.3, 4.5, 0, 0)).toBe(0);
+    expect(probeWadeDepth(SHEET, 0.3, 0, 0, 3.5)).toBe(0);
+    // Edge is inclusive (inside).
+    expect(probeWadeDepth(SHEET, 0.3, 4, 0, 0)).toBeCloseTo(0.3, 6);
+  });
+
+  it('measures submersion from the feet while inside', () => {
+    expect(probeWadeDepth(SHEET, 0.3, 1, 0, 1)).toBeCloseTo(0.3, 6);
+    // Feet above the surface = dry even inside the footprint.
+    expect(probeWadeDepth(SHEET, 0.3, 1, 0.4, 1)).toBe(0);
+  });
+
+  it('never returns a negative depth', () => {
+    expect(probeWadeDepth(SHEET, -0.2, 0, 0, 0)).toBe(0);
+  });
+
+  it('scales speed only while submerged (60 % wade, dry = 1)', () => {
+    expect(wadeSpeedScale(0)).toBe(1);
+    expect(wadeSpeedScale(0.01)).toBe(WADE_SPEED_SCALE);
+    expect(wadeSpeedScale(WADE_MAX_DEPTH_M)).toBe(WADE_SPEED_SCALE);
   });
 });

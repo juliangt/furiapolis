@@ -103,7 +103,11 @@ export function WaterChamberRoom() {
     if (!import.meta.env.DEV) return;
     const bridge = globalThis as unknown as Record<string, unknown>;
     bridge.__teleport = (x: number, z: number, y?: number) => requestTeleport(x, z, y);
-    bridge.__player = () => ({ ...playerRuntime.position, grounded: playerRuntime.grounded });
+    bridge.__player = () => ({
+      ...playerRuntime.position,
+      grounded: playerRuntime.grounded,
+      wading: playerRuntime.wading,
+    });
     bridge.__pump = (pump: -1 | 0 | 1) => {
       if (pump === 0) {
         setReceiverCurrentEffect(RECEIVER_ID, null);

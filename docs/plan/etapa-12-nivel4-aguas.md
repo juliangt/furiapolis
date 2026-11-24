@@ -25,7 +25,15 @@ Puzles de presión y nivel de agua (mecánica nueva) dentro del laberinto funcio
 > `?scene=water` (sala dev, puentes `__pump`/`__waterChambers`). Defaults en `WATER_CONFIG` (`core/config/water.config.ts`).
 > La REGLA del agua (vadeo ≤ 0.5 m al 60 %, depósitos profundos inaccesibles) es tarea 2 del plan: constantes ya
 > definidas, integración en movimiento con esa parte.
-- [ ] Regla del agua: láminas de ≤ 0.5 m vadeables (velocidad al 60 %, sin daño); depósitos profundos inaccesibles.
+> **Notas de ejecución (parte 2, issue #13):** regla del agua montada en el movimiento. Registro vivo de láminas
+> vadeables `core/systems/wadeRegistry.ts` (cada `WaterChamber` registra su huella + getter de superficie al montar;
+> el nivel sigue la parte de nivel/escena), sonda pura en `core/systems/waterLevel.ts` (`probeWadeDepth` mide
+> inmersión desde los PIES dentro de la huella; `wadeSpeedScale` = 60 % solo sumergido) con tests. `Player.tsx`
+> sondea el registro por frame (pies = centro de cápsula − semiesfera inferior), escala `speedMultiplier` y expone
+> `playerRuntime.wading` (puente dev `__player()` en la sala `?scene=water`); el salto NO se restringe y el agua
+> nunca daña (sin volúmenes de daño). Verificado en navegador: `wading` true con la lámina a +0.12 m sobre los
+> pies, false al vaciar; consola limpia.
+- [x] Regla del agua: láminas de ≤ 0.5 m vadeables (velocidad al 60 %, sin daño); depósitos profundos inaccesibles.
 - [ ] `PUZ-04-A` cámara de nivel: flotar una plataforma para subir, vaciar para revelar un paso inferior.
 - [ ] `PUZ-04-B` cruce de 3 válvulas con fallo amable (alarma + reset parcial, sin muerte).
 - [ ] `PUZ-04-C` sala de columnas con 2 Vigías, compuertas que cortan la línea de visión y columnas de vapor.

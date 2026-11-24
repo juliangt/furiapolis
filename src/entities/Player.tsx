@@ -33,6 +33,8 @@ import {
   type XZVector,
 } from './playerMovement';
 import { inheritCarrierVelocity } from '@/core/systems/carrier';
+import { getWadeVolumes } from '@/core/systems/wadeRegistry';
+import { probeWadeDepth, wadeSpeedScale } from '@/core/systems/waterLevel';
 
 export interface PlayerProps {
   id?: string;
@@ -306,7 +308,25 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     // Camera-relative basis (SPEC 06 §2): the camera rig writes its yaw into
     // `playerRuntime.cameraYaw` every frame; yaw 0 falls back to the
     // world-aligned basis (forward = -Z).
-    const speedMultiplier = movementLocked ? 0 : channeling ? MOVEMENT_CONFIG.channelingSpeedMultiplier : 1;
+    //
+    // Wade rule (SPEC 09 §N4, E12 part 2): standing in a registered water
+    // sheet scales ground speed to 60 % (jump allowed, never damage). The
+    // probe uses the FEET height (capsule center minus bottom hemisphere);
+    // deep tanks are kept unreachable by level geometry, so any positive
+    // depth here is a legal wade.
+    const capsuleCenter = body.translation();
+    const feetY = capsuleCenter.y - (CAPSULE_HALF_HEIGHT + CAPSULE_RADIUS);
+    let wadeDepth = 0;
+    for (const volume of getWadeVolumes()) {
+      const depth = probeWadeDepth(volume, volume.getSurfaceY(), capsuleCenter.x, feetY, capsuleCenter.z);
+      if (depth > wadeDepth) wadeDepth = depth;
+    }
+    playerRuntime.wading = wadeDepth > 0;
+    const speedMultiplier = movementLocked
+      ? 0
+      : channeling
+        ? MOVEMENT_CONFIG.channelingSpeedMultiplier
+        : wadeSpeedScale(wadeDepth);
     const desired = rotateXZ(
       computeDesiredVelocity(input.move.x, -input.move.y, input.run.held, {
         speedMultiplier,
@@ -343,7 +363,7 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     if (!collider) return;
     controller.computeColliderMovement(collider, displacement);
     const corrected = controller.computedMovement();
-    const current = body.translation();
+    const current = capsuleCenter;
     body.setNextKinematicTranslation({
       x: current.x + corrected.x,
       y: current.y + corrected.y,

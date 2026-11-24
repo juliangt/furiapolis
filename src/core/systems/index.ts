@@ -16,4 +16,5 @@ export * from './targeting';
 export * from './timer';
 export * from './volumeShapes';
 export * from './watcherCones';
+export * from './wadeRegistry';
 export * from './waterLevel';

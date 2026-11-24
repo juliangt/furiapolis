@@ -21,8 +21,9 @@
  *
  * Water rule (SPEC 09 §N4): water NEVER damages; Kael never swims — deep
  * tanks are unreachable (geometry), sheets ≤ 0.5 m are wadeable at 60 %
- * speed. The constants below are the single source of truth for that rule
- * (movement integration lands with the puzzle part of the issue).
+ * speed. The constants below are the single source of truth for that rule;
+ * the movement side reads them via `probeWadeDepth` + `wadeSpeedScale`
+ * (live sheet registration in `core/systems/wadeRegistry.ts`).
  */
 
 // ---------------------------------------------------------------------------
@@ -33,6 +34,55 @@
 export const WADE_MAX_DEPTH_M = 0.5;
 /** Movement speed multiplier while wading (SPEC 09 §N4: 60 %). */
 export const WADE_SPEED_SCALE = 0.6;
+
+// ---------------------------------------------------------------------------
+// Wade probe (player-movement side of the water rule)
+// ---------------------------------------------------------------------------
+
+/** Static XZ footprint + floor of a wadeable sheet (level data). */
+export interface WadeSheet {
+  /** Sheet center, world XZ (m). */
+  centerX: number;
+  centerZ: number;
+  /** Sheet half-extents, meters. */
+  halfX: number;
+  halfZ: number;
+  /** Ground level under the sheet (chamber floor), world Y (m). */
+  floorY: number;
+}
+
+/**
+ * How deep the player's FEET are submerged in a sheet, meters (0 = dry).
+ *
+ * Wading applies when the feet are inside the sheet's XZ footprint and below
+ * the surface. The depth is measured from the FEET (surface − feet Y), not
+ * from the floor: stepping off a ledge into the sheet reads the actual
+ * submersion at the feet. A positive depth ≤ `WADE_MAX_DEPTH_M` is a legal
+ * wade (60 % speed, jump allowed); deeper sheets must be unreachable by
+ * level geometry (rejas/barandillas — level-data responsibility, SPEC 09
+ * §N4), so the movement rule simply scales any positive depth.
+ */
+export function probeWadeDepth(
+  sheet: WadeSheet,
+  surfaceY: number,
+  feetX: number,
+  feetY: number,
+  feetZ: number,
+): number {
+  const insideXZ =
+    Math.abs(feetX - sheet.centerX) <= sheet.halfX &&
+    Math.abs(feetZ - sheet.centerZ) <= sheet.halfZ;
+  if (!insideXZ) return 0;
+  return Math.max(0, surfaceY - feetY);
+}
+
+/**
+ * Speed scale for a wade depth (meters): `WADE_SPEED_SCALE` (60 %) while
+ * actually submerged, 1 when dry. Jumping is never restricted by this rule.
+ */
+export function wadeSpeedScale(depth: number): number {
+  return depth > 0 ? WADE_SPEED_SCALE : 1;
+}
 
 // ---------------------------------------------------------------------------
 // Water level cycle
