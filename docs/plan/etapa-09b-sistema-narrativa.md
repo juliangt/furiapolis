@@ -1,6 +1,6 @@
 # ETAPA 09b — Sistema de narrativa: canales diegéticos, subtítulos y disparadores
 
-**Estado:** por empezar · **Issue:** [#41](https://github.com/juliangt/furiapolis/issues/41) · **Tamaño:** M · **Depende de:** E07e, E08 · **Spec:** [10](../spec/10-narrativa-finales.md), [13 §4](../spec/13-fisica-plataformas-peligros.md) · **Prompts:** [CHR-04](../blender/personajes/CHR-04-tubo-acustico.md), [CHR-05](../blender/personajes/CHR-05-pantalla-vance.md)
+**Estado:** completa · **Issue:** [#41](https://github.com/juliangt/furiapolis/issues/41) · **Tamaño:** M · **Depende de:** E07e, E08 · **Spec:** [10](../spec/10-narrativa-finales.md), [13 §4](../spec/13-fisica-plataformas-peligros.md) · **Prompts:** [CHR-04](../blender/personajes/CHR-04-tubo-acustico.md), [CHR-05](../blender/personajes/CHR-05-pantalla-vance.md)
 
 ## Objetivo
 
@@ -18,7 +18,7 @@ Construir el sistema que reproduce la historia: los tubos acústicos de Clara, l
 - [x] **Subtítulos.** `Subtitles.tsx`: nombre del canal, duración mínima de 2 s + 1 s por cada 15 caracteres, salto con la acción de interactuar; escucha solo el bus.
 - [x] **Firma sonora por personaje.** Murmullo sintético bajo cada línea (grave para Vance, cálido para Clara), sin voces grabadas.
 - [x] **Interludio de mejora de ranura.** Escena genérica con la Confitería del Molino de fondo (`landmark.molino-aereo` o tarjeta), cámara scripted y una línea de Clara; actualiza `slotsUnlocked` y guarda.
-- [ ] **Beats de N1.** Clara en el tubo del andén y Vance al reactivar la subestación. Sesión de juego que comprueba que ningún beat bloquea el control.
+- [x] **Beats de N1.** Clara en el tubo del andén y Vance al reactivar la subestación. Sesión de juego que comprueba que ningún beat bloquea el control.
 
 ## Entregables
 
@@ -26,11 +26,11 @@ Construir el sistema que reproduce la historia: los tubos acústicos de Clara, l
 
 ## DoD
 
-1. RF-090 (canales de N1), RF-091, RF-093 y RF-094 verificados.
-2. Un beat único no se repite al re-entrar en su zona ni tras morir.
-3. Ningún beat bloquea el control más allá de su línea, y todos se pueden saltar.
-4. Todas las líneas salen del catálogo de textos.
-5. `npm run typecheck && npm run lint && npm run test && npm run build` en verde; `assets:verify` en verde; documentación actualizada.
+1. [x] RF-090 (canales de N1), RF-091, RF-093 y RF-094 verificados.
+2. [x] Un beat único no se repite al re-entrar en su zona ni tras morir (sesión parte 6: re-entrada, `__die` y recarga; latch persistido).
+3. [x] Ningún beat bloquea el control más allá de su línea, y todos se pueden saltar (sesión parte 6: movimiento con subtítulo en pantalla, salto con E línea a línea y cierre).
+4. [x] Todas las líneas salen del catálogo de textos (`findInvalidStoryBeats` en verde sobre los beats de N1; `level-01.story.test.ts`).
+5. [x] `npm run typecheck && npm run lint && npm run test && npm run build` en verde; `assets:verify` en verde; documentación actualizada.
 
 ## Riesgos
 
@@ -213,3 +213,49 @@ Construir el sistema que reproduce la historia: los tubos acústicos de Clara, l
   «Confitería» y restaurada a «Órbita jugador» al cerrar; guardado con
   `slotsUnlocked: 3` + `storyBeatsFired`; tras recargar las 3 ranuras
   vuelven y el beat NO se repite; consola limpia.
+
+### Parte 6 — Beats de N1
+
+- Props colocados en `LEVEL_01_KIT` (los recoge el preload de nivel
+  automáticamente, `levelAssetIds`): `prop.voice-tube` montado en la pared
+  sur del andén (−31, 1.2, 7.05; el cuerno sobresale hacia −z por defecto,
+  rotationY 0) y `prop.vance-screen` en la pared norte de la subestación
+  (48, 2.5, −8.05; rotationY π para mirar a la sala; origen en la cara
+  trasera, bbox y −2.43..1.51 → base y 2.5 deja los proyectores sobre el
+  suelo). Colliders de registro (E07c) montados por `LevelKit`.
+- Datos de N1 en `level-01.data.ts`: `LEVEL_01_TRIGGER_VOLUMES` (caja
+  `zone.n1.anden` en x −34..−26, z 1..7 — EXCLUYE el spawn para que el
+  beat suene al ACERCARSE al tubo, no al cargar) y
+  `LEVEL_01_STORY_BEATS`: `beat.n1.clara-anden` (zona, único, 3 líneas)
+  y `beat.n1.vance-subestacion` (evento `puzzle:PUZ-01-C`, único, 2
+  líneas — convención `<bus-event>:<id>` de SPEC 10 §6). Líneas = claves
+  del catálogo (`story.n1.*`, español rioplatense por SPEC 10 §5: Clara
+  corta e imperativa, Vance largo con cifras). Tests de datos en
+  `level-01.story.test.ts` (ids, claves válidas vía
+  `findInvalidStoryBeats`, disparadores y volumen).
+- Cableado del evento de puzzle (RF-087 → RF-094): `saveStore
+  .markPuzzleSolved` emite AHORA `puzzle:solved {puzzleId}` en el bus
+  UNA vez por puzzle (el latch es idempotente) y `storyStore` lo mapea al
+  evento de motor `puzzle:<puzzleId>`. `Level01.tsx` registra los beats
+  con `setStoryLevel` al montar y lo limpia al desmontar; el botón dev
+  «Narrativa: beat de Vance» usa el MISMO evento de bus (sin escribir
+  guardado), y «Narrativa: beat de Clara» dispara el volumen real
+  `zone.n1.anden` cuando el registro del nivel está vivo (no pisa más el
+  registro con los beats dev: solo si `levelId` no es `level-01`).
+- Sesión de juego (navegador, dev): el beat de Clara suena al entrar en
+  la zona real (teleporte a `__tp(-31, 5)` dentro de la caja →
+  `trigger:entered`), canal y estilo correctos
+  (`.subtitles--clara-tube`); Vance encola mientras Clara habla y arranca
+  al saltar la última línea de ella (cola FIFO observada línea a línea:
+  L2→L3→Vance L1→Vance L2); salto con E avanza y cierra; ningún beat
+  bloquea el control (tecla de movimiento mantenida con subtítulo en
+  pantalla: el jugador se desplaza y el beat sigue); sin re-disparo por
+  re-entrada, tras morir (`__die`) ni tras recargar (latch persistido
+  `storyBeatsFired`); props montados en escena (raíces
+  `FUR_CHR_04_VoiceTube` / `FUR_CHR_05_VanceScreen`); sin overlay de
+  error ni errores de consola. La resolución REAL de PUZ-01-C inyectando
+  las 3 bandas no se jugó headless: el botón dev emite exactamente el
+  evento de bus que `markPuzzleSolved` emite al resolver (cubierto por
+  test en `saveStore.test.ts`).
+- Gates: `typecheck && lint && test (662) && build` en verde;
+  `assets:verify` en verde (36 assets).

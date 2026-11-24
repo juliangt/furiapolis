@@ -124,11 +124,11 @@
 
 | ID | Requisito | Criterio de aceptación | Prio | Estado |
 | --- | --- | --- | --- | --- |
-| RF-090 | Clara habla por tubos acústicos/radio; Vance por pantallas; Varga presencial en N7 | Cada personaje usa solo su canal y su estilo de texto | P0 | pendiente (E09b, E15) |
-| RF-091 | Beats narrativos por nivel (1–2 por nivel según SPEC 10), subtítulados | Ningún beat bloquea el control más de lo que dura su línea de audio/subtítulo | P1 | pendiente (E09b) |
+| RF-090 | Clara habla por tubos acústicos/radio; Vance por pantallas; Varga presencial en N7 | Cada personaje usa solo su canal y su estilo de texto | P0 | **parcial**: canales de Clara y Vance hechos (E09b, issue #41 — props `prop.voice-tube`/`prop.vance-screen` colocados en N1, subtítulos y firma sonora por canal); Varga queda para E15 |
+| RF-091 | Beats narrativos por nivel (1–2 por nivel según SPEC 10), subtítulados | Ningún beat bloquea el control más de lo que dura su línea de audio/subtítulo | P1 | **parcial**: motor + beats de N1 hechos y verificados en sesión (E09b, issue #41 — Clara en el tubo del andén, Vance al reactivar la subestación; sin bloqueo de control, saltables); N2–N8 escriben los suyos al construirse |
 | RF-092 | Los 3 finales con las condiciones exactas de RF-043 y escena final propia | El final mostrado corresponde al cómputo de la Balanza + resolución del jefe | P0 | pendiente (E17) |
-| RF-093 | Subtítulos para todo diálogo (activables por defecto en ON) | Todo contenido hablado es accesible en texto | P1 | hecho (E09b, issue #41: `ui/Subtitles.tsx`, capa bus-only con duración 2 s + 1 s/15 caracteres, salto con interactuar, respeta `settings.subs`) |
-| RF-094 | Sistema de narrativa: beats declarados en datos, disparados por zona o evento, con antirrebote y subtítulo por canal (SPEC 10 §6) | Un beat no se repite al re-entrar en su zona; se puede saltar; su texto viene del catálogo | P0 | parcial (E09b: motor puro en `core/systems/story.ts` + runtime en `core/store/storyStore.ts`, subtítulos en `ui/Subtitles.tsx` y firma sonora sintética por canal en `core/audio/murmur.ts`; falta interludio/beats de N1) |
+| RF-093 | Subtítulos para todo diálogo (activables por defecto en ON) | Todo contenido hablado es accesible en texto | P1 | hecho (E09b, issue #41: `ui/Subtitles.tsx`, capa bus-only con duración 2 s + 1 s/15 caracteres, salto con interactuar, respeta `settings.subs`; verificado con los beats de N1) |
+| RF-094 | Sistema de narrativa: beats declarados en datos, disparados por zona o evento, con antirrebote y subtítulo por canal (SPEC 10 §6) | Un beat no se repite al re-entrar en su zona; se puede saltar; su texto viene del catálogo | P0 | hecho (E09b, issue #41: motor puro `core/systems/story.ts` + runtime `core/store/storyStore.ts`, disparo por zona y por evento `puzzle:<id>`, latch persistido `storyBeatsFired`; beats de N1 verificados en sesión: sin re-disparo por re-entrada/muerte/recarga, encolado FIFO, líneas del catálogo) |
 
 ## 11. UI / HUD y textos (RF-100…RF-109) — detalle en [SPEC 11](11-ui-hud.md)
 

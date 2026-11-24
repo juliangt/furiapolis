@@ -1,6 +1,6 @@
 # SPEC 10 — Narrativa, personajes y finales
 
-> Estado: v1.1 · Fecha: 2026-11-23 · **Implementación:** motor de beats (E09b, issue #41 part 2) · Fuente: [GDD §1, §4, §9](../gdd_furiapolis.md) · Cubre RF-090…RF-094. El texto final de las líneas se escribe en producción; este doc fija estructura, tono y contenido obligatorio.
+> Estado: v1.2 · Fecha: 2026-11-24 · **Implementación:** sistema completo; beats de N1 jugables (E09b, issue #41) · Fuente: [GDD §1, §4, §9](../gdd_furiapolis.md) · Cubre RF-090…RF-094. El texto final de las líneas se escribe en producción; este doc fija estructura, tono y contenido obligatorio.
 >
 > v1.1 añade la producción de los personajes (ninguna etapa cubría a Kael ni los canales de diálogo, y N2 ya los necesita) y define el sistema que reproduce los beats.
 
@@ -11,8 +11,8 @@
 | § | Tema | Estado a E07 | Etapa |
 | --- | --- | --- | --- |
 | 1.1 | Kael y Diapasón (modelo, rig, animación) | **pendiente** — el jugador es una cápsula | E07d |
-| 2 | Canal de Clara (`prop.voice-tube`) y de Vance (`prop.vance-screen`) | **pendiente** | E09b |
-| 3 | Beats por nivel | **parcial** — motor de disparo puro (E09b, issue #41); N1 se apoya hoy en carteles | E09b (N1, N2) → cada nivel |
+| 2 | Canal de Clara (`prop.voice-tube`) y de Vance (`prop.vance-screen`) | **hecho** — assets registrados y colocados en N1 (andén y subestación, E09b parte 6) | E09b |
+| 3 | Beats por nivel | **N1 hecho** — motor + beats de Clara (tubo del andén) y Vance (reactivación de la subestación) jugables (E09b, issue #41); N2–N8 declaran los suyos al construirse | E09b → cada nivel |
 | 4 | Los 3 finales | lógica de cómputo hecha (E05); escenas pendientes | E17 |
 | 1.1 | Varga (`char.varga`, NPC riggeado) | **pendiente** | E15 |
 | 1.1 | MOLOCH (`boss.moloch`) | **pendiente** | E16 |
@@ -51,8 +51,8 @@ Los dos primeros viven en `public/models/props/` con id `prop.*` ([ASSET-IDS.md]
 
 | Nivel | Beat obligatorio | Disparador | Mensaje funcional |
 | --- | --- | --- | --- |
-| N1 | Clara contacta a Kael por el tubo del andén; le explica absorber e inyectar | zona, al pasar junto al tubo | Tutorial diegético |
-| N1 | Vance aparece en pantalla al activar la subestación: «La ciudad agradece el orden» | evento: `PUZ-01-C` resuelto | Presenta al antagonista y el tema |
+| N1 | Clara contacta a Kael por el tubo del andén; le explica absorber e inyectar | zona, al pasar junto al tubo | Tutorial diegético — **hecho (E09b parte 6)**: `beat.n1.clara-anden`, zona `zone.n1.anden` junto al tubo (excluye el spawn), 3 líneas `story.n1.clara.contacto.*` |
+| N1 | Vance aparece en pantalla al activar la subestación: «La ciudad agradece el orden» | evento: `PUZ-01-C` resuelto | Presenta al antagonista y el tema — **hecho (E09b parte 6)**: `beat.n1.vance-subestacion`, evento `puzzle:PUZ-01-C` (bus `puzzle:solved` de `markPuzzleSolved`), 2 líneas `story.n1.vance.subestacion.*` |
 | N2 | Clara advierte la presión de las calderas («la Usina respira mal») | zona, entrada a la sala de calderas | Urgencia del timer |
 | N3 | Los Turnos del Vapor reconocen a Kael como «uno de los que no corta la luz» | zona | Facciones: afinador neutral |
 | N4 | Vance ofrece ascensores expresos si Kael prioriza las torres (siembra la Balanza) | zona | Refuerza la decisión |
@@ -93,3 +93,4 @@ Cada final dura 60–90 s: cámara scripted, rótulo del final, resumen de la Ba
 - **Subtítulos:** caja inferior con el nombre del canal («TUBO ACÚSTICO — CLARA»), duración mínima de 2 s + 1 s por cada 15 caracteres, tamaño configurable, activados por defecto (RF-093). Se saltan con la acción de interactuar. **Implementado (E09b, issue #41 parte 3):** `ui/Subtitles.tsx` escucha SOLO el bus (`story:beat-started {beatId, channel, lines}` / `story:beat-completed`, payload ampliado con las claves de línea para que la UI no lea el motor); resuelve el texto con `t()` y mide con `subtitleLineDurationMs` (`core/config/story.config.ts`, testeada). El salto (tecla E / botón X de mando) avanza la línea — o cierra el beat en la última — vía `storyStore.advanceStoryBeat()`, que completa O salta con la misma liberación de cola (SPEC 10 §1.1). Estilo por canal en `ui.css` (`.subtitles--clara-tube` bronce cálido anclado a la izquierda; `.subtitles--vance-screen` monocromo centrado; `.subtitles--varga-speaker` neutro); tamaño configurable vía `--subtitles-size`. Con `settings.subs` en OFF sigue avanzando (los beats no se atascan) pero no dibuja. Puente de verificación: botones «Narrativa» del `DebugPanel` (solo `import.meta.env.DEV`).
 - **Sin bloqueo:** el control sigue salvo en los interludios y finales scripted. **Interludio (RF-088, issue #41 parte 5):** `core/store/interludeStore.ts` escucha `balance:decision-confirmed`, consulta el registro de `core/systems/interlude.ts` y, si corresponde, concede las ranuras (`expandUnlockedSlots`, `core/systems/frequency.ts`) + persiste (`saveStore.persistSnapshot`, o checkpoint de reserva `interlude:<beatId>` si aún no hay ninguno — SPEC 05 §4.1: `checkpointId` nunca null), cambia a la cámara `confiteria` (declarada en `CAMERA_CONFIG.modes`, excluida de los botones del HUD vía `interludeModeIds`), registra el beat con `storyStore.setStoryLevel` y lo dispara por el bus `interlude:beat-trigger` (convención de evento, mapeado en `storyStore`). La tarjeta (`ui/InterludeOverlay.tsx`) lee el store reactivo `active`; el cierre (completar O saltar la línea) restaura la cámara y emite `interlude:finished`. Botón dev «Narrativa: interludio Confitería» en el DebugPanel para verificar sin jugar N1.
 - **Idioma:** todas las líneas son claves del catálogo; ninguna cadena escrita en componentes ni en datos de nivel (RF-109).
+- **N1 de muestra (E09b parte 6):** la composición del nivel registra sus beats con `storyStore.setStoryLevel` al montar (`Level01.tsx`) y limpia el registro al desmontar; los datos viven en `level-01.data.ts` (`LEVEL_01_TRIGGER_VOLUMES` + `LEVEL_01_STORY_BEATS`, tipos `StoryBeat`). Los latches de puzzle llegan al motor por el bus: `saveStore.markPuzzleSolved` emite `puzzle:solved {puzzleId}` UNA vez por puzzle y el conductor lo mapea a `puzzle:<puzzleId>` (convención `<bus-event>:<id>`). Los props (`prop.voice-tube` en la pared sur del andén, `prop.vance-screen` en la pared norte de la subestación) van en `LEVEL_01_KIT` — el preload del nivel los recoge solos. Sesión de juego verificada: disparo por zona real, encolado FIFO (Vance espera a Clara), salto con interactuar, control no bloqueado, sin re-disparo por re-entrada/muerte/recarga (latch persistido).
