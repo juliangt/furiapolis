@@ -261,6 +261,21 @@ export interface GameEventMap {
     channel: 'clara-tube' | 'vance-screen' | 'varga-speaker';
     line: string;
   };
+  /**
+   * Slot-upgrade interlude (RF-088, issue #41 part 5) STARTED: emitted by
+   * `interludeStore` right after the Confitería beat begins (scripted
+   * camera + card overlay on). Payload is structural ids/counts only.
+   */
+  'interlude:started': { beatId: string; unlockedSlots: number };
+  /** Interlude finished (beat completed OR skipped — same release). */
+  'interlude:finished': { beatId: string };
+  /**
+   * Internal trigger for the interlude's story beat (SPEC 10 §3): the
+   * interlude conductor emits it after registering the beat; `storyStore`
+   * maps it to the engine's gameplay event
+   * `interlude:slot-upgrade` (event-trigger convention, SPEC 10 §6).
+   */
+  'interlude:beat-trigger': { beatId: string };
   'debug:panel-toggled': { enabled: boolean };
 }
 

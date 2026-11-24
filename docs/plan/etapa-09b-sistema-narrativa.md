@@ -17,7 +17,7 @@ Construir el sistema que reproduce la historia: los tubos acústicos de Clara, l
 - [x] **Reglas de beats.** Datos de `story` (id, nivel, canal, disparador, líneas por clave, único o repetible) y el motor de disparo en `core`, con tests de antirrebote.
 - [x] **Subtítulos.** `Subtitles.tsx`: nombre del canal, duración mínima de 2 s + 1 s por cada 15 caracteres, salto con la acción de interactuar; escucha solo el bus.
 - [x] **Firma sonora por personaje.** Murmullo sintético bajo cada línea (grave para Vance, cálido para Clara), sin voces grabadas.
-- [ ] **Interludio de mejora de ranura.** Escena genérica con la Confitería del Molino de fondo (`landmark.molino-aereo` o tarjeta), cámara scripted y una línea de Clara; actualiza `slotsUnlocked` y guarda.
+- [x] **Interludio de mejora de ranura.** Escena genérica con la Confitería del Molino de fondo (`landmark.molino-aereo` o tarjeta), cámara scripted y una línea de Clara; actualiza `slotsUnlocked` y guarda.
 - [ ] **Beats de N1.** Clara en el tubo del andén y Vance al reactivar la subestación. Sesión de juego que comprueba que ningún beat bloquea el control.
 
 ## Entregables
@@ -166,3 +166,50 @@ Construir el sistema que reproduce la historia: los tubos acústicos de Clara, l
   simple grave) observadas espiando `createOscillator`; salto con E
   avanza línea y corta el murmullo; el beat cierra y la cola libera; cero
   errores de consola.
+
+### Parte 5 — Interludio de mejora de ranura (RF-088)
+
+- Regla pura en `src/core/systems/interlude.ts` (patrón `story.ts`):
+  registro declarativo `SLOT_UPGRADE_INTERLUDES` (nivel, `atDecision` =
+  índice 1-based de la decisión de Balanza, `unlockedSlots` TOTAL tras la
+  entrega, líneas = claves del catálogo), `interludeStoryBeat` (beat único
+  `clara-tube` con trigger de evento `interlude:beat-trigger:<beatId>`),
+  `findSlotUpgradeInterlude`, `isInterludeBeat` y
+  `findInvalidInterludeLines` (RF-109). Tests: `interlude.test.ts`
+  (11 casos, incluida la expansión de ranuras).
+- Expansión de ranuras: `expandUnlockedSlots` en
+  `core/systems/frequency.ts` — objetivo ABSOLUTO (nunca retrocede), las
+  bloqueadas bajo el objetivo pasan a vacías sin tocar contenido capturado,
+  misma referencia si nada cambia.
+- Conductor `core/store/interludeStore.ts`: dispara con
+  `balance:decision-confirmed` del nivel con entrada en el registro →
+  concede ranuras + persiste AL INSTANTE (`saveStore.persistSnapshot`; si
+  aún no hay checkpoint escribe uno de reserva `interlude:<beatId>` —
+  `loadSave` solo aplica checkpoint con id no nulo, SPEC 05 §4.1), cambia a
+  la cámara scripted `confiteria` (nuevo modo en `CAMERA_CONFIG.modes` con
+  deriva lenta; excluido de los botones del HUD vía
+  `CAMERA_CONFIG.interludeModeIds`; el modo de cámara NO se persiste), y
+  reproduce el beat de Clara por la RUTA REAL del motor: registra con
+  `storyStore.setStoryLevel` y emite `interlude:beat-trigger` (mapeado en
+  `storyStore` a evento de juego). Subtítulos, murmullo, cola FIFO y
+  antirrebote del beat único salen gratis; el salto con interact cierra el
+  interludio (`story:beat-completed` → restaura cámara, cierra tarjeta,
+  `interlude:finished`). Sin bloqueo de control más allá de la línea.
+- Fondo: opción «tarjeta» del plan — `landmark.molino-aereo` no tiene
+  asset (SPEC 09). `ui/InterludeOverlay.tsx` lee el store reactivo `active`
+  (nada por frame); estilos propios en `ui.css`; textos nuevos en el
+  catálogo (`interlude.card.*`, `story.interlude.confiteria.1`,
+  `camera.mode.confiteria`).
+- Trigger en la campaña: la decisión de Balanza cierra el nivel
+  (SPEC 05 §4.1), así que el interludio queda en el punto natural de fin
+  de nivel. Entrada DEMO: solo N1 existe, su única decisión entrega las
+  DOS ranuras restantes (1→3); con N2/N5 en el manifiesto se sustituye por
+  las entradas por nivel (RF-088: 2ª con decisión 2, 3ª con decisión 5).
+  `saveStore.persistSnapshot` (nuevo) re-persiste el snapshot sin tocar el
+  checkpoint. Puente dev: botón «Narrativa: interludio Confitería» en el
+  DebugPanel (emite la decisión sin registrarla en la Balanza).
+- Verificado en navegador (dev): 3 medallones en el HUD, línea de Clara
+  con subtítulo y salto con E, tarjeta de la Confitería, cámara
+  «Confitería» y restaurada a «Órbita jugador» al cerrar; guardado con
+  `slotsUnlocked: 3` + `storyBeatsFired`; tras recargar las 3 ranuras
+  vuelven y el beat NO se repite; consola limpia.

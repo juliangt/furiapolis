@@ -118,3 +118,11 @@ gameEvents.on('level:completed', ({ levelId }) => {
 gameEvents.on('balance:decision-confirmed', () => {
   feedEvent({ kind: 'gameplay', eventId: 'balance:decision-confirmed' });
 });
+
+// Slot-upgrade interlude (RF-088, issue #41 part 5): the conductor
+// (`interludeStore`) registers the Confitería beat via `setStoryLevel`
+// right before emitting this trigger, so it goes through the REAL engine
+// path (queue, unique latch, subtitles, murmur) like any other beat.
+gameEvents.on('interlude:beat-trigger', ({ beatId }) => {
+  feedEvent({ kind: 'gameplay', eventId: `interlude:beat-trigger:${beatId}` });
+});

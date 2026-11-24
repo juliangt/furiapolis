@@ -45,6 +45,18 @@ export const ES_AR_DICTIONARY = {
   'story.dev.vance.1':
     'La ciudad agradece el orden, Afinador. La Torre registra cada una de sus intervenciones.',
 
+  // --- Interludio de mejora de ranura (RF-088, SPEC 10 §3 / issue #41
+  // --- parte 5): tarjeta de la Confitería del Molino Aéreo + línea de
+  // --- Clara (el beat usa `story.interlude.confiteria.1`) -------------------
+  'camera.mode.confiteria': 'Confitería',
+  'interlude.card.kicker': 'INTERLUDIO — EL GREMIO INVITA',
+  'interlude.card.title': 'CONFITERÍA DEL MOLINO AÉREO',
+  'interlude.card.detail':
+    'Bajo las aspas del viejo molino, el Gremio afina el Diapasón de Kael: las válvulas nuevas quedan a su nombre.',
+  'interlude.card.slotGranted': 'Ranura {slot} desbloqueada',
+  'story.interlude.confiteria.1':
+    'Sentite a gusto, Kael. El Molino te presta sus alas: tenés dos ranuras más en el Diapasón. Cuidalas, que el vapor no perdona.',
+
   // --- End-of-demo panel (E07e part 3: last level completed — E08's
   // --- valve/balance screen replaces it) ------------------------------------
   'campaign.demoEnd.title': 'FIN DE LA DEMO',

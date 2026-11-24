@@ -69,6 +69,21 @@ function fireDevStoryBeat(volumeId: string): void {
 }
 
 /**
+ * Dev-only interlude trigger (issue #41 part 5 verification): emits the
+ * decision event the real valve flow produces — WITHOUT recording a
+ * balance decision — so the Confitería interlude runs end to end (slot
+ * grant, scripted camera, Clara line, persistence) without playing N1.
+ */
+function fireDevInterlude(): void {
+  gameEvents.emit('balance:decision-confirmed', {
+    index: 1,
+    side: 'cristal',
+    cristal: 1,
+    hierro: 0,
+  });
+}
+
+/**
  * Panel de diagnóstico (HTML, fuera del Canvas). Lee stats muestreadas por
  * scene/StatsSampler y expone toggles que solo escriben en debugStore —
  * la escena reacciona solos a esos flags (física wireframe, grid).
@@ -190,6 +205,9 @@ export function DebugPanel() {
           </button>
           <button type="button" onClick={() => fireDevStoryBeat('dev.zone.vance')}>
             Narrativa: beat de Vance (encola)
+          </button>
+          <button type="button" onClick={fireDevInterlude}>
+            Narrativa: interludio Confitería
           </button>
         </div>
       )}

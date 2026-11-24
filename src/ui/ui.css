@@ -983,3 +983,67 @@
 .subtitles--varga-speaker .subtitles__channel {
   color: #96dcb4;
 }
+
+/* ---------------------------------------------------------------------------
+   Slot-upgrade interlude (RF-088 / SPEC 10 §3, issue #41 part 5): the
+   Confitería del Molino Aéreo card over the scripted camera drift. Same
+   panel language as the other diegetic overlays (mono font, brass border).
+   --------------------------------------------------------------------------- */
+
+.interlude {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 19;
+}
+
+.interlude__panel {
+  margin-top: 9vh;
+  padding: 28px 44px;
+  background: rgba(10, 12, 16, 0.82);
+  border: 1px solid var(--color-gold);
+  text-align: center;
+  font-family: var(--font-mono);
+  color: var(--color-gold);
+}
+
+.interlude__kicker {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  color: rgba(224, 148, 62, 0.75);
+}
+
+.interlude__title {
+  margin: 0 0 12px;
+  font-size: 20px;
+  letter-spacing: 0.3em;
+}
+
+.interlude__detail {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: rgba(220, 224, 235, 0.85);
+}
+
+.interlude__slots {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.interlude__slot {
+  margin: 2px 0;
+}
+
+.interlude__hint {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(220, 224, 235, 0.45);
+}

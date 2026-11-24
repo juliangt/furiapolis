@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { attachAudio } from '@/core/audio';
+import { attachInterlude } from '@/core/store/interludeStore';
 import { attachCheckpointCapture } from '@/core/store/checkpointStore';
 import { attachSavePersistence, useSaveStore } from '@/core/store/saveStore';
 import { useCampaignStore } from '@/core/store/campaignStore';
@@ -21,6 +22,9 @@ attachSavePersistence();
 // In-memory respawn checkpoints (issue #6 part 7): capture the session
 // snapshot on `checkpoint:requested` alongside the localStorage save.
 attachCheckpointCapture();
+// Slot-upgrade interlude (RF-088, issue #41 part 5): bus conductor for the
+// Confitería beat (scripted camera, slot grant, persistence).
+attachInterlude();
 useSaveStore.getState().loadSave();
 // Campaign boot (E07e part 3, SPEC 02 §2.5): pick the boot level from the
 // just-loaded save (saved level) or fall back to N1 (new game / discarded

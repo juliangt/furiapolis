@@ -93,6 +93,13 @@ export interface SaveStoreState {
 
   /** Persist the full checkpoint snapshot under the given level/station ids. */
   requestCheckpoint: (levelId: string, checkpointId: string | null) => void;
+  /**
+   * Re-persist the full snapshot WITHOUT touching the checkpoint reference
+   * (slot-upgrade interlude, issue #41 part 5: slots change outside a
+   * calibration/decision moment and the grant must survive a reload —
+   * SPEC 05 §3: slots are checkpoint content).
+   */
+  persistSnapshot: () => void;
   /** Persist the settings portion only, merging into the existing save. */
   saveSettingsPortion: () => void;
   /** Read + validate the save from localStorage; apply it or discard clean. */
@@ -226,6 +233,10 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
     const checkpoint = { levelId, checkpointId };
     set({ lastCheckpoint: checkpoint });
     atomicWrite(buildSnapshot(checkpoint, get().puzzlesSolved, get().storyBeatsFired));
+  },
+
+  persistSnapshot: () => {
+    atomicWrite(buildSnapshot(get().lastCheckpoint, get().puzzlesSolved, get().storyBeatsFired));
   },
 
   saveSettingsPortion: () => {
