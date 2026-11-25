@@ -250,6 +250,48 @@ export function calibrationBellSpec(): ToneSpec {
 }
 
 // ---------------------------------------------------------------------------
+// World emitters (RF-116, SPEC 12 §2 "Emisores en el mundo")
+// ---------------------------------------------------------------------------
+
+/**
+ * A sustained (looped) voice recipe for one world emitter. Unlike a
+ * `ToneSpec` (one-shot with envelope) this runs forever: no duration, no
+ * envelope — loudness and stereo position are applied per frame by the
+ * spatial mixer (`spatial.ts`) through the engine's spatial-voice nodes.
+ * Built once per emitter id and cached by the caller (static data: band +
+ * Hz never change).
+ */
+export interface SustainedVoiceSpec {
+  /** Looping oscillator voices (same shape as `ToneSpec.voices`). */
+  voices: ToneVoice[];
+  /** Optional static lowpass (band color). */
+  filterHz?: number;
+  /** Static band loudness; multiplied by the per-frame distance gain. */
+  gain: number;
+}
+
+/**
+ * Continuous band tone at exact Hz (SPEC 12 §2 synthesis rules, RF-110):
+ * same per-band timbre mapping as `bandToneSpec` but as an endless drone —
+ * the world emitter's signature while its mechanism is running.
+ */
+export function sustainedBandVoiceSpec(band: ToneBand, hz: number): SustainedVoiceSpec {
+  const def: BandToneDef = BAND_TONES[band];
+  const carrierHz = hz * def.carrierMultiplier;
+  const voices: ToneVoice[] = [{ type: def.type, freqHz: carrierHz, gain: 1 }];
+  if (def.detuneCents !== 0) {
+    voices.push({ type: def.type, freqHz: carrierHz, gain: 0.6, detuneCents: def.detuneCents });
+  }
+  if (def.harmonicMultiplier > 0 && def.harmonicGain > 0) {
+    voices.push({ type: 'sine', freqHz: hz * def.harmonicMultiplier, gain: def.harmonicGain });
+  }
+  if (def.amMultiplier > 0 && def.amDepth > 0) {
+    voices[0] = { ...voices[0], amHz: hz * def.amMultiplier, amDepth: def.amDepth };
+  }
+  return { voices, filterHz: def.filterHz, gain: def.gain };
+}
+
+// ---------------------------------------------------------------------------
 // Resonator echo (E14 / issue #15 part 1, SPEC 09 §N6)
 // ---------------------------------------------------------------------------
 

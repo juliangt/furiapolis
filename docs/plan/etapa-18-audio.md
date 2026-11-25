@@ -12,7 +12,7 @@ Grafo de buses con compresor y `AudioContext` perezoso; síntesis por banda con 
 
 ## Tareas (una por parte, en orden)
 
-- [ ] Emisores en el mundo (RF-116): atenuación por distancia y paneo estéreo desde el registro de nodos, con tope de emisores audibles.
+- [x] Emisores en el mundo (RF-116): atenuación por distancia y paneo estéreo desde el registro de nodos, con tope de emisores audibles.
 - [ ] Ambientes por estrato (4 presets con eventos procedurales) y *crossfade* de 3 s; renombrar los ids provisionales de estrato a los canónicos (`abisal`, `portuario`, `civico`, `celeste`).
 - [ ] Stings restantes: chillido de Vigía, detención de torreta, Balanza confirmada, Armonía Cero, bloqueo y desbloqueo del Diapasón.
 - [ ] Silencio de ambiente de 0.5 s antes del golpe del Pulso.

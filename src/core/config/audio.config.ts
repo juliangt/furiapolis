@@ -144,6 +144,36 @@ export const HEARTBEAT_CONFIG = {
   irregularPeriodJitter: { min: 0.9, max: 1.1 } as const,
 } as const;
 
+/**
+ * World emitters (RF-116, SPEC 12 §2 "Emisores en el mundo" / §6): every
+ * ACTIVE emitter of the frequency node registry sounds continuously with
+ * distance attenuation and stereo panning relative to the listener
+ * (camera). Nearest-N wins the cap, so dense levels never exceed
+ * `audibleCap` spatial voices.
+ */
+export const SPATIAL_EMITTERS_CONFIG = {
+  /** Bus the spatial emitter voices play on (diegetic world sound). */
+  bus: 'ambient' as const,
+  /** Maximum simultaneously audible emitters (perf cap, SPEC 12 §6). */
+  audibleCap: 4,
+  /** Audible range in m: beyond this an emitter contributes nothing. */
+  rangeM: 25,
+  /**
+   * Distance attenuation exponent: gain = (1 − d/range)^exponent. An
+   * exponent of 2 approximates the logarithmic loudness fall of SPEC 12 §2
+   * (perceptual loudness drops faster than linear distance).
+   */
+  rolloffExponent: 2,
+  /** Extra loudness factor so one nearby emitter reads clearly. */
+  masterGain: 0.5,
+  /** Gain / pan smoothing time constant in s (click-free updates). */
+  smoothingS: 0.08,
+  /** Release tail in s after an emitter drops out of the audible set. */
+  releaseTailS: 0.2,
+  /** Distances under this (m) are treated as "at the emitter" (full gain). */
+  minDistanceM: 0.5,
+} as const;
+
 /** Tool sting specs (SPEC 12 §5 subset realized in v0). */
 export const STING_CONFIG = {
   /** Injection accepted: dry attack + rising resolve (root → fifth). */
@@ -311,4 +341,5 @@ export const AUDIO_CONFIG = {
   heartbeat: HEARTBEAT_CONFIG,
   stings: STING_CONFIG,
   voiceMurmur: VOICE_MURMUR_CONFIG,
+  spatialEmitters: SPATIAL_EMITTERS_CONFIG,
 } as const;

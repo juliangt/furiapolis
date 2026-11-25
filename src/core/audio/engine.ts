@@ -16,8 +16,8 @@
  */
 
 import type { AudioBusId } from '../config';
-import { AUDIO_BUS_IDS, AUDIO_CONFIG } from '../config';
-import type { ToneSpec } from './tones';
+import { AUDIO_BUS_IDS, AUDIO_CONFIG, SPATIAL_EMITTERS_CONFIG } from '../config';
+import type { SustainedVoiceSpec, ToneSpec } from './tones';
 
 /** Minimal gesture-event target contract (tests can pass a bare EventTarget). */
 export interface AudioEventTarget {
@@ -36,6 +36,7 @@ interface AudioContextLike {
   createGain(): GainNodeLike;
   createBiquadFilter(): BiquadFilterNodeLike;
   createDynamicsCompressor(): DynamicsCompressorNodeLike;
+  createStereoPanner?(): StereoPannerNodeLike;
   destination: AudioNodeLike;
 }
 
@@ -62,7 +63,22 @@ interface GainNodeLike extends AudioNodeLike {
     value: number;
     setValueAtTime(value: number, time: number): void;
     linearRampToValueAtTime(value: number, time: number): void;
+    setTargetAtTime(value: number, time: number, timeConstant: number): void;
   };
+}
+
+/** Stereo panner (spatial emitters); optional — Safari always has it, but
+ * the engine degrades to plain gain chains when a runtime lacks it. */
+interface StereoPannerNodeLike extends AudioNodeLike {
+  pan: {
+    value: number;
+    setTargetAtTime(value: number, time: number, timeConstant: number): void;
+  };
+}
+
+/** Stoppable handle for sustained spatial-voice oscillators. */
+interface StoppableNode {
+  stop(when?: number): void;
 }
 
 interface BiquadFilterNodeLike extends AudioNodeLike {
@@ -86,6 +102,15 @@ interface BusNodes {
   input: GainNodeLike;
 }
 
+/** Live sustained spatial voice for one world emitter (RF-116). */
+interface SpatialVoiceNodes {
+  spec: SustainedVoiceSpec;
+  /** Distance-attenuation gain (the per-frame updated node). */
+  gain: GainNodeLike;
+  panner: StereoPannerNodeLike | null;
+  oscillators: StoppableNode[];
+}
+
 export class AudioEngine {
   private context: AudioContextLike | null = null;
   private buses: Partial<Record<AudioBusId, BusNodes>> = {};
@@ -94,6 +119,8 @@ export class AudioEngine {
   private gestureTarget: AudioEventTarget | null = null;
   private gestureListener: (() => void) | null = null;
   private volumes: Record<AudioBusId | 'master', number> = { ...AUDIO_CONFIG.defaultVolumes };
+  /** Sustained spatial emitter voices, keyed by emitter node id (RF-116). */
+  private spatialVoices = new Map<string, SpatialVoiceNodes>();
 
   /** True once the context exists (init on first user gesture). */
   get initialized(): boolean {
@@ -233,6 +260,128 @@ export class AudioEngine {
     }
   }
 
+  // -- Spatial world emitters (RF-116, SPEC 12 §2) --------------------------
+
+  /**
+   * Create/update one sustained spatial emitter voice. `spec: null` (or an
+   * empty recipe) releases the voice instead — emitters deactivate, fall
+   * out of the audible cap or beyond range. Gain/pan glide via
+   * `setTargetAtTime` so per-frame updates are click-free. No-op (state
+   * kept) before the first gesture / without Web Audio: the next update
+   * after initialization creates the voice.
+   */
+  updateSpatialEmitter(
+    id: string,
+    spec: SustainedVoiceSpec | null,
+    gain: number,
+    pan: number,
+  ): void {
+    const ctx = this.context;
+    if (!ctx) return; // pre-gesture / unsupported: nothing to build yet
+    if (!spec || spec.voices.length === 0) {
+      this.releaseSpatialEmitter(id);
+      return;
+    }
+
+    let voice = this.spatialVoices.get(id);
+    // Recipe change (band/Hz can't change at runtime, but stay safe): rebuild.
+    if (voice && voice.spec !== spec) {
+      this.releaseSpatialEmitter(id);
+      voice = undefined;
+    }
+    const smoothing = SPATIAL_EMITTERS_CONFIG.smoothingS;
+    if (!voice) {
+      const busInput = this.buses[SPATIAL_EMITTERS_CONFIG.bus]?.input;
+      if (!busInput) return;
+      const gainNode = ctx.createGain();
+      gainNode.gain.value = 0; // fade in via the first update below
+      let tail: AudioNodeLike = gainNode;
+      if (spec.filterHz !== undefined) {
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = Math.max(20, spec.filterHz);
+        gainNode.connect(filter);
+        tail = filter;
+      }
+      let panner: StereoPannerNodeLike | null = null;
+      if (ctx.createStereoPanner) {
+        panner = ctx.createStereoPanner();
+        panner.pan.value = 0;
+        tail.connect(panner);
+        tail = panner;
+      }
+      tail.connect(busInput);
+
+      const oscillators: StoppableNode[] = [];
+      const t0 = ctx.currentTime;
+      for (const voiceDef of spec.voices) {
+        const osc = ctx.createOscillator();
+        osc.type = voiceDef.type;
+        osc.frequency.value = voiceDef.freqHz;
+        if (voiceDef.detuneCents) osc.detune.value = voiceDef.detuneCents;
+        const voiceGain = ctx.createGain();
+        voiceGain.gain.value = voiceDef.gain * spec.gain;
+        osc.connect(voiceGain);
+        voiceGain.connect(gainNode);
+        if (voiceDef.amHz !== undefined && voiceDef.amDepth !== undefined && voiceDef.amDepth > 0) {
+          const lfo = ctx.createOscillator();
+          lfo.type = 'sine';
+          lfo.frequency.value = voiceDef.amHz;
+          const lfoGain = ctx.createGain();
+          lfoGain.gain.value = voiceDef.amDepth * voiceDef.gain;
+          lfo.connect(lfoGain);
+          lfoGain.connect(voiceGain.gain);
+          lfo.start(t0);
+          oscillators.push(lfo);
+        }
+        osc.start(t0);
+        oscillators.push(osc);
+      }
+      voice = { spec, gain: gainNode, panner, oscillators };
+      this.spatialVoices.set(id, voice);
+    }
+
+    voice.gain.gain.setTargetAtTime(Math.max(0, gain), ctx.currentTime, smoothing);
+    voice.panner?.pan.setTargetAtTime(pan, ctx.currentTime, smoothing);
+  }
+
+  /**
+   * Release one emitter voice: fade to silence over the release tail and
+   * stop the oscillators after it. Idempotent; unknown ids are no-ops.
+   */
+  releaseSpatialEmitter(id: string): void {
+    const voice = this.spatialVoices.get(id);
+    if (!voice || !this.context) return;
+    this.spatialVoices.delete(id);
+    const ctx = this.context;
+    const tail = SPATIAL_EMITTERS_CONFIG.releaseTailS;
+    const now = ctx.currentTime;
+    try {
+      voice.gain.gain.setTargetAtTime(0, now, tail / 4);
+    } catch {
+      /* scheduling on a closing context: fall through to the stops */
+    }
+    for (const osc of voice.oscillators) {
+      try {
+        osc.stop(now + tail);
+      } catch {
+        /* already stopped */
+      }
+    }
+  }
+
+  /** Release every spatial emitter voice (pause / level teardown). */
+  releaseAllSpatialEmitters(): void {
+    for (const id of [...this.spatialVoices.keys()]) {
+      this.releaseSpatialEmitter(id);
+    }
+  }
+
+  /** Number of live spatial emitter voices (diagnostics / tests). */
+  get spatialVoiceCount(): number {
+    return this.spatialVoices.size;
+  }
+
   /** Full teardown (tests, HMR). Detaches gestures and closes the context. */
   dispose(): void {
     this.detachGesture();
@@ -245,6 +394,7 @@ export class AudioEngine {
     this.buses = {};
     this.master = null;
     this.compressor = null;
+    this.spatialVoices = new Map();
   }
 
   // -- internals ------------------------------------------------------------

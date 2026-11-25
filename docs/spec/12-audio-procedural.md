@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | 1 | Arquitectura (buses, compresor, *autoplay*) | implementado | E03 |
 | 2 | Síntesis por banda con Hz exacto | implementado | E03 |
-| 2 | Emisores en el mundo (atenuación + paneo) | **pendiente** | E18 |
+| 2 | Emisores en el mundo (atenuación + paneo) | implementado | E18 |
 | 3 | Ambiente por estrato y transiciones | **pendiente** | E18 |
 | 4 | Latido de Estabilidad | implementado | E05 |
 | 5 | Stings | 7 de la lista; faltan los de Vigía, torreta, Balanza y Armonía Cero | E18 |
@@ -44,7 +44,7 @@ Las frecuencias del juego son graves o infrasónicas (10–120 Hz); para que sea
 
 - Dos muestras de la misma banda con Hz distintos suenan como notas distintas (RF-110). Todos los parámetros están en `audio.config.ts`.
 - La fase invertida suena como la misma nota con la envolvente invertida y un color más oscuro (*lowpass* −200 Hz).
-- **Emisores en el mundo (RF-116, pendiente):** cada emisor cercano suena de forma continua con atenuación logarítmica por distancia (alcance audible 25 m) y paneo estéreo según su posición relativa a la cámara. Hoy los emisores solo suenan al capturarse.
+- **Emisores en el mundo (RF-116, hecho):** cada emisor cercano suena de forma continua con atenuación logarítmica por distancia (alcance audible 25 m) y paneo estéreo según su posición relativa a la cámara.
 
 ---
 

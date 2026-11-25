@@ -9,3 +9,13 @@ export { HeartbeatScheduler, heartbeatIntensity } from './heartbeat';
 export { MurmurScheduler, hashSeed, murmurPlan, type MurmurChannel, type MurmurPlanInput, type MurmurSyllable } from './murmur';
 export * from './tones';
 export { attachAudio, type AudioHooksOptions } from './hooks';
+export {
+  SpatialEmitterMixer,
+  distanceGain,
+  selectSpatialEmitters,
+  stereoPan,
+  type SpatialCandidate,
+  type SpatialEmitterTarget,
+  type SpatialListener,
+  type SpatialVoiceEngine,
+} from './spatial';
