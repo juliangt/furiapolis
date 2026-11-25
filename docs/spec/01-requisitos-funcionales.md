@@ -149,7 +149,7 @@
 
 | ID | Requisito | Criterio de aceptación | Prio | Estado |
 | --- | --- | --- | --- | --- |
-| RF-110 | Cada frecuencia emitida/almacenada suena con su Hz exacto (síntesis en tiempo real) | Se puede resolver un puzle de oído sin ayuda visual | P0 | parcial (E03). Síntesis por banda hecha; ningún puzle está diseñado ni verificado para resolverse de oído (E14, E18) |
+| RF-110 | Cada frecuencia emitida/almacenada suena con su Hz exacto (síntesis en tiempo real) | Se puede resolver un puzle de oído sin ayuda visual | P0 | parcial (E03, E14). Síntesis por banda hecha; la cadena de N6 está DISEÑADA para oído (tonos por banda + eco audible por resonador, conduits como pista visual alternativa); verificación de oído humano pendiente (E18) |
 | RF-111 | Ambiente por estrato (drones y eventos procedurales: vapor, lluvia, viento) | Cambiar de estrato cambia el paisaje sonoro de forma perceptible | P1 | pendiente (E18) |
 | RF-112 | Latido mecánico cuya cadencia escala con la Estabilidad | A Estabilidad 25 el latido es claramente acelerado vs. 100 | P0 | hecho (E05) |
 | RF-113 | Capas de mezcla: Ambiente / Mecánica / UI, con volumen individual en ajustes | Cada volumen afecta solo su capa | P1 | parcial (E03). Buses y volúmenes hechos; pantalla de ajustes en E19 |

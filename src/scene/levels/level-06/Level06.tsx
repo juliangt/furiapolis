@@ -26,6 +26,7 @@ import { ChainPuzzle06 } from './ChainPuzzle06';
 import { DualGate06 } from './DualGate06';
 import { Garrison06 } from './Garrison06';
 import { LevelExit06 } from './LevelExit06';
+import { PuzzleBridge06 } from './PuzzleBridge06';
 import { Stage06 } from './Stage06';
 import {
   LEVEL_06,
@@ -132,6 +133,8 @@ export function Level06() {
       <LevelDevBridge landmarks={LEVEL_06_LANDMARKS} />
       {/* Dev-only tool bridges: __fillSlot / __setMode / __toolState / __die. */}
       <LevelToolBridge />
+      {/* Dev-only puzzle bridges: __startEcho / __gateInject / __puz06. */}
+      <PuzzleBridge06 />
 
       <Player position={SPAWN} />
     </>
