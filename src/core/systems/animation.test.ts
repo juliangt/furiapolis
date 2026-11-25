@@ -40,7 +40,7 @@ describe('resolveAnimation — exhaustive state mapping', () => {
     expect(d.mode).toBe('loop');
     expect(d.priority).toBe(11);
     // Stride sync against the MEASURED native cadence (issue #58 part 3):
-    // walk cruise runs 1.56x, unclamped.
+    // walk cruise runs 1.53x, unclamped.
     expect(d.speed).toBeCloseTo(3.2 / ANIMATION_CONFIG.walkStrideReferenceMps, 10);
     expect(d.speed).toBeLessThanOrEqual(ANIMATION_CONFIG.playbackSpeedClamp.max);
   });
@@ -50,7 +50,7 @@ describe('resolveAnimation — exhaustive state mapping', () => {
     expect(d.clip).toBe('run');
     expect(d.mode).toBe('loop');
     expect(d.priority).toBe(10);
-    // Run cruise runs 1.82x against native cadence, still within the clamp.
+    // Run cruise runs 1.81x against native cadence, still within the clamp.
     expect(d.speed).toBeCloseTo(6.0 / ANIMATION_CONFIG.runStrideReferenceMps, 10);
     expect(d.speed).toBeLessThanOrEqual(ANIMATION_CONFIG.playbackSpeedClamp.max);
   });
@@ -70,7 +70,7 @@ describe('resolveAnimation — exhaustive state mapping', () => {
     expect(d.mode).toBe('once');
     expect(d.priority).toBe(8);
     // Issue #58 part 3: the 2.03 s mocap jump is time-scaled so its apex
-    // (0.79 s in-clip) lands on the controller's ~0.49 s rise window.
+    // (0.79 s in-clip) lands on the controller's ~0.35 s rise window.
     expect(d.speed).toBeCloseTo(ANIMATION_CONFIG.jumpPlaybackSpeed, 10);
     expect(d.speed).toBeGreaterThan(1);
   });

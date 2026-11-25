@@ -22,9 +22,15 @@ Method (per-frame rotation transfer in world-orientation space):
   where q_s is the source bone's current WORLD rotation (sampled by setting
   the scene frame; the Mixamo object matrix baked into the FBX — scale 0.01
   cm->m and Rx(+90) Y-up->Z-up — is included via matrix_world decompose) and
-  q_align[t] = q_rest_t * inverse(q_rest_s_world) is the per-bone rest
-  difference, so the target reproduces its rest pose when the source is at
-  rest and inherits the full motion delta of the source chain (parents
+  q_align[t] = q_rest_t * inverse(q_stance_s_world) is the per-bone
+  STANCE alignment (review fix of issue #58): the reference is the source's
+  world rotation in the neutral standing pose sampled from the idle clip's
+  mid frame (capture_stance), NOT the FBX bind rest. The Mixamo bind rest is
+  a T-pose while every clip poses the arms down, so a bind-rest alignment
+  would compose the "lower the arms from T-pose" delta onto Kael's arms-down
+  rest and swing the arms backwards. With the stance reference the target
+  reproduces its rest pose when the source stands neutral and inherits the
+  full motion delta of the source chain (parents
   included, because the source quats are world orientations). Chest also
   absorbs the delta of mixamorig:Spine2 (Kael has one fewer spine bone).
   Local rotations + the Hips translation are solved from the desired
@@ -165,7 +171,34 @@ def clear_mixamo_data():
     bpy.data.orphans_purge(do_recursive=True)
 
 
-def retarget_clip(clip_name, fbx_name, close_loop, dur_cap):
+def capture_stance(fbx_name):
+    """Sample the source's NEUTRAL STANCE world rotations from the idle clip.
+
+    The Mixamo bind rest is a T-pose (LeftArm bone Y along world +X), while
+    every clip poses the arms down (bone Y along world -Z at frame 1 of the
+    idle). Aligning the retarget to the BIND rest would compose the "lower
+    the arms from T-pose" world delta onto Kael's arms-down rest and swing
+    the arms backwards/outwards (review defect of issue #58). The idle clip's
+    mid frame is a natural standing pose shared by all Mixamo clips, so it is
+    the correct neutral: at the stance the target reproduces its rest.
+    """
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=os.path.join(MIXAMO_DIR, fbx_name + '.fbx'))
+    src_ob = next(o for o in set(bpy.data.objects) - before if o.type == 'ARMATURE')
+    f_start, f_end = src_ob.animation_data.action.frame_range
+    frame = (f_start + f_end) / 2
+    scene.frame_set(frame=int(frame), subframe=frame - int(frame))
+    names = [s for s, _ in BONE_MAP] + ['mixamorig:Spine2']
+    stance = {
+        n: (src_ob.matrix_world @ src_ob.pose.bones[n].matrix).decompose()[1]
+        for n in names
+    }
+    src_ob.animation_data_clear()
+    clear_mixamo_data()
+    return stance
+
+
+def retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q):
     """Import one Mixamo FBX, bake a retargeted Kael action, clean up."""
     before = set(bpy.data.objects)
     bpy.ops.import_scene.fbx(filepath=os.path.join(MIXAMO_DIR, fbx_name + '.fbx'))
@@ -178,20 +211,19 @@ def retarget_clip(clip_name, fbx_name, close_loop, dur_cap):
         raise RuntimeError(f'{fbx_name}.fbx: missing Mixamo bones {missing}')
 
     # Object matrix of the FBX armature (0.01 scale + Rx(+90)): rotations are
-    # extracted via decompose so quats are pure; translations used for the
-    # hips bob are world (meters).
-    src_q_obj = src_ob.matrix_world.decompose()[1]
-
-    # Per-target rest alignment: q_align = rest_target * inverse(R_obj * rest_source).
+    # Per-target stance alignment: q_align = rest_target * inverse(stance_source),
+    # where stance_source is the source's world rotation in the neutral
+    # stance (idle mid frame, see capture_stance) — NOT the FBX bind rest,
+    # which is a T-pose and would swing Kael's arms (issue #58 review).
     q_align = {}
     for s_name, t_name in BONE_MAP:
-        q_rest_s = rot_quat(src_arm.bones[s_name].matrix_local)
         q_rest_t = rot_quat(kael.data.bones[t_name].matrix_local)
-        q_align[t_name] = q_rest_t @ (src_q_obj @ q_rest_s).inverted()
+        q_align[t_name] = q_rest_t @ stance_q[s_name].inverted()
 
     # Chest additionally absorbs the own-delta of mixamorig:Spine2 (Kael has
-    # one fewer spine segment): delta relative to its world rest.
-    q_s2_rest_w = src_q_obj @ rot_quat(src_arm.bones['mixamorig:Spine2'].matrix_local)
+    # one fewer spine segment), measured FROM THE STANCE so the neutral pose
+    # maps to Kael's rest with zero extra twist.
+    q_s2_stance_w = stance_q['mixamorig:Spine2']
     s2_pb = src_ob.pose.bones['mixamorig:Spine2']
 
     # Rest local translation of each target bone (head in parent bone space)
@@ -245,8 +277,10 @@ def retarget_clip(clip_name, fbx_name, close_loop, dur_cap):
                 pb = kael.pose.bones[t_name]
                 q = q_align[t_name] @ q_src[t_name]
                 if t_name == 'Chest':
-                    # extra own-delta of mixamorig:Spine2 (world space).
-                    q = q @ (q_s2_rest_w.inverted() @ q_s2)
+                    # extra own-delta of mixamorig:Spine2 (world space),
+                    # relative to its stance rotation so the neutral maps to
+                    # Kael's rest.
+                    q = q @ (q_s2_stance_w.inverted() @ q_s2)
                 if t_name == 'Hips':
                     # In place: cancel horizontal motion; vertical bob only,
                     # offset over the Kael rest height. Source bob is already
@@ -322,8 +356,10 @@ for name in ('idle', 'walk', 'run', 'jump', 'fall'):
     if old:
         bpy.data.actions.remove(old)
 
+stance_q = capture_stance(CLIPS['idle'][0])
+
 for clip_name, (fbx_name, close_loop, dur_cap) in CLIPS.items():
-    retarget_clip(clip_name, fbx_name, close_loop, dur_cap)
+    retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q)
 
 kael.animation_data.action = None
 
