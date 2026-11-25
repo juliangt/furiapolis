@@ -187,7 +187,7 @@ export function Level08() {
 
 /** Access-scene variant of `LevelSpawn`: gameplay camera mode + session
     baseline respawn checkpoint, with the snapshot at the REAL ground
-    height (plaza -69.9 / entry 0.1) instead of the framework's y: 0 pin. */
+    height (plaza -40 / entry 0.1) instead of the framework's y: 0 pin. */
 function AccessSpawnBaseline({
   level,
   position,

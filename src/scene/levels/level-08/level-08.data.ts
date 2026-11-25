@@ -68,7 +68,7 @@ export function accessRideSkipped(): boolean {
 
 /** Ride spawn: standing on the parked elevator deck at the plaza stop.
     Player `position` is the CAPSULE CENTER (SPAWN_CONFIG convention:
-    ground + capsuleHeight / 2 + 0.1) — deck top -69.9 → center -68.9. A
+    ground + capsuleHeight / 2 + 0.1) — deck top -40 → center -39. A
     center AT deck top sinks the capsule into the slab and the character
     controller's shape-cast blocks the upward carry (the deck departs
     without the rider). Facing +Z toward the obelisk portal. */
@@ -128,11 +128,6 @@ export const LEVEL_08_FLOORS: LevelFloorSlab[] = [
   // E17 part 1 — access plaza (top -40): the elevator departs from here.
   { position: ACCESS_PLAZA.position, size: ACCESS_PLAZA.size },
 ];
-
-// ---------------------------------------------------------------------------
-// FLOORS — entry platform + radial bridge + access plaza (LevelFloors box
-// slabs). The central platform is a cylinder → see `Arena08`.
-// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Graybox arena geometry (cylinders per the plan): central platform +
