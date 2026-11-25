@@ -18,6 +18,7 @@
 import type { AudioBusId } from '../config';
 import { AUDIO_BUS_IDS, AUDIO_CONFIG, SPATIAL_EMITTERS_CONFIG } from '../config';
 import type { SustainedVoiceSpec, ToneSpec } from './tones';
+import { VoiceBudget, type VoicePriority } from './voiceBudget';
 
 /** Minimal gesture-event target contract (tests can pass a bare EventTarget). */
 export interface AudioEventTarget {
@@ -124,6 +125,16 @@ interface SpatialVoiceNodes {
   gain: GainNodeLike;
   panner: StereoPannerNodeLike | null;
   oscillators: StoppableNode[];
+  /** Voice-budget allocation backing this voice (freed on release). */
+  allocationId: number;
+}
+
+/** One in-flight one-shot registered against the voice budget. */
+interface OneShotEntry {
+  /** Every started node (eviction stops them early). */
+  nodes: StoppableNode[];
+  /** Natural-end cleanup timer (frees the budget allocation). */
+  cleanupTimer: ReturnType<typeof setTimeout>;
 }
 
 export class AudioEngine {
@@ -138,6 +149,10 @@ export class AudioEngine {
   private spatialVoices = new Map<string, SpatialVoiceNodes>();
   /** Per-context cached brown-noise buffer (ambience textures, SPEC 12 §3). */
   private cachedNoiseBuffer: AudioBufferLike | null = null;
+  /** 24-voice cap + eviction policy (SPEC 12 §6, E18 task 5). */
+  private readonly budget = new VoiceBudget(AUDIO_CONFIG.voiceBudget.maxVoices);
+  /** In-flight one-shots keyed by budget allocation id (eviction + cleanup). */
+  private oneShots = new Map<number, OneShotEntry>();
 
   /** True once the context exists (init on first user gesture). */
   get initialized(): boolean {
@@ -201,14 +216,19 @@ export class AudioEngine {
     }
   }
 
-  /** Push a volume change (0..1) for any bus or the master. */
+  /**
+   * Push a volume change (0..1) for any bus or the master. Applied with
+   * `setTargetAtTime` (RF-113, E18 task 5): exponential approach, no sample
+   * discontinuity — slider drags stay click-free.
+   */
   setVolume(bus: AudioBusId | 'master', volume: number): void {
     const { min, max } = AUDIO_CONFIG.volumeClamp;
     const clamped = Math.min(max, Math.max(min, volume));
     this.volumes = { ...this.volumes, [bus]: clamped };
-    if (!this.context || !this.master) return;
+    const ctx = this.context;
+    if (!ctx || !this.master) return;
     const node = bus === 'master' ? this.master : this.buses[bus]?.input;
-    if (node) node.gain.value = clamped;
+    if (node) node.gain.setTargetAtTime(clamped, ctx.currentTime, AUDIO_CONFIG.volumeSmoothingS);
   }
 
   /** Snapshot of the volumes this engine currently applies. */
@@ -216,14 +236,30 @@ export class AudioEngine {
     return { ...this.volumes };
   }
 
+  /** Voice-budget usage (diagnostics / tests / dev probe). */
+  get voiceBudgetUsage(): { used: number; capacity: number } {
+    return { used: this.budget.used, capacity: this.budget.capacity };
+  }
+
   /**
    * Render a declarative `ToneSpec` into one-shot voices on `bus`.
-   * No-op when the context is missing (pre-gesture / unsupported).
+   * No-op when the context is missing (pre-gesture / unsupported) and when
+   * the voice budget refuses the allocation (SPEC 12 §6 cap: a request that
+   * cannot fit even after evicting strictly-lower-priority voices is
+   * dropped — `priority` drives who gets stolen).
    */
-  playTone(spec: ToneSpec, bus: AudioBusId = 'mechanics'): void {
+  playTone(spec: ToneSpec, bus: AudioBusId = 'mechanics', priority: VoicePriority = 'sting'): void {
     const ctx = this.context;
     const busInput = this.buses[bus]?.input;
     if (!ctx || !busInput) return;
+
+    // Budget first (SPEC 12 §6): each spec voice counts for the spec's full
+    // duration. Refused requests never touch the graph.
+    const voiceCount = Math.max(1, spec.voices.length);
+    const allocationId = this.budget.allocate(priority, voiceCount, () => {
+      if (allocationId !== null) this.evictOneShot(allocationId);
+    });
+    if (allocationId === null) return;
 
     // `delayS` (Armonía Cero's leading silence, SPEC 12 §5) shifts the whole
     // one-shot later — envelope AND node starts — so the delay is true
@@ -249,8 +285,34 @@ export class AudioEngine {
     }
     tail.connect(busInput);
 
+    const nodes: StoppableNode[] = [];
     for (const voice of spec.voices) {
-      this.startVoiceNodes(ctx, voice, voice.gain, toneGain, v0, vEnd);
+      for (const node of this.startVoiceNodes(ctx, voice, voice.gain, toneGain, v0, vEnd)) {
+        nodes.push(node);
+      }
+    }
+
+    // Natural end: free the budget a touch after the release tail. The timer
+    // never re-fires (one-shot registry entry is removed with it).
+    const cleanupTimer = setTimeout(() => {
+      this.oneShots.delete(allocationId);
+      this.budget.release(allocationId);
+    }, (spec.delayS ?? 0) * 1000 + spec.durationS * 1000 + 100);
+    this.oneShots.set(allocationId, { nodes, cleanupTimer });
+  }
+
+  /** Eviction of an in-flight one-shot: hard-stop its nodes now. */
+  private evictOneShot(allocationId: number): void {
+    const entry = this.oneShots.get(allocationId);
+    if (!entry) return;
+    this.oneShots.delete(allocationId);
+    clearTimeout(entry.cleanupTimer);
+    for (const node of entry.nodes) {
+      try {
+        node.stop(this.context?.currentTime ?? 0);
+      } catch {
+        /* already stopped */
+      }
     }
   }
 
@@ -268,13 +330,18 @@ export class AudioEngine {
    * reuse this node family on the ambient bus with a SLOW `smoothingS` —
    * crossfade/3 as the time constant, so gains reach ~95% of their target
    * after `crossfadeS` without any sample discontinuity).
+   *
+   * `options.priority` declares the voice-budget tier for the sustained
+   * voice (default `spatial`, the lowest — SPEC 12 §6): the stratum
+   * ambiences declare `ambience`, so distant world emitters are stolen
+   * before the soundscape beds.
    */
   updateSpatialEmitter(
     id: string,
     spec: SustainedVoiceSpec | null,
     gain: number,
     pan: number,
-    options: { bus?: AudioBusId; smoothingS?: number } = {},
+    options: { bus?: AudioBusId; smoothingS?: number; priority?: VoicePriority } = {},
   ): void {
     const ctx = this.context;
     if (!ctx) return; // pre-gesture / unsupported: nothing to build yet
@@ -293,6 +360,15 @@ export class AudioEngine {
     if (!voice) {
       const busInput = this.buses[options.bus ?? SPATIAL_EMITTERS_CONFIG.bus]?.input;
       if (!busInput) return;
+      // Budget the sustained voice before building nodes (SPEC 12 §6):
+      // refused (budget locked by same/higher priority) → no voice this
+      // call; the mixers simply retry on a later update.
+      const allocationId = this.budget.allocate(
+        options.priority ?? 'spatial',
+        Math.max(1, spec.voices.length),
+        () => this.releaseSpatialEmitter(id),
+      );
+      if (allocationId === null) return;
       const gainNode = ctx.createGain();
       gainNode.gain.value = 0; // fade in via the first update below
       let tail: AudioNodeLike = gainNode;
@@ -319,7 +395,7 @@ export class AudioEngine {
           oscillators.push(node);
         }
       }
-      voice = { spec, gain: gainNode, panner, oscillators };
+      voice = { spec, gain: gainNode, panner, oscillators, allocationId };
       this.spatialVoices.set(id, voice);
     }
 
@@ -335,6 +411,7 @@ export class AudioEngine {
     const voice = this.spatialVoices.get(id);
     if (!voice || !this.context) return;
     this.spatialVoices.delete(id);
+    this.budget.release(voice.allocationId);
     const ctx = this.context;
     const tail = SPATIAL_EMITTERS_CONFIG.releaseTailS;
     const now = ctx.currentTime;
@@ -372,6 +449,9 @@ export class AudioEngine {
         /* already closed races are harmless */
       });
     }
+    for (const entry of this.oneShots.values()) clearTimeout(entry.cleanupTimer);
+    this.oneShots = new Map();
+    this.budget.releaseAll(); // no evictions during teardown
     this.context = null;
     this.buses = {};
     this.master = null;

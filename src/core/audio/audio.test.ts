@@ -17,6 +17,7 @@ import {
   diapasonLockSpec,
   diapasonUnlockSpec,
   harmonyZeroSpec,
+  heartbeatLubSpec,
   injectRejectedSpec,
   injectSuccessSpec,
   invertBlipSpec,
@@ -251,6 +252,7 @@ class FakeAudioContext {
   destination = new FakeNode();
   oscillators: FakeNode[] = [];
   bufferSources: FakeNode[] = [];
+  gains: FakeNode[] = [];
   buffers: FakeBuffer[] = [];
   resumes = 0;
   closed = false;
@@ -271,7 +273,9 @@ class FakeAudioContext {
     return osc;
   }
   createGain() {
-    return new FakeNode();
+    const gain = new FakeNode();
+    this.gains.push(gain);
+    return gain;
   }
   createBiquadFilter() {
     const filter = new FakeNode();
@@ -400,6 +404,88 @@ describe('AudioEngine (fake context)', () => {
     engine.dispose();
     expect(ctx.closed).toBe(true);
     expect(engine.initialized).toBe(false);
+  });
+
+  it('setVolume applies changes via setTargetAtTime (click-free, RF-113)', () => {
+    engine.onGesture();
+    engine.setVolume('master', 0.3);
+    const ctx = FakeAudioContext.instances[0];
+    // buildGraph creates the master gain FIRST, then the bus inputs.
+    const calls = ctx.gains[0].gain.calls;
+    expect(calls[calls.length - 1]).toHaveProperty('target', 0.3);
+  });
+
+  // -- Voice budget (SPEC 12 §6, E18 task 5, issue #19) ---------------------
+
+  function fillBudgetWithAmbience(count: number): void {
+    const spec = {
+      voices: [{ type: 'sine' as const, freqHz: 100, gain: 0.2 }],
+      gain: 1,
+    };
+    for (let i = 0; i < count; i++) {
+      engine.updateSpatialEmitter(`ambience:fill-${i}`, spec, 0.3, 0, {
+        bus: 'ambient',
+        smoothingS: 1,
+        priority: 'ambience',
+      });
+    }
+  }
+
+  it('enforces the 24-voice cap on sustained voices', () => {
+    engine.onGesture();
+    fillBudgetWithAmbience(AUDIO_CONFIG.voiceBudget.maxVoices);
+    expect(engine.voiceBudgetUsage.used).toBe(AUDIO_CONFIG.voiceBudget.maxVoices);
+    // One voice beyond the cap: refused (same priority holds the budget).
+    engine.updateSpatialEmitter(
+      'ambience:extra',
+      { voices: [{ type: 'sine', freqHz: 200, gain: 1 }], gain: 1 },
+      0.3,
+      0,
+      { bus: 'ambient', smoothingS: 1, priority: 'ambience' },
+    );
+    expect(engine.voiceBudgetUsage.used).toBe(AUDIO_CONFIG.voiceBudget.maxVoices);
+  });
+
+  it('heartbeat one-shots steal ambience voices at the cap', () => {
+    engine.onGesture();
+    const cap = AUDIO_CONFIG.voiceBudget.maxVoices;
+    fillBudgetWithAmbience(cap);
+    const before = FakeAudioContext.instances[0].oscillators.length;
+    engine.playTone(heartbeatLubSpec(0.5), 'ambient', 'heartbeat'); // 1 voice
+    // Heartbeat outranks ambience: the oldest ambience voice is stolen.
+    expect(engine.voiceBudgetUsage.used).toBe(cap);
+    const ctx = FakeAudioContext.instances[0];
+    // The heartbeat's own oscillator exists (and the evicted ambience
+    // oscillator got a stop call from its release).
+    expect(ctx.oscillators.length).toBe(before + 1);
+    const stopped = ctx.oscillators.filter((osc) => osc.stopped > 0);
+    expect(stopped.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('drops one-shots when the budget is locked by equal priority', () => {
+    engine.onGesture();
+    const cap = AUDIO_CONFIG.voiceBudget.maxVoices;
+    fillBudgetWithAmbience(cap - 1);
+    for (let i = 0; i < cap; i++) {
+      engine.playTone({ voices: [{ type: 'sine', freqHz: 440, gain: 0.2 }], durationS: 0.1, attackS: 0.01, releaseS: 0.05, gain: 0.5 }, 'ui', 'sting');
+    }
+    // Stings outrank ambience: they stole the last ambience voice, now the
+    // budget is 24 sting voices. One more sting at equal priority: dropped.
+    expect(engine.voiceBudgetUsage.used).toBe(cap);
+    const before = FakeAudioContext.instances[0].oscillators.length;
+    engine.playTone({ voices: [{ type: 'sine', freqHz: 440, gain: 0.2 }], durationS: 0.1, attackS: 0.01, releaseS: 0.05, gain: 0.5 }, 'ui', 'sting');
+    expect(FakeAudioContext.instances[0].oscillators.length).toBe(before);
+    expect(engine.voiceBudgetUsage.used).toBe(cap);
+  });
+
+  it('frees budget when sustained voices release and one-shots end', () => {
+    engine.onGesture();
+    fillBudgetWithAmbience(10);
+    expect(engine.voiceBudgetUsage.used).toBe(10);
+    engine.releaseSpatialEmitter('ambience:fill-0');
+    expect(engine.voiceBudgetUsage.used).toBe(9);
+    engine.releaseAllSpatialEmitters();
+    expect(engine.voiceBudgetUsage.used).toBe(0);
   });
 });
 

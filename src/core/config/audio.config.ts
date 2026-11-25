@@ -174,6 +174,28 @@ export const SPATIAL_EMITTERS_CONFIG = {
   minDistanceM: 0.5,
 } as const;
 
+/**
+ * Voice budget (SPEC 12 §6, E18 task 5): hard cap of simultaneous synthesis
+ * voices. A "voice" = one entry of a `ToneSpec`/`SustainedVoiceSpec` `voices`
+ * array (sustained emitters and ambience layers count all their voices;
+ * one-shots count theirs for their whole duration). When a new voice needs
+ * budget that is occupied, the engine steals the LOWEST-priority voices
+ * first (oldest first within a tier); same-or-higher priority is never
+ * stolen — an allocation that cannot fit even after evicting every
+ * strictly-lower-priority voice is dropped.
+ */
+export const VOICE_BUDGET_CONFIG = {
+  /** Simultaneous-voice hard cap (SPEC 12 §6: "Límite de 24 voces"). */
+  maxVoices: 24,
+} as const;
+
+/**
+ * Bus-volume smoothing time constant in s for `setTargetAtTime` (click-free
+ * settings changes, RF-113). Short enough to feel instant on a slider,
+ * long enough that no sample discontinuity is scheduled.
+ */
+export const AUDIO_VOLUME_SMOOTHING_S = 0.05;
+
 /** Tool sting specs (SPEC 12 §5 subset realized in v0). */
 export const STING_CONFIG = {
   /** Injection accepted: dry attack + rising resolve (root → fifth). */
@@ -813,4 +835,6 @@ export const AUDIO_CONFIG = {
   voiceMurmur: VOICE_MURMUR_CONFIG,
   spatialEmitters: SPATIAL_EMITTERS_CONFIG,
   ambience: AMBIENCE_CONFIG,
+  voiceBudget: VOICE_BUDGET_CONFIG,
+  volumeSmoothingS: AUDIO_VOLUME_SMOOTHING_S,
 } as const;

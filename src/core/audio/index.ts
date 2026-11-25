@@ -20,3 +20,8 @@ export {
   type SpatialListener,
   type SpatialVoiceEngine,
 } from './spatial';
+export {
+  VoiceBudget,
+  VOICE_PRIORITY_RANK,
+  type VoicePriority,
+} from './voiceBudget';

@@ -122,7 +122,16 @@ export function attachAudio(
   // wall-clock interval would otherwise keep beating through the pause
   // screen); resuming re-arms it from the current feedback snapshot.
   const heartbeat = new HeartbeatScheduler(engine);
+  // Game-clock gate (E18 task 5 audit): while the game is paused nothing may
+  // (re)arm audio timers — store subscriptions keep firing during a pause,
+  // so each push checks the phase first. Cleared/set by `game:phase-changed`
+  // below (which also stops the schedulers outright).
+  let paused = false;
   const pushHeartbeat = () => {
+    if (paused) {
+      heartbeat.stop();
+      return;
+    }
     const feedback = useHarmonyStore.getState().feedback;
     heartbeat.update({
       bpm: feedback.heartbeatBpm,
@@ -179,9 +188,12 @@ export function attachAudio(
   }
   const offPhaseChanged = gameEvents.on('game:phase-changed', ({ next }) => {
     if (next === 'paused') {
+      paused = true;
       heartbeat.stop();
       ambience.stop();
+      murmur.stop(); // pending syllable timers must not speak through pause
     } else if (next === 'playing') {
+      paused = false;
       pushHeartbeat();
       ambience.resume();
     }
@@ -298,6 +310,7 @@ export function attachAudio(
     // line, queue advancing, beat replaced). Pre-gesture the engine
     // no-ops, per-bus/master muting applies unchanged.
     gameEvents.on('story:line-started', ({ beatId, channel, line }) => {
+      if (paused) return; // game clock: no dialogue murmur while paused
       murmur.start({
         channel,
         seed: beatId,

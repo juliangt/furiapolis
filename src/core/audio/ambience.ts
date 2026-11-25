@@ -38,6 +38,7 @@ import {
   type AudioBusId,
 } from '../config';
 import { sustainedAmbienceLayerSpec, type SustainedVoiceSpec, type ToneSpec } from './tones';
+import type { VoicePriority } from './voiceBudget';
 
 /**
  * One event def as literally configured (`as const` — readonly shapes).
@@ -53,11 +54,11 @@ export interface AmbienceEngine {
     spec: SustainedVoiceSpec | null,
     gain: number,
     pan: number,
-    options?: { bus?: AudioBusId; smoothingS?: number },
+    options?: { bus?: AudioBusId; smoothingS?: number; priority?: VoicePriority },
   ): void;
   releaseSpatialEmitter(id: string): void;
   releaseAllSpatialEmitters(): void;
-  playTone(spec: ToneSpec, bus?: AudioBusId): void;
+  playTone(spec: ToneSpec, bus?: AudioBusId, priority?: VoicePriority): void;
 }
 
 /** Voice key for one drone layer (namespaced so spatial ids never collide). */
@@ -131,11 +132,15 @@ export class AmbienceScheduler {
 
     // Outgoing layers: ramp to 0 at crossfade speed (the SAME spec object,
     // so the engine keeps the already-playing nodes), hard-release later.
+    // While paused the voices were already released — skip the engine calls
+    // entirely (they would create silent placeholder voices).
     for (const [id, spec] of this.layerSpecs) {
-      this.engine.updateSpatialEmitter(id, spec, 0, 0, {
-        bus: AMBIENCE_CONFIG.bus,
-        smoothingS: fade,
-      });
+      if (!this.paused) {
+        this.engine.updateSpatialEmitter(id, spec, 0, 0, {
+          bus: AMBIENCE_CONFIG.bus,
+          smoothingS: fade,
+        });
+      }
       const pending = this.releaseTimers.get(id);
       if (pending !== undefined) clearTimeout(pending);
       this.releaseTimers.set(
@@ -152,7 +157,9 @@ export class AmbienceScheduler {
     this.rescheduleEvents(stratum);
 
     // Incoming layers: fade in from silence (engine creates them at gain 0).
-    if (stratum !== null) {
+    // While paused the voices are NOT built — `resume()` re-runs this path
+    // (the audit fix: a stratum change mid-pause must not sound).
+    if (stratum !== null && !this.paused) {
       const preset = AMBIENCE_CONFIG[stratum];
       for (const layer of preset.layers) {
         const spec = sustainedAmbienceLayerSpec(layer);
@@ -160,6 +167,7 @@ export class AmbienceScheduler {
         this.engine.updateSpatialEmitter(layerVoiceId(layer.id), spec, layer.gain, 0, {
           bus: AMBIENCE_CONFIG.bus,
           smoothingS: fade,
+          priority: 'ambience',
         });
       }
     }
@@ -286,7 +294,7 @@ export class AmbienceScheduler {
       const factor =
         gainJitter === undefined ? 1 : jitterRange(gainJitter.min, gainJitter.max);
       if (factor > 0) {
-        this.engine.playTone(event.def.spec, AMBIENCE_CONFIG.bus);
+        this.engine.playTone(event.def.spec, AMBIENCE_CONFIG.bus, 'ambience');
       }
       event.nextAtMs =
         now + jitterRange(event.def.minIntervalS, event.def.maxIntervalS) * 1000;

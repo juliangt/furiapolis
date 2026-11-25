@@ -22,13 +22,14 @@
 
 import { VOICE_MURMUR_CONFIG, type AudioBusId } from '../config';
 import { type ToneSpec, type ToneVoice } from './tones';
+import type { VoicePriority } from './voiceBudget';
 
 /** Diegetic dialogue channel id (mirrors `StoryChannel`, structural). */
 export type MurmurChannel = 'clara-tube' | 'vance-screen' | 'varga-speaker';
 
 /** Subset of the audio engine the scheduler needs (mockable in tests). */
 export interface MurmurEngine {
-  playTone(spec: ToneSpec, bus?: AudioBusId): void;
+  playTone(spec: ToneSpec, bus?: AudioBusId, priority?: VoicePriority): void;
 }
 
 /** One planned syllable: an offset from line start plus its tone spec. */
@@ -152,7 +153,7 @@ export class MurmurScheduler {
     for (const syllable of murmurPlan(input)) {
       this.timers.push(
         setTimeout(() => {
-          this.engine.playTone(syllable.spec, bus);
+          this.engine.playTone(syllable.spec, bus, 'murmur');
         }, syllable.offsetMs),
       );
     }
