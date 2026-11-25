@@ -91,7 +91,11 @@ export type PuzzleId =
   | 'PUZ-05-C'
   | 'PUZ-06-A'
   | 'PUZ-06-B'
-  | 'PUZ-06-C';
+  | 'PUZ-06-C'
+  // E15 part 2 (issue #16): PUZ-07-A/B latched from the sandbox prototype
+  // room; A..C..D land with level-07's module (parts 3-6 append theirs).
+  | 'PUZ-07-A'
+  | 'PUZ-07-B';
 
 /** Un nivel de la campaña: orden + ambiente + ids declarativos. */
 export interface LevelDefinition {

@@ -21,6 +21,7 @@ import { TurretTestRoom } from './sandbox/TurretTestRoom';
 import { ShadowRoom } from './sandbox/ShadowRoom';
 import { TeatroRoom } from './sandbox/TeatroRoom';
 import { GravityRoom } from './sandbox/GravityRoom';
+import { Puz07Room } from './sandbox/Puz07Room';
 import { CampaignScene } from './CampaignScene';
 import { SchematicVision } from './vision/SchematicVision';
 import { RenderPerfProbe } from './RenderPerfProbe';
@@ -116,6 +117,15 @@ const GRAVITY_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'gravity';
 
 /**
+ * PUZ-07 VALIDATION ROOM (E15 part 2, issue #16): `?scene=puz07` — the
+ * 0.3× vertical jump course (PUZ-07-A) + the under-walkway inverted-fallback
+ * stretch (PUZ-07-B), with checkpoint pads, latch triggers and a kill
+ * volume, for the part-2 puzzles. Statically dev-gated like the others.
+ */
+const PUZ07_SCENE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'puz07';
+
+/**
  * Draw-call attribution probe (issue #47 phase 1): `?perf=1` mounts the
  * dev-only `RenderPerfProbe` (`window.__renderBreakdown()`). Statically
  * dev-gated like the scene flags.
@@ -163,7 +173,8 @@ export function Experience() {
     !TURRET_SCENE_ACTIVE &&
     !SHADOW_SCENE_ACTIVE &&
     !TEATRO_SCENE_ACTIVE &&
-    !GRAVITY_SCENE_ACTIVE;
+    !GRAVITY_SCENE_ACTIVE &&
+    !PUZ07_SCENE_ACTIVE;
 
   // Stratum postFX preset (E08 part 2): campaign levels reference it from
   // the manifest; dev sandboxes keep the neutral scaffold look.
@@ -263,6 +274,10 @@ export function Experience() {
           /* GravityZone validation room (E15 part 1 / issue #16): low-g
              column + heavy strip (priority overlap) + coil-gated zone. */
           <GravityRoom />
+        ) : PUZ07_SCENE_ACTIVE ? (
+          /* PUZ-07 validation room (E15 part 2 / issue #16): 0.3× jump
+             course + under-walkway inverted-fallback stretch. */
+          <Puz07Room />
         ) : DEMO_ACTIVE ? (
           /* Scaffold demo (dev-only since E07e part 3): WorldBounds' solid
              floor + minimal physics fixtures demonstrating the physics →
