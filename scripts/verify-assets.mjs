@@ -149,6 +149,9 @@ const ASSET_OVERRIDES = {
   'prop.n6-box-seat': { tris: 7000 }, // PROP-N6-01 prompt: 7k
   'prop.n6-resonator': { tris: 6000 }, // PROP-N6-02 prompt: 6k
   'prop.n6-stage-rig': { tris: 12000 }, // PROP-N6-03 prompt: 12k (= class)
+  // E15 part 3 — ENM-04 + PROP-N8-04 prompts (docs/blender/)
+  'enemy.spark-swarm': { tris: 6000 }, // ENM-04 prompt: 6k (enemy-vfx core)
+  'prop.n8-lightning-rod': { tris: 5000 }, // PROP-N8-04 prompt: 5k
 };
 
 // Registry id -> budget class key (from docs/blender/ASSET-IDS.md).

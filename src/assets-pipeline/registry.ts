@@ -501,6 +501,31 @@ export const MODEL_ASSETS = {
     // housing collider over the BaseActor (mesh never collides, RF-131).
     collider: { kind: 'none' },
   },
+  // E15 part 3 — fourth enemy (ENM-04), see docs/blender/enemigos/.
+  'enemy.spark-swarm': {
+    url: '/models/enemies/spark-swarm.glb',
+    // 142 KB < 200 KB → draco off (ENM-04 prompt export rule).
+    draco: false,
+    source: 'blender-export',
+    // NO clips: the swarm is a floating anomaly — the FSM drives translation
+    // (steering) and spins the `Ring_01..03` containment-ring holders
+    // gyroscopically. `PlasmaNode` anchors the engine's plasma/arc/particle
+    // VFX; `Claw_01..06` are the arc-flicker origins. Core only (1,792 tris).
+    // No proxy: the SparkSwarm entity floats via its own kinematic body; the
+    // mesh never collides (RF-131).
+    collider: { kind: 'none' },
+  },
+  // E15 part 3 — Swarm dissipator prop (PROP-N8-04), see docs/blender/props/.
+  'prop.n8.lightning-rod': {
+    url: '/models/props/n8-lightning-rod.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N8-04: 12 m dissipator spire, origin at the base center. The
+    // `CatchNode` empty sits centered in the Ø1.5 m catch ring at 4 m — the
+    // swarm dissipation radius is measured from that anchor. No proxy: the
+    // LightningRod entity mounts its own fixed body + base collider.
+    collider: { kind: 'none' },
+  },
   // E10 part 7 — N2 hero props (PROP-N2-01..04) + GAME-06, see docs/blender/.
   'prop.n2.boiler': {
     url: '/models/props/n2-boiler.glb',
