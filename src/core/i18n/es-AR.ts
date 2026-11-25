@@ -29,6 +29,30 @@ export const ES_AR_DICTIONARY = {
   'hud.resume': 'Reanudar',
   'hud.quality': 'Calidad: {label}',
   'hud.debugToggle': 'Debug',
+  'hud.controls': 'Controles',
+
+  // --- Keymap overlay (issue #70, SPEC 06 §3 / SPEC 11 §4): full controls
+  // --- ayuda-memoria, toggled with H and reachable from the pause controls.
+  // --- Row labels are action names only; glyphs come from the input config
+  // --- via `core/input` (device-aware, never written into these strings).
+  'keymap.title': 'Controles',
+  'keymap.close': 'Cerrar',
+  'keymap.device.keyboard': 'Teclado / ratón',
+  'keymap.device.gamepad': 'Gamepad',
+  'keymap.action.move': 'Movimiento',
+  'keymap.action.run': 'Correr',
+  'keymap.action.jump': 'Saltar',
+  'keymap.action.interact': 'Interactuar',
+  'keymap.action.absorb': 'Absorber',
+  'keymap.action.inject': 'Inyectar',
+  'keymap.action.invertPhase': 'Invertir fase',
+  'keymap.action.pulse': 'Pulso de Resonancia',
+  'keymap.action.slots': 'Ranura activa',
+  'keymap.slot.wheel': 'o rueda',
+  'keymap.action.discardSample': 'Descartar muestra',
+  'keymap.action.vision': 'Visión Esquemática',
+  'keymap.action.pause': 'Pausa',
+  'keymap.action.keymap': 'Esta ayuda',
 
   // --- Subtítulos (RF-093, SPEC 10 §6 / issue #41 parte 3): nombre del
   // --- canal por línea y pista de salto --------------------------------------

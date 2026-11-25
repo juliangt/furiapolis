@@ -235,7 +235,8 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
       useToolStore.getState().setActiveSlot(input.slot.index);
     }
 
-    // --- Schematic vision toggle (SPEC 04, Tab/V / gamepad L3, E04 p1) ----
+    // --- Schematic vision toggle (SPEC 04, V / gamepad L3, E04 p1; issue #70
+    // --- dropped the Tab alternate as browser-hostile) --------------------
     // Edge-detected in the same snapshot; the vision system (scene/vision)
     // mirrors `visionActive` and applies/restores the schematic look.
     if (input.vision.pressed) {

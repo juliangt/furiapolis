@@ -21,7 +21,7 @@
 
 ## 1. Concepto de render
 
-Al activar el visor (`Tab`/`V`), la escena pasa de render PBR a un **plano arquitectónico en blanco, negro y líneas de contorno**. Es un modo de lectura táctica: revela infraestructura oculta y conos de visión, y colorea los mecanismos por banda.
+Al activar el visor (`V`; issue #70 descartó `Tab` por ser hostil del navegador), la escena pasa de render PBR a un **plano arquitectónico en blanco, negro y líneas de contorno**. Es un modo de lectura táctica: revela infraestructura oculta y conos de visión, y colorea los mecanismos por banda.
 
 ---
 

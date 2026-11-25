@@ -39,7 +39,7 @@
 
 | ID | Requisito | Criterio de aceptación | Prio | Estado |
 | --- | --- | --- | --- | --- |
-| RF-020 | Toggle con `Tab`/`V`, transición de shader de 0.3 s | El modo entra y sale sin cortes de frame perceptibles (> 30 FPS durante la transición) | P0 | hecho (E04) |
+| RF-020 | Toggle con `V` (`Tab` descartado por el navegador, issue #70), transición de shader de 0.3 s | El modo entra y sale sin cortes de frame perceptibles (> 30 FPS durante la transición) | P0 | hecho (E04) |
 | RF-021 | En modo: geometría sólida → plano arquitectónico blanco/negro con líneas de contorno | Las siluetas de edificios y mecanismos son legibles sin texturas de color | P0 | hecho (E04) |
 | RF-022 | Se revelan: cables bajo suelo, tuberías dentro de muros y conos de visión de Autómatas | Cada capa revelada es seleccionable en opciones (activar/desactivar revelado individual) | P1 | parcial (E04). Capas `cables`, `pipes` y `vision-cone` (placeholder) hechas; sin interruptor por capa (E19); conos reales en E09 |
 | RF-023 | Elementos activos de frecuencia se colorean según banda, también en modo normal | Las bandas usan el mismo código cromático en ambos modos | P0 | hecho (E04) |

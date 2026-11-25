@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { SLOT_CONFIG, TOOL_HUD_LABELS, sampleBandColor, sampleBandPattern } from '@/core/config';
 import { gameEvents } from '@/core/events';
+import { slotGlyphs } from '@/core/input';
 import { useSettingsStore, useToolStore, type ToolMode } from '@/core/store';
 import type { SlotState } from '@/core/systems/frequency';
+import { useLastInputDevice } from './useLastInputDevice';
 import './ui.css';
 
 /**
@@ -35,7 +37,8 @@ function SlotCell({
   active,
   colorblind,
   flash,
-}: SlotViewProps & { flash: boolean }) {
+  keyGlyph,
+}: SlotViewProps & { flash: boolean; keyGlyph: string }) {
   const classes = ['slot-hud__cell'];
   if (active) classes.push('slot-hud__cell--active');
   if (slot.kind === 'locked') classes.push('slot-hud__cell--locked');
@@ -49,7 +52,9 @@ function SlotCell({
   return (
     <div className={classes.join(' ')} data-slot={index}>
       <div className="slot-hud__medal">
-        <span className="slot-hud__key">{index + 1}</span>
+        {/* Issue #70: slot glyph mirrors the active binding (keyboard letter
+            or gamepad button), device-aware per SPEC 11 §4. */}
+        <span className="slot-hud__key">{keyGlyph}</span>
         {slot.kind === 'filled' && (
           <span
             className="slot-hud__band"
@@ -108,6 +113,8 @@ export function SlotHUD() {
   const mode = useToolStore((state) => state.mode);
   const locked = useToolStore((state) => state.lock.locked);
   const colorblind = useSettingsStore((state) => state.colorblindMode);
+  const device = useLastInputDevice();
+  const glyphs = slotGlyphs(device);
 
   // Channeling visibility: React state flips only on the active→idle edges
   // of the capture / pulse-charge sessions, never per frame.
@@ -176,6 +183,7 @@ export function SlotHUD() {
             active={index === activeSlotIndex}
             colorblind={colorblind}
             flash={flashSlot === index}
+            keyGlyph={glyphs[index] ?? `${index + 1}`}
           />
         ))}
       </div>

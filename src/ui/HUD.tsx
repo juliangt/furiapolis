@@ -4,6 +4,7 @@ import {
   useGameStore,
   useSettingsStore,
   useBalanceStore,
+  useKeymapStore,
 } from '@/core/store';
 import { t } from '@/core/i18n';
 import { Reticle } from './Reticle';
@@ -13,6 +14,7 @@ import { LevelCompletedOverlay } from './LevelCompletedOverlay';
 import { BalanceOverlay } from './BalanceOverlay';
 import { Subtitles } from './Subtitles';
 import { InterludeOverlay } from './InterludeOverlay';
+import { KeymapOverlay } from './KeymapOverlay';
 import './ui.css';
 
 /**
@@ -53,6 +55,7 @@ export function HUD() {
   const cameraModeId = useSettingsStore((state) => state.cameraModeId);
   const setCameraModeId = useSettingsStore((state) => state.setCameraModeId);
   const togglePanel = useDebugStore((state) => state.togglePanel);
+  const toggleKeymap = useKeymapStore((state) => state.toggle);
 
   return (
     <div className="hud">
@@ -74,6 +77,10 @@ export function HUD() {
       {/* Slot-upgrade interlude card (RF-088, issue #41 part 5): reads the
           conductor store; the Clara line itself rides the Subtitles layer. */}
       <InterludeOverlay />
+
+      {/* Full controls keymap (issue #70): toggled with H or the footer
+          button; usable while playing AND paused (SPEC 06 §3 / SPEC 11 §4). */}
+      <KeymapOverlay />
 
       {/* Balance decision screen (RF-104, E08 part 4): opened by the
           level-end BalanceValve via `balanceUiStore`. */}
@@ -98,6 +105,11 @@ export function HUD() {
               onClick={() => setPhase(phase === 'paused' ? 'playing' : 'paused')}
             >
               {phase === 'paused' ? t('hud.resume') : t('hud.pause')}
+            </button>
+          )}
+          {(phase === 'playing' || phase === 'paused') && (
+            <button type="button" className="hud__button" onClick={toggleKeymap}>
+              {t('hud.controls')}
             </button>
           )}
           <button type="button" className="hud__button" onClick={cycleQuality}>

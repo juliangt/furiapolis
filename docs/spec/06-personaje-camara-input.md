@@ -134,12 +134,15 @@
 | Inyectar | `RMB` (mantener) | `RT` (mantener) |
 | Invertir fase | `Q` | `LB` |
 | Pulso de Resonancia | `R` (mantener 0.6 s) | `RB` (mantener) |
-| Ranura activa | `1` / `2` / `3` o rueda | `D-pad ←/→`, `Y` cicla |
+| Ranura activa | `Z` / `C` / `B` o rueda | `D-pad ←/→`, `Y` cicla |
 | Descartar muestra | `X` | `D-pad ↑` |
-| Visión Esquemática | `Tab` o `V` | `L3` (clic) |
+| Visión Esquemática | `V` | `L3` (clic) |
 | Pausa | `Esc` | `Start` |
+| Controles (overlay) | `H` | — (solo teclado) |
 
 - **Cambio respecto a v1.0 (D-05, corregido en E07b):** Correr pasaba por «`L3` o `RT`», pero `L3` ya era Visión y `RT` es Inyectar. El código heredó el conflicto (`RT` dispara Correr e Inyectar a la vez). `B` queda para Correr y `RT` solo para Inyectar.
+- **Rebinds anti-navegador (issue #70):** `Tab` dejaba de ser utilizable como input (el navegador lo consume para el recorrido de foco y bajo *pointer lock* el evento es poco fiable): `V` queda como única tecla de Visión Esquemática. Las ranuras directas `1`/`2`/`3` pasan a **`Z`/`C`/`B`** (dígitos incómodos en combate y dependientes del layout; `X` ya es Descartar, así que el set elegido evita todo conflicto con `Q`/`E`/`R`/`X`). La rueda del ratón sigue siendo el mecanismo primario de ciclado de ranura. Todas las teclas de acción viven en la fila de letras y funcionan con el *pointer lock* activo.
+- **Overlay de controles (issue #70):** ayuda-memoria completa, se abre con `H` (letra libre, sin conflictos) o desde los controles de pausa del HUD; funciona en `playing` y `paused`, muestra glifos conscientes del dispositivo con la columna del último dispositivo usado destacada ([SPEC 11 §4](11-ui-hud.md)).
 - **Nuevo (RF-058):** Descartar muestra; **implementado en E11** (issue #12): acción `discardSample` en `core/input/input.config.ts` (`KeyX`, gamepad botón 12 = D-pad ↑); `scene/DiscardSystem` la consume por flanco y `toolStore.discardActiveSlot` vacía la ranura activa (no-op si está vacía o bloqueada), con destello en el HUD y parpadeo de retícula.
 - `Esc` consume la pausa desde E07b (RF-105, RF-137): con el puntero capturado la dispara la pérdida del *lock*; sin capturar, el toggle del propio jugador (SPEC 06 §2.1 y SPEC 13 §11).
 - Detalles de implementación (`core/input/input.config.ts`): deadzone radial de 0.15 con remapeo suave; los gatillos analógicos cuentan como pulsados por encima de 0.5; la rueda avanza una ranura por notch (abajo = siguiente); al perder el foco la ventana se limpian las teclas. Teclado, ratón y gamepad se fusionan en un único snapshot por frame.

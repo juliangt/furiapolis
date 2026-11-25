@@ -70,6 +70,7 @@
 - Modo daltónico: cada banda lleva un patrón (discontinua / punteada / doble línea) además del color, en el mundo y en la interfaz. Hoy es un interruptor activado/desactivado.
 - Subtítulos: caja inferior con el nombre del canal, tamaño configurable, duración mínima de 2 s + 1 s por cada 15 caracteres.
 - **Glifos de acción conscientes del dispositivo.** Los hints de acción (absorber, invertir, interactuar…) se pintan como iconos de botón si el último dispositivo fue un gamepad y como teclas si fue teclado o ratón. Ningún texto de mundo ni de HUD lleva un nombre de tecla escrito. **Hecho (E07e parte 2):** el cartel de N1 usaba `[Q]` y hoy lleva el token `{action:invertPhase}`, resuelto al glifo del dispositivo activo.
+- **Overlay de controles (issue #70):** ayuda-memoria con el mapa completo, abrible con `H` y desde los controles de pausa ([SPEC 06 §3](06-personaje-camara-input.md)); dos columnas (teclado / gamepad) con la del último dispositivo usado destacada; las etiquetas de acción viven en el catálogo i18n, los glifos salen siempre de `core/config/input.config.ts`.
 
 ---
 

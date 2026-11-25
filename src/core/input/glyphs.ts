@@ -13,7 +13,9 @@
  */
 import {
   GAMEPAD_BUTTON_MAP,
+  GAMEPAD_SLOT_BUTTONS,
   KEYBOARD_MAP,
+  KEYBOARD_SLOT_KEYS,
   type InputAction,
 } from '../config';
 import { getLastInputDevice, type InputDeviceId } from './input';
@@ -86,6 +88,24 @@ export function resolveActionGlyph(action: InputAction): string | null {
 }
 
 const ACTION_TOKEN_PATTERN = /\{action:(\w+)\}/g;
+
+/**
+ * Per-slot glyphs (SPEC 06 §3 "Ranura activa", issue #70): keyboard shows
+ * the direct letter pick for each slot (Z / C / B); gamepad shows the
+ * D-pad left/right cycle buttons and the Y cycle button (gamepad slots are
+ * relative cycling, not absolute picks — the HUD labels the three medallions
+ * with the keyboard letters only when the last device is a keyboard).
+ */
+export function slotGlyphs(device: InputDeviceId): string[] {
+  if (device === 'gamepad') {
+    return [
+      GAMEPAD_GLYPHS[GAMEPAD_SLOT_BUTTONS.prev] ?? '?',
+      GAMEPAD_GLYPHS[GAMEPAD_SLOT_BUTTONS.next] ?? '?',
+      GAMEPAD_GLYPHS[GAMEPAD_SLOT_BUTTONS.cycle] ?? '?',
+    ];
+  }
+  return KEYBOARD_SLOT_KEYS.map((code) => keyboardKeyLabel(code));
+}
 
 /**
  * Resolve `{action:<name>}` tokens in a (catalog) string to the glyph of

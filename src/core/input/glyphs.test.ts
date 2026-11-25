@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { forceInputDevice, getLastInputDevice, subscribeLastInputDevice } from './input';
-import { actionGlyph, formatActionTokens, keyboardKeyLabel } from './glyphs';
+import { actionGlyph, formatActionTokens, keyboardKeyLabel, slotGlyphs } from './glyphs';
+import { KEYBOARD_KEYMAP_TOGGLE, KEYBOARD_MAP, KEYBOARD_SLOT_KEYS } from '../config';
 
 describe('keyboardKeyLabel', () => {
   it('strips the Key/Digit prefix', () => {
@@ -34,6 +35,49 @@ describe('actionGlyph', () => {
   it('returns null for actions without a binding on the device', () => {
     expect(actionGlyph('absorb', 'keyboard')).toBeNull(); // mouse-only
     expect(actionGlyph('inject', 'keyboard')).toBeNull();
+  });
+});
+
+describe('slotGlyphs (issue #70)', () => {
+  it('returns the keyboard letter picks Z / C / B', () => {
+    expect(slotGlyphs('keyboard')).toEqual(['Z', 'C', 'B']);
+  });
+
+  it('returns the gamepad D-pad / Y cycle labels', () => {
+    expect(slotGlyphs('gamepad')).toEqual(['D-LEFT', 'D-RIGHT', 'Y']);
+  });
+});
+
+describe('browser-hostile binding guard (issue #70)', () => {
+  it('no keyboard action is bound to Tab or digit keys', () => {
+    for (const [action, codes] of Object.entries(KEYBOARD_MAP)) {
+      for (const code of codes) {
+        expect(code.startsWith('Digit'), `${action}: ${code}`).toBe(false);
+        expect(code, `${action}: ${code}`).not.toBe('Tab');
+      }
+    }
+  });
+
+  it('slot keys are conflict-free letter-row keys (X = discard stays free)', () => {
+    const taken = new Set<string>(Object.values(KEYBOARD_MAP).flat());
+    for (const code of KEYBOARD_SLOT_KEYS) {
+      expect(code.startsWith('Key'), `${code}`).toBe(true);
+      expect(taken.has(code), `${code} collides with an action binding`).toBe(false);
+    }
+  });
+
+  it('the keymap toggle (H) is a letter key free of Tab/digits and collisions', () => {
+    const taken = new Set<string>(Object.values(KEYBOARD_MAP).flat());
+    for (const code of KEYBOARD_KEYMAP_TOGGLE) {
+      expect(code.startsWith('Key'), `${code}`).toBe(true);
+      expect(code.startsWith('Digit'), `${code}`).toBe(false);
+      expect(code, `${code}`).not.toBe('Tab');
+      expect(taken.has(code), `${code} collides with an action binding`).toBe(false);
+    }
+  });
+
+  it('vision has a single letter binding (V) with no Tab alternate', () => {
+    expect(KEYBOARD_MAP.vision).toEqual(['KeyV']);
   });
 });
 

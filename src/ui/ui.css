@@ -1083,3 +1083,95 @@
   text-transform: uppercase;
   color: rgba(220, 224, 235, 0.45);
 }
+
+/* --- Keymap overlay (issue #70, SPEC 06 §3 / SPEC 11 §4) ---------------- */
+
+.keymap {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.keymap__panel {
+  /* The wrapper kills pointer events so the overlay never blocks the game
+     canvas; the panel re-enables them so Cerrar is mouse-clickable when the
+     overlay is opened from the HUD button (no pointer lock, e.g. paused). */
+  pointer-events: auto;
+  min-width: 460px;
+  max-width: 620px;
+  padding: 24px 32px;
+  background: rgba(10, 12, 16, 0.92);
+  border: 1px solid var(--color-gold);
+  font-family: var(--font-mono);
+  color: var(--color-gold);
+}
+
+.keymap__title {
+  margin: 0 0 14px;
+  font-size: 20px;
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+
+.keymap__head,
+.keymap__row {
+  display: grid;
+  grid-template-columns: 1fr 200px 120px;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.keymap__head {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(220, 224, 235, 0.45);
+  border-bottom: 1px solid rgba(220, 224, 235, 0.2);
+  padding-bottom: 6px;
+}
+
+.keymap__rows {
+  margin: 8px 0 14px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.keymap__row {
+  font-size: 12px;
+  padding: 3px 0;
+}
+
+.keymap__action {
+  color: rgba(220, 224, 235, 0.85);
+}
+
+.keymap__col {
+  color: rgba(220, 224, 235, 0.4);
+  white-space: nowrap;
+}
+
+.keymap__col--active {
+  color: var(--color-gold);
+  font-weight: bold;
+}
+
+.keymap__close {
+  display: block;
+  margin: 0 auto;
+  padding: 6px 18px;
+  background: transparent;
+  border: 1px solid var(--color-gold);
+  color: var(--color-gold);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  cursor: pointer;
+}
+
+.keymap__close:hover {
+  background: rgba(212, 175, 55, 0.15);
+}
