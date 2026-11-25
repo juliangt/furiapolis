@@ -14,6 +14,7 @@ import { HUD } from '@/ui/HUD';
 import { SceneErrorBoundary } from '@/ui/LevelErrorScreen';
 import { LoadingScreen } from '@/ui/LoadingScreen';
 import { MainMenu } from '@/ui/MainMenu';
+import { PauseMenu } from '@/ui/PauseMenu';
 
 /**
  * Punto de entrada: une el lienzo 3D (Canvas + Suspense) con la capa UI
@@ -75,6 +76,9 @@ export default function App() {
           phase hides both — the boot save/preload already ran in main.tsx. */}
       {!menuActive && <LoadingScreen key={campaignLevelId} />}
       {!menuActive && <HUD />}
+      {/* Pause menu (RF-105, issue #20 part 8): derives visibility from the
+          `paused` phase; the simulation freeze stays scene-side (RF-137). */}
+      {!menuActive && <PauseMenu />}
       {/* Screen fade (E17 part 1): scripted-camera hand-overs (N8 access
           elevator ride). Presentation-only, pointer-events off. */}
       <FadeOverlay />

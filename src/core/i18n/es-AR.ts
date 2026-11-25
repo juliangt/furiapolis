@@ -33,6 +33,15 @@ export const ES_AR_DICTIONARY = {
   'hud.controls': 'Controles',
   'hud.hint.pause': 'Pausá con {ui:start}',
 
+  // --- Menú de pausa (RF-105, SPEC 11 §3): Reanudar / Ajustes / Volver al
+  // --- menú; la simulación ya queda congelada por la fase `paused` (RF-137).
+  'pause.kicker': 'FURIAPOLIS — PARTIDA EN PAUSA',
+  'pause.title': 'Pausa',
+  'pause.resume': 'Reanudar',
+  'pause.settings': 'Ajustes',
+  'pause.menu': 'Volver al menú',
+  'pause.hint.nav': 'Elegí con {ui:nav} · Volvé con {ui:back}',
+
   // --- Keymap overlay (issue #70, SPEC 06 §3 / SPEC 11 §4): full controls
   // --- ayuda-memoria, toggled with H and reachable from the pause controls.
   // --- Row labels are action names only; glyphs come from the input config

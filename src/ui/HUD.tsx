@@ -7,6 +7,7 @@ import {
   useGameStore,
   useSettingsStore,
   useKeymapStore,
+  usePauseMenuStore,
 } from '@/core/store';
 import { t } from '@/core/i18n';
 import {
@@ -80,6 +81,9 @@ export function HUD() {
         if (useKeymapStore.getState().open) return;
         if (useBalanceUiStore.getState().step !== 'closed') return;
         if (useEndingFlowStore.getState().stage !== 'idle') return;
+        // The pause menu's embedded settings sub-screen owns the pad while
+        // up (issue #20 part 8): Start must not toggle the phase underneath.
+        if (usePauseMenuStore.getState().settingsOpen) return;
         setPhase(currentPhase === 'paused' ? 'playing' : 'paused');
       },
     },
