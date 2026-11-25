@@ -22,6 +22,7 @@
 | Pantalla de Balanza | **pendiente** | E08 (v1), E19 (definitiva) |
 | Pausa con `Esc`, menú principal, ajustes, Desincronización, pantalla de final | **pendiente** | E19 |
 | Capa de textos | **pendiente**: las cadenas están repartidas (§6) | E07e |
+| Tokens de identidad Art Déco | hecho (E19 parte 1): `src/ui/tokens.css` como fuente única (§1: paleta `#141414/#EDEAE2/#B08D3C/#E8A33D/#45C8D8/#C84B5A`, escala tipográfica display/cuerpo, escala de espaciado, primitivas de marco escalonado, duraciones de transición, capas z); alias de compatibilidad para los nombres legacy que consume `ui.css`; componentes `DecoFrame` y `SunburstDivider` + muestra dev (`?deco=1`) | E19 |
 
 ---
 

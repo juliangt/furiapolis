@@ -5,6 +5,7 @@ import { useCampaignStore, useSettingsStore } from '@/core/store';
 import { Experience } from '@/scene/Experience';
 import { StatsSampler } from '@/scene/StatsSampler';
 import { DebugPanel } from '@/ui/DebugPanel';
+import { DecoSample } from '@/ui/DecoSample';
 import { FadeOverlay } from '@/ui/FadeOverlay';
 import { EndingTitleCard } from '@/ui/EndingTitleCard';
 import { EndingFlowOverlay } from '@/ui/EndingFlowOverlay';
@@ -57,6 +58,9 @@ export default function App() {
           → "Nueva partida / Continuar". Driven by endingFlowStore.stage. */}
       <EndingFlowOverlay />
       <DebugPanel />
+      {/* Dev-only Art Déco token sample (issue #20 part 1): mounted only
+          with `?deco=1`, never part of the player flow. */}
+      {new URLSearchParams(window.location.search).has('deco') && <DecoSample />}
     </main>
   );
 }
