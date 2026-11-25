@@ -3,6 +3,7 @@ import type { CameraModeId } from '../config/camera.config';
 import type { EntityKind, GamePhase } from '../config/game.config';
 import type { AudioBusId } from '../config/audio.config';
 import type { QualityLevel } from '../config/quality.config';
+import type { BossPhaseId } from '../config/boss.config';
 import { TypedEventBus } from './event-bus';
 
 /**
@@ -366,6 +367,16 @@ export interface GameEventMap {
    */
   'interlude:beat-trigger': { beatId: string };
   'debug:panel-toggled': { enabled: boolean };
+  /**
+   * Boss MOLOCH phase advanced (E16 / SPEC 08 §2–§4). Emitted by
+   * `bossStore` on phase entry (including a retry re-entry). Payload is
+   * structural (config-level ids only).
+   */
+  'boss:phase-changed': { previous: BossPhaseId | null; next: BossPhaseId };
+  /** A phase attack timer fired (behaviors subscribe in E16 parts 3–5). */
+  'boss:attack-fired': { timerId: string; phase: BossPhaseId };
+  /** A boss regulator was neutralized (SPEC 08 §2–§3 apertura counters). */
+  'boss:regulator-destroyed': { phase: BossPhaseId; total: number; required: number };
 }
 
 /** Bus singleton compartido por todos los sistemas (dentro y fuera de React). */
