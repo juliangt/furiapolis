@@ -250,6 +250,35 @@ export function calibrationBellSpec(): ToneSpec {
 }
 
 // ---------------------------------------------------------------------------
+// Resonator echo (E14 / issue #15 part 1, SPEC 09 §N6)
+// ---------------------------------------------------------------------------
+
+/**
+ * Resonator sustained echo tone: the node's band tone held for the whole
+ * echo window (20 s base) with a slow attack and a gentle release tail, so
+ * the temporal chain reads BY EAR (RF-110). This is the documented band-tone
+ * fallback — stage E18's audio motor will replace it with a real sustain
+ * voice; the spec shape (voices + envelope) stays the contract.
+ */
+export function resonatorEchoSpec(
+  band: ToneBand,
+  hz: number,
+  durationS: number,
+  gain: number,
+  attackS: number,
+  releaseS: number,
+): ToneSpec {
+  const base = bandToneSpec(band, hz);
+  return {
+    ...base,
+    durationS,
+    attackS,
+    releaseS,
+    gain,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Watcher shriek (SPEC 07 §1, E09 part 4)
 // ---------------------------------------------------------------------------
 

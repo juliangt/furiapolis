@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import type { Group, InstancedMesh, Mesh, MeshStandardMaterial, Texture } from 'three';
 import { Matrix4 } from 'three';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
-import { SPAWN_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
+import { RESONATOR_CONFIG, SPAWN_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
 import { audioEngine } from '@/core/audio';
 import { gameEvents } from '@/core/events';
 import { bandColor, bandColorAlt, type Band } from '@/core/config';
@@ -41,6 +41,11 @@ import {
   getCalibrationStations,
   getFrequencyNode,
   getDamageVolumes,
+  getResonators,
+  cancelResonatorEcho,
+  startResonatorEcho,
+  Resonator,
+  type ResonatorProps,
   setEmitterActive,
   setReceiverBusy,
   setReceiverCurrentEffect,
@@ -292,6 +297,19 @@ const TEST_NODES: FrequencyNodeProps[] = [
 ];
 
 // ---------------------------------------------------------------------------
+// E14 part 1 (issue #15) — Resonator echo validation: two resonators that
+// accept the standard injections and echo for 20 s (decaying ring + sustained
+// band tone). Dev bridge `__resonatorState()` dumps the echo runtimes; the
+// echo lifecycle events (`resonator:echo-*`) land in `__toolEvents()` too.
+// ---------------------------------------------------------------------------
+const TEST_RESONATORS: ResonatorProps[] = [
+  // Placed behind the emitter row (-z) so the spawn aim direction frames a
+  // resonator for the inject validation path.
+  { id: 'res.baja.1', bands: ['baja'], position: [-4, 1.2, -8] },
+  { id: 'res.media.1', bands: ['media'], position: [0, 1.2, -9.5] },
+];
+
+// ---------------------------------------------------------------------------
 // E05 part 2 examples (damage volumes / SPEC 05 §1.1) — declared as plain
 // level data like TEST_NODES. Placed along the SOUTH wall (z ≈ 9) and the
 // east side, well clear of the E03 emitter/receiver puzzle path (z -5…5),
@@ -526,6 +544,9 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       'tool:unlocked',
       'pulse:released',
       'pulse:rejected',
+      'resonator:echo-started',
+      'resonator:echo-expired',
+      'resonator:echo-cancelled',
     ] as const;
     const offEvents = watchedEvents.map((event) =>
       gameEvents.on(event, (payload) => {
@@ -655,6 +676,29 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       useSaveStore.getState().loadSave();
       console.info('[frequency-sandbox] save loaded from localStorage (see __saveState)');
     };
+    bridge.__resonatorState = () => {
+      const out = getResonators().map((r) => ({
+        id: r.id,
+        phase: r.echo.phase,
+        remainingS: Number(r.echo.remainingS.toFixed(2)),
+        durationS: r.echo.durationS,
+      }));
+      console.info('[frequency-sandbox] resonators:', JSON.stringify(out));
+      return out;
+    };
+    // E14 part 1: drive the echo lifecycle directly (same runtime entry the
+    // accepted-injection listener calls) — verification without aiming, and
+    // Part 2's chain-controller test hook.
+    bridge.__startEcho = (id: string, durationS?: number) => {
+      const ok = startResonatorEcho(id, durationS ?? RESONATOR_CONFIG.echoDurationS);
+      console.info(`[frequency-sandbox] echo ${ok ? 'started' : 'NOT FOUND'}: ${id}`);
+      return ok;
+    };
+    bridge.__cancelEcho = (id: string) => {
+      const ok = cancelResonatorEcho(id);
+      console.info(`[frequency-sandbox] echo ${ok ? 'cancelled' : 'was not active'}: ${id}`);
+      return ok;
+    };
     bridge.__toolState = () => {
       const { slots, activeSlotIndex, capture } = tool();
       console.info(
@@ -680,6 +724,9 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
     return () => {
       for (const off of offEvents) off();
       delete bridge.__toolEvents;
+      delete bridge.__resonatorState;
+      delete bridge.__startEcho;
+      delete bridge.__cancelEcho;
       delete bridge.__audioState;
       delete bridge.__harmonyState;
       delete bridge.__setStability;
@@ -773,6 +820,14 @@ export function FrequencyScene() {
           </group>
         );
       })}
+
+      {/* --- E14 part 1: resonator echo validation (injection → 20 s echo). */}
+      {TEST_RESONATORS.map((resonator) => (
+        <group key={resonator.id}>
+          <Pedestal position={[resonator.position?.[0] ?? 0, 0.5, resonator.position?.[2] ?? 0]} />
+          <Resonator {...resonator} />
+        </group>
+      ))}
 
       {/* --- E04 phase-1 validation: InstancedMesh under the vision swap. -- */}
       <InstancedPillars />

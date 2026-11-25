@@ -52,6 +52,18 @@ export {
   toFrequencyNodeDef,
 } from './frequencyNodeRuntime';
 export { isInsideBox, fallTriggerShouldEmit } from './killVolumeMath';
+export { Resonator } from './Resonator';
+export type { ResonatorProps } from './Resonator';
+export { createEchoState, startEcho, cancelEcho, tickEcho } from './resonatorEcho';
+export type { EchoState, EchoPhase, EchoTickResult } from './resonatorEcho';
+export {
+  getResonator,
+  getResonators,
+  startResonatorEcho,
+  cancelResonatorEcho,
+  tickResonatorEcho,
+} from './resonatorRuntime';
+export type { ResonatorRuntime } from './resonatorRuntime';
 export type { BoxExtents, Vec3Like } from './killVolumeMath';
 export { createRespawnMachine, notifyDeath, notifyFall, tickRespawn } from './respawnController';
 export type {

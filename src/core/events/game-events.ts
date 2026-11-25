@@ -134,6 +134,21 @@ export interface GameEventMap {
    */
   'tool:sample-discarded': { slotIndex: number };
   /**
+   * Resonator (E14 / issue #15 part 1, SPEC 09 §N6) echo STARTED: the node
+   * accepted an injection and now echoes for `durationS` (20 s base,
+   * RESONATOR_CONFIG). Part 2's pure chain controller subscribes to the
+   * echo lifecycle events instead of polling. Payload is structural
+   * (config-level types only).
+   */
+  'resonator:echo-started': { id: string; band: Band; durationS: number };
+  /** Resonator echo expired naturally after `durationS`. */
+  'resonator:echo-expired': { id: string };
+  /**
+   * Resonator echo CANCELLED before expiry (Part 2's wrong-order reset —
+   * the chain controller calls `cancelResonatorEcho`).
+   */
+  'resonator:echo-cancelled': { id: string };
+  /**
    * Resonance Pulse released (SPEC 03 §3.4 / RF-019, issue #4 part 7).
    * Generic area event: concrete effects (watcher stun E09, desync zones E05)
    * subscribe to this later. `origin` is structural xyz — `core/events`

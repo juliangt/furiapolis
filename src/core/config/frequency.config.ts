@@ -178,6 +178,30 @@ export const LOCK_CONFIG = {
   duration: 5,
 } as const;
 
+/**
+ * Resonator (E14 / issue #15 part 1, SPEC 09 §N6): special receiver that
+ * keeps a visible/audible ECHO after an accepted injection — the temporal
+ * chain puzzle's diegetic timer. Duration is the 20 s base fixed by the
+ * stage plan; Part 2's chain logic applies the Balanza ±10 % matrix on top
+ * of this base (the floor from SPEC 05 §4.2 is never crossed below).
+ */
+export const RESONATOR_CONFIG = {
+  /** Echo duration in s (stage plan base: 20; Balanza adjusts ±10 %). */
+  echoDurationS: 20,
+  /** Echo ring visual: outer scale the decaying ring grows to. */
+  ringMaxScale: 2.4,
+  /** Echo ring visual: emissive intensity at echo start. */
+  ringStartIntensity: 1.4,
+  /** Echo ring visual: emissive intensity just before expiry. */
+  ringEndIntensity: 0.12,
+  /** Echo sustained tone overall gain (quieter than stings: it lasts 20 s). */
+  echoToneGain: 0.35,
+  /** Echo sustained tone attack (fade-in) in s. */
+  echoToneAttackS: 0.15,
+  /** Echo sustained tone release (fade-out tail) in s. */
+  echoToneReleaseS: 1.5,
+} as const;
+
 /** Diapasón slots (SPEC 03 §2). */
 export const SLOT_CONFIG = {
   /** Total slots: `slot 0..2`. */
@@ -224,6 +248,7 @@ export const FREQUENCY_CONFIG = {
   pulse: PULSE_CONFIG,
   lock: LOCK_CONFIG,
   slots: SLOT_CONFIG,
+  resonator: RESONATOR_CONFIG,
 } as const;
 
 /** Tuning ranges so dev overlays / tuning tools can validate against SPEC 03. */
