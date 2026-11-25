@@ -33,9 +33,16 @@ export const RENDER_BUDGET_CONFIG = {
    * tripwire, not a target.
    */
   perLevel: {
-    'level-01': 1100, // measured 988 at spawn
-    'level-02': 1750, // measured 1613 at spawn (many un-batched prop.n2.* mechanisms)
-    'level-03': 1750, // measured 1611 at spawn
+    // Issue #21 part 1 audit (dev build 1280x720, entry-gate/gameplay spawn
+    // view, main+shadow pass; deco per view ≤ 5, RF-123 budget < 50 met on
+    // every level): all eight levels measured far below the 1,500 goal.
+    // Budgets tightened where the old tripwire allowed > 1,500 draws
+    // (N2/N3) and an explicit arena entry added (previously the global
+    // default). Historic pre-#47 / #47 / #67 numbers kept in the comments
+    // below for regression context.
+    'level-01': 1100, // measured 988 at spawn (issue #47); #21 audit: 466
+    'level-02': 1400, // was 1750 (measured 1613 pre-rework); #21 audit: 821
+    'level-03': 1400, // was 1750 (measured 1611 pre-rework); #21 audit: 406
     'level-04': 1350, // measured 1251 at spawn
     'level-05': 700, // measured 616 at spawn
     // Issue #67: re-measured after batching the level's rigid props
@@ -48,7 +55,12 @@ export const RENDER_BUDGET_CONFIG = {
     // spawn view and 314 at the busiest view (PUZ-07-C corridor, 4 swarms +
     // rods + coils active; lab with 3 setback Watchers measured 293). Budget
     // anchors to the busiest view + ~11% headroom (issue #47 convention).
-    'level-07': 350,
+    'level-07': 350, // #21 audit: 26 at spawn
+    // Issue #21 part 1: explicit entry (previously the 1200 global default).
+    // Measured across boss phases 1–3 after entering the arena — 1042 / 1160
+    // / 1059 (phase 2 busiest, Moloch rings + N8 props). Budget anchors to
+    // the busiest phase + ~16% headroom.
+    'level-08': 1350,
   } as Record<string, number>,
 } as const;
 
