@@ -189,6 +189,27 @@ export const STING_CONFIG = {
     filterHz: 2600,
     gain: 0.7,
   } as const,
+  /**
+   * Resonance chain (E14 / issue #15 part 2, SPEC 09 §N6) — diegetic
+   * feedback for the star mechanic (no HUD copy; the sound IS the message):
+   * - `chainProgress`: a soft short blip per correct-order echo; the
+   *   conductor's growing sense of "the chord builds" comes from each
+   *   resonator's own sustained echo tone stacking (part 1) plus this mark.
+   * - `chainReset`: the WRONG-ORDER / timeout soft reset — a dissonant
+   *   detuned pair sliding down (same family as `harmonicDisarm`, darker
+   *   and shorter). Non-punitive: it informs, it never damages.
+   * - `chainOpen`: the acoustic door resolving open — a rising consonant
+   *   triad (the chain "agrees"), played once on `chain:success`.
+   */
+  chainProgress: { durationS: 0.22, baseHz: 520, gain: 0.35 } as const,
+  chainReset: { durationS: 0.5, startHz: 200, endHz: 80, detuneHz: 14, gain: 0.65 } as const,
+  chainOpen: {
+    durationS: 1.1,
+    /** Rising major-triad ratios over the base (consonant resolve). */
+    ratios: [1, 1.25, 1.5, 2],
+    baseHz: 220,
+    gain: 0.55,
+  } as const,
 } as const;
 
 /**

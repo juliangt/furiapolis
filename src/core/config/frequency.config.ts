@@ -202,6 +202,18 @@ export const RESONATOR_CONFIG = {
   echoToneReleaseS: 1.5,
 } as const;
 
+/**
+ * Resonance chain (E14 / issue #15 part 2, SPEC 09 §N6): the acoustic chain
+ * puzzle tunables. The echo window itself lives in `RESONATOR_CONFIG`
+ * (20 s base); the Balanza `timer-window` matrix (SPEC 05 §4.2, ×0.9
+ * cristal / ×1.1 hierro) scales it, NEVER below `timerWindowFloorS` — the
+ * spec's guaranteed minimum solvable window (issue #15 risk: timer fairness).
+ */
+export const RESONANCE_CHAIN_CONFIG = {
+  /** Floor in s for the Balanza-scaled chain window (SPEC 05 §4.2): 20 × 0.9. */
+  timerWindowFloorS: 18,
+} as const;
+
 /** Diapasón slots (SPEC 03 §2). */
 export const SLOT_CONFIG = {
   /** Total slots: `slot 0..2`. */
@@ -249,6 +261,7 @@ export const FREQUENCY_CONFIG = {
   lock: LOCK_CONFIG,
   slots: SLOT_CONFIG,
   resonator: RESONATOR_CONFIG,
+  chain: RESONANCE_CHAIN_CONFIG,
 } as const;
 
 /** Tuning ranges so dev overlays / tuning tools can validate against SPEC 03. */

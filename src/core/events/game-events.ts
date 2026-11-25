@@ -149,6 +149,28 @@ export interface GameEventMap {
    */
   'resonator:echo-cancelled': { id: string };
   /**
+   * Resonance chain (E14 / issue #15 part 2, SPEC 09 §N6): a correct-order
+   * echo was credited — `orderIndex` is its 0-based position in the required
+   * sequence, `total` the chain length. Drives the "chord grows with each
+   * correct resonator" feedback; diegetic only (no HUD copy).
+   */
+  'chain:progress': { chainId: string; resonatorId: string; orderIndex: number; total: number };
+  /**
+   * Resonance chain SOLVED: every resonator echoed in order (all alive
+   * simultaneously) → the acoustic door opens. Emitted ONCE — the door
+   * latches (RF-087) via `saveStore.markPuzzleSolved(chainId)`, so a solved
+   * chain never re-emits after death/respawn or reload.
+   */
+  'chain:success': { chainId: string };
+  /**
+   * Resonance chain SOFT RESET (non-punitive — no damage, no checkpoint
+   * loss): `reason` is 'wrong-order' (an echo started out of sequence) or
+   * 'timeout' (an echo expired before the order completed). The conductor
+   * cancels all chain echoes on this event; the dissonant sting + the
+   * visually cancelled echoes ARE the feedback (diegetic).
+   */
+  'chain:failed': { chainId: string; reason: 'wrong-order' | 'timeout' };
+  /**
    * Resonance Pulse released (SPEC 03 §3.4 / RF-019, issue #4 part 7).
    * Generic area event: concrete effects (watcher stun E09, desync zones E05)
    * subscribe to this later. `origin` is structural xyz — `core/events`

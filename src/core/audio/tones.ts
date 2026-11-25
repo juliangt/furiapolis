@@ -302,3 +302,68 @@ export function watcherShriekSpec(): ToneSpec {
     gain,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Resonance chain (E14 / issue #15 part 2, SPEC 09 §N6)
+// ---------------------------------------------------------------------------
+
+/**
+ * Correct-order echo mark: a soft short blip that stacks with each
+ * resonator's own sustained echo tone — the "chord builds" read by ear
+ * (RF-110), diegetic only. Pitched per step so the sequence is audible:
+ * `stepIndex` raises the blip through the triad.
+ */
+export function chainProgressSpec(stepIndex: number): ToneSpec {
+  const { durationS, baseHz, gain } = STING_CONFIG.chainProgress;
+  const stepRatios = [1, 1.25, 1.5, 2];
+  const ratio = stepRatios[Math.min(stepIndex, stepRatios.length - 1)] ?? 1;
+  return {
+    voices: [{ type: 'sine', freqHz: baseHz * ratio, gain: 1 }],
+    durationS,
+    attackS: 0.005,
+    releaseS: durationS - 0.01,
+    gain,
+  };
+}
+
+/**
+ * Chain soft reset (wrong order / timeout): a dissonant detuned pair sliding
+ * down — informs without punishing (no damage, no checkpoint loss). Same
+ * detune family as the rejection blip, longer and darker so a chain reset
+ * reads as "the whole chord collapsed", not a single rejected injection.
+ */
+export function chainResetStingSpec(): ToneSpec {
+  const { durationS, startHz, endHz, detuneHz, gain } = STING_CONFIG.chainReset;
+  return {
+    voices: [
+      { type: 'sine', freqHz: startHz, gain: 1, glideToHz: endHz },
+      { type: 'sine', freqHz: startHz + detuneHz, gain: 1, glideToHz: endHz + detuneHz },
+    ],
+    durationS,
+    attackS: 0.01,
+    releaseS: durationS - 0.05,
+    filterHz: 1200,
+    gain,
+  };
+}
+
+/**
+ * Chain solved — the acoustic door resolving open: a rising consonant triad
+ * (the echoes "agree"), struck once on `chain:success`. The latch makes this
+ * strictly once per session/campaign state.
+ */
+export function chainOpenChordSpec(): ToneSpec {
+  const { durationS, ratios, baseHz, gain } = STING_CONFIG.chainOpen;
+  const voiceGains = [1, 0.7, 0.55, 0.4];
+  return {
+    voices: ratios.map((ratio, index) => ({
+      type: 'sine' as const,
+      freqHz: baseHz * ratio,
+      gain: voiceGains[index] ?? 0.3,
+    })),
+    durationS,
+    attackS: 0.01,
+    releaseS: durationS - 0.02,
+    gain,
+  };
+}

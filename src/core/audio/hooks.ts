@@ -39,6 +39,9 @@ import { MurmurScheduler } from './murmur';
 import {
   calibrationBellSpec,
   captureCompletedSpec,
+  chainOpenChordSpec,
+  chainProgressSpec,
+  chainResetStingSpec,
   channelTickSpec,
   harmonicDisarmStingSpec,
   injectRejectedSpec,
@@ -172,6 +175,20 @@ export function attachAudio(
     // (world signal, not UI).
     gameEvents.on('calibration:completed', () => {
       engine.playTone(calibrationBellSpec(), 'mechanics');
+    }),
+    // Resonance chain (E14 part 2, SPEC 09 §N6): diegetic feedback — a soft
+    // step blip per correct-order echo (stacks with the sustained echo
+    // tones), a dissonant downward sting on the NON-punitive soft reset and
+    // a rising triad when the acoustic door latches open. All on the
+    // mechanics bus: world signals, not UI.
+    gameEvents.on('chain:progress', ({ orderIndex }) => {
+      engine.playTone(chainProgressSpec(orderIndex), 'mechanics');
+    }),
+    gameEvents.on('chain:failed', () => {
+      engine.playTone(chainResetStingSpec(), 'mechanics');
+    }),
+    gameEvents.on('chain:success', () => {
+      engine.playTone(chainOpenChordSpec(), 'mechanics');
     }),
     // Voice murmur (SPEC 10 §1.1 rule D-12, issue #41 part 4): the
     // subtitle layer announces each displayed line (`story:line-started`,
