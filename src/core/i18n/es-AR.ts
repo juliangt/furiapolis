@@ -298,6 +298,11 @@ export const ES_AR_DICTIONARY = {
   'level-07.sign.gravedad': 'CAMPO DE BOBINAS: LA GRAVEDAD BAJA A 0.3× — SALTOS LARGOS, CAÍDA LENTA. LA PASARELA DE ARRIBA ESTÁ INVERTIDA: CRUZA POR DEBAJO',
   'level-07.sign.enjambres': 'CORREDOR DE BOBINAS: LOS ENJAMBRES BUSCAN FUENTES DE FRECUENCIA ALTA. CON LAS RANURAS ALTAS VACÍAS TE IGNORAN — O ATRAÉLOS A UN PARARRAYOS',
   'level-07.sign.varga': 'LABORATORIO VARGA: DESCONECTÁ EL EMISOR DE PULSOS EN 3 RELÉS, EN ORDEN. CADA PASO DESPIERTA UN VIGÍA',
+  // --- Level 08 — Arena del Corazón (SPEC 08, E16 part 1) -------------------
+  'level-08.name': 'La Arena del Corazón',
+  'level-08.sign.cota': 'COTA +260 m — CÚPULA DE BABEL',
+  // Diegetic entry plate (graybox phase): the rings rotate — legibility warn.
+  'level-08.sign.anillos': 'ANILLOS EN ROTACIÓN — PISÁ SOLO DONDE HAYA PASARELA. LOS VACÍOS ENTRE ANILLOS CAEN AL MAR DE NUBES',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

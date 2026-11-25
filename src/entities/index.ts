@@ -1,5 +1,7 @@
 export { BaseActor } from './BaseActor';
 export type { BaseActorProps, ActorShape } from './BaseActor';
+export { BossMoloch } from './BossMoloch';
+export type { BossMolochProps } from './BossMoloch';
 export { InteractiveNode } from './InteractiveNode';
 export type { InteractiveNodeProps } from './InteractiveNode';
 export { TriggerVolume } from './TriggerVolume';
