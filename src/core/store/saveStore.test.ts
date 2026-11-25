@@ -9,6 +9,7 @@ import {
   type SaveData,
 } from '../systems/save';
 import { gameEvents } from '../events';
+import { useCampaignStore } from './campaignStore';
 import { useSaveStore } from './saveStore';
 import { useSettingsStore } from './settingsStore';
 import { useToolStore } from './toolStore';
@@ -389,6 +390,52 @@ describe('saveStore atomic write safety', () => {
     });
     expect(useSaveStore.getState().hasSave()).toBe(false);
     expect(() => useSaveStore.getState().loadSave()).not.toThrow();
+  });
+});
+
+// Issue #76: the `?ending=` dev shortcut boots with no save; without a
+// seeded checkpoint, the ending's story-beat latch persists a save with
+// `levelId: ''` and a reload without dev shortcuts boots N1 instead of the
+// arena. The boot fix seeds a level-entry checkpoint behind a `hasSave()`
+// guard — these tests cover the exact guard + seed sequence and its
+// round-trip (persisted snapshot + boot level resolution).
+describe('saveStore dev-ending checkpoint seed (issue #76)', () => {
+  it('seeds a level-entry checkpoint when no save exists and round-trips to the arena level', () => {
+    // No save in storage: the boot guard fires.
+    expect(useSaveStore.getState().hasSave()).toBe(false);
+
+    // Exact boot sequence from main.tsx: seed, then the ending's story-beat
+    // latch persists on top of it.
+    useSaveStore.getState().requestCheckpoint('level-08', null);
+    useSaveStore.getState().markStoryBeatFired('ending-test-beat');
+
+    const stored = JSON.parse(storage.get(SAVE_STORAGE_KEY)!) as SaveData;
+    expect(stored.levelId).toBe('level-08');
+    expect(stored.checkpointId).toBeNull();
+    expect(stored.storyBeatsFired).toContain('ending-test-beat');
+
+    // Reload round-trip: loadSave + bootFromSave resolve the arena, not N1.
+    useSaveStore.setState({ lastCheckpoint: null });
+    useSaveStore.getState().loadSave();
+    expect(useSaveStore.getState().lastCheckpoint).toEqual({
+      levelId: 'level-08',
+      checkpointId: null,
+    });
+    useCampaignStore.setState({ levelId: 'level-01' });
+    useCampaignStore.getState().bootFromSave();
+    expect(useCampaignStore.getState().levelId).toBe('level-08');
+  });
+
+  it('hasSave guard preserves an existing save from the seed', () => {
+    storage.set(SAVE_STORAGE_KEY, serializeSave(validSave));
+    // Guard from main.tsx: only seed when there is NO save.
+    if (!useSaveStore.getState().hasSave()) {
+      useSaveStore.getState().requestCheckpoint('level-08', null);
+    }
+    const parsed = parseSave(storage.get(SAVE_STORAGE_KEY)!);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.data.levelId).toBe('level-01');
+    expect(useSaveStore.getState().lastCheckpoint).toBeNull();
   });
 });
 
