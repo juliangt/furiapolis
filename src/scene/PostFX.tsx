@@ -8,6 +8,7 @@ import type { QualityPreset } from '@/core/config';
 import { HARMONY_CONFIG, getPostPreset } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { useHarmonyStore, useSettingsStore, useVisionStore } from '@/core/store';
+import { MolochF3Override } from '@/scene/boss/MolochF3Override';
 import { SchematicOutline } from '@/scene/vision/SchematicOutline';
 
 /** Strong tier index in `HARMONY_FEEDBACK_TIERS` (vignette pulses there). */
@@ -65,6 +66,10 @@ export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPr
         <Vignette ref={vignetteRef} offset={look.vignette.offset} darkness={look.vignette.darkness} />
         <ChromaticAberration ref={aberrationRef} offset={aberrationOffset} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        {/* F3 expressionist override (SPEC 08 §4, E16 part 6): self-gating —
+            mounts the custom B/W+flash effect only during boss phase 3 and
+            fades it out on phase exit / defeat. Zero cost otherwise. */}
+        <MolochF3Override />
         {visionActive && <SchematicOutline />}
       </EffectComposer>
       <HarmonyFeedbackDriver

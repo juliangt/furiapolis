@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BossPhaseId } from '../config';
 import { gameEvents } from '../events';
-import { useBossStore } from './bossStore';
+import { selectBossF3OverrideActive, useBossStore } from './bossStore';
 
 function resetBoss() {
   useBossStore.getState().reset();
@@ -148,5 +148,22 @@ describe('bossStore (E16 part 2 — SPEC 08 §5)', () => {
     });
     expect(spy).toHaveBeenCalledTimes(1);
     spy.mockRestore();
+  });
+
+  it('F3 override selector is active only in phase 3 and off once defeated (E16 part 6)', () => {
+    const s = useBossStore.getState();
+    expect(selectBossF3OverrideActive(useBossStore.getState())).toBe(false);
+    // Jump through F1 → F2 via the regulator quota.
+    for (let i = 0; i < 4; i++) s.registerRegulatorDestroyed(`reg-${i}`);
+    expect(selectBossF3OverrideActive(useBossStore.getState())).toBe(false);
+    // F2 → F3: the second quota (2 secondary regulators).
+    for (let i = 0; i < 2; i++) useBossStore.getState().registerRegulatorDestroyed(`reg2-${i}`);
+    expect(selectBossF3OverrideActive(useBossStore.getState())).toBe(true);
+    // Armonía Cero: defeat latches the override off.
+    useBossStore.getState().markDefeated();
+    expect(selectBossF3OverrideActive(useBossStore.getState())).toBe(false);
+    // Retry re-entry re-arms it (phase-3 attempt, defeat cleared).
+    useBossStore.getState().resetForAttempt();
+    expect(selectBossF3OverrideActive(useBossStore.getState())).toBe(true);
   });
 });

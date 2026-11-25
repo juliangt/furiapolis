@@ -69,6 +69,12 @@ const _dir = new Vector3();
 const _target = new Vector3();
 const _to = new Vector3();
 const _quat = new Quaternion();
+/**
+ * REUSED beam wall-stop ray (perf audit, E16 part 6): the turret casts once
+ * per frame, so the per-cast `RapierRay` allocation was GC churn. A
+ * module-level ray (like the scratch vectors above) is mutated in place.
+ */
+const _beamRay = new RapierRay({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
 
 /** Applies the FSM yaw/pitch to the asset's rotor nodes. */
 function applyRotor(nodes: NamedNodeMap, fsm: TurretFsmState, def: TurretDef) {
@@ -202,12 +208,14 @@ export function SearchlightTurret({ id, def }: SearchlightTurretProps) {
   // body must NOT stop the beam (it drains through instead).
   const castBeamStop = useMemo(() => {
     return (from: Vector3, direction: Vector3, maxDist: number): number => {
-      const ray = new RapierRay(
-        { x: from.x, y: from.y, z: from.z },
-        { x: direction.x, y: direction.y, z: direction.z },
-      );
+      _beamRay.origin.x = from.x;
+      _beamRay.origin.y = from.y;
+      _beamRay.origin.z = from.z;
+      _beamRay.dir.x = direction.x;
+      _beamRay.dir.y = direction.y;
+      _beamRay.dir.z = direction.z;
       const hit = world.castRay(
-        ray,
+        _beamRay,
         maxDist,
         true,
         undefined,

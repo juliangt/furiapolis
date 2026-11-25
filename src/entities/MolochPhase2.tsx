@@ -76,7 +76,8 @@ export function TiltConductor() {
   const timeRef = useRef(0);
   const axisIndexRef = useRef(0);
 
-  // Each `ring-tilt` heartbeat (8 s period, 4 s initial delay — boss.config)
+  // Each `ring-tilt` heartbeat (16 s period, 4 s initial delay — boss.config
+  // duration balance: one full 8 s tilt cycle per firing + 8 s level rest)
   // plays one full tilt cycle on the next configured axis.
   useEffect(() => {
     return gameEvents.on('boss:attack-fired', ({ timerId, phase }) => {
@@ -121,6 +122,14 @@ const BEAM_AXIS = new Vector3(0, 0, 1);
 const _origin = new Vector3();
 const _dir = new Vector3();
 const _to = new Vector3();
+/**
+ * REUSED wall-stop ray (perf audit, E16 part 6): both beams cast once per
+ * frame, so allocating a `RapierRay` per cast was 120 GC-churn objects/s at
+ * 60 FPS. A module-level ray (like the `_origin`/`_dir` scratch vectors —
+ * not hook-created, so the react-hooks compiler rules don't apply) is
+ * mutated in place per frame instead.
+ */
+const _ray = new RapierRay({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
 
 /** Beam cone geometry (apex at origin, opens +Z; built once per laser). */
 function beamConeGeometry(): ConeGeometry {
@@ -166,11 +175,14 @@ function CoreLaserBeam({
     // Wall stop (real occlusion): the beam halts at the first geometry —
     // tilted ring decks included (kinematic bodies are not the player, so
     // they stop the beam). This is the RF-071 blockable-cover contract.
-    const ray = new RapierRay(
-      { x: _origin.x, y: _origin.y, z: _origin.z },
-      { x: _dir.x, y: _dir.y, z: _dir.z },
-    );
-    const hit = world.castRay(ray, maxRangeM, true);
+    // The module-level ray is reused (mutated in place — no per-frame alloc).
+    _ray.origin.x = _origin.x;
+    _ray.origin.y = _origin.y;
+    _ray.origin.z = _origin.z;
+    _ray.dir.x = _dir.x;
+    _ray.dir.y = _dir.y;
+    _ray.dir.z = _dir.z;
+    const hit = world.castRay(_ray, maxRangeM, true);
     const wallDist = hit === null ? maxRangeM : hit.timeOfImpact;
 
     // Player touch: along the segment, before the wall stop, inside the

@@ -50,6 +50,54 @@ export function retryPhase(current: BossPhaseId, checkpoint: BossPhaseId): BossP
 }
 
 // ---------------------------------------------------------------------------
+// F3 expressionist post-process override (SPEC 08 §4, E16 part 6)
+// ---------------------------------------------------------------------------
+
+/**
+ * The F3 B/W high-contrast override is active ONLY while the fight is in
+ * phase 3 and Armonía Cero has not latched (`bossStore.defeated`). Pure —
+ * the scene effect component and the store selector both consume this.
+ */
+export function isF3OverrideActive(phase: BossPhaseId, defeated: boolean): boolean {
+  return phase === 'phase-3' && !defeated;
+}
+
+/** Which accent color a heartbeat flash uses (alternates red / gold). */
+export type F3FlashColor = 'red' | 'gold';
+
+/**
+ * Alternating flash accent per beat (0-based): even beats RED, odd GOLD —
+ * the §4 "destellos rojos y dorados" read as a two-color rhythm.
+ */
+export function f3FlashColorForBeat(beatIndex: number): F3FlashColor {
+  return beatIndex % 2 === 0 ? 'red' : 'gold';
+}
+
+/** Linear approach with a max step (used by the scene-side mix ramp). */
+export function approachValue(current: number, target: number, maxStep: number): number {
+  if (current < target) return Math.min(current + maxStep, target);
+  return Math.max(current - maxStep, target);
+}
+
+/** Minimal shape of the config-driven flash envelope inputs. */
+export interface F3FlashConfig {
+  flashIntensity: number;
+  flashDecayS: number;
+}
+
+/**
+ * Flash envelope for a heartbeat destello: full `flashIntensity` at the
+ * beat, then a linear decay over `flashDecayS` toward zero with a 25%
+ * intensity floor while any time remains (the destello stays READABLE
+ * through its whole life, then snaps off). Returns 0 once spent.
+ */
+export function f3FlashAmount(remainingS: number, config: F3FlashConfig): number {
+  if (remainingS <= 0) return 0;
+  const t = Math.min(1, remainingS / config.flashDecayS);
+  return config.flashIntensity * Math.min(1, 0.25 + 0.75 * t);
+}
+
+// ---------------------------------------------------------------------------
 // Attack timers
 // ---------------------------------------------------------------------------
 

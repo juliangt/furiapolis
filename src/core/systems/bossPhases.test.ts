@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { BOSS_PHASES, getBossPhase } from '../config';
 import {
+  approachValue,
   decideBossTransition,
+  f3FlashAmount,
+  f3FlashColorForBeat,
   initialBossTimers,
+  isF3OverrideActive,
   retryPhase,
   tickBossTimers,
   type BossTimerState,
@@ -64,7 +68,9 @@ describe('boss attack timers (pure)', () => {
     expect(heat?.initialDelayS).toBeUndefined();
     expect(timers['heat-wave']).toBe(0); // full period → fires on first tick boundary
     // Phase 1 has no delayed timers; phase 2's ring-tilt delays 4 s.
-    expect(initialBossTimers(PHASE_2.attackTimers)['ring-tilt']).toBe(4);
+    // ring-tilt: period 16 − initialDelay 4 → first tilt at t=12 (E16 part 6
+    // duration balance: 8 s tilt cycle + 8 s level rest between firings).
+    expect(initialBossTimers(PHASE_2.attackTimers)['ring-tilt']).toBe(12);
     expect(initialBossTimers(PHASE_2.attackTimers)['laser-sweep']).toBe(0);
   });
 
@@ -102,5 +108,49 @@ describe('boss attack timers (pure)', () => {
     }
     expect(fired.filter((id) => id === 'heat-wave')).toHaveLength(10);
     expect(fired.filter((id) => id === 'vapor-jets')).toHaveLength(12);
+  });
+});
+
+describe('isF3OverrideActive (pure, SPEC 08 §4 — E16 part 6)', () => {
+  it('is active ONLY during phase 3', () => {
+    expect(isF3OverrideActive('phase-1', false)).toBe(false);
+    expect(isF3OverrideActive('phase-2', false)).toBe(false);
+    expect(isF3OverrideActive('phase-3', false)).toBe(true);
+  });
+
+  it('latches off on boss defeat (Armonía Cero) regardless of phase', () => {
+    expect(isF3OverrideActive('phase-3', true)).toBe(false);
+    expect(isF3OverrideActive('phase-1', true)).toBe(false);
+  });
+});
+
+describe('f3 flash helpers (pure, SPEC 08 §4 destellos)', () => {
+  it('alternates red / gold accents per beat', () => {
+    expect(f3FlashColorForBeat(0)).toBe('red');
+    expect(f3FlashColorForBeat(1)).toBe('gold');
+    expect(f3FlashColorForBeat(2)).toBe('red');
+    expect(f3FlashColorForBeat(7)).toBe('gold');
+  });
+
+  it('flash envelope: full at beat, linear decay with a 25% floor, zero when spent', () => {
+    const cfg = { flashIntensity: 0.5, flashDecayS: 1 };
+    expect(f3FlashAmount(0, cfg)).toBe(0);
+    // Fresh flash reads at full intensity.
+    expect(f3FlashAmount(1, cfg)).toBeCloseTo(0.5);
+    // Linear decay (t = remaining / decayS) with the 25% floor term.
+    expect(f3FlashAmount(0.75, cfg)).toBeCloseTo(0.5 * (0.25 + 0.75 * 0.75));
+    expect(f3FlashAmount(0.5, cfg)).toBeCloseTo(0.5 * (0.25 + 0.75 * 0.5));
+    // The floor keeps the tail readable until the flash is spent entirely.
+    expect(f3FlashAmount(0.01, cfg)).toBeCloseTo(0.5 * 0.25);
+  });
+});
+
+describe('approachValue (pure ramp helper)', () => {
+  it('steps toward the target without overshooting and is reversible', () => {
+    expect(approachValue(0, 1, 0.4)).toBeCloseTo(0.4);
+    expect(approachValue(0.9, 1, 0.4)).toBe(1);
+    expect(approachValue(0.9, 1, 0.1)).toBe(1);
+    expect(approachValue(0.5, 0, 0.2)).toBeCloseTo(0.3);
+    expect(approachValue(0.5, 0.5, 0.2)).toBe(0.5);
   });
 });

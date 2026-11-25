@@ -10,6 +10,7 @@ import { gameEvents } from '../events';
 import {
   decideBossTransition,
   initialBossTimers,
+  isF3OverrideActive,
   retryPhase,
   tickBossTimers,
   type BossTimerState,
@@ -172,6 +173,14 @@ export const selectBossPhase = (state: BossStoreState): BossPhaseId => state.pha
 /** Selector: the RF-074 retry anchor (session-scoped). */
 export const selectBossCheckpointPhase = (state: BossStoreState): BossPhaseId =>
   state.checkpointPhase;
+
+/**
+ * Selector: F3 expressionist post-process override gate (SPEC 08 §4 —
+ * phase-3 only, disabled on defeat; consumed by the scene-side
+ * `MolochF3Override` effect via a reactive select, never per frame).
+ */
+export const selectBossF3OverrideActive = (state: BossStoreState): boolean =>
+  isF3OverrideActive(state.phase, state.defeated);
 
 let checkpointSyncAttached = false;
 

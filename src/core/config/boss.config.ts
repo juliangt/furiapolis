@@ -66,8 +66,13 @@ export const BOSS_CONFIG = {
       regulators: 2,
       attackTimers: [
         // Rotating laser re-aim cadence; ring tilt oscillation heartbeat.
+        // Duration balance (E16 part 6): `ring-tilt` fires every 16 s while
+        // each firing plays ONE full 8 s tilt cycle (below) — 8 s tilted +
+        // 8 s LEVEL REST between tilts, matching the documented cadence
+        // (a plain 8 s period meant back-to-back tilts with no rest, which
+        // both exhausted the rider and broke the comment's contract).
         { id: 'laser-sweep', periodS: 8 },
-        { id: 'ring-tilt', periodS: 8, initialDelayS: 4 },
+        { id: 'ring-tilt', periodS: 16, initialDelayS: 4 },
       ],
       // No dedicated station: retrying F2 replays from the arena entry.
       checkpointStationId: null,
@@ -198,8 +203,9 @@ export const BOSS_CONFIG = {
     },
     /**
      * RING TILT (§3: up to 12°, 8 s oscillation — the `ring-tilt` attack
-     * timer fires every 8 s and each firing plays ONE full tilt cycle on a
-     * new axis, so there are level rests between tilts). Below the 45°
+     * timer fires every 16 s (duration balance, E16 part 6) and each firing
+     * plays ONE full tilt cycle on a new axis, leaving 8 s of LEVEL rest
+     * between tilts). Below the 45°
      * controller slope max: riders do NOT slide (§6 rule 3); the carrier
      * ride machinery carries them vertically (test case: tilt mid-ring).
      */
@@ -328,6 +334,31 @@ export const BOSS_CONFIG = {
         heightM: 1.2,
       },
     },
+  },
+
+  /**
+   * F3 EXPRESSIONIST POST-PROCESS OVERRIDE (SPEC 08 §4: "B/N de alto
+   * contraste con destellos rojos y dorados" — E16 part 6). Consumed by the
+   * scene-side `MolochF3Override` custom composer effect; active ONLY while
+   * `bossStore` is in phase-3 and not yet defeated (pure gate:
+   * `isF3OverrideActive` in `core/systems/bossPhases.ts`, store selector
+   * `selectBossF3OverrideActive`). Requires the quality preset's
+   * post-processing to be enabled (the effect lives in the shared composer).
+   */
+  f3Override: {
+    /** B/W ramp duration on phase entry AND fade-out on exit/defeat (s). */
+    transitionS: 1.2,
+    /** High-contrast curve: contrast pivot 0.5 applied to the luminance. */
+    contrast: 1.9,
+    /** Crushed blacks (expressionist chiaroscuro): subtract-then-expand floor. */
+    blackFloor: 0.04,
+    /** Heartbeat flash peak blend (0..1 toward the flash color). */
+    flashIntensity: 0.5,
+    /** Seconds for one heartbeat flash to decay back to zero. */
+    flashDecayS: 0.9,
+    /** §4 accent palette: red + gold destellos, alternating per beat. */
+    redHex: '#ff2a1e',
+    goldHex: '#d9a441',
   },
 
   /**
