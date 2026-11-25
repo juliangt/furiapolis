@@ -15,7 +15,7 @@ import {
   Player,
 } from '@/entities';
 import { BOSS_CONFIG } from '@/core/config';
-import { useBossStore, useCheckpointStore, useSettingsStore } from '@/core/store';
+import { useBossStore, useCheckpointStore, useSettingsStore, useStoryStore } from '@/core/store';
 import { formatActionTokens } from '@/core/input';
 import { t } from '@/core/i18n';
 import { useEffect, useState } from 'react';
@@ -24,19 +24,24 @@ import {
   LevelDevBridge,
   LevelFloors,
   LevelFrequencySystems,
+  LevelKit,
   LevelSign,
   LevelToolBridge,
 } from '../levelFramework';
+import { TriggerVolume } from '@/entities';
 import { AccessScene } from './AccessScene';
 import {
   LEVEL_08,
   LEVEL_08_CENTRAL,
   LEVEL_08_FLOORS,
   LEVEL_08_KILL_VOLUMES,
+  LEVEL_08_KIT,
   LEVEL_08_LANDMARKS,
   LEVEL_08_PERIMETER,
   LEVEL_08_SIGNS,
   LEVEL_08_STATIONS,
+  LEVEL_08_STORY_BEATS,
+  LEVEL_08_TRIGGER_VOLUMES,
   SPAWN,
   SPAWN_PLAZA,
   SPAWN_PLAZA_YAW,
@@ -73,6 +78,15 @@ export function Level08() {
   useEffect(() => {
     if (skipRide) setCameraModeId('orbit-player');
   }, [setCameraModeId, skipRide]);
+
+  // E17 part 2 — narrative registry (SPEC 10 §6, E09b machinery): declare
+  // the level's closure beats on mount — the conductor re-seeds the engine
+  // from the save so latched uniques never replay. Cleared on unmount.
+  useEffect(() => {
+    const story = useStoryStore.getState();
+    story.setStoryLevel(LEVEL_08.id, LEVEL_08_STORY_BEATS);
+    return () => useStoryStore.getState().setStoryLevel(null, []);
+  }, []);
 
   const spawn = skipRide ? SPAWN : SPAWN_PLAZA;
   const spawnYaw = skipRide ? SPAWN_YAW : SPAWN_PLAZA_YAW;
@@ -144,6 +158,17 @@ export function Level08() {
         <LevelSign key={index} {...sign} text={formatActionTokens(t(sign.text))} />
       ))}
 
+      {/* E17 part 2 — narrative channels (SPEC 10 §2): Vance's arena screen
+          on a perimeter post + Clara's voice tube on the entry platform
+          (registered prop assets + a simple graybox bracket post). */}
+      <LevelKit pieces={LEVEL_08_KIT} />
+      <TubeBracketPost />
+
+      {/* Closure-beat zones (Clara's pre-F3 central-platform guidance). */}
+      {LEVEL_08_TRIGGER_VOLUMES.map((volume) => (
+        <TriggerVolume key={volume.id} id={volume.id} position={volume.position} size={volume.size} />
+      ))}
+
       {/* Dev-only traversal aid: window.__tpLandmark(name). */}
       <LevelDevBridge landmarks={LEVEL_08_LANDMARKS} />
       {/* Dev-only tool bridges: __fillSlot / __setMode / __toolState / __die. */}
@@ -180,6 +205,21 @@ function AccessSpawnBaseline({
     if (accessRideSkipped()) setCameraModeId('orbit-player');
   }, [level, position, groundY, yaw, setCameraModeId]);
   return null;
+}
+
+/** Simple graybox bracket post under Clara's voice tube (LEVEL_08_KIT
+    mounts the prop at its top; static mesh + thin fixed collider so the
+    tube anchor reads as mounted, not floating — no new assets). */
+function TubeBracketPost() {
+  return (
+    <RigidBody type="fixed" colliders={false}>
+      <CylinderCollider args={[0.6, 0.07]} position={[3.4, 0.6, 36.9]} />
+      <mesh position={[3.4, 0.6, 36.9]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.07, 0.07, 1.2, 10]} />
+        <meshStandardMaterial color="#4a4034" roughness={0.85} metalness={0.3} />
+      </mesh>
+    </RigidBody>
+  );
 }
 
 /** Graybox arena solids: central platform cylinder + perimeter drum posts

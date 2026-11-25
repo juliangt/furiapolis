@@ -125,6 +125,27 @@ export const ES_AR_DICTIONARY = {
   'story.n7.varga.finale.2':
     '[PLACEHOLDER] Subí. La Torre entera escuchó este silencio. Que Vance lo escuche también.',
 
+  // --- Beats de N8 (E17 parte 2, issue #18 / SPEC 10 §3 fila N8): cierre de
+  // --- arcos de Vance y Clara — PLACEHOLDER lines (production text arrives
+  // --- with SPEC 10). Post-F1 Vance offering · post-F2 Clara go-ahead ·
+  // --- pre-F3 Clara guidance · post-Armonía Cero Vance closure.
+  'story.n8.vance.ofrecimiento.1':
+    '[PLACEHOLDER] Vance: El Corazón responde a usted, Afinador. Deténgase ahora y la Torre le abrirá todos los ascensores de la ciudad.',
+  'story.n8.vance.ofrecimiento.2':
+    '[PLACEHOLDER] Vance: Es mi última oferta. El orden tiene premio; la disonancia, factura. Registre la cifra y decida.',
+  'story.n8.clara.vistobueno.1':
+    '[PLACEHOLDER] Clara: El Gremio escucha cada golpe de esos anillos, Kael. Tenés el visto bueno: ninguno de los nuestros va a cortarte la luz.',
+  'story.n8.clara.vistobueno.2':
+    '[PLACEHOLDER] Clara: Tres fases y el Corazón queda afuera. Los tubos van a resonar con vos hasta el final.',
+  'story.n8.clara.nodo.1':
+    '[PLACEHOLDER] Clara: Ya estás sobre la plataforma central: ese es el nodo. Calibrá la estación y esperá la ventana del latido.',
+  'story.n8.clara.nodo.2':
+    '[PLACEHOLDER] Clara: Absorbé lo que escupió el Corazón y devolvésela invertida. Sin apuro: el Gremio apuesta por vos.',
+  'story.n8.vance.cierre.1':
+    '[PLACEHOLDER] Vance: Armonía Cero alcanzada. Sesión cerrada... y sin embargo, usted sigue afinando. Interesante.',
+  'story.n8.vance.cierre.2':
+    '[PLACEHOLDER] Vance: Suba, Afinador. La Torre quiere conversar sobre lo que viene después. La Balanza ya está pesando.',
+
   // --- End-of-demo panel (E07e part 3: last level completed — E08's
   // --- valve/balance screen replaces it) ------------------------------------
   'campaign.demoEnd.title': 'FIN DE LA DEMO',

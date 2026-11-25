@@ -1,7 +1,8 @@
 import { LEVEL_08 } from '@/core/config/levels.config';
 import type { Vec3 } from '@/core/config';
 import { useSaveStore } from '@/core/store';
-import type { LevelFloorSlab, LevelLandmark, LevelSignPlacement } from '../levelFramework';
+import type { StoryBeat } from '@/core/systems/story';
+import type { KitPiecePlacement, LevelFloorSlab, LevelLandmark, LevelSignPlacement } from '../levelFramework';
 
 /**
  * LEVEL-08 DATA — "La Arena del Corazón" (cota +350 m, SPEC 08 §1). E16 part 1
@@ -192,6 +193,79 @@ export const LEVEL_08_SIGNS: LevelSignPlacement[] = [
   { text: 'level-08.sign.vigias', position: [3.8, 1.8, 33], rotationY: -Math.PI / 2 },
   // E17 part 1 — plaza plate beside the elevator (facing -Z, to the rider).
   { text: 'level-08.sign.plaza', position: [-2.6, -38.6, 42.4], rotationY: Math.PI },
+];
+
+// ---------------------------------------------------------------------------
+// E17 part 2 — narrative (SPEC 10 §3 N8 row, RF-094): Vance/Clara closure
+// beats on the E09b machinery (storyStore conductor + engine + subtitles).
+//
+// Four beats fire at the scripted moments, each UNIQUE (latched into
+// `SaveData.storyBeatsFired` at start — once per run, never replayed on
+// death/respawn/reload):
+//   1. post-F1  — Vance's last offering (boss phase 2 entered, bus
+//                 `boss:phase-changed:phase-2`), Vance screen.
+//   2. post-F2  — Clara's Guild go-ahead (phase 3 entered,
+//                 `boss:phase-changed:phase-3`), voice tube.
+//   3. pre-F3   — Clara guides to the central node (zone on the central
+//                 platform — reachable only once the phase bridges open).
+//   4. post-Armonía Cero — Vance closes his arc (`boss:defeated`), screen.
+// Lines are catalog keys ONLY (RF-109); the Spanish values in
+// `core/i18n/es-AR.ts` are `[PLACEHOLDER]`-marked — final text is
+// production-phase (plan's scope-creep guard).
+// ---------------------------------------------------------------------------
+
+/** Diegetic channel props (registered `prop.*` assets — no new assets). */
+export const LEVEL_08_KIT: KitPiecePlacement[] = [
+  // Vance screen mounted on the north-east perimeter drum post (r 36),
+  // angled to face the arena center — visible across the whole fight.
+  { asset: 'prop.vance-screen', position: [20, 2.6, -30], rotationY: 2.55 },
+  // Clara voice tube on the entry platform's south-east corner post,
+  // facing +z toward the arriving elevator. The bracket sits on a simple
+  // graybox post rendered in `Level08` (no new assets).
+  { asset: 'prop.voice-tube', position: [3.4, 1.15, 36.85], rotationY: Math.PI },
+];
+
+/** Clara's pre-F3 zone: box over the central platform (top 0.1). Only
+    reachable after the phase bridges open (F1 done), so it never fires
+    before its scripted window; the spawn (z 34) is far outside. */
+export const LEVEL_08_TRIGGER_VOLUMES: Array<{ id: string; position: Vec3; size: Vec3 }> = [
+  { id: 'zone.n8.node', position: [0, 1.4, 2], size: [10, 3, 10] },
+];
+
+/** N8 closure beats (SPEC 10 §3 — cierre de arcos). */
+export const LEVEL_08_STORY_BEATS: StoryBeat[] = [
+  {
+    id: 'beat.n8.vance-ofrecimiento',
+    levelId: LEVEL_08.id,
+    channel: 'vance-screen',
+    trigger: { kind: 'event', eventId: 'boss:phase-changed:phase-2' },
+    lines: ['story.n8.vance.ofrecimiento.1', 'story.n8.vance.ofrecimiento.2'],
+    unique: true,
+  },
+  {
+    id: 'beat.n8.clara-vistobueno',
+    levelId: LEVEL_08.id,
+    channel: 'clara-tube',
+    trigger: { kind: 'event', eventId: 'boss:phase-changed:phase-3' },
+    lines: ['story.n8.clara.vistobueno.1', 'story.n8.clara.vistobueno.2'],
+    unique: true,
+  },
+  {
+    id: 'beat.n8.clara-nodo',
+    levelId: LEVEL_08.id,
+    channel: 'clara-tube',
+    trigger: { kind: 'zone', volumeId: 'zone.n8.node' },
+    lines: ['story.n8.clara.nodo.1', 'story.n8.clara.nodo.2'],
+    unique: true,
+  },
+  {
+    id: 'beat.n8.vance-cierre',
+    levelId: LEVEL_08.id,
+    channel: 'vance-screen',
+    trigger: { kind: 'event', eventId: 'boss:defeated' },
+    lines: ['story.n8.vance.cierre.1', 'story.n8.vance.cierre.2'],
+    unique: true,
+  },
 ];
 
 // ---------------------------------------------------------------------------

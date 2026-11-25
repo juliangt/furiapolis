@@ -177,6 +177,37 @@ describe('useStoryStore — narrative runtime conductor (issue #41 part 3)', () 
     expect(log.ids()).toEqual(['beat.repeatable', 'beat.repeatable']);
   });
 
+  it('maps boss phase/defeat events to the boss:<event>:<id> triggers (E17 part 2)', () => {
+    const log = recordStoryEvents();
+    const beatsWithBoss: StoryBeat[] = [
+      ...beats,
+      {
+        id: 'beat.vance.postf1',
+        levelId: LEVEL,
+        channel: 'vance-screen',
+        trigger: { kind: 'event', eventId: 'boss:phase-changed:phase-2' },
+        lines: ['story.test.line3'],
+        unique: true,
+      },
+      {
+        id: 'beat.vance.cierre',
+        levelId: LEVEL,
+        channel: 'vance-screen',
+        trigger: { kind: 'event', eventId: 'boss:defeated' },
+        lines: ['story.test.line3'],
+        unique: true,
+      },
+    ];
+    useStoryStore.getState().setStoryLevel(LEVEL, beatsWithBoss);
+    gameEvents.emit('boss:phase-changed', { previous: 'phase-1', next: 'phase-2' });
+    useStoryStore.getState().advanceStoryBeat();
+    gameEvents.emit('boss:defeated', { phase: 'phase-3' });
+    expect(log.ids()).toEqual(['beat.vance.postf1', 'beat.vance.cierre']);
+    // Debounce: re-emitting (bossStore re-emits on retry) never replays.
+    gameEvents.emit('boss:phase-changed', { previous: 'phase-1', next: 'phase-2' });
+    expect(log.ids()).toEqual(['beat.vance.postf1', 'beat.vance.cierre']);
+  });
+
   it('seeds the fired registry from the save on setStoryLevel', () => {
     recordStoryEvents();
     gameEvents.emit('trigger:entered', { id: 'zone.anden' });
