@@ -39,6 +39,9 @@ export const RENDER_BUDGET_CONFIG = {
     'level-04': 1350, // measured 1251 at spawn
     'level-05': 700, // measured 616 at spawn
     'level-06': 900, // measured 785 at spawn (E14 part 5, dev build 1280x720)
+    // E15 part 6: placeholder pending the measured value (this part measures
+    // N7 at spawn + the busiest view, swarms + zones + vision active).
+    'level-07': 1150,
   } as Record<string, number>,
 } as const;
 

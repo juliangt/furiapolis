@@ -458,8 +458,67 @@ export const LEVEL_06: LevelDefinition = {
   puzzleIds: ['PUZ-06-A', 'PUZ-06-B', 'PUZ-06-C'],
 };
 
+// ---------------------------------------------------------------------------
+// LEVEL 7 — La Torre Barolo-Rotwang (cota +140 → +240 m) · SPEC 09 N7
+// Celeste-stratum VERTICAL ascent (E15, issue #16): altered gravity (0.3×
+// zones + an inverted stretch shipped as the documented strong-low fallback),
+// the Spark Swarm emergent threat (RF-064), Varga's non-combat lab with the
+// 3-step emitter disconnection, and Válvula #7 as the level exit. N8 Babel
+// stays pending — level-07 closes the demo manifest.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_07: LevelDefinition = {
+  id: 'level-07',
+  name: t('level-07.name'),
+  cota: t('level-07.sign.cota'),
+  // SPEC 09 §N7 says "Estrato Celeste"; the manifest stratum union's
+  // altisferico is its documented stand-in (same mapping treatment as N6).
+  stratum: 'altisferico',
+  ambience: {
+    // Vertigo interior (the tower shell): dense exp fog so the 100 m void
+    // below fades out from any walkway (the part-5 measured value), teal
+    // accents on the machinery, post preset shared with the portuario
+    // family until a Celeste preset lands.
+    fog: { color: '#0e1526', density: 0.02 },
+    accents: [
+      { color: '#3fb8af', intensity: 20, distance: 30, decay: 2, position: [7, 12, 0] },
+      { color: '#3fb8af', intensity: 20, distance: 30, decay: 2, position: [52, 28, 0] },
+      { color: '#e8a94f', intensity: 18, distance: 26, decay: 2, position: [24, 36, 0] },
+      { color: '#45C8D8', intensity: 14, distance: 22, decay: 2, position: [-40, 8, 0] },
+    ],
+    // One shadowed key over the whole tower span (course x −94..67), cold
+    // rim from below (the void), warm spot pools per puzzle area.
+    lighting: {
+      ambient: { color: '#16202e', intensity: 0.45 },
+      hemisphere: { sky: '#33465e', ground: '#0a0f18', intensity: 0.4 },
+      key: {
+        color: '#cfe3ff',
+        intensity: 1.8,
+        position: [-10, 60, 10],
+        shadow: { bias: -0.0004, normalBias: 0.02, cameraExtent: 120 },
+      },
+      rim: { color: '#2a4a6a', intensity: 1.1, position: [40, -10, -30] },
+      fill: { color: '#1e2c40', intensity: 0.4, position: [-60, 30, 30] },
+      spots: [
+        { color: '#9fd8e0', intensity: 180, position: [-63, 9, 0], target: [-63, 1, 0], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
+        { color: '#9fd8e0', intensity: 180, position: [24.5, 20, 0], target: [24.5, 15.9, 0], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
+        { color: '#ffc98f', intensity: 190, position: [40, 37, 0], target: [40, 31.8, 0], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
+        { color: '#ffc98f', intensity: 190, position: [24, 37, 0], target: [24, 31.8, 0], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
+      ],
+    },
+    postPreset: 'portuario',
+  },
+  // Spawn at the gravity-course entry pedestal, facing +X (down-course).
+  spawn: { position: [-86, 0], yaw: -Math.PI / 2 },
+  stationIds: ['st-n7-01', 'st-n7-02'],
+  // E15/#16: PUZ-07-A (0.3× vertical jumps), PUZ-07-B (inverted walkway,
+  // strong-low fallback), PUZ-07-C (swarm coil corridor) and PUZ-07-D
+  // (Varga's lab 3-step disconnection — the level's exit latch).
+  puzzleIds: ['PUZ-07-A', 'PUZ-07-B', 'PUZ-07-C', 'PUZ-07-D'],
+};
+
 /** Campaña en orden (SPEC 02 §2.5). Append level-03+ following the shape. */
-export const LEVELS: readonly LevelDefinition[] = [LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04, LEVEL_05, LEVEL_06];
+export const LEVELS: readonly LevelDefinition[] = [LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04, LEVEL_05, LEVEL_06, LEVEL_07];
 
 /** Look up a level by id (throws on unknown id — config is compile-checked). */
 export function getLevelConfig(id: string): LevelDefinition {

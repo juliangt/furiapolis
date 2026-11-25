@@ -265,6 +265,15 @@ export const ES_AR_DICTIONARY = {
   'level-07.sign.cota.high': 'COTA +200 m — CAMPO DE BOBINAS',
   'level-07.sign.cota.upper': 'COTA +220 m — ASCENSO FINAL',
   'level-07.sign.cota.lab': 'COTA +240 m — LABORATORIO VARGA',
+
+  // --- Level 07 — meta (SPEC 09 N7, E15 part 6) -----------------------------
+  'level-07.name': 'La Torre Barolo-Rotwang',
+  'level-07.sign.cota': 'COTA +140 → +240 m — TORRE BAROLO-ROTWANG',
+
+  // --- Level 07 — diegetic signs (SPEC 09 N7) -------------------------------
+  'level-07.sign.gravedad': 'CAMPO DE BOBINAS: LA GRAVEDAD BAJA A 0.3× — SALTOS LARGOS, CAÍDA LENTA. LA PASARELA DE ARRIBA ESTÁ INVERTIDA: CRUZA POR DEBAJO',
+  'level-07.sign.enjambres': 'CORREDOR DE BOBINAS: LOS ENJAMBRES BUSCAN FUENTES DE FRECUENCIA ALTA. CON LAS RANURAS ALTAS VACÍAS TE IGNORAN — O ATRAÉLOS A UN PARARRAYOS',
+  'level-07.sign.varga': 'LABORATORIO VARGA: DESCONECTÁ EL EMISOR DE PULSOS EN 3 RELÉS, EN ORDEN. CADA PASO DESPIERTA UN VIGÍA',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */
