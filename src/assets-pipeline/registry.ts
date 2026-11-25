@@ -310,6 +310,16 @@ export const MODEL_ASSETS = {
     // character controller (SPEC 13 §1); the mesh must never collide.
     collider: { kind: 'none' },
   },
+  // E15 part 4 — Dr. Varga NPC (CHR-03), see docs/blender/personajes/.
+  'char.varga': {
+    url: '/models/chars/varga.glb',
+    draco: true,
+    source: 'blender-export',
+    // No proxy: the NPC is non-combat scenery (SPEC 09 §N7 — present but not
+    // fought); the mesh never collides. Clips: idle / talk / gesture_reveal /
+    // work / collapse (prompt's 5 minimum), all in place.
+    collider: { kind: 'none' },
+  },
   // E07d part 2 — Kael's tool (CHR-02), see docs/blender/personajes/.
   'tool.diapason': {
     url: '/models/chars/diapason.glb',
