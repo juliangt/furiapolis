@@ -288,6 +288,9 @@ export function SearchlightTurret({ id, def }: SearchlightTurretProps) {
     if (fsm.state === 'frozen' && previousFsm.state !== 'frozen') {
       setEmitterActive(motorEmitterId, false);
       useSaveStore.getState().markPuzzleFlag(`${TURRET_FSM_CONFIG.frozenFlagPrefix}${id}`);
+      // Audio signature (SPEC 12 §5 "detención de torreta", E18 task 3):
+      // strictly once — this branch is the freeze EDGE.
+      gameEvents.emit('turret:frozen', { turretId: id });
       console.info(`[turret] ${id}: motor absorbed → frozen at yaw ${fsm.yaw.toFixed(3)}`);
     }
 

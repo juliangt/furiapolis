@@ -21,10 +21,11 @@
 
 import { HEARTBEAT_CONFIG, type AudioBusId } from '../config';
 import { heartbeatDubSpec, heartbeatLubSpec, type ToneSpec } from './tones';
+import type { VoicePriority } from './voiceBudget';
 
 /** Subset of the audio engine the scheduler needs (mockable in tests). */
 export interface HeartbeatEngine {
-  playTone(spec: ToneSpec, bus?: AudioBusId): void;
+  playTone(spec: ToneSpec, bus?: AudioBusId, priority?: VoicePriority): void;
 }
 
 /** Beat state the caller keeps updated from the harmony feedback snapshot. */
@@ -127,12 +128,13 @@ export class HeartbeatScheduler {
         : 1);
 
     // "Lub" now, "dub" after the spacing fraction (its own timer so the
-    // scheduler interval can stay coarse).
-    this.engine.playTone(heartbeatLubSpec(this.intensity), HEARTBEAT_CONFIG.bus);
+    // scheduler interval can stay coarse). Top voice-budget priority
+    // (SPEC 12 §6): the Stability beat is never stolen.
+    this.engine.playTone(heartbeatLubSpec(this.intensity), HEARTBEAT_CONFIG.bus, 'heartbeat');
     if (this.dubTimer !== null) clearTimeout(this.dubTimer);
     this.dubTimer = setTimeout(() => {
       this.dubTimer = null;
-      this.engine.playTone(heartbeatDubSpec(this.intensity), HEARTBEAT_CONFIG.bus);
+      this.engine.playTone(heartbeatDubSpec(this.intensity), HEARTBEAT_CONFIG.bus, 'heartbeat');
     }, spacingMs);
 
     // Drift-corrected next beat; never schedule faster than half a period

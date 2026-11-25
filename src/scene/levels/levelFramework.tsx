@@ -33,6 +33,7 @@ import { InjectSystem } from '../InjectSystem';
 import { InvertSystem } from '../InvertSystem';
 import { DiscardSystem } from '../DiscardSystem';
 import { PulseSystem } from '../PulseSystem';
+import { SpatialAudioSystem } from '../SpatialAudioSystem';
 import { FogDissipator } from '../FogDissipator';
 
 /**
@@ -723,6 +724,7 @@ export function LevelFrequencySystems() {
   return (
     <>
       <TargetingSystem />
+      <SpatialAudioSystem />
       <InteractionSystem />
       <AbsorbSystem />
       <InjectSystem />

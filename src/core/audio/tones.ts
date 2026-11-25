@@ -22,10 +22,15 @@ import {
 /** Band id, mirrors SPEC 03 §1.1 (kept structural to avoid core/systems import). */
 export type ToneBand = 'baja' | 'media' | 'alta';
 
-/** One oscillator voice of a tone spec. */
+/**
+ * One oscillator voice of a tone spec. `type: 'noise'` renders a looping
+ * engine-generated brown-noise buffer instead of an oscillator (ambience
+ * textures, SPEC 12 §3 — no shipped samples, RF-115).
+ */
 export interface ToneVoice {
-  type: OscillatorType;
-  /** Fundamental frequency in Hz (already multiplied — the audible pitch). */
+  type: OscillatorType | 'noise';
+  /** Oscillator frequency in Hz (already multiplied — the audible pitch).
+   * Ignored for `type: 'noise'` (the buffer has no pitch). */
   freqHz: number;
   /** Voice gain relative to the tone. */
   gain: number;
@@ -40,8 +45,8 @@ export interface ToneVoice {
 
 /** Declarative one-shot sound: voices + envelope + optional lowpass. */
 export interface ToneSpec {
-  voices: ToneVoice[];
-  /** Total duration in seconds. */
+  voices: readonly ToneVoice[];
+  /** Total duration in seconds (from the end of `delayS`). */
   durationS: number;
   attackS: number;
   releaseS: number;
@@ -49,6 +54,12 @@ export interface ToneSpec {
   filterHz?: number;
   /** Overall gain 0..1 before the bus volume. */
   gain: number;
+  /**
+   * Leading silence in seconds before any voice starts (Armonía Cero's
+   * literal 1 s of nothing, SPEC 12 §5). Schedules every node's start at
+   * `now + delayS`; costs nothing while silent.
+   */
+  delayS?: number;
 }
 
 /**
@@ -144,13 +155,21 @@ export function injectSuccessSpec(band: ToneBand, hz: number): ToneSpec {
   };
 }
 
-/** Rejection: two detuned dissonant sines, 0.3 s (§5 "Rechazo"). */
-export function injectRejectedSpec(): ToneSpec {
+/**
+ * Rejection: two detuned dissonant sines, 0.3 s (§5 "Rechazo"). Optional
+ * `attemptedHz` (RF-110, E18 task 6) pitches the dissonance at the rejected
+ * sample's own audible carrier — the player hears WHAT they tried, so a
+ * wrong sample can be told from the emitter's sustained tone by ear alone.
+ * Falls back to the config base pitch when the attempt carried no usable
+ * Hz (empty slot / 0 Hz special samples).
+ */
+export function injectRejectedSpec(attemptedHz = 0, band: ToneBand = 'media'): ToneSpec {
   const { durationS, detuneHz, baseHz, gain } = STING_CONFIG.injectRejected;
+  const carrier = attemptedHz > 0 ? attemptedHz * BAND_TONES[band].carrierMultiplier : baseHz;
   return {
     voices: [
-      { type: 'sine', freqHz: baseHz, gain: 1 },
-      { type: 'sine', freqHz: baseHz + detuneHz, gain: 1 },
+      { type: 'sine', freqHz: carrier, gain: 1 },
+      { type: 'sine', freqHz: carrier + detuneHz, gain: 1 },
     ],
     durationS,
     attackS: 0.01,
@@ -247,6 +266,74 @@ export function calibrationBellSpec(): ToneSpec {
     filterHz: 900,
     gain,
   };
+}
+
+// ---------------------------------------------------------------------------
+// World emitters (RF-116, SPEC 12 §2 "Emisores en el mundo")
+// ---------------------------------------------------------------------------
+
+/**
+ * A sustained (looped) voice recipe for one world emitter. Unlike a
+ * `ToneSpec` (one-shot with envelope) this runs forever: no duration, no
+ * envelope — loudness and stereo position are applied per frame by the
+ * spatial mixer (`spatial.ts`) through the engine's spatial-voice nodes.
+ * Built once per emitter id and cached by the caller (static data: band +
+ * Hz never change).
+ */
+export interface SustainedVoiceSpec {
+  /** Looping oscillator voices (same shape as `ToneSpec.voices`). */
+  voices: readonly ToneVoice[];
+  /** Optional static lowpass (band color). */
+  filterHz?: number;
+  /** Static band loudness; multiplied by the per-frame distance gain. */
+  gain: number;
+}
+
+/**
+ * Continuous band tone at exact Hz (SPEC 12 §2 synthesis rules, RF-110):
+ * same per-band timbre mapping as `bandToneSpec` but as an endless drone —
+ * the world emitter's signature while its mechanism is running.
+ */
+export function sustainedBandVoiceSpec(band: ToneBand, hz: number): SustainedVoiceSpec {
+  const def: BandToneDef = BAND_TONES[band];
+  const carrierHz = hz * def.carrierMultiplier;
+  const voices: ToneVoice[] = [{ type: def.type, freqHz: carrierHz, gain: 1 }];
+  if (def.detuneCents !== 0) {
+    voices.push({ type: def.type, freqHz: carrierHz, gain: 0.6, detuneCents: def.detuneCents });
+  }
+  if (def.harmonicMultiplier > 0 && def.harmonicGain > 0) {
+    voices.push({ type: 'sine', freqHz: hz * def.harmonicMultiplier, gain: def.harmonicGain });
+  }
+  if (def.amMultiplier > 0 && def.amDepth > 0) {
+    voices[0] = { ...voices[0], amHz: hz * def.amMultiplier, amDepth: def.amDepth };
+  }
+  return { voices, filterHz: def.filterHz, gain: def.gain };
+}
+
+// ---------------------------------------------------------------------------
+// Stratum ambience (SPEC 12 §3, D-16 — E18 task 2, issue #19)
+// ---------------------------------------------------------------------------
+
+/**
+ * Structural ambience layer def (mirrors `AmbienceLayerDef` in
+ * `core/config/audio.config.ts` — config cannot import from `core/audio`,
+ * so the shapes are kept structurally identical).
+ */
+export interface AmbienceLayerInput {
+  id: string;
+  gain: number;
+  voices: ReadonlyArray<ToneVoice>;
+  filterHz?: number;
+}
+
+/**
+ * Sustained drone layer for one stratum ambience preset: an endless voice
+ * recipe rendered through the engine's ambient-voice nodes (same family as
+ * the spatial emitters) whose gain the 3 s crossfade ramps. Built once per
+ * layer id and cached by the scheduler.
+ */
+export function sustainedAmbienceLayerSpec(layer: AmbienceLayerInput): SustainedVoiceSpec {
+  return { voices: layer.voices, filterHz: layer.filterHz, gain: 1 };
 }
 
 // ---------------------------------------------------------------------------
@@ -427,6 +514,116 @@ export function dualGateOpenSpec(): ToneSpec {
     durationS,
     attackS: 0.01,
     releaseS: durationS - 0.02,
+    gain,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Remaining §5 stings (E18 task 3, issue #19)
+// ---------------------------------------------------------------------------
+
+/**
+ * Turret stop ("detención de torreta", SPEC 12 §5): the ENM-03 motor
+ * winding down at the freeze edge (RF-063) — a saw carrier gliding DOWN
+ * (decay read) over a low sine sub, dark lowpass. Once per `turret:frozen`.
+ */
+export function turretStopSpec(): ToneSpec {
+  const { durationS, startHz, endHz, subHz, filterHz, gain } = STING_CONFIG.turretStop;
+  return {
+    voices: [
+      { type: 'sawtooth', freqHz: startHz, gain: 1, glideToHz: endHz },
+      { type: 'sine', freqHz: subHz, gain: 0.6 },
+    ],
+    durationS,
+    attackS: 0.01,
+    releaseS: durationS - 0.05,
+    filterHz,
+    gain,
+  };
+}
+
+/**
+ * Balanza confirmed ("Balanza confirmada", SPEC 12 §5): a pressure-air burst
+ * (looping engine noise voice, RF-115 — no sample) with the metallic double
+ * clack as two close inharmonic sine pairs — their interleaved beating reads
+ * as two clacks without a second scheduled voice. Once per
+ * `balance:decision-confirmed`.
+ */
+export function balanceConfirmedSpec(): ToneSpec {
+  const { durationS, clackRatios, clackBaseHz, noiseGain, filterHz, gain } =
+    STING_CONFIG.balanceConfirmed;
+  const clackGains = [0.8, 0.5, 0.65, 0.35];
+  return {
+    voices: [
+      { type: 'noise', freqHz: 0, gain: noiseGain },
+      ...clackRatios.map((ratio, index) => ({
+        type: 'sine' as const,
+        freqHz: clackBaseHz * ratio,
+        gain: clackGains[index] ?? 0.3,
+      })),
+    ],
+    durationS,
+    attackS: 0.005,
+    releaseS: durationS - 0.02,
+    filterHz,
+    gain,
+  };
+}
+
+/**
+ * Armonía Cero (SPEC 12 §5): literally 1 s of silence (engine `delayS`) and
+ * then a pure just-intonation major chord in 220 Hz — the game's first fully
+ * consonant sonority, struck once on `boss:defeated`.
+ */
+export function harmonyZeroSpec(): ToneSpec {
+  const { delayS, durationS, baseHz, ratios, gain } = STING_CONFIG.harmonyZero;
+  const voiceGains = [1, 0.75, 0.6, 0.5];
+  return {
+    voices: ratios.map((ratio, index) => ({
+      type: 'sine' as const,
+      freqHz: baseHz * ratio,
+      gain: voiceGains[index] ?? 0.3,
+    })),
+    durationS,
+    attackS: 0.02,
+    releaseS: 0.8,
+    delayS,
+    gain,
+  };
+}
+
+/**
+ * Diapasón lock ("bloqueo del Diapasón", SPEC 12 §5): the tuning fork
+ * seizing — a short metallic noise burst with one inharmonic partial under
+ * a mid lowpass. Once per `tool:locked`.
+ */
+export function diapasonLockSpec(): ToneSpec {
+  const { durationS, partialHz, filterHz, gain } = STING_CONFIG.diapasonLock;
+  return {
+    voices: [
+      { type: 'noise', freqHz: 0, gain: 0.8 },
+      { type: 'sine', freqHz: partialHz, gain: 0.4 },
+    ],
+    durationS,
+    attackS: 0.004,
+    releaseS: durationS - 0.006,
+    filterHz,
+    gain,
+  };
+}
+
+/**
+ * Diapasón unlock ("desbloqueo del Diapasón", SPEC 12 §5): a tiny release
+ * click — a short sine tick gliding slightly down, a fraction of the lock's
+ * length so lock/unlock read as engage/release. Once per `tool:unlocked`.
+ */
+export function diapasonUnlockSpec(): ToneSpec {
+  const { durationS, startHz, endHz, gain } = STING_CONFIG.diapasonUnlock;
+  return {
+    voices: [{ type: 'sine', freqHz: startHz, gain: 1, glideToHz: endHz }],
+    durationS,
+    attackS: 0.003,
+    releaseS: durationS - 0.004,
     gain,
   };
 }

@@ -12,11 +12,11 @@
 | --- | --- | --- | --- |
 | 1 | Arquitectura (buses, compresor, *autoplay*) | implementado | E03 |
 | 2 | Síntesis por banda con Hz exacto | implementado | E03 |
-| 2 | Emisores en el mundo (atenuación + paneo) | **pendiente** | E18 |
-| 3 | Ambiente por estrato y transiciones | **pendiente** | E18 |
+| 2 | Emisores en el mundo (atenuación + paneo) | implementado | E18 |
+| 3 | Ambiente por estrato y transiciones | implementado | E18 |
 | 4 | Latido de Estabilidad | implementado | E05 |
-| 5 | Stings | 7 de la lista; faltan los de Vigía, torreta, Balanza y Armonía Cero | E18 |
-| 6 | Límite de voces y mezcla | **pendiente** | E18 |
+| 5 | Stings | **completa (E18):** los 13 de la lista, todos sintetizados (cero muestras) | E18 |
+| 6 | Límite de voces y mezcla | **implementado (E18):** presupuesto de 24 voces con expulsión por prioridad; pausa/reloj de juego y volúmenes en vivo sin clics | E18 |
 
 ---
 
@@ -26,7 +26,7 @@
 - `AudioContext` perezoso: se crea con el primer gesto del usuario (política de *autoplay*) y reintenta `resume()` en cada gesto mientras esté suspendido. Sin Web Audio, todo se degrada a operaciones vacías.
 - Grafo: `voces → buses (ambient / mechanics / ui) → master → compresor → salida`. Volúmenes por bus en ajustes (RF-113), leídos de `settingsStore`.
 - Los sistemas de juego no tocan nodos de Web Audio: solo emiten eventos; `hooks` los convierte en `ToneSpec`.
-- El audio **no** se pausa todavía con el juego ([SPEC 13 §11](13-fisica-plataformas-peligros.md), E07b): nada consulta la fase del juego, así que el latido sigue programándose en pausa.
+- El audio respeta la pausa del juego (hecho, E18 — ver §6): `game:phase-changed → paused` detiene el latido, libera ambiente y emisores espaciales y corta el murmullo; `playing` los re-arma.
 
 Nomenclatura: el bus del código es `mechanics`, el del guardado `mechanic` y el de la interfaz «Mecánica». Es el mismo bus.
 
@@ -44,13 +44,13 @@ Las frecuencias del juego son graves o infrasónicas (10–120 Hz); para que sea
 
 - Dos muestras de la misma banda con Hz distintos suenan como notas distintas (RF-110). Todos los parámetros están en `audio.config.ts`.
 - La fase invertida suena como la misma nota con la envolvente invertida y un color más oscuro (*lowpass* −200 Hz).
-- **Emisores en el mundo (RF-116, pendiente):** cada emisor cercano suena de forma continua con atenuación logarítmica por distancia (alcance audible 25 m) y paneo estéreo según su posición relativa a la cámara. Hoy los emisores solo suenan al capturarse.
+- **Emisores en el mundo (RF-116, hecho):** cada emisor cercano suena de forma continua con atenuación logarítmica por distancia (alcance audible 25 m) y paneo estéreo según su posición relativa a la cámara.
 
 ---
 
 ## 3. Ambiente por estrato (D-16)
 
-Ids canónicos de estrato: `abisal`, `portuario`, `civico`, `celeste`. El código usa hoy dos ids provisionales (`colosal`, `altisferico`) que ningún nivel utiliza: se renombran al añadir el segundo nivel.
+Ids canónicos de estrato: `abisal`, `portuario`, `civico`, `celeste` (E18/#19 renombró los provisionales `colosal`→`civico` y `altisferico`→`celeste` en el manifiesto de niveles; los 4 presets de ambiente están data-driven en `AMBIENCE_CONFIG`, `core/config/audio.config.ts`). Cada preset = capas de drone continuas (ruido marrón generado por el motor + osciladores con AM) + eventos procedurales con intervalos aleatorios min/max. El cambio de estrato hace *crossfade* de 3 s del bus Ambiente (constante de tiempo `crossfadeS/3`, sin clics) y respeta la pausa.
 
 | Estrato | Niveles | Capa continua | Eventos procedurales |
 | --- | --- | --- | --- |
@@ -60,7 +60,7 @@ Ids canónicos de estrato: `abisal`, `portuario`, `civico`, `celeste`. El códig
 | `celeste` | N7, N8 | Viento (ruido con filtro variable) + silencio eléctrico tenso | Truenos, chispas de bobinas, latido del Corazón |
 
 - Transición entre estratos: *crossfade* de 3 s del bus Ambiente.
-- El Pulso de Resonancia silencia el ambiente 0.5 s (succión) antes del golpe grave (RF-114). **Pendiente.**
+- El Pulso de Resonancia silencia el ambiente 0.5 s (succión) antes del golpe grave (RF-114). **Hecho (E18):** el duck arranca con el inicio de la carga del pulso (`toolStore.pulseCharge`); rampa a cero en 0.1 s + silencio de 0.5 s = la carga completa de 0.6 s, así el silencio termina justo en el golpe; restauración en 1.5 s tras el golpe. Parámetros en `AMBIENCE_CONFIG.pulseDuck`; respeta la pausa.
 
 ---
 
@@ -84,16 +84,18 @@ Ids canónicos de estrato: `abisal`, `portuario`, `civico`, `celeste`. El códig
 | Pulso de Resonancia | Golpe grave con caída 120→40 Hz | hecho |
 | Calibración | Campana grave (parciales inarmónicos) | hecho |
 | Desarme armónico | Par desafinado que desciende | hecho (provisional) |
-| Chillido de Vigía | Barrido descendente 2→0.8 kHz + ruido metálico | pendiente (E09, E18) |
-| Detención de torreta | Motor que decae | pendiente (E18) |
-| Balanza confirmada | Aire a presión + doble clac metálico | pendiente (E08, E18) |
-| Armonía Cero | Silencio de 1 s → acorde mayor puro en 220 Hz | pendiente (E18) |
-| Bloqueo y desbloqueo del Diapasón | Ruido metálico / clic de liberación | pendiente (E09) |
+| Chillido de Vigía | Par de sierras desafinadas que ascienden (contorno de alarma) + paso alto | hecho (E09; E18 la verifica) |
+| Detención de torreta | Motor que decae (sierra 192→52 Hz + sub seno, paso bajo oscuro) | hecho (E18) |
+| Balanza confirmada | Aire a presión (ruido del motor) + doble clac metálico (pares inarmónicos que baten) | hecho (E18) |
+| Armonía Cero | Silencio de 1 s (`delayS` real del motor) → acorde mayor puro en 220 Hz | hecho (E18) |
+| Bloqueo y desbloqueo del Diapasón | Ruido metálico / clic de liberación | hecho (E18) |
 
 ---
 
 ## 6. Reglas de mezcla y rendimiento
 
-- Límite de 24 voces simultáneas; los emisores lejanos se degradan a silencio con pulso visual. **Pendiente:** hoy no hay límite ni gestión de voces.
+- Límite de 24 voces simultáneas; los emisores lejanos se degradan a silencio con pulso visual. **Hecho (E18):** presupuesto de voces (`VoiceBudget`, `core/audio/voiceBudget.ts`; cap `VOICE_BUDGET_CONFIG.maxVoices = 24` en `audio.config.ts`). Una "voz" = una entrada de `voices` de un `ToneSpec`/`SustainedVoiceSpec`. Política de expulsión: prioridad latido > stings > murmullo > ambiente > espacial; se roba primero la prioridad más baja y, dentro del mismo nivel, el más antiguo (FIFO); nunca se roba la misma prioridad o una superior — si aun expulsando todo lo estrictamente inferior no cabe, la petición se descarta. Los one-shots expulsados se cortan al instante; las voces sostenidas se liberan con su cola de fade.
+- El audio respeta el reloj de juego (hecho, E18): en pausa el latido, el ambiente, el murmullo y los emisores espaciales se detienen/liberan vía `game:phase-changed`; ninguna suscripción de store re-arma temporizadores en pausa, y los cambios de estrato en pausa no crean voces (el `resume()` re-fadea).
+- Volúmenes por bus y maestro leídos de `settingsStore` y aplicados en vivo con `setTargetAtTime` (constante `AUDIO_VOLUME_SMOOTHING_S`): cambios de ajustes sin clics (RF-113; la pantalla de ajustes es E19, el cableado motor es E18).
 - Todo parámetro (ganancias, filtros, alcances) en `audio.config.ts`.
 - Sin muestras en v1; si un sting requiere una textura irreproducible, se admite una muestra ≤ 200 KB (presupuesto global de audio < 2 MB, RF-115).

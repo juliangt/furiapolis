@@ -21,14 +21,15 @@
  */
 
 import { VOICE_MURMUR_CONFIG, type AudioBusId } from '../config';
-import { type ToneSpec } from './tones';
+import { type ToneSpec, type ToneVoice } from './tones';
+import type { VoicePriority } from './voiceBudget';
 
 /** Diegetic dialogue channel id (mirrors `StoryChannel`, structural). */
 export type MurmurChannel = 'clara-tube' | 'vance-screen' | 'varga-speaker';
 
 /** Subset of the audio engine the scheduler needs (mockable in tests). */
 export interface MurmurEngine {
-  playTone(spec: ToneSpec, bus?: AudioBusId): void;
+  playTone(spec: ToneSpec, bus?: AudioBusId, priority?: VoicePriority): void;
 }
 
 /** One planned syllable: an offset from line start plus its tone spec. */
@@ -109,7 +110,7 @@ export function murmurPlan(input: MurmurPlanInput): MurmurSyllable[] {
     const contour = (random() * 2 - 1) * def.contourFraction;
     const cadence = ((i + 1) / count - 0.5) * def.contourFraction;
     const freqHz = def.baseHz * (1 + contour + cadence);
-    const voices: ToneSpec['voices'] = [
+    const voices: ToneVoice[] = [
       { type: def.type, freqHz, gain: 1 },
     ];
     if (def.harmonicRatio > 0 && def.harmonicGain > 0) {
@@ -152,7 +153,7 @@ export class MurmurScheduler {
     for (const syllable of murmurPlan(input)) {
       this.timers.push(
         setTimeout(() => {
-          this.engine.playTone(syllable.spec, bus);
+          this.engine.playTone(syllable.spec, bus, 'murmur');
         }, syllable.offsetMs),
       );
     }

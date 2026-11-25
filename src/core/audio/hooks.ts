@@ -10,7 +10,9 @@
  *   - `frequency:injected`   → rising resolve at the band's tone.
  *   - `frequency:rejected`   → dissonant blip (SPEC 12 §5 "Rechazo").
  *   - `tool:invert-toggled`  → phase-flip blip at the slot's tone.
- *   - `pulse:released`       → low boom (pitch drop 120→40 Hz).
+ *   - `pulse:released`       → low boom (pitch drop 120→40 Hz); the ambience
+ *     is ducked to silence for the 0.5 s before the hit (SPEC 12 §3,
+ *     RF-114) via the pulse-charge store edges.
  * - Harmony feedback (SPEC 05 §1.2, E05 part 3): a synthesized heartbeat on
  *   the ambient bus follows `harmonyStore`'s feedback snapshot (BPM from the
  *   curve, irregular in the last tier, loudness from the vignette curve);
@@ -27,17 +29,22 @@
 import {
   AUDIO_BUS_IDS,
   FREQUENCY_BANDS,
+  LEVELS,
   subtitleLineDurationMs,
   type AudioBusId,
   type Band,
 } from '../config';
 import { gameEvents } from '../events';
-import { useHarmonyStore, useSettingsStore, useToolStore } from '../store';
+import { useCampaignStore, useHarmonyStore, useSettingsStore, useToolStore } from '../store';
+import { AmbienceScheduler } from './ambience';
 import { audioEngine, type AudioEventTarget } from './engine';
 import { HeartbeatScheduler, heartbeatIntensity } from './heartbeat';
 import { MurmurScheduler } from './murmur';
 import {
+  balanceConfirmedSpec,
   calibrationBellSpec,
+  diapasonLockSpec,
+  diapasonUnlockSpec,
   dualGateOpenSpec,
   dualGateProgressSpec,
   dualGateResetStingSpec,
@@ -47,10 +54,13 @@ import {
   chainResetStingSpec,
   channelTickSpec,
   harmonicDisarmStingSpec,
+  harmonyZeroSpec,
   injectRejectedSpec,
   injectSuccessSpec,
   invertBlipSpec,
   pulseBoomSpec,
+  sustainedBandVoiceSpec,
+  turretStopSpec,
   watcherShriekSpec,
 } from './tones';
 
@@ -113,7 +123,16 @@ export function attachAudio(
   // wall-clock interval would otherwise keep beating through the pause
   // screen); resuming re-arms it from the current feedback snapshot.
   const heartbeat = new HeartbeatScheduler(engine);
+  // Game-clock gate (E18 task 5 audit): while the game is paused nothing may
+  // (re)arm audio timers — store subscriptions keep firing during a pause,
+  // so each push checks the phase first. Cleared/set by `game:phase-changed`
+  // below (which also stops the schedulers outright).
+  let paused = false;
   const pushHeartbeat = () => {
+    if (paused) {
+      heartbeat.stop();
+      return;
+    }
     const feedback = useHarmonyStore.getState().feedback;
     heartbeat.update({
       bpm: feedback.heartbeatBpm,
@@ -123,10 +142,101 @@ export function attachAudio(
   };
   pushHeartbeat();
   const unsubscribeHarmony = useHarmonyStore.subscribe(pushHeartbeat);
-  const offPhaseChanged = gameEvents.on('game:phase-changed', ({ next }) => {
-    if (next === 'paused') heartbeat.stop();
-    else if (next === 'playing') pushHeartbeat();
+
+  // --- Stratum ambience (SPEC 12 §3, D-16 — E18 task 2, issue #19) --------
+  // The level manifest declares one stratum per level (`levels.config.ts`);
+  // entering a level crossfades the ambience preset over 3 s (same-stratum
+  // level changes are engine-side no-ops). Like the heartbeat it follows
+  // GAME time: pausing releases every ambience voice and stops the event
+  // scheduler; resuming re-fades the current stratum in.
+  const ambience = new AmbienceScheduler(engine);
+  const pushAmbience = () => {
+    const level = LEVELS.find((entry) => entry.id === useCampaignStore.getState().levelId);
+    ambience.setStratum(level?.stratum ?? null);
+  };
+  pushAmbience();
+  const unsubscribeCampaign = useCampaignStore.subscribe(pushAmbience);
+  // Pulse duck (SPEC 12 §3, RF-114, E18 task 4, issue #19): the Resonance
+  // Pulse silences the ambience 0.5 s (suction) before its low hit. Driven
+  // from the pulse-charge store edges (data-only, no new game events): charge
+  // start begins the duck (ramp-in 0.1 s + silence 0.5 s = `PULSE_CONFIG
+  // .holdTime`, so the silence ends exactly on the boom) and the charge
+  // ending — hit (`cancelPulseCharge` before `pulse:released`) or early
+  // release — restores the ambience at `pulseDuck.rampOutS` speed. Pause
+  // drops the duck with the rest of the ambience voices (`ambience.stop`).
+  const unsubscribePulseCharge = useToolStore.subscribe((state, previous) => {
+    if (state.pulseCharge.active === previous.pulseCharge.active) return;
+    if (state.pulseCharge.active) ambience.duck();
+    else ambience.cancelDuck();
   });
+  // Dev-only audio probe (RenderPerfProbe precedent): lets browser smoke
+  // checks and ear tests read the ambience state / drive a preset change
+  // without touching game state. `stress(n)` / `releaseStress()` drive the
+  // 24-voice stress test (E18 task 6): spawn sustained probe voices at the
+  // lowest priority and read the budget + context. Stripped from prod builds.
+  if (import.meta.env.DEV) {
+    const stressIds: string[] = [];
+    (globalThis as {
+      __audioProbe?: {
+        info(): { stratum: string | null; ambienceVoices: number; contextState: string };
+        setStratum(stratum: Parameters<typeof ambience.setStratum>[0]): void;
+        budget(): { used: number; capacity: number; spatialVoices: number; contextState: string };
+        /** Spawn `n` sustained probe voices (spatial priority, 1 voice each). */
+        stress(n: number): { requested: number; spawned: number; used: number; capacity: number };
+        releaseStress(): void;
+        /** Fire one test one-shot (default priority `spatial`). */
+        shot(priority?: 'heartbeat' | 'sting' | 'murmur' | 'ambience' | 'spatial'): void;
+      };
+    }).__audioProbe = {
+      info: () => ({
+        stratum: ambience.stratum,
+        ambienceVoices: engine.spatialVoiceCount,
+        contextState: engine.contextState,
+      }),
+      setStratum: (stratum) => ambience.setStratum(stratum),
+      budget: () => ({
+        ...engine.voiceBudgetUsage,
+        spatialVoices: engine.spatialVoiceCount,
+        contextState: engine.contextState,
+      }),
+      stress: (n) => {
+        let spawned = 0;
+        for (let i = stressIds.length; i < n; i++) {
+          const id = `probe.stress.${i}`;
+          const before = engine.voiceBudgetUsage.used;
+          // Audible but quiet sustained tone, lowest priority tier.
+          engine.updateSpatialEmitter(id, sustainedBandVoiceSpec('media', 110), 0.1, 0);
+          if (engine.voiceBudgetUsage.used > before) {
+            stressIds.push(id);
+            spawned++;
+          } else {
+            break; // budget full: the engine refused, stop asking
+          }
+        }
+        return { requested: n, spawned, ...engine.voiceBudgetUsage };
+      },
+      releaseStress: () => {
+        for (const id of stressIds) engine.releaseSpatialEmitter(id);
+        stressIds.length = 0;
+      },
+      shot: (priority = 'spatial') => {
+        engine.playTone(channelTickSpec('media', 45, 0.5), 'ui', priority);
+      },
+    };
+  }
+  const offPhaseChanged = gameEvents.on('game:phase-changed', ({ next }) => {
+    if (next === 'paused') {
+      paused = true;
+      heartbeat.stop();
+      ambience.stop();
+      murmur.stop(); // pending syllable timers must not speak through pause
+    } else if (next === 'playing') {
+      paused = false;
+      pushHeartbeat();
+      ambience.resume();
+    }
+  });
+
   const offDesync = gameEvents.on('harmony:desynced', () => {
     heartbeat.stop();
     engine.playTone(harmonicDisarmStingSpec(), 'ui');
@@ -140,11 +250,25 @@ export function attachAudio(
     gameEvents.on('tool:absorb-tick', ({ hz, band, progress }) => {
       engine.playTone(channelTickSpec(audioBand(band), hz, progress), 'mechanics');
     }),
-    gameEvents.on('frequency:injected', ({ band }) => {
-      engine.playTone(injectSuccessSpec(audioBand(band), bandBaseHz(audioBand(band))), 'mechanics');
+    // RF-110 (E18 task 6): the resolve is pitched at the injected sample's
+    // EXACT Hz (payload), not the band midpoint — two samples of the same
+    // band sound as different notes, so the puzzle resolves by ear alone.
+    // The 0 Hz brake sample (band null, hz 0) has no pitch: band midpoint.
+    gameEvents.on('frequency:injected', ({ band, hz }) => {
+      const resolved = audioBand(band);
+      engine.playTone(injectSuccessSpec(resolved, hz > 0 ? hz : bandBaseHz(resolved)), 'mechanics');
     }),
+    // RF-110: the dissonance is pitched at the ATTEMPTED sample's carrier
+    // (read from the still-filled slot), so a wrong pick is audibly distinct
+    // from the emitter's sustained reference tone. Empty-slot rejections
+    // keep the config base pitch.
     gameEvents.on('frequency:rejected', () => {
-      engine.playTone(injectRejectedSpec(), 'ui');
+      const slot = useToolStore.getState().slots[useToolStore.getState().activeSlotIndex];
+      const sample = slot && slot.kind === 'filled' ? slot.sample : null;
+      engine.playTone(
+        injectRejectedSpec(sample ? sample.hz : 0, sample ? audioBand(sample.band) : 'media'),
+        'ui',
+      );
     }),
     gameEvents.on('tool:invert-toggled', ({ slotIndex }) => {
       // Pitch the blip at the toggled slot's sample when it exists.
@@ -206,6 +330,30 @@ export function attachAudio(
     gameEvents.on('gate:dual-success', () => {
       engine.playTone(dualGateOpenSpec(), 'mechanics');
     }),
+    // Remaining SPEC 12 §5 stings (E18 task 3, issue #19). All strictly once
+    // per event: each source emits on a state EDGE only.
+    // Turret stop: the ENM-03 motor winding down at the freeze edge (RF-063).
+    gameEvents.on('turret:frozen', () => {
+      engine.playTone(turretStopSpec(), 'mechanics');
+    }),
+    // Balanza confirmed: pressure air + metallic double clack at the level-end
+    // valve decision (world signal → mechanics bus).
+    gameEvents.on('balance:decision-confirmed', () => {
+      engine.playTone(balanceConfirmedSpec(), 'mechanics');
+    }),
+    // Armonía Cero: 1 s of true silence, then a pure major chord in 220 Hz —
+    // the resolution after the boss falls.
+    gameEvents.on('boss:defeated', () => {
+      engine.playTone(harmonyZeroSpec(), 'mechanics');
+    }),
+    // Diapasón lock/unlock (SPEC 03 §3.2): metallic seize / release click —
+    // tool-state feedback → ui bus.
+    gameEvents.on('tool:locked', () => {
+      engine.playTone(diapasonLockSpec(), 'ui');
+    }),
+    gameEvents.on('tool:unlocked', () => {
+      engine.playTone(diapasonUnlockSpec(), 'ui');
+    }),
     // Voice murmur (SPEC 10 §1.1 rule D-12, issue #41 part 4): the
     // subtitle layer announces each displayed line (`story:line-started`,
     // resolved text) and the scheduler speaks it with the channel's
@@ -214,6 +362,7 @@ export function attachAudio(
     // line, queue advancing, beat replaced). Pre-gesture the engine
     // no-ops, per-bus/master muting applies unchanged.
     gameEvents.on('story:line-started', ({ beatId, channel, line }) => {
+      if (paused) return; // game clock: no dialogue murmur while paused
       murmur.start({
         channel,
         seed: beatId,
@@ -232,6 +381,9 @@ export function attachAudio(
     offPhaseChanged();
     unsubscribeHarmony();
     heartbeat.dispose();
+    ambience.dispose();
+    unsubscribeCampaign();
+    unsubscribePulseCharge();
     murmur.dispose();
     unsubscribeStore();
     engine.detachGesture();

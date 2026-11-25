@@ -10,8 +10,8 @@ import type { Vec3 } from './game.config';
  * framework (`scene/levels/levelFramework.tsx`) needs no changes.
  */
 
-/** Estratos verticales de Furiapolis (GDD §6): id tentativo estable. */
-export type StratumId = 'abisal' | 'portuario' | 'colosal' | 'altisferico';
+/** Estratos verticales de Furiapolis (GDD §6): canonical ids (SPEC 12 §3, D-16). */
+export type StratumId = 'abisal' | 'portuario' | 'civico' | 'celeste';
 
 /**
  * Ambiente por estrato. `fog` maps 1:1 to THREE.FogExp2 (color + density):
@@ -341,7 +341,7 @@ const LEVEL_04: LevelDefinition = {
 
 // ---------------------------------------------------------------------------
 // LEVEL 5 — Las Galerías de la Avenida Colosal (cota +60 m) · SPEC 09 N5
-// FIRST COLOSAL-stratum level: open civic exterior. E13 part 3 (issue #14):
+// FIRST CÍVICO-stratum level: open civic exterior. E13 part 3 (issue #14):
 // LAYOUT ONLY — the monumental avenue with 3 surveillance zones, each with a
 // DESIGNED shadow corridor (see level-05.data for the light/shadow plan).
 // PUZ-05-A..C land in later parts and are appended to `puzzleIds` as each
@@ -353,9 +353,9 @@ export const LEVEL_05: LevelDefinition = {
   id: 'level-05',
   name: t('level-05.name'),
   cota: t('level-05.sign.cota'),
-  stratum: 'colosal',
+  stratum: 'civico',
   ambience: {
-    // Colosal (SPEC 09 N5): open monumental avenue at night — the thinnest
+    // Cívico (SPEC 09 N5): open monumental avenue at night — the thinnest
     // fog so far (the Obelisco backdrop must read down the whole avenue),
     // cold night base + sodium façade accents. Contrast matters twice here:
     // artistically (Art Déco) and MECHANICALLY — "iluminado vs en sombra"
@@ -400,7 +400,7 @@ export const LEVEL_05: LevelDefinition = {
 
 // ---------------------------------------------------------------------------
 // LEVEL 6 — El Teatro Colón Mecánico (cota +95 m) · SPEC 09 N6
-// Colosal-stratum INTERIOR: the colossal mechanical auditorium. E14 (issue
+// CÍVICO-stratum INTERIOR: the colossal mechanical auditorium. E14 (issue
 // #15): playable in graybox — the resonance-chain mechanic (PUZ-06-A chain
 // with 20 s echoes + conduits as Vision order hints), the desynced mobile
 // boxes up to the rotating stage (PUZ-06-B, angular carry) and the dual-band
@@ -413,12 +413,11 @@ export const LEVEL_06: LevelDefinition = {
   id: 'level-06',
   name: t('level-06.name'),
   cota: t('level-06.sign.cota'),
-  // SPEC 09 §N6 says "Estrato Cívico"; the manifest stratum union does not
-  // have it yet — Colosal (N5's family) is the closest documented stand-in
-  // until the Cívico stratum lands (same treatment as N5's open air).
-  stratum: 'colosal',
+  // SPEC 09 §N6's "Estrato Cívico" IS the manifest stratum (canonical ids,
+  // SPEC 12 §3 / D-16 — renamed from the provisional `colosal` in E18).
+  stratum: 'civico',
   ambience: {
-    // Colosal INTERIOR (the auditorium): a touch thicker than the N5 avenue
+    // Cívico INTERIOR (the auditorium): a touch thicker than the N5 avenue
     // fog (sealed hall), warm brass/gold accent base — the acoustic machinery
     // reads through the fog as glowing rims on the resonators and conduits.
     fog: { color: '#2a2438', density: 0.03 },
@@ -471,9 +470,9 @@ export const LEVEL_07: LevelDefinition = {
   id: 'level-07',
   name: t('level-07.name'),
   cota: t('level-07.sign.cota'),
-  // SPEC 09 §N7 says "Estrato Celeste"; the manifest stratum union's
-  // altisferico is its documented stand-in (same mapping treatment as N6).
-  stratum: 'altisferico',
+  // SPEC 09 §N7's "Estrato Celeste" IS the manifest stratum (canonical ids,
+  // SPEC 12 §3 / D-16 — renamed from the provisional `altisferico` in E18).
+  stratum: 'celeste',
   ambience: {
     // Vertigo interior (the tower shell): dense exp fog so the 100 m void
     // below fades out from any walkway (the part-5 measured value), teal
@@ -519,7 +518,7 @@ export const LEVEL_07: LevelDefinition = {
 
 // ---------------------------------------------------------------------------
 // LEVEL 8 — La Arena del Corazón (cota +350 m) · SPEC 08 §1 / SPEC 09 N8
-// Altisferico-stratum BOSS ARENA (E16, issue #17): the cloud-top platform
+// CELESTE-stratum BOSS ARENA (E16, issue #17): the cloud-top platform
 // under Babel's dome — the central armillary MOLOCH core (Ø12, suspended)
 // ringed by 4 concentric rotating ring-walkways. E16 part 1: GRAYBOX ONLY
 // (cylinders + slabs) + the composed boss asset; phases/attacks land in
@@ -530,8 +529,8 @@ export const LEVEL_08: LevelDefinition = {
   id: 'level-08',
   name: t('level-08.name'),
   cota: t('level-08.sign.cota'),
-  // SPEC 08 is the dome top above N7; altisferico stays its stratum family.
-  stratum: 'altisferico',
+  // SPEC 08 is the dome top above N7; celeste stays its stratum family.
+  stratum: 'celeste',
   ambience: {
     // Storm-top arena (SPEC 08 §1): platform suspended over the cloud sea
     // under electric storm — thin cold fog so the ring silhouettes read, one

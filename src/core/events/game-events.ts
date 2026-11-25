@@ -222,6 +222,14 @@ export interface GameEventMap {
    */
   'watcher:stun-changed': { watcherId: string; stunned: boolean };
   /**
+   * A Searchlight Turret was frozen forever (RF-063, E18 task 3 / issue #19):
+   * emitted by `SearchlightTurret` on the ABSORB EDGE that flips its FSM to
+   * `frozen` (motor absorbed at ~48 Hz) — strictly once per turret, then
+   * latched by the save flag. Receivers: audio (the "detención de torreta"
+   * motor-decay sting, SPEC 12 §5). `turretId` is the emitting turret's id.
+   */
+  'turret:frozen': { turretId: string };
+  /**
    * Stability changed (SPEC 02 §2.3 `harmony:changed`). Emitted by the
    * minimal `harmonyStore` slice; `source` is a free-form origin tag.
    */
