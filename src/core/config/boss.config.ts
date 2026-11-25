@@ -231,6 +231,17 @@ export const BOSS_CONFIG = {
       patrolLegHalfM: 2.5,
       /** Fair intro speed (SPEC 09 §N4 level-data override family). */
       patrolSpeedMps: 0.9,
+      /**
+       * NEUTRALIZATION CO-CONDITION (SPEC 08 §3 apertura: "2 reguladores
+       * secundarios + 3 Vigías neutralizados/cegados ≥ 10 s"): ALL THREE
+       * watchers must be simultaneously stunned for this long before the
+       * phase-3 transition may fire. A Diapasón pulse stuns 5 s
+       * (`WATCHER_FSM_CONFIG.stunDurationS`) and a pulse DURING stun
+       * re-arms the window, so the hold is chainable by re-pulsing each
+       * watcher. The diegetic entry plate (`level-08.sign.vigias`) teaches
+       * it — no tutorial text.
+       */
+      neutralizeHoldS: 10,
     },
     /**
      * SECONDARY REGULATORS (§3: 2, on the middle ring B) — accept the ALTA

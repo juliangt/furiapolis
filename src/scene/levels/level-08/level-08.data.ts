@@ -91,6 +91,7 @@ export const LEVEL_08_KILL_VOLUMES: Array<{ id: string; position: Vec3; size: Ve
 export const LEVEL_08_SIGNS: LevelSignPlacement[] = [
   { text: 'level-08.sign.cota', position: [-3.8, 1.8, 33], rotationY: Math.PI / 2 },
   { text: 'level-08.sign.anillos', position: [-1.9, 1.2, 29.6], rotationY: 0 },
+  { text: 'level-08.sign.vigias', position: [3.8, 1.8, 33], rotationY: -Math.PI / 2 },
 ];
 
 // ---------------------------------------------------------------------------

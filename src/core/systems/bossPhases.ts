@@ -10,6 +10,7 @@
  */
 
 import {
+  BOSS_CONFIG,
   BOSS_PHASES,
   bossPhaseIndex,
   type BossAttackTimerConfig,
@@ -25,19 +26,48 @@ import {
  * Decide the next phase from the regulator count of the current phase
  * (SPEC 08 §2 apertura: 4 regulators → F2; §3 apertura: 2 secondary
  * regulators → F3). Phase 3 has `regulators: 0` and NEVER auto-advances:
- * its exit is the absorb→invert→project victory sequence (implemented in a
- * later part), so this function returns `null` there. Returns `null` too
- * while the current phase's regulator quota is unmet. Pure.
+ * its exit is the absorb→invert→project victory sequence, so this function
+ * returns `null` there. Returns `null` too while the current phase's
+ * regulator quota is unmet.
+ *
+ * PHASE-2 CO-CONDITION (SPEC 08 §3 apertura, E16 #17): the quota alone does
+ * NOT open F3 — "2 reguladores secundarios + 3 Vigías neutralizados/cegados
+ * ≥ 10 s". Callers tracking the boss watchers pass the seconds ALL THREE
+ * have been simultaneously neutralized (`watchersNeutralizedS`, see
+ * `stepWatchersNeutralizedHold`); the transition additionally requires that
+ * hold to reach `BOSS_CONFIG.phase2.watchers.neutralizeHoldS`. Other phases
+ * ignore the argument (pure).
  */
 export function decideBossTransition(
   phase: BossPhaseConfig,
   regulatorsDestroyed: number,
+  watchersNeutralizedS = 0,
 ): BossPhaseId | null {
   if (phase.regulators <= 0) return null;
   if (regulatorsDestroyed < phase.regulators) return null;
+  if (
+    phase.id === 'phase-2' &&
+    watchersNeutralizedS < BOSS_CONFIG.phase2.watchers.neutralizeHoldS
+  ) {
+    return null;
+  }
   const index = bossPhaseIndex(phase.id);
   const next = BOSS_PHASES[index + 1];
   return next ? next.id : null;
+}
+
+/**
+ * Advance the continuous "ALL watchers neutralized" hold by `deltaS`
+ * (SPEC 08 §3 co-condition). The hold ACCUMULATES only while every tracked
+ * watcher is neutralized and resets to 0 the moment any one recovers — the
+ * spec wording is a simultaneous ≥ 10 s hold. Pure.
+ */
+export function stepWatchersNeutralizedHold(
+  holdS: number,
+  allNeutralized: boolean,
+  deltaS: number,
+): number {
+  return allNeutralized ? holdS + deltaS : 0;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS_PHASES, getBossPhase } from '../config';
+import { BOSS_CONFIG, BOSS_PHASES, getBossPhase } from '../config';
 import {
   approachValue,
   decideBossTransition,
@@ -8,6 +8,7 @@ import {
   initialBossTimers,
   isF3OverrideActive,
   retryPhase,
+  stepWatchersNeutralizedHold,
   tickBossTimers,
   type BossTimerState,
 } from './bossPhases';
@@ -28,8 +29,25 @@ describe('decideBossTransition (pure, SPEC 08 §2–§4)', () => {
     expect(decideBossTransition(PHASE_1, 7)).toBe('phase-2');
   });
 
-  it('advances F2 → F3 at 2 secondary regulators (SPEC 08 §3 apertura)', () => {
-    expect(decideBossTransition(PHASE_2, 2)).toBe('phase-3');
+  it('advances F2 → F3 at 2 secondary regulators + the watcher hold (SPEC 08 §3 apertura)', () => {
+    // Co-condition: the quota alone does NOT open F3 — the hold must run.
+    expect(decideBossTransition(PHASE_2, 2)).toBeNull();
+    expect(decideBossTransition(PHASE_2, 2, 9.9)).toBeNull();
+    expect(
+      decideBossTransition(PHASE_2, 2, BOSS_CONFIG.phase2.watchers.neutralizeHoldS),
+    ).toBe('phase-3');
+    expect(decideBossTransition(PHASE_2, 2, 60)).toBe('phase-3');
+  });
+
+  it('ignores the watcher hold argument outside phase 2', () => {
+    expect(decideBossTransition(PHASE_1, 4, 0)).toBe('phase-2');
+    expect(decideBossTransition(PHASE_1, 4, 999)).toBe('phase-2');
+  });
+
+  it('keeps F2 closed while the hold runs even with the quota met earlier', () => {
+    // Order-independence: regulators first, hold later (or the reverse).
+    expect(decideBossTransition(PHASE_2, 2, 5)).toBeNull();
+    expect(decideBossTransition(PHASE_2, 1, 99)).toBeNull();
   });
 
   it('never auto-advances phase 3 (victory sequence, not regulators)', () => {
@@ -40,6 +58,25 @@ describe('decideBossTransition (pure, SPEC 08 §2–§4)', () => {
 
   it('walks the whole progression from the config alone', () => {
     expect(BOSS_PHASES.map((p) => p.id)).toEqual(['phase-1', 'phase-2', 'phase-3']);
+  });
+});
+
+describe('stepWatchersNeutralizedHold (pure, SPEC 08 §3 co-condition)', () => {
+  it('accumulates only while ALL watchers stay neutralized', () => {
+    expect(stepWatchersNeutralizedHold(0, true, 1)).toBe(1);
+    expect(stepWatchersNeutralizedHold(4, true, 1.5)).toBe(5.5);
+  });
+
+  it('resets to 0 the moment any watcher recovers', () => {
+    expect(stepWatchersNeutralizedHold(9.9, false, 0.1)).toBe(0);
+  });
+
+  it('never accumulates from a broken streak (simultaneous wording)', () => {
+    let hold = 0;
+    hold = stepWatchersNeutralizedHold(hold, true, 6);
+    hold = stepWatchersNeutralizedHold(hold, false, 0.016); // one recovers
+    hold = stepWatchersNeutralizedHold(hold, true, 3); // re-stunned: from zero
+    expect(hold).toBe(3);
   });
 });
 

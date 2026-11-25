@@ -341,6 +341,14 @@ export function WatcherAutomaton({ id, route, foci = [], orbit, groundYAt }: Wat
     );
     const fsm = fsmRef.current;
 
+    // Stun-state edge broadcast (E16 #17, SPEC 08 §3): the boss F2 opening
+    // co-condition tracks continuous neutralization off these flips. Edges
+    // only — one event per transition, never per frame.
+    const stunnedNow = fsm.state === 'stunned';
+    if (stunnedNow !== (previousFsm.state === 'stunned')) {
+      gameEvents.emit('watcher:stun-changed', { watcherId: id, stunned: stunnedNow });
+    }
+
     // Shriek edge (SPEC 07 §1): THIS watcher confirmed the detection itself
     // (`shrieked` set by the table) → shriek clip + Diapasón lock (5 s, game
     // clock — RF-008) + chain-alert broadcast. `lockTool` is idempotent while

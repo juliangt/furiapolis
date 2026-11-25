@@ -1,10 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BossPhaseId } from '../config';
+import { BOSS_CONFIG, type BossPhaseId } from '../config';
 import { gameEvents } from '../events';
 import { selectBossF3OverrideActive, useBossStore } from './bossStore';
 
 function resetBoss() {
   useBossStore.getState().reset();
+}
+
+/** Stuns every configured boss watcher (the F2 co-condition track set). */
+function stunAllBossWatchers() {
+  for (const deg of BOSS_CONFIG.phase2.watchers.anglesDeg) {
+    useBossStore.getState().noteWatcherStunned(`boss.watcher-${deg}`, true);
+  }
 }
 
 describe('bossStore (E16 part 2 — SPEC 08 §5)', () => {
@@ -156,8 +163,10 @@ describe('bossStore (E16 part 2 — SPEC 08 §5)', () => {
     // Jump through F1 → F2 via the regulator quota.
     for (let i = 0; i < 4; i++) s.registerRegulatorDestroyed(`reg-${i}`);
     expect(selectBossF3OverrideActive(useBossStore.getState())).toBe(false);
-    // F2 → F3: the second quota (2 secondary regulators).
+    // F2 → F3: the second quota + the §3 watcher-neutralization hold.
     for (let i = 0; i < 2; i++) useBossStore.getState().registerRegulatorDestroyed(`reg2-${i}`);
+    stunAllBossWatchers();
+    useBossStore.getState().tick(BOSS_CONFIG.phase2.watchers.neutralizeHoldS);
     expect(selectBossF3OverrideActive(useBossStore.getState())).toBe(true);
     // Armonía Cero: defeat latches the override off.
     useBossStore.getState().markDefeated();
@@ -165,5 +174,64 @@ describe('bossStore (E16 part 2 — SPEC 08 §5)', () => {
     // Retry re-entry re-arms it (phase-3 attempt, defeat cleared).
     useBossStore.getState().resetForAttempt();
     expect(selectBossF3OverrideActive(useBossStore.getState())).toBe(true);
+  });
+
+  it('the F2 opening needs BOTH the regulator quota and the watcher hold (SPEC 08 §3)', () => {
+    const transitions: BossPhaseId[] = [];
+    const onPhase = ({ next }: { next: BossPhaseId }) => transitions.push(next);
+    gameEvents.on('boss:phase-changed', onPhase);
+    const s = useBossStore.getState();
+    // Reach F2 (primary quota) and burn the secondary quota first.
+    for (let i = 0; i < 4; i++) s.registerRegulatorDestroyed(`reg-${i}`);
+    for (let i = 0; i < 2; i++) s.registerRegulatorDestroyed(`reg2-${i}`);
+    stunAllBossWatchers();
+    s.tick(5);
+    expect(useBossStore.getState().phase).toBe('phase-2');
+    expect(useBossStore.getState().watchersNeutralizedS).toBeCloseTo(5);
+    // Keep holding: the transition fires exactly at the configured hold.
+    s.tick(5);
+    expect(useBossStore.getState().phase).toBe('phase-3');
+    expect(transitions).toEqual(['phase-2', 'phase-3']); // F1→F2 then F2→F3
+    gameEvents.off('boss:phase-changed', onPhase);
+    // Fresh entry resets the hold and the flags.
+    expect(useBossStore.getState().watchersNeutralizedS).toBe(0);
+    expect(useBossStore.getState().watcherStunned).toEqual({});
+  });
+
+  it('one watcher recovering resets the hold to zero (simultaneous wording)', () => {
+    const s = useBossStore.getState();
+    for (let i = 0; i < 4; i++) s.registerRegulatorDestroyed(`reg-${i}`);
+    for (let i = 0; i < 2; i++) s.registerRegulatorDestroyed(`reg2-${i}`);
+    stunAllBossWatchers();
+    s.tick(9.9);
+    s.noteWatcherStunned('boss.watcher-30', false); // one recovers
+    s.noteWatcherStunned('boss.watcher-30', true); // re-stunned: streak broken
+    s.tick(9);
+    expect(useBossStore.getState().phase).toBe('phase-2');
+    expect(useBossStore.getState().watchersNeutralizedS).toBeCloseTo(9);
+    s.tick(1);
+    expect(useBossStore.getState().phase).toBe('phase-3');
+  });
+
+  it('the hold can complete the gate even when the quota lands later', () => {
+    const s = useBossStore.getState();
+    for (let i = 0; i < 4; i++) s.registerRegulatorDestroyed(`reg-${i}`); // reach F2
+    stunAllBossWatchers();
+    s.tick(12); // hold past the threshold in F2 with the quota still open
+    expect(useBossStore.getState().phase).toBe('phase-2');
+    expect(useBossStore.getState().watchersNeutralizedS).toBeCloseTo(12);
+    s.registerRegulatorDestroyed('reg2-a');
+    expect(useBossStore.getState().phase).toBe('phase-2');
+    s.registerRegulatorDestroyed('reg2-b'); // quota completes the co-condition
+    expect(useBossStore.getState().phase).toBe('phase-3');
+  });
+
+  it('noteWatcherStunned ignores ids outside the boss watcher family', () => {
+    const s = useBossStore.getState();
+    s.noteWatcherStunned('n5.watcher-0', true);
+    expect(useBossStore.getState().watcherStunned).toEqual({});
+    // Unknown boss-family ids are ignored too (config is the source of truth).
+    s.noteWatcherStunned('boss.watcher-999', true);
+    expect(useBossStore.getState().watcherStunned).toEqual({});
   });
 });

@@ -303,6 +303,9 @@ export const ES_AR_DICTIONARY = {
   'level-08.sign.cota': 'COTA +350 m — CÚPULA DE BABEL',
   // Diegetic entry plate (graybox phase): the rings rotate — legibility warn.
   'level-08.sign.anillos': 'ANILLOS EN ROTACIÓN — PISÁ SOLO DONDE HAYA PASARELA. LOS VACÍOS ENTRE ANILLOS CAEN AL MAR DE NUBES',
+  // Diegetic guard plate (SPEC 08 §3 apertura): the F2 co-condition taught
+  // diegetically — the taught pulse is the neutralization tool, no tutorial.
+  'level-08.sign.vigias': 'GUARDIA DE CRISTAL: EL PULSO DEL DIAPASÓN NEUTRALIZA A LOS VIGÍAS — CON LOS TRES ATURDIDOS A LA VEZ, EL NÚCLEO SE EXPONE',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

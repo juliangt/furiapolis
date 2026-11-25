@@ -213,6 +213,14 @@ export interface GameEventMap {
    */
   'watcher:shrieked': { origin: { x: number; y: number; z: number } };
   /**
+   * A Watcher's STUN state flipped (E16 #17, SPEC 08 §3): emitted by
+   * `WatcherAutomaton` on each edge into/out of the `stunned` FSM state.
+   * The boss F2 conductor consumes it to hold the "3 Vigías neutralizados
+   * ≥ 10 s" opening co-condition; every other emitter instance is ignored
+   * by id prefix. `watcherId` is the emitting automaton's id.
+   */
+  'watcher:stun-changed': { watcherId: string; stunned: boolean };
+  /**
    * Stability changed (SPEC 02 §2.3 `harmony:changed`). Emitted by the
    * minimal `harmonyStore` slice; `source` is a free-form origin tag.
    */
