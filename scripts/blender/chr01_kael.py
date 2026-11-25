@@ -59,6 +59,10 @@ scene.render.fps = FPS
 # ---------------------------------------------------------------- materials
 # Exactly the 4 materials of the CHR-01 brief; the visor lens reuses brass
 # (amber-toned metallic reads as the amber lens under flat colors).
+# Issue #61 review: the materials must be APPENDED to each part's mesh data —
+# storing only the name in a custom prop leaves the exported .glb with zero
+# materials, so the engine renders Kael with three.js' default white material
+# (the "pale cream coat" observed in-engine). Review-fix: real slots.
 def mat(name, hexcol, rough, metal):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -84,6 +88,7 @@ PARTS = []
 
 def _register(ob, bone, blend, material):
     ob['fur_mat'] = material.name
+    ob.data.materials.append(material)
     PARTS.append((ob, bone, blend))
     return ob
 
@@ -136,11 +141,17 @@ def tube(name, segs, rings, material, bone, blend=None, smooth=True,
             verts.append((xo + rx * math.cos(a), yo + ry * math.sin(a), z))
     faces = []
     nr = len(rings)
+    # Issue #61 review: winding flipped (faces pointed INWARD — inside-out
+    # mesh). With inward normals the vision outline shell (a BackSide clone
+    # grown along normals) rendered the tube's NEAR-side faces on top of the
+    # ink fill, so under Visión Esquemática the player read as a white-filled
+    # figure instead of an ink silhouette. (up_i, down_i, down_j, up_j) gives
+    # outward normals.
     for r in range(nr - 1):
         for i in range(segs):
             j = (i + 1) % segs
-            faces.append((r * segs + i, r * segs + j,
-                          (r + 1) * segs + j, (r + 1) * segs + i))
+            faces.append((r * segs + i, (r + 1) * segs + i,
+                          (r + 1) * segs + j, r * segs + j))
 
     def cap(ring_index, flip):
         base = len(verts)
@@ -154,25 +165,31 @@ def tube(name, segs, rings, material, bone, blend=None, smooth=True,
             faces.append((base, ring_index * segs + (j if flip else i),
                           ring_index * segs + (i if flip else j)))
 
+    # Ring verts run CCW seen from +Z, so (center, i, j) points UP (flip
+    # selects the DOWN normal). cap_top therefore uses flip=True.
     if cap_top:
-        cap(nr - 1, False)
+        cap(nr - 1, True)
     if cap_bottom:
-        cap(0, True)
+        cap(0, False)
     return mesh_from(name, verts, faces, material, bone, blend, smooth)
 
 
 def grid(name, rows, material, bone, blend=None, smooth=False, close=False):
-    """Quad grid from equal-length vertex rows; `close` wraps the last column."""
+    """Quad grid from equal-length vertex rows; `close` wraps the last column.
+
+    Rows run top-to-bottom (decreasing z) and front-to-back is -Y for the
+    hanging panels: the winding below points the normals outward (-Y).
+    """
     ncols = len(rows[0])
     verts = [v for row in rows for v in row]
     faces = []
     for r in range(len(rows) - 1):
         for c in range(ncols - 1):
-            faces.append((r * ncols + c, r * ncols + c + 1,
-                          (r + 1) * ncols + c + 1, (r + 1) * ncols + c))
+            faces.append((r * ncols + c, (r + 1) * ncols + c,
+                          (r + 1) * ncols + c + 1, r * ncols + c + 1))
         if close:
-            faces.append((r * ncols + ncols - 1, r * ncols,
-                          (r + 1) * ncols, (r + 1) * ncols + ncols - 1))
+            faces.append((r * ncols + ncols - 1, (r + 1) * ncols + ncols - 1,
+                          (r + 1) * ncols, r * ncols))
     return mesh_from(name, verts, faces, material, bone, blend, smooth)
 
 
