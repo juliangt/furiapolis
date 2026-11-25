@@ -327,6 +327,11 @@ export interface KitPiecePlacement {
   collider?: ColliderPreset | null;
 }
 
+// NOTE: preset factories for placement overrides live in the PURE module
+// `kitColliders.ts` (no three.js/react imports) so level data files and the
+// `kitColliderCoverage.test.ts` regression guard can share them without
+// dragging the component graph into unit tests.
+
 /** Proxy shapes of one preset, mounted inside the piece's fixed RigidBody. */
 function KitProxyShapes({ shapes }: { shapes: readonly ColliderShape[] }) {
   return (

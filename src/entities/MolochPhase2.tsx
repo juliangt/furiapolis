@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { useRapier } from '@react-three/rapier';
+import { CuboidCollider, RigidBody, useRapier } from '@react-three/rapier';
 import { ConeGeometry, DoubleSide, Vector3, type Mesh } from 'three';
 import { Ray as RapierRay } from '@dimforge/rapier3d-compat';
 import { BlenderAsset } from '@/assets-pipeline';
@@ -315,6 +315,12 @@ function BossRegulator({ id, angleDeg }: { id: string; angleDeg: number }) {
       visible={!destroyed}
     >
       <BlenderAsset asset="prop.n8.ring-regulator" />
+      {/* Fixed stator proxy over the regulator body (issue #84, Phase-1
+          convention): static brake stator standing on a boss walkway inside
+          the player band; box from the real .glb bbox. */}
+      <RigidBody type="fixed" colliders={false}>
+        <CuboidCollider args={[0.6, 1.5, 0.55]} position={[0.08, 1.2, 0]} />
+      </RigidBody>
       {/* Receiver node floating at the dial (injection point). */}
       <FrequencyNode id={id} kind="receiver" bands={['alta']} position={[0.55, 2.4, 0]} />
     </group>

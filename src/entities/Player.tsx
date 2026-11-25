@@ -20,6 +20,7 @@ import { KaelModel } from './KaelModel';
 import { consumeCarrierRide, consumePlatformCarry, consumeTeleportRequest, getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
 import { createRespawnMachine, notifyDeath, notifyFall, tickRespawn } from './respawnController';
 import {
+  clampCarryDelta,
   clampFallVelocity,
   computeDesiredVelocity,
   consumeJumpIfReady,
@@ -28,6 +29,7 @@ import {
   resetJumpTimers,
   rotateXZ,
   stepYawToward,
+  substepDisplacement,
   updateJumpTimers,
   type JumpTimers,
   type XZVector,
@@ -380,9 +382,14 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     // the ride is collision-safe and the controller keeps its
     // grounded/snap logic. Generic carriers (RF-134) resolved their ride
     // above; the legacy ad-hoc channel (E07 PUZ-01-B / PUZ-01-D) is kept as
-    // a fallback until the N1 migration (issue #38 part 5).
+    // a fallback until the N1 migration (issue #38 part 5). The carry
+    // magnitude is clamped (CONTROLLER_CONFIG.maxCarryDeltaM) so a
+    // degenerate carrier tick cannot teleport the player through a wall.
     const legacyCarry = consumePlatformCarry();
-    const carry = ride?.delta ?? legacyCarry;
+    const carry = clampCarryDelta(
+      ride?.delta ?? legacyCarry,
+      CONTROLLER_CONFIG.maxCarryDeltaM,
+    );
     const displacement = {
       x: velocityRef.current.x * delta + (carry?.x ?? 0),
       y: verticalVelocityRef.current * delta + (carry?.y ?? 0),
@@ -390,16 +397,43 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     };
     const collider = body.collider(0);
     if (!collider) return;
-    controller.computeColliderMovement(collider, displacement);
-    const corrected = controller.computedMovement();
+    // Substepping (issue #84): at the 0.1 s dt ceiling the tick displacement
+    // reaches ~1.1 m (run 6 m/s + N5 tram carry), which the KCC shape-cast
+    // can step clean over thin colliders (barandas 0.05–0.12 m, funicular
+    // walls 0.2 m). The displacement is split into segments of at most
+    // maxControllerStepM and each segment is queried separately.
+    //
+    // Because a kinematicPosition body only moves when its transform is
+    // stepped, the collider stays at the PRE-frame transform for every query
+    // — `computeColliderMovement` always evaluates from the same origin. We
+    // therefore accumulate the corrected offsets; the sum of per-substep
+    // queries against the static start shape is the conservative
+    // approximation of re-casting from `current + accumulatedCorrected`
+    // (Rapier's KCC API does not accept a virtual origin), and it is exactly
+    // what a single call computes when no collision bends the path.
     const current = capsuleCenter;
+    let correctedX = 0;
+    let correctedY = 0;
+    let correctedZ = 0;
+    // Grounded: the LAST substep's result wins. The last segment ends at the
+    // frame's final position, so it matches the single-call semantics exactly
+    // for unobstructed moves (the common case) and reflects where the player
+    // actually lands. OR-ing earlier substeps could keep `grounded` true
+    // through a takeoff inside the same tick and break jump/coyote state.
+    let grounded = false;
+    for (const substep of substepDisplacement(displacement, CONTROLLER_CONFIG.maxControllerStepM)) {
+      controller.computeColliderMovement(collider, substep);
+      const stepMovement = controller.computedMovement();
+      correctedX += stepMovement.x;
+      correctedY += stepMovement.y;
+      correctedZ += stepMovement.z;
+      grounded = controller.computedGrounded();
+    }
     body.setNextKinematicTranslation({
-      x: current.x + corrected.x,
-      y: current.y + corrected.y,
-      z: current.z + corrected.z,
+      x: current.x + correctedX,
+      y: current.y + correctedY,
+      z: current.z + correctedZ,
     });
-
-    const grounded = controller.computedGrounded();
     // Landing kills downward velocity; snap-to-ground keeps contact on ramps.
     if (grounded && verticalVelocityRef.current < 0) verticalVelocityRef.current = 0;
     groundedRef.current = grounded;

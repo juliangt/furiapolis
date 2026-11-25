@@ -177,8 +177,11 @@ export const MODEL_ASSETS = {
           halfExtents: [(2 - i * (1 / 3)) / 2, (1.5 - i * 0.25) / 2, 0.7] as const,
           offset: [(2 + i * (1 / 3)) / 2, (1.5 - i * 0.25) / 2, 0] as const,
         })),
-        { type: 'box', halfExtents: [1, 0.525, 0.025], offset: [1, 2.025, -0.675] },
-        { type: 'box', halfExtents: [1, 0.525, 0.025], offset: [1, 2.025, 0.675] },
+        // Railings thickened 0.05 -> 0.1 m (issue #84) — the 0.05 m boxes
+        // were tunnelable. The mesh bbox depth is ±0.70, so 0.1 m (hz 0.05)
+        // at offset ±0.675 is the largest that stays inside ('fit' gate).
+        { type: 'box', halfExtents: [1, 0.525, 0.05], offset: [1, 2.025, -0.675] },
+        { type: 'box', halfExtents: [1, 0.525, 0.05], offset: [1, 2.025, 0.675] },
       ],
     },
   },
@@ -223,8 +226,12 @@ export const MODEL_ASSETS = {
     url: '/models/kit/gear-small.glb',
     draco: true,
     source: 'blender-export',
-    // KIT-10..12: no proxy; a puzzle that uses a gear as a platform overrides
-    // this per placement with a cylinder (SPEC 13 §2.1).
+    // KIT-10..12: no DEFAULT proxy — the gears also play as ANIMATED dressing
+    // (ending cutscene rotates them), so a registry preset would freeze a
+    // static collider onto a moving visual. Contract: every STATIC placement
+    // within player reach (band 0-2.2 m) must override `collider` with a
+    // disc cylinder in the level data; `kitColliderCoverage.test.ts` fails
+    // any low-mounted placement that does not (issue #84).
     collider: { kind: 'none' },
   },
   'kit.gear-medium': {
@@ -245,8 +252,10 @@ export const MODEL_ASSETS = {
     url: '/models/kit/pipe-straight.glb',
     draco: true,
     source: 'blender-export',
-    // KIT-13: no proxy when mounted above 2.2 m (N1 dressing); a placement at
-    // floor level overrides with a cylinder per SPEC 13 §2.1.
+    // KIT-13: no DEFAULT proxy when mounted above the 2.2 m player band (N1
+    // overhead dressing). A STATIC placement inside the band must override
+    // `collider` with a cylinder in the level data — enforced by
+    // `kitColliderCoverage.test.ts` (issue #84).
     collider: { kind: 'none' },
   },
   'kit.pipe-elbow': {
@@ -274,10 +283,13 @@ export const MODEL_ASSETS = {
     draco: true,
     source: 'blender-export',
     // KIT-08: solid box 2 x 1.05 x 0.12 — blocks walking, jumpable (1.2 m).
+    // Proxy thickened 0.12 -> 0.2 m (issue #84): the mesh is thinner than the
+    // proxy, but the 'contains' gate only requires the proxy to cover the
+    // .glb bbox, and a 0.12 m collider was tunnelable before KCC substepping.
     collider: {
       kind: 'solid',
       verify: 'contains',
-      shapes: [{ type: 'box', halfExtents: [1.06, 0.53, 0.06], offset: [0, 0.53, 0] }],
+      shapes: [{ type: 'box', halfExtents: [1.06, 0.53, 0.1], offset: [0, 0.53, 0] }],
     },
   },
   'kit.railing-curve': {
@@ -287,6 +299,10 @@ export const MODEL_ASSETS = {
     // KIT-09: three tangent boxes segmenting the 90 deg arc (R 1.5, from the
     // +X axis toward -Z), centers at 15/45/75 deg (proxy radius 1.47 and
     // slim half-lengths keep every box corner inside the mesh bbox).
+    // Thickness 0.10 -> 0.2 m requested (issue #84), but the mesh bbox is
+    // only ±1.55 in the arc plane: hz 0.1 corners stick out ('fit' gate
+    // fails). 0.1 m (hz 0.05) is the largest even 0.05-step that stays
+    // inside — double the original, and substepping covers the rest.
     collider: {
       kind: 'solid',
       verify: 'fit',
@@ -410,16 +426,17 @@ export const MODEL_ASSETS = {
     url: '/models/game/node-turbine.glb',
     draco: true,
     source: 'blender-export',
-    // GAME-03: emitter housing mounted by FrequencyNode at the node spot —
-    // the previous placeholder disc had no collision and the puzzle paths
-    // must stay identical, so the housing stays walk-through decoration.
+    // GAME-03: emitter housing mounted by FrequencyNode at the node spot.
+    // The ENTITY mounts a fixed box proxy over the housing body (issue #84:
+    // it is a solid-looking machine inside the player band), topped ~0.2 m
+    // below the node anchor so targeting LOS never hits its own collider.
     collider: { kind: 'none' },
   },
   'game.node-coil': {
     url: '/models/game/node-coil.glb',
     draco: true,
     source: 'blender-export',
-    // GAME-04: receiver housing, same rule as node-turbine.
+    // GAME-04: receiver housing, same rule as node-turbine (entity proxy).
     collider: { kind: 'none' },
   },
   'game.floodgate': {
@@ -542,9 +559,12 @@ export const MODEL_ASSETS = {
   // `prop.n8.ring-regulator` = Phase-1 frequency RECEIVER (origin at the
   // base; `InjectionNode` marks the injection point); `prop.n8.ring-walkway`
   // = perimeter SERVICE ring (origin at ring center). No proxy: the pendulum
-  // and regulator are frequency-node dressing (walk-through, RF-131) and the
-  // service ring is visual-only level geometry — walkable boss-ring
-  // collision is the RingWalkway carrier entity (SPEC 08 §6).
+  // and regulator get their collision from the BOSS ENTITIES (issue #84):
+  // the pendulum is a kinematicPosition body driven by the swing loop
+  // (MolochPhase1), the regulator a fixed stator box on the boss ring
+  // walkway (MolochPhase1/2). The service ring is visual-only level
+  // geometry — walkable boss-ring collision is the RingWalkway carrier
+  // entity (SPEC 08 §6).
   'prop.n8.pendulum': {
     url: '/models/props/n8-pendulum.glb',
     draco: true,
@@ -569,9 +589,11 @@ export const MODEL_ASSETS = {
     draco: true,
     source: 'blender-export',
     // PROP-N2-01: monumental boiler (Ø6 × 9 m) placed as hall BACKDROP sunk
-    // into the north wall (x 203.5/209/214.5, z −12.5) — the same documented
-    // walk-through-sliver convention as the HITO-03 silhouette card it
-    // replaces; the functional PUZ-02-B boilers stay procedural gauges.
+    // into the north wall (x 203.5/209/214.5, z −12.5). The drum protrudes
+    // ~3.4 m past the wall — INSIDE the player band — so each placement
+    // carries a fitted disc proxy override in level-02 data (issue #84); the
+    // functional PUZ-02-B boilers stay procedural gauges. Registry keeps
+    // 'none' because the drum is sunk relative to a per-level wall.
     collider: { kind: 'none' },
   },
   'prop.n2.turbine': {

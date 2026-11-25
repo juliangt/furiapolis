@@ -12,6 +12,13 @@ export interface XZVector {
   z: number;
 }
 
+/** 3D world-space vector (plain object — no three.js dependency). */
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
 /** Horizontal movement tuning (mirrors MOVEMENT_CONFIG subset). */
 export interface HorizontalTuning {
   /** Target speed magnitude multiplier (channeling 0.4, locked 0). */
@@ -180,4 +187,38 @@ export function stepYawToward(yaw: number, targetYaw: number, maxDelta: number):
   const delta = angleDelta(yaw, targetYaw);
   if (Math.abs(delta) <= maxDelta) return targetYaw;
   return yaw + Math.sign(delta) * maxDelta;
+}
+
+/**
+ * Splits a tick displacement into N substeps, each with length at most
+ * `maxStepMeters` (issue #84): a single long `computeColliderMovement` call
+ * can shape-cast clean over a thin collider (barandas, funicular walls), so
+ * the KCC query is fed shorter segments. The split is even, so every substep
+ * carries dx/dy/dz proportionally. Always returns at least 1 substep; a
+ * zero-length displacement yields one zero substep (keeps the caller's loop
+ * branch-free and still runs the grounded/snap query once).
+ */
+export function substepDisplacement(total: Vec3, maxStepMeters: number): Vec3[] {
+  const length = Math.hypot(total.x, total.y, total.z);
+  const count = Math.max(1, Math.ceil(length / maxStepMeters));
+  const substeps: Vec3[] = [];
+  for (let i = 0; i < count; i++) {
+    substeps.push({ x: total.x / count, y: total.y / count, z: total.z / count });
+  }
+  return substeps;
+}
+
+/**
+ * Clamps a carrier ride/carry delta's magnitude to `maxMeters` (issue #84):
+ * bounds a stalled/degenerate carrier from teleporting the player through a
+ * wall in one tick while still covering the fastest platform (N5 tram) at the
+ * 0.1 s dt ceiling. Null/undefined passes through as null (no carry this
+ * tick); zero-length deltas are returned as-is.
+ */
+export function clampCarryDelta(delta: Vec3 | null | undefined, maxMeters: number): Vec3 | null {
+  if (!delta) return null;
+  const length = Math.hypot(delta.x, delta.y, delta.z);
+  if (length <= maxMeters || length === 0) return delta;
+  const scale = maxMeters / length;
+  return { x: delta.x * scale, y: delta.y * scale, z: delta.z * scale };
 }

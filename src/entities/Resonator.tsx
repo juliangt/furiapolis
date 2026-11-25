@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { DoubleSide, MeshStandardMaterial, type Material, type Mesh, type Object3D } from 'three';
 import { BlenderAsset } from '@/assets-pipeline/BlenderAsset';
 import { FREQUENCY_BANDS, RESONATOR_CONFIG, type Band, type Vec3 } from '@/core/config';
@@ -177,15 +178,23 @@ export function Resonator({ id, bands, position = [0, 1.2, 0], range, effects, h
         effects={effects}
       />
       {/* Housing prop (part 3): harp-oven resonator standing on the floor
-          below the node, walk-through visual (RF-131). `EchoRing` is driven
-          by the frame loop above. */}
-      <BlenderAsset
-        asset="prop.n6.resonator"
-        position={[position[0], 0, position[2]]}
-        rotation-y={housingRotationY}
-        onNodesReady={handlePropNodes}
-        mergeStaticExcept={['EchoRingTorus', 'EchoRing']}
-      />
+          below the node, with a FIXED box proxy over its body (issue #84 —
+          it is a solid-looking machine inside the player band; the proxy top
+          stays 0.2 m under the 1.6 m node anchor so targeting LOS is never
+          blocked by the housing's own collider). `EchoRing` is driven by the
+          frame loop above. */}
+      <group position={[position[0], 0, position[2]]} rotation-y={housingRotationY}>
+        <BlenderAsset
+          asset="prop.n6.resonator"
+          onNodesReady={handlePropNodes}
+          mergeStaticExcept={['EchoRingTorus', 'EchoRing']}
+        />
+        {/* Body proxy from the real .glb bbox (1.6 wide × 1.8 deep × 1.4
+            tall over the oven body; the base skirt dips 0.76 below origin). */}
+        <RigidBody type="fixed" colliders={false}>
+          <CuboidCollider args={[0.8, 0.7, 1.5]} position={[0, 0.7, -1.55]} />
+        </RigidBody>
+      </group>
       {/* Decaying echo ring: floor halo under the node (gameplay layer of
           the future `prop.n6.resonator` prop). Hidden while idle. */}
       <mesh

@@ -69,6 +69,21 @@ export const CONTROLLER_CONFIG = {
   snapToGroundDistance: 0.25,
   /** Max walkable slope angle, in rad (45°). */
   maxSlopeClimbAngle: 45 * (Math.PI / 180),
+  /**
+   * Max length (m) of a single `computeColliderMovement` call (issue #84):
+   * the tick displacement (velocity·dt + carry, up to ~1.1 m at the 0.1 s dt
+   * ceiling) is split into N substeps of at most this length so the KCC
+   * shape-cast cannot tunnel through thin colliders (barandas 0.05–0.12 m,
+   * funicular walls 0.2 m, pillars 0.32 m).
+   */
+  maxControllerStepM: 0.2,
+  /**
+   * Max magnitude (m) of the per-tick carrier ride/carry delta added to the
+   * controller displacement (issue #84): bounds a stalled-carrier glitch from
+   * teleporting the player. 0.6 m covers the fastest platform (N5 tram at
+   * 5 m/s × 0.1 s dt ceiling = 0.5 m) with headroom.
+   */
+  maxCarryDeltaM: 0.6,
 } as const;
 
 /** Jump / gravity params (SPEC 06 §1.1). */

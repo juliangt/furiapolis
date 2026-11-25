@@ -1,4 +1,4 @@
-import { Physics } from '@react-three/rapier';
+import { CuboidCollider, CylinderCollider, Physics, RigidBody } from '@react-three/rapier';
 import { BlenderAsset } from '@/assets-pipeline';
 import { PHYSICS_CONFIG, QUALITY_CONFIG, WORLD_PALETTE, getLevelConfig } from '@/core/config';
 import { useCampaignStore, useDebugStore, useGameStore, useSettingsStore } from '@/core/store';
@@ -366,7 +366,17 @@ export function Experience() {
       {DEMO_ACTIVE && (
         <>
           {/* Escenografía desde el pipeline de Blender (manifiesto de assets). */}
+          {/* Dev fixtures with explicit fixed proxies (issue #84): solid
+              shapes in the player band must not be walk-through, even in the
+              demo. Boxes from the real .glb bboxes (monolith 4.4×13.6×4.4
+              cylinder; crate 0.94 cube at y 0.475). */}
+          <RigidBody type="fixed" colliders={false} position={[0, 0, 0]}>
+            <CylinderCollider args={[6.8, 2.2]} position={[0, 6.8, 0]} />
+          </RigidBody>
           <BlenderAsset asset="test.monolith" position={[0, 0, 0]} />
+          <RigidBody type="fixed" colliders={false} position={[-6.5, 0.475, 4]}>
+            <CuboidCollider args={[0.47, 0.47, 0.47]} />
+          </RigidBody>
           <BlenderAsset asset="test.crate" position={[-6.5, 0.475, 4]} />
 
           {/* Nodos interactivos genéricos: solo emiten eventos al bus. */}
