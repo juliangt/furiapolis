@@ -47,6 +47,7 @@ import {
   SPAWN,
 } from './level-04.data';
 import { Garrison04 } from './Garrison04';
+import { LevelExit04 } from './LevelExit04';
 
 /**
  * LEVEL 04 entry — "El Palacio de las Aguas y los Tanques" (SPEC 09 N4, E12
@@ -179,6 +180,9 @@ export function Level04() {
           PUZ-04-B latch; the 2-step decision overlay advances the campaign
           through the manifest (same contract as N1..N3). */}
       <BalanceValve {...LEVEL_04_BALANCE_VALVE} />
+      {/* Level exit: decision 4 confirmation emits `level:completed`
+          (issue #66 — same translation contract as N6/N7). */}
+      <LevelExit04 />
 
       {/* Diegetic depth/route plates. */}
       {LEVEL_04_SIGNS.map((sign, index) => (
