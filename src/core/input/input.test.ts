@@ -254,6 +254,40 @@ function dispatchWheel(target: InputEventTarget, deltaY: number, deltaMode = 0):
   target.dispatchEvent(event);
 }
 
+describe('keyboard slot picks (issue #70: Z / C / B, was 1/2/3)', () => {
+  let target: InputEventTarget;
+  beforeEach(() => {
+    target = new EventTarget();
+    attachInput(target);
+  });
+  afterEach(() => {
+    detachInput();
+    resetInput();
+    setGamepadSource(null);
+  });
+
+  it('KeyZ / KeyC / KeyB select slots 0 / 1 / 2 with edge semantics', () => {
+    dispatchKey(target, 'keydown', 'KeyZ');
+    expect(readInput().slot).toEqual({ pressed: true, index: 0 });
+    dispatchKey(target, 'keyup', 'KeyZ');
+    expect(readInput().slot).toEqual({ pressed: false, index: null });
+
+    dispatchKey(target, 'keydown', 'KeyC');
+    expect(readInput().slot).toEqual({ pressed: true, index: 1 });
+    dispatchKey(target, 'keyup', 'KeyC');
+
+    dispatchKey(target, 'keydown', 'KeyB');
+    expect(readInput().slot).toEqual({ pressed: true, index: 2 });
+    dispatchKey(target, 'keyup', 'KeyB');
+  });
+
+  it('holding a slot key does not re-fire after the first poll', () => {
+    dispatchKey(target, 'keydown', 'KeyZ');
+    expect(readInput().slot.pressed).toBe(true);
+    expect(readInput().slot.pressed).toBe(false);
+  });
+});
+
 describe('wheel slot cycling (SPEC 03 §2 / RF-018)', () => {
   let target: InputEventTarget;
   beforeEach(() => {

@@ -27,7 +27,9 @@ export const KEYBOARD_MAP: Record<InputAction, readonly string[]> = {
   invertPhase: ['KeyQ'],
   discardSample: ['KeyX'], // RF-058: discard the active slot's sample
   pulse: ['KeyR'],
-  vision: ['Tab', 'KeyV'],
+  // Issue #70: Tab is browser-hostile (focus traversal swallows it, unreliable
+  // under pointer lock) — V is the sole binding (SPEC 06 §3).
+  vision: ['KeyV'],
   pause: ['Escape'],
 };
 
@@ -80,8 +82,21 @@ export const ORBIT_STICK_SPEED = 3;
 /** D-pad slots cycling (SPEC 06: active tool slot). */
 export const GAMEPAD_SLOT_BUTTONS = { prev: 14, next: 15, cycle: 3 } as const; // dpad left/right, Y
 
-/** Keyboard slot selection keys (SPEC 06: keys 1/2/3). */
-export const KEYBOARD_SLOT_KEYS = ['Digit1', 'Digit2', 'Digit3'] as const;
+/**
+ * Keyboard slot selection keys (SPEC 06 §3, issue #70): direct letter picks
+ * Z / C / B. The old digits 1/2/3 were browser-hostile (awkward mid-combat,
+ * layout-dependent reachability) and X is taken by `discardSample`. Wheel
+ * cycling stays the primary slot mechanism.
+ */
+export const KEYBOARD_SLOT_KEYS = ['KeyZ', 'KeyC', 'KeyB'] as const;
+
+/**
+ * UI-only binding (issue #70): toggles the full keymap overlay ("ayuda
+ * memoria"). Consumed directly by the UI layer via `keydown` (it must work
+ * while `paused`, where the per-frame `readInput()` poll is not the owner),
+ * not by the semantic input snapshot. Free letter — no conflicts.
+ */
+export const KEYBOARD_KEYMAP_TOGGLE: readonly string[] = ['KeyH'];
 
 /**
  * Wheel slot cycling (SPEC 03 §2 / RF-018 P0): one wheel notch
