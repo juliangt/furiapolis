@@ -395,7 +395,36 @@ export const ES_AR_DICTIONARY = {
     'El archivo de partida estaba dañado y no pudo recuperarse. La ciudad empieza de cero.',
   'menu.notice.versionMismatch':
     'La partida guardada pertenece a otra versión y no puede continuarse. La ciudad empieza de cero.',
-  'menu.settings.placeholder': 'Los ajustes llegarán con la próxima actualización de la Torre.',
+  // --- Pantalla de Ajustes (RF-106, SPEC 11 §3 / issue #20 parte 4):
+  // --- calidad, sensibilidad de cámara, volúmenes, subtítulos (encendido y
+  // --- tamaño), modo daltónico y reducir aberración. Todo cambio aplica y
+  // --- persiste al instante ----------------------------------------------
+  'settings.title': 'Ajustes',
+  'settings.back': 'Volver',
+  'settings.hint.back': 'Volvés con Esc o {action:interact}',
+  'settings.section.quality': 'Calidad gráfica',
+  'settings.section.camera': 'Cámara',
+  'settings.section.audio': 'Audio',
+  'settings.section.subtitles': 'Subtítulos',
+  'settings.section.accessibility': 'Accesibilidad',
+  'settings.camera.sensitivity': 'Sensibilidad del ratón',
+  'settings.audio.master': 'Volumen maestro',
+  'settings.audio.ambient': 'Volumen ambiente',
+  'settings.audio.mechanic': 'Volumen mecánico',
+  'settings.audio.ui': 'Volumen de interfaz',
+  'settings.value.percent': '{value} %',
+  'settings.subtitles.toggle': 'Subtítulos',
+  'settings.subtitleSize': 'Tamaño del texto',
+  'settings.subtitleSize.small': 'Chico',
+  'settings.subtitleSize.normal': 'Normal',
+  'settings.subtitleSize.large': 'Grande',
+  'settings.toggle.on': 'Activado',
+  'settings.toggle.off': 'Desactivado',
+  'settings.accessibility.colorblind': 'Modo daltónico',
+  'settings.accessibility.reduceAberration': 'Reducir aberración cromática',
+  'settings.colorblind.preview': 'Vista previa de bandas (texto y color, doble canal)',
+  'settings.colorblind.preview.harmonic': 'Armónica',
+  'settings.colorblind.preview.danger': 'Peligro',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

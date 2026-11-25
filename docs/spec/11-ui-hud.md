@@ -21,7 +21,7 @@
 | Subtítulos | **pendiente** | E09b |
 | Pantalla de Balanza | hecho (E08 v1, **arte definitiva E19 parte 3, issue #20**): placa Art Déco con `DecoFrame` + separador de rayos, vista previa de consecuencias antes de confirmar, doble canal por efecto (glifo propio + barra lateral de color) | hecho |
 | Pausa con `Esc`, ajustes, Desincronización, pantalla de final | **pendiente** | E19 |
-| Menú principal con Continuar | hecho (E19 parte 3, issue #20): la app arranca en `phase: 'menu'` con cámara scripted `menu` sobre la ciudad; Continuar (solo con partida válida; save dañado → aviso + partida limpia), Nueva partida, Ajustes (punto de navegación ya cableado, pantalla en E19 parte 4), Salir; navegación básica ↑ ↓ + Enter | hecho |
+| Menú principal con Continuar | hecho (E19 parte 3, issue #20): la app arranca en `phase: 'menu'` con cámara scripted `menu` sobre la ciudad; Continuar (solo con partida válida; save dañado → aviso + partida limpia), Nueva partida, Ajustes (abre `ui/SettingsScreen.tsx` — E19 parte 4), Salir; navegación básica ↑ ↓ + Enter | hecho |
 | Capa de textos | **pendiente**: las cadenas están repartidas (§6) | E07e |
 | Tokens de identidad Art Déco | hecho (E19 parte 1): `src/ui/tokens.css` como fuente única (§1: paleta `#141414/#EDEAE2/#B08D3C/#E8A33D/#45C8D8/#C84B5A`, escala tipográfica display/cuerpo, escala de espaciado, primitivas de marco escalonado, duraciones de transición, capas z); alias de compatibilidad para los nombres legacy que consume `ui.css`; componentes `DecoFrame` y `SunburstDivider` + muestra dev (`?deco=1`) | E19 |
 
@@ -55,10 +55,10 @@
 
 | Pantalla | Contenido | Notas | Estado |
 | --- | --- | --- | --- |
-| **Menú principal** | Título Art Déco + Nueva partida / Continuar (si hay guardado) / Ajustes | Fondo: ciudad 3D con cámara cinemática lenta | pendiente |
+| **Menú principal** | Título Art Déco + Nueva partida / Continuar (si hay guardado) / Ajustes | Fondo: ciudad 3D con cámara cinemática lenta | hecho (E19 partes 3–4: placa Art Déco + pantalla de Ajustes real) |
 | **Carga** | Progreso real de `useProgress` sobre los assets del nivel actual (E07e parte 4) + rótulo del nivel y su cota | RF-107 | parcial |
 | **Pausa** | Reanudar / Ajustes / Volver al menú | Congela física **y** toda la simulación (RF-105) | pendiente |
-| **Ajustes** | Calidad, sensibilidad, 4 volúmenes, subtítulos y tamaño, modo daltónico, reducir aberración | Persiste al instante (RF-106) | pendiente |
+| **Ajustes** | Calidad, sensibilidad, 4 volúmenes, subtítulos y tamaño, modo daltónico, reducir aberración | Persiste al instante (RF-106) | hecho (E19 parte 4, issue #20): `ui/SettingsScreen.tsx` agnóstica de fase (el menú la monta hoy; la pausa después); cada cambio aplica y persiste al instante vía `settingsStore` → `saveStore.saveSettingsPortion()`; `subtitleSize` nuevo en `settingsStore` + save v1 (campo opcional, default `normal`) y consumido por `Subtitles.tsx` (RF-093); preview doble canal (chip de color + texto) para daltónico |
 | **Balanza** | Válvula en primer plano + dos palancas con consecuencias + cómputo; confirmación en dos pasos | RF-104 | hecho (E08 v1; **placa definitiva E19 parte 3, issue #20**: tokens Art Déco, doble canal glifo+color) |
 | **Desincronización** | Desarme armónico + recarga breve (< 2 s) → respawn automático | RF-108 | efecto hecho; pantalla pendiente |
 | **Final** | Escena + rótulo + resumen de la Balanza + créditos | 3 variantes | pendiente |
@@ -70,7 +70,7 @@
 
 - Todo estado crítico tiene **doble canal** (visual + sonoro): bandas, bloqueo del Diapasón, Estabilidad, detección.
 - Modo daltónico: cada banda lleva un patrón (discontinua / punteada / doble línea) además del color, en el mundo y en la interfaz. Hoy es un interruptor activado/desactivado.
-- Subtítulos: caja inferior con el nombre del canal, tamaño configurable, duración mínima de 2 s + 1 s por cada 15 caracteres.
+- Subtítulos: caja inferior con el nombre del canal, tamaño configurable, duración mínima de 2 s + 1 s por cada 15 caracteres. **Tamaño configurable hecho (E19 parte 4, issue #20):** ajuste `subtitleSize` (`small`/`normal`/`large`) en la pantalla de Ajustes, persistido en el save v1 y aplicado a `Subtitles.tsx` con clases de tamaño de `ui.css`.
 - **Glifos de acción conscientes del dispositivo.** Los hints de acción (absorber, invertir, interactuar…) se pintan como iconos de botón si el último dispositivo fue un gamepad y como teclas si fue teclado o ratón. Ningún texto de mundo ni de HUD lleva un nombre de tecla escrito. **Hecho (E07e parte 2):** el cartel de N1 usaba `[Q]` y hoy lleva el token `{action:invertPhase}`, resuelto al glifo del dispositivo activo.
 - **Overlay de controles (issue #70):** ayuda-memoria con el mapa completo, abrible con `H` y desde los controles de pausa ([SPEC 06 §3](06-personaje-camara-input.md)); dos columnas (teclado / gamepad) con la del último dispositivo usado destacada; las etiquetas de acción viven en el catálogo i18n, los glifos salen siempre de `core/config/input.config.ts`.
 

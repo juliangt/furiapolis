@@ -1,0 +1,224 @@
+import { useEffect } from 'react';
+import { t, type TranslationKey } from '@/core/i18n';
+import { formatActionTokens } from '@/core/input/glyphs';
+import { QUALITY_CONFIG, type QualityLevel } from '@/core/config/quality.config';
+import { PLAYER_CAMERA_CONFIG } from '@/core/config/player.config';
+import { AUDIO_CONFIG, type AudioBusId } from '@/core/config/audio.config';
+import {
+  SUBTITLE_SIZES,
+  useSettingsStore,
+  type SubtitleSize,
+} from '@/core/store';
+import { DecoFrame } from './DecoFrame';
+import { SunburstDivider } from './SunburstDivider';
+import './ui.css';
+
+/**
+ * Settings screen (RF-106, SPEC 11 §3, issue #20 part 4). Phase-agnostic:
+ * mounted as an overlay by the main menu today and by the pause flow later;
+ * it never touches `gameStore` or `scene/` (dependency invariant) — it only
+ * reads/writes `settingsStore`, whose changes the save system persists
+ * instantly (SPEC 05 §3 settings portion, no apply-on-exit).
+ *
+ * Controls are native inputs styled with the Déco tokens; color-relevant
+ * settings (colorblind mode) show a double-channel preview (color swatch +
+ * text label, SPEC 04 §6). All strings live in the i18n catalog
+ * (`settings.*`, RF-109).
+ */
+
+/** Audio buses shown as sliders, in display order. */
+const VOLUME_BUSES: Array<{ id: AudioBusId | 'master'; labelKey: TranslationKey }> = [
+  { id: 'master', labelKey: 'settings.audio.master' },
+  { id: 'ambient', labelKey: 'settings.audio.ambient' },
+  { id: 'mechanics', labelKey: 'settings.audio.mechanic' },
+  { id: 'ui', labelKey: 'settings.audio.ui' },
+];
+
+const SUBTITLE_SIZE_LABEL_KEYS: Record<SubtitleSize, TranslationKey> = {
+  small: 'settings.subtitleSize.small',
+  normal: 'settings.subtitleSize.normal',
+  large: 'settings.subtitleSize.large',
+};
+
+export interface SettingsScreenProps {
+  /** Close the overlay (menu returns to its option list). */
+  onClose: () => void;
+}
+
+export function SettingsScreen({ onClose }: SettingsScreenProps) {
+  const quality = useSettingsStore((state) => state.quality);
+  const setQuality = useSettingsStore((state) => state.setQuality);
+  const cameraSensitivity = useSettingsStore((state) => state.cameraSensitivity);
+  const setCameraSensitivity = useSettingsStore((state) => state.setCameraSensitivity);
+  const audioVolumes = useSettingsStore((state) => state.audioVolumes);
+  const setAudioVolume = useSettingsStore((state) => state.setAudioVolume);
+  const subtitles = useSettingsStore((state) => state.subtitles);
+  const setSubtitles = useSettingsStore((state) => state.setSubtitles);
+  const subtitleSize = useSettingsStore((state) => state.subtitleSize);
+  const setSubtitleSize = useSettingsStore((state) => state.setSubtitleSize);
+  const colorblindMode = useSettingsStore((state) => state.colorblindMode);
+  const setColorblindMode = useSettingsStore((state) => state.setColorblindMode);
+  const reduceAberration = useSettingsStore((state) => state.reduceAberration);
+  const setReduceAberration = useSettingsStore((state) => state.setReduceAberration);
+
+  // Esc closes; the focus stays on the native controls (full focus/gamepad
+  // navigation is part 7's focus system).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  const { min: sensitivityMin, max: sensitivityMax } = PLAYER_CAMERA_CONFIG.sensitivityRange;
+
+  return (
+    <div className="settings-screen" role="dialog" aria-modal="true" aria-label={t('settings.title')}>
+      <div className="settings-screen__panel">
+        <DecoFrame variant="gold">
+          <div className="settings-screen__inner">
+            <h2 className="settings-screen__title">{t('settings.title')}</h2>
+            <SunburstDivider />
+
+            {/* Quality preset: swaps through quality.config via the store. */}
+            <fieldset className="settings-screen__section">
+              <legend className="settings-screen__legend">{t('settings.section.quality')}</legend>
+              <div className="settings-screen__segment" role="group">
+                {(Object.keys(QUALITY_CONFIG) as QualityLevel[]).map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    className={`settings-screen__segment-option${quality === level ? ' settings-screen__segment-option--active' : ''}`}
+                    aria-pressed={quality === level}
+                    onClick={() => setQuality(level)}
+                  >
+                    {t(`quality.label.${level}`)}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            {/* Camera sensitivity: rad/px, SPEC 06 §2 range. */}
+            <fieldset className="settings-screen__section">
+              <legend className="settings-screen__legend">{t('settings.section.camera')}</legend>
+              <label className="settings-screen__row">
+                <span className="settings-screen__label">{t('settings.camera.sensitivity')}</span>
+                <input
+                  type="range"
+                  className="settings-screen__range"
+                  min={sensitivityMin}
+                  max={sensitivityMax}
+                  step={0.01}
+                  value={cameraSensitivity}
+                  onChange={(event) => setCameraSensitivity(Number(event.target.value))}
+                />
+                <span className="settings-screen__value">{cameraSensitivity.toFixed(2)}</span>
+              </label>
+            </fieldset>
+
+            {/* Audio buses (RF-113). */}
+            <fieldset className="settings-screen__section">
+              <legend className="settings-screen__legend">{t('settings.section.audio')}</legend>
+              {VOLUME_BUSES.map(({ id, labelKey }) => (
+                <label key={id} className="settings-screen__row">
+                  <span className="settings-screen__label">{t(labelKey)}</span>
+                  <input
+                    type="range"
+                    className="settings-screen__range"
+                    min={AUDIO_CONFIG.volumeClamp.min}
+                    max={AUDIO_CONFIG.volumeClamp.max}
+                    step={0.05}
+                    value={audioVolumes[id]}
+                    onChange={(event) => setAudioVolume(id, Number(event.target.value))}
+                  />
+                  <span className="settings-screen__value">
+                    {t('settings.value.percent', { value: String(Math.round(audioVolumes[id] * 100)) })}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+
+            {/* Subtitles: on/off + text size (RF-093). */}
+            <fieldset className="settings-screen__section">
+              <legend className="settings-screen__legend">{t('settings.section.subtitles')}</legend>
+              <div className="settings-screen__row">
+                <span className="settings-screen__label">{t('settings.subtitles.toggle')}</span>
+                <button
+                  type="button"
+                  className="settings-screen__toggle"
+                  aria-pressed={subtitles}
+                  onClick={() => setSubtitles(!subtitles)}
+                >
+                  {subtitles ? t('settings.toggle.on') : t('settings.toggle.off')}
+                </button>
+              </div>
+              <div className="settings-screen__row">
+                <span className="settings-screen__label">{t('settings.subtitleSize')}</span>
+                <div className="settings-screen__segment" role="group">
+                  {SUBTITLE_SIZES.map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      className={`settings-screen__segment-option${subtitleSize === size ? ' settings-screen__segment-option--active' : ''}`}
+                      aria-pressed={subtitleSize === size}
+                      onClick={() => setSubtitleSize(size)}
+                    >
+                      {t(SUBTITLE_SIZE_LABEL_KEYS[size])}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </fieldset>
+
+            {/* Accessibility: colorblind bands (double-channel preview) and
+                reduced chromatic aberration — both already feed E04/E05. */}
+            <fieldset className="settings-screen__section">
+              <legend className="settings-screen__legend">{t('settings.section.accessibility')}</legend>
+              <div className="settings-screen__row">
+                <span className="settings-screen__label">{t('settings.accessibility.colorblind')}</span>
+                <button
+                  type="button"
+                  className="settings-screen__toggle"
+                  aria-pressed={colorblindMode}
+                  onClick={() => setColorblindMode(!colorblindMode)}
+                >
+                  {colorblindMode ? t('settings.toggle.on') : t('settings.toggle.off')}
+                </button>
+              </div>
+              <div className="settings-screen__color-preview" aria-label={t('settings.colorblind.preview')}>
+                <span className="settings-screen__swatch settings-screen__swatch--harmonic">
+                  <span className="settings-screen__swatch-chip" aria-hidden="true" />
+                  {t('settings.colorblind.preview.harmonic')}
+                </span>
+                <span className="settings-screen__swatch settings-screen__swatch--danger">
+                  <span className="settings-screen__swatch-chip" aria-hidden="true" />
+                  {t('settings.colorblind.preview.danger')}
+                </span>
+              </div>
+              <div className="settings-screen__row">
+                <span className="settings-screen__label">{t('settings.accessibility.reduceAberration')}</span>
+                <button
+                  type="button"
+                  className="settings-screen__toggle"
+                  aria-pressed={reduceAberration}
+                  onClick={() => setReduceAberration(!reduceAberration)}
+                >
+                  {reduceAberration ? t('settings.toggle.on') : t('settings.toggle.off')}
+                </button>
+              </div>
+            </fieldset>
+
+            <button type="button" className="settings-screen__back" onClick={onClose}>
+              {t('settings.back')}
+            </button>
+            <p className="settings-screen__hint">{formatActionTokens(t('settings.hint.back'))}</p>
+          </div>
+        </DecoFrame>
+      </div>
+    </div>
+  );
+}

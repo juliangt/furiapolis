@@ -1131,39 +1131,198 @@
   color: var(--deco-ivory-dim);
 }
 
-/* Settings placeholder plate (real screen lands in part 4). */
-.main-menu__settings {
+/* --- Settings screen (RF-106, SPEC 11 §3; issue #20 part 4). Déco plate
+   over the current phase (menu today, pause later); native controls styled
+   with tokens. ---------------------------------------------------------- */
+.settings-screen {
   position: fixed;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: var(--space-5);
   z-index: calc(var(--z-overlay) + 1);
 }
 
-.main-menu__settings-inner {
+.settings-screen__panel {
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.settings-screen__inner {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  max-width: 36ch;
-  text-align: center;
+  gap: var(--space-4);
+  padding: var(--space-5);
   font-family: var(--font-mono);
 }
 
-.main-menu__settings-title {
+.settings-screen__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-xl);
   letter-spacing: var(--tracking-display);
+  text-align: center;
   color: var(--deco-gold);
 }
 
-.main-menu__settings-text {
+.settings-screen__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   margin: 0;
+  padding: var(--space-2) 0 0;
+  border: none;
+  border-top: var(--line-hair) solid var(--deco-brass-dim);
+}
+
+.settings-screen__legend {
+  padding-right: 0;
   font-size: var(--font-size-xs);
-  line-height: 1.6;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--deco-brass);
+}
+
+.settings-screen__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.settings-screen__label {
+  flex: 1 1 40%;
+  font-size: var(--font-size-sm);
   color: var(--deco-ivory);
+}
+
+.settings-screen__value {
+  flex: none;
+  min-width: 5ch;
+  text-align: right;
+  font-size: var(--font-size-sm);
+  color: var(--deco-ivory-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-screen__range {
+  flex: 1 1 60%;
+  height: var(--line-bold);
+  appearance: none;
+  background: var(--deco-brass-dim);
+  cursor: pointer;
+}
+
+.settings-screen__range::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  background: var(--deco-gold);
+  border: var(--line-hair) solid var(--deco-ink);
+  transform: rotate(45deg); /* diamond thumb, Déco motif */
+}
+
+.settings-screen__range:focus-visible {
+  outline: var(--line-hair) solid var(--deco-gold);
+  outline-offset: 4px;
+}
+
+.settings-screen__segment,
+.settings-screen__toggle {
+  display: inline-flex;
+}
+
+.settings-screen__segment {
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.settings-screen__segment-option,
+.settings-screen__toggle {
+  padding: var(--space-1) var(--space-3);
+  background: transparent;
+  border: var(--line-hair) solid var(--deco-brass-dim);
+  color: var(--deco-ivory-dim);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color var(--transition-fast) var(--ease-deco),
+    border-color var(--transition-fast) var(--ease-deco);
+}
+
+.settings-screen__segment-option--active,
+.settings-screen__segment-option:hover,
+.settings-screen__segment-option:focus-visible,
+.settings-screen__toggle[aria-pressed='true'],
+.settings-screen__toggle:hover,
+.settings-screen__toggle:focus-visible {
+  color: var(--deco-gold);
+  border-color: var(--deco-gold);
+  outline: none;
+}
+
+.settings-screen__toggle[aria-pressed='true'] {
+  background: var(--deco-ink-soft);
+}
+
+/* Double-channel preview (SPEC 04 §6): color swatch PLUS text label. */
+.settings-screen__color-preview {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.settings-screen__swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.14em;
+  color: var(--deco-ivory-dim);
+}
+
+.settings-screen__swatch-chip {
+  width: var(--space-3);
+  height: var(--space-3);
+}
+
+.settings-screen__swatch--harmonic .settings-screen__swatch-chip {
+  background: var(--deco-cyan);
+}
+
+.settings-screen__swatch--danger .settings-screen__swatch-chip {
+  background: var(--deco-crimson);
+}
+
+.settings-screen__back {
+  align-self: center;
+  padding: var(--space-2) var(--space-6);
+  background: transparent;
+  border: var(--line-bold) solid var(--deco-brass);
+  color: var(--deco-ivory);
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  letter-spacing: var(--tracking-display);
+  cursor: pointer;
+  transition: color var(--transition-fast) var(--ease-deco),
+    border-color var(--transition-fast) var(--ease-deco);
+}
+
+.settings-screen__back:hover,
+.settings-screen__back:focus-visible {
+  color: var(--deco-gold);
+  border-color: var(--deco-gold);
+  outline: none;
+}
+
+.settings-screen__hint {
+  margin: 0;
+  text-align: center;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.2em;
+  color: var(--deco-ivory-dim);
 }
 
 /* --- Story subtitles (RF-093, SPEC 10 §6; issue #41 part 3). Bottom box
@@ -1179,6 +1338,20 @@
   width: min(72ch, 86%);
   pointer-events: none;
   font-size: var(--subtitles-size, 17px);
+}
+
+/* RF-093 configurable size (issue #20 part 4): the setting maps to a size
+   class; tokens carry the scale (small sm / normal md / large lg). */
+.subtitles--size-small {
+  font-size: var(--font-size-sm);
+}
+
+.subtitles--size-normal {
+  font-size: var(--font-size-md);
+}
+
+.subtitles--size-large {
+  font-size: var(--font-size-lg);
 }
 
 .subtitles__box {
@@ -1230,7 +1403,21 @@
   transform: translateX(-50%);
 }
 
-.subtitles--clara-tube .subtitles__box {
+.subtitles--clara-tube /* RF-093 configurable size (issue #20 part 4): the setting maps to a size
+   class; tokens carry the scale (small sm / normal md / large lg). */
+.subtitles--size-small {
+  font-size: var(--font-size-sm);
+}
+
+.subtitles--size-normal {
+  font-size: var(--font-size-md);
+}
+
+.subtitles--size-large {
+  font-size: var(--font-size-lg);
+}
+
+.subtitles__box {
   border-color: rgba(224, 148, 62, 0.55);
   text-align: left;
 }
@@ -1240,7 +1427,21 @@
 }
 
 /* Vance on the monochrome screens: cold, centered, bureaucratic. */
-.subtitles--vance-screen .subtitles__box {
+.subtitles--vance-screen /* RF-093 configurable size (issue #20 part 4): the setting maps to a size
+   class; tokens carry the scale (small sm / normal md / large lg). */
+.subtitles--size-small {
+  font-size: var(--font-size-sm);
+}
+
+.subtitles--size-normal {
+  font-size: var(--font-size-md);
+}
+
+.subtitles--size-large {
+  font-size: var(--font-size-lg);
+}
+
+.subtitles__box {
   border-color: rgba(170, 200, 230, 0.5);
   background: rgba(10, 14, 20, 0.82);
   text-align: center;
@@ -1255,7 +1456,21 @@
 }
 
 /* Dr. Varga's lab speakers: neutral tint (v0 — E15 gives the scene). */
-.subtitles--varga-speaker .subtitles__box {
+.subtitles--varga-speaker /* RF-093 configurable size (issue #20 part 4): the setting maps to a size
+   class; tokens carry the scale (small sm / normal md / large lg). */
+.subtitles--size-small {
+  font-size: var(--font-size-sm);
+}
+
+.subtitles--size-normal {
+  font-size: var(--font-size-md);
+}
+
+.subtitles--size-large {
+  font-size: var(--font-size-lg);
+}
+
+.subtitles__box {
   border-color: rgba(150, 220, 180, 0.45);
 }
 

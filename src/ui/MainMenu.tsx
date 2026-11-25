@@ -9,6 +9,7 @@ import {
   useSaveStore,
 } from '@/core/store';
 import { DecoFrame } from './DecoFrame';
+import { SettingsScreen } from './SettingsScreen';
 import { SunburstDivider } from './SunburstDivider';
 import './ui.css';
 
@@ -21,8 +22,7 @@ import './ui.css';
  * Options: Continuar (only with a VALID saved run — a corrupt or
  * version-mismatched payload was discarded clean at boot and shows the
  * notice instead), Nueva partida (full save wipe via `menuStore`),
- * Ajustes (placeholder entry — the real screen lands in part 4; the nav
- * point is wired now) and Salir (`window.close()` best effort in browser).
+ * Ajustes (the phase-agnostic `SettingsScreen` overlay) and Salir (`window.close()` best effort in browser).
  *
  * Keyboard/gamepad nav is deliberately basic (↑ ↓ + Enter, part 7 brings
  * the full focus system). All strings come from the i18n catalog
@@ -57,7 +57,7 @@ export function MainMenu() {
   }, [canContinue]);
 
   const [index, setIndex] = useState(0);
-  const [showSettingsPlaceholder, setShowSettingsPlaceholder] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const safeIndex = Math.min(index, options.length - 1);
 
   const activate = (id: (typeof options)[number]['id']) => {
@@ -70,7 +70,7 @@ export function MainMenu() {
         startNewGame();
         break;
       case 'settings':
-        setShowSettingsPlaceholder(true);
+        setShowSettings(true);
         break;
       case 'quit':
         // Best effort only: browsers usually refuse programmatic close of a
@@ -87,13 +87,8 @@ export function MainMenu() {
   // Keyboard driver (basic nav — the full focus system lands in part 7).
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (showSettingsPlaceholder) {
-        if (event.code === 'Escape' || event.code === 'Enter') {
-          event.preventDefault();
-          setShowSettingsPlaceholder(false);
-        }
-        return;
-      }
+      // The settings screen owns its keyboard (native controls + Esc).
+      if (showSettings) return;
       switch (event.code) {
         case 'ArrowUp':
         case 'KeyW':
@@ -118,7 +113,7 @@ export function MainMenu() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- options/index are stable per render; driver re-arms on changes
-  }, [options, index, showSettingsPlaceholder, discardedReason, clearDiscarded]);
+  }, [options, index, showSettings, discardedReason, clearDiscarded]);
 
   // App-level gate: this component only mounts while the menu phase holds;
   // the check guards stray StrictMode double-render edges.
@@ -165,17 +160,7 @@ export function MainMenu() {
         </DecoFrame>
       </div>
 
-      {showSettingsPlaceholder && (
-        <div className="main-menu__settings" role="alertdialog" aria-modal="true">
-          <DecoFrame>
-            <div className="main-menu__settings-inner">
-              <h2 className="main-menu__settings-title">{t('menu.settings')}</h2>
-              <p className="main-menu__settings-text">{t('menu.settings.placeholder')}</p>
-              <p className="main-menu__hint">{t('menu.back')} · Esc</p>
-            </div>
-          </DecoFrame>
-        </div>
-      )}
+      {showSettings && <SettingsScreen onClose={() => setShowSettings(false)} />}
     </div>
   );
 }
