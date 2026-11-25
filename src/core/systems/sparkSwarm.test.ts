@@ -29,29 +29,19 @@ function runFor(
 }
 
 describe('selectSwarmTarget — SPEC 07 §4 target priority', () => {
-  it('picks an armed rod over emitters and the player regardless of distance', () => {
-    const target = selectSwarmTarget(
-      ORIGIN,
-      [cand({ kind: 'rod', id: 'rod.far', x: 17, y: 4, z: 0, armed: true }), cand()],
-      true,
-    );
-    expect(target?.kind).toBe('rod');
-    expect(target?.id).toBe('rod.far');
+  it('chased sources are active coils and the filled alta slot ONLY — never the rod', () => {
+    // SPEC 07 §4 enumerates the hunted fuentes exhaustively (ranuras altas
+    // llenas, bobinas activas); the rod is a contact trap, not a source.
+    // (Rod attraction made level-07's PUZ-07-C corridor self-clear — issue
+    // #16 review finding.)
+    const target = selectSwarmTarget(ORIGIN, [cand()], true);
+    expect(target?.kind).toBe('emitter');
   });
 
   it('picks an active emitter over the player slot', () => {
     const target = selectSwarmTarget(
       ORIGIN,
       [cand({ id: 'em.near', x: 5, y: 1.2, z: 0 }), cand({ kind: 'player', id: 'player', x: 2, y: 1.2, z: 0 })],
-      true,
-    );
-    expect(target?.kind).toBe('emitter');
-  });
-
-  it('ignores an unarmed rod (furniture) and falls through to the emitter', () => {
-    const target = selectSwarmTarget(
-      ORIGIN,
-      [cand({ kind: 'rod', id: 'rod.off', x: 1, y: 4, z: 0, armed: false }), cand()],
       true,
     );
     expect(target?.kind).toBe('emitter');
@@ -169,7 +159,7 @@ describe('stepSparkSwarmFsm — SPEC 07 §4 transition table', () => {
     const s = runFor(
       { state: 'die', stateTimeS: 0, recoilRemainingS: 0 },
       3,
-      { target: { kind: 'rod', id: 'r', x: 1, y: 4, z: 0 }, contactEdge: true, rodDissipateEdge: true },
+      { target: { kind: 'emitter', id: 'r', x: 1, y: 4, z: 0 }, contactEdge: true, rodDissipateEdge: true },
     );
     expect(s.state).toBe('die');
   });

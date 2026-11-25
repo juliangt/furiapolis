@@ -247,9 +247,14 @@ export const LEVEL_07_COIL_EMITTERS = [
   { id: 'em.n7.corridor.2', position: [35, 3] as [number, number] },
 ] as const;
 
+// Rod trap placement (issue #16 review fix): every emitter stays inside the
+// validator's rod-coverage ring (catch 2 + corridor 2 = 4 m) while the
+// emitter→rod gap (3.9 / 3.5 m) leaves the swarm's 1.1 m contact stop
+// outside the 2 m dissipation plate from ANY approach direction — a coil
+// never sits inside its own trap.
 export const LEVEL_07_RODS = [
-  { id: 'rod.n7.corridor.1', position: [42, -1] as [number, number] },
-  { id: 'rod.n7.corridor.2', position: [33.5, 1.5] as [number, number] },
+  { id: 'rod.n7.corridor.1', position: [42.5, 0] as [number, number] },
+  { id: 'rod.n7.corridor.2', position: [32.5, 0.5] as [number, number] },
 ] as const;
 
 export const LEVEL_07_SWARMS = [

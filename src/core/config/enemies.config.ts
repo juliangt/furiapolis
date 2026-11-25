@@ -307,7 +307,9 @@ export const SPARK_SWARM_CONFIG = {
   dischargeRecoilS: 1,
   /**
    * Lightning-rod dissipation radius (m). SPEC 07 §4: "a menos de 2 m del
-   * pararrayos activo se descarga y desaparece".
+   * pararrayos activo se descarga y desaparece" — measured HORIZONTALLY
+   * from the rod base (the swarm hovers ~1.2 m; the catch ring sits at 4 m,
+   * out of 3D reach at hover height).
    */
   rodDissipateRadiusM: 2,
   /** Hover height above the ground the swarm floats at (m). */

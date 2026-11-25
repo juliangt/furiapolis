@@ -23,17 +23,21 @@
  *   discharge → seek    the 1 s recoil expires; the swarm re-seeks (if no
  *                      source remains it falls back to wander via the
  *                      target=null rule below)
- *   any    → die       an ARMED lightning rod is inside the dissipation
- *                      radius: it discharges into the rod and disappears
  *
- * Target priority (SPEC 07 §4 does not rank the sources; the rod's
- * gameplay function — attract and dissipate — forces it to the top, then
- * level machinery before the player's own slots; nearest wins inside a
- * class):
+ * (The lightning rod is NOT a chased source: SPEC 07 §4 enumerates the
+ * hunted fuentes de alta frecuencia exhaustively — filled alta slots and
+ * ACTIVE COILS. The rod neutralizes by CONTACT — "a menos de 2 m del
+ * pararrayos activo se descarga y desaparece" — the entity-side
+ * `rodDissipateEdge` below, so the player ATTRACTS the swarm to the rod
+ * (baiting it while hunted); the rod never pulls on its own. Making the
+ * rod a rank-0 chased source self-cleared level-07's PUZ-07-C corridor
+ * within seconds of mount — review finding, issue #16.)
  *
- *   1. armed lightning rod (attractor/trap)
- *   2. active alta-band emitter (damaged coils)
- *   3. the player's filled alta slot — ONLY when at least one slot holds a
+ * Target priority (machinery before the player's own slots; nearest wins
+ * inside a class):
+ *
+ *   1. active alta-band emitter (damaged coils)
+ *   2. the player's filled alta slot — ONLY when at least one slot holds a
  *      filled `alta` sample (RF-064: empty high slots → the swarm IGNORES
  *      the player; the neutralization "① vaciar las ranuras altas con
  *      Descartar muestra, RF-058" is exactly this rule firing)
@@ -67,27 +71,29 @@ export interface SparkSwarmFsmState {
 }
 
 /** Kind of high-frequency source the swarm is tracking. */
-export type SparkSwarmTargetKind = 'rod' | 'emitter' | 'player';
+export type SparkSwarmTargetKind = 'emitter' | 'player';
 
 /** A selected high-frequency source (plain numbers — entity maps its world). */
 export interface SparkSwarmTarget {
   kind: SparkSwarmTargetKind;
-  /** Source id (rod id / emitter id / the literal 'player'). */
+  /** Source id (emitter id / the literal 'player'). */
   id: string;
   x: number;
   y: number;
   z: number;
 }
 
-/** One high-source candidate gathered by the entity for this frame. */
+/**
+ * One high-source candidate gathered by the entity for this frame. Armed
+ * lightning rods are deliberately NOT candidates: the rod is a contact
+ * trap (`rodDissipateEdge`), not a chased source (SPEC 07 §4).
+ */
 export interface SparkSwarmCandidate {
   kind: SparkSwarmTargetKind;
   id: string;
   x: number;
   y: number;
   z: number;
-  /** Rods only: an unarmed rod attracts nothing and dissipates nothing. */
-  armed?: boolean;
 }
 
 /** Per-frame inputs gathered by the entity. */
@@ -117,18 +123,18 @@ function dist2(ax: number, ay: number, az: number, bx: number, by: number, bz: n
   return dx * dx + dy * dy + dz * dz;
 }
 
-/** Priority of a candidate class: rod 0 < emitter 1 < player 2. */
+/** Priority of a candidate class: emitter 0 < player 1. */
 function candidateRank(kind: SparkSwarmTargetKind): number {
-  return kind === 'rod' ? 0 : kind === 'emitter' ? 1 : 2;
+  return kind === 'emitter' ? 0 : 1;
 }
 
 /**
  * Pick the swarm's target from this frame's candidates.
  *
- * Rules (documented above): filter to (armed rods | alta emitters | the
- * player ONLY when `playerHasHighSlot`), keep candidates inside the 18 m
- * detection radius, then pick by class rank and, within a class, by
- * proximity. Returns null when nothing qualifies → the FSM stays wanders.
+ * Rules (documented above): filter to (alta emitters | the player ONLY
+ * when `playerHasHighSlot`), keep candidates inside the 18 m detection
+ * radius, then pick by class rank and, within a class, by proximity.
+ * Returns null when nothing qualifies → the FSM stays in wander.
  */
 export function selectSwarmTarget(
   swarm: { x: number; y: number; z: number },
@@ -140,9 +146,8 @@ export function selectSwarmTarget(
   let bestRank = Number.POSITIVE_INFINITY;
   let bestD2 = Number.POSITIVE_INFINITY;
   for (const c of candidates) {
-    // RF-064: an unarmed rod is furniture; the player without a filled alta
-    // slot does not exist for the swarm.
-    if (c.kind === 'rod' && c.armed !== true) continue;
+    // RF-064: the player without a filled alta slot does not exist for the
+    // swarm. (Lightning rods never arrive here — not a chased source.)
     if (c.kind === 'player' && !playerHasHighSlot) continue;
     const d2 = dist2(swarm.x, swarm.y, swarm.z, c.x, c.y, c.z);
     if (d2 > reach2) continue;
@@ -168,8 +173,8 @@ export function selectSwarmTarget(
  * The rod dissipation edge outranks everything (SPEC 07 §4: contact with an
  * armed rod within 2 m → "se descarga y desaparece" — terminal). In
  * `wander` there is no contact tracking (nothing to contact without a
- * target) — only the rod can reach it there, because the rod is an
- * attractor, not something the swarm must first notice.
+ * target) — the armed rod is still checked there: it is a contact TRAP on
+ * the swarm's path, not a chased source, so drifting into it dissipates.
  */
 export function stepSparkSwarmFsm(
   current: SparkSwarmFsmState,

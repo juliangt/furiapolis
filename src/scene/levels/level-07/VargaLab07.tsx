@@ -34,11 +34,12 @@ import {
  * PUZ-07-C COIL CORRIDOR + PUZ-07-D VARGA'S LAB (E15 part 6, issue #16).
  *
  * PUZ-07-C — swarm management on the coil stretch (top platform): two ALTA
- * coil emitters (always active) each attract a Spark Swarm (machinery
- * priority), two armed lightning rods arm safe corridors (RF-064), and two
- * more swarms wander the corridor mouth (SPEC: Enjambre ×4). The player
+ * coil emitters (always active) each hold a Spark Swarm (machinery
+ * priority), two armed lightning rods are contact traps across the route
+ * (RF-064 — bait a hunting swarm across one to clear it), and two more
+ * swarms wander the corridor mouth (SPEC: Enjambre ×4). The player
  * crosses keeping slot discipline (empty high slots → ignored) or luring
- * swarms into the rods. The corridor ROUTE is data (`level-07.data.ts`) and
+ * swarms over a rod. The corridor ROUTE is data (`level-07.data.ts`) and
  * is dev-guard validated against `validateCoilCorridor` on mount. Crossing
  * the lab-door trigger (Level07's trigger map) latches PUZ-07-C and fires
  * Varga's entrada beat.
@@ -195,8 +196,8 @@ export function VargaLab07() {
           i < LEVEL_07_COIL_EMITTERS.length
             ? LEVEL_07_COIL_EMITTERS[i].position
             : i === 2
-              ? ([37, 0] as [number, number])
-              : ([33.5, -1] as [number, number]);
+              ? ([39, 2.5] as [number, number])
+              : ([37.5, -2.5] as [number, number]);
         return <SparkSwarm key={id} id={id} position={[anchor[0], 31.8, anchor[1]]} />;
       })}
 

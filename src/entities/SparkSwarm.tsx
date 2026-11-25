@@ -34,9 +34,10 @@ import { BaseActor } from './BaseActor';
  * hunter: it has no player detection at all — it reads frequency. Per
  * frame it:
  *
- * 1. gathers high-source candidates (armed lightning rods > active alta
- *    emitters > the player's filled alta slot — see the pure selector in
- *    `core/systems/sparkSwarm.ts`) and steps the PURE FSM;
+ * 1. gathers high-source candidates (active alta emitters > the player's
+ *    filled alta slot — see the pure selector in
+ *    `core/systems/sparkSwarm.ts`; the ROD is not a chased source) and
+ *    steps the PURE FSM;
  * 2. steers toward the selected target with slow acceleration (spec:
  *    4.5 m/s top speed — dodgeable by running), drifting aimlessly in
  *    `wander` and recoiling in place during `discharge`;
@@ -139,16 +140,9 @@ export function SparkSwarm({ id, position }: SparkSwarmProps) {
     // --- 1. Candidates + FSM step (pure tables). -------------------------
     const rods = getLightningRods();
     const candidates: SparkSwarmCandidate[] = [];
-    for (const rod of rods) {
-      candidates.push({
-        kind: 'rod',
-        id: rod.id,
-        x: rod.position[0],
-        y: rod.position[1] + rod.catchHeightM,
-        z: rod.position[2],
-        armed: rod.armed,
-      });
-    }
+    // Lightning rods are NOT candidates: SPEC 07 §4 hunts only filled alta
+    // slots and active coils. The rod neutralizes by CONTACT (the player
+    // baits a hunting swarm across it) — checked below as rodDissipateEdge.
     for (const node of getFrequencyNodes()) {
       if (node.kind !== 'emitter' || !node.active || !node.bands.includes('alta')) continue;
       candidates.push({ kind: 'emitter', id: node.id, x: node.position[0], y: node.position[1], z: node.position[2] });
@@ -172,16 +166,17 @@ export function SparkSwarm({ id, position }: SparkSwarmProps) {
     const target = selectSwarmTarget(pos, candidates, playerHasHighSlot);
 
     // Rod dissipation edge: any ARMED rod within its radius, regardless of
-    // the selected target (the rod outranks everything — SPEC 07 §4).
+    // the selected target (SPEC 07 §4: contact with the rod discharges and
+    // dissolves the swarm — the rod is a trap on its path, never a chased
+    // source). Distance is HORIZONTAL (XZ) to the rod base: the swarm
+    // hovers ~1.2 m while the catch ring sits at 4 m — a 3D radius measured
+    // from the ring would be unreachable at hover height.
     let rodDissipateEdge = false;
     let dissipateRodId: string | null = null;
     for (const rod of rods) {
       if (!rod.armed) continue;
-      const d2 =
-        (rod.position[0] - pos.x) ** 2 +
-        (rod.position[1] + rod.catchHeightM - pos.y) ** 2 +
-        (rod.position[2] - pos.z) ** 2;
-      if (d2 <= SPARK_SWARM_CONFIG.rodDissipateRadiusM ** 2) {
+      const dxz2 = (rod.position[0] - pos.x) ** 2 + (rod.position[2] - pos.z) ** 2;
+      if (dxz2 <= SPARK_SWARM_CONFIG.rodDissipateRadiusM ** 2) {
         rodDissipateEdge = true;
         dissipateRodId = rod.id;
         break;

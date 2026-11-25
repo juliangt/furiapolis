@@ -16,9 +16,12 @@ import {
 /**
  * Lightning Rod (PROP-N8-04) — SPEC 07 §4, E15 part 3 (issue #16).
  *
- * The Swarm dissipator: a static 12 m spire whose CATCH RING (`CatchNode`
- * anchor at 4 m) attracts a hunting Spark Swarm and kills it (RF-064:
- * within 2 m of the ARMED rod the swarm "se descarga y desaparece").
+ * The Swarm dissipator: a static 12 m spire that kills a Spark Swarm that
+ * comes within 2 m of it (RF-064: the swarm "se descarga y desaparece").
+ * The rod is a CONTACT TRAP, not a chased source (SPEC 07 §4): the player
+ * ATTRACTS a hunting swarm across it (baiting while hunted) — the rod
+ * never pulls on its own. Dissipation is measured horizontally from the
+ * base (the swarm hovers ~1.2 m; the catch ring sits at 4 m).
  *
  * ARMED semantics (SPEC 07 §4: "pararrayos activo (alta frecuencia
  * activa)"): the rod only works while alta frequency flows through it.

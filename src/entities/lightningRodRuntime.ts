@@ -8,10 +8,14 @@ import type { Vec3 } from '@/core/config';
  * mount/unmount, cheap reads from the Spark Swarm each frame. Kept out of
  * the component module so fast refresh stays clean.
  *
- * The dissipation radius (SPEC 07 §4: 2 m) is measured from the CATCH RING
- * (`CatchNode` anchor, 4 m above the base) — the swarm discharges into the
- * ring, not into the base plate. An UNARMED rod is furniture: it neither
- * attracts nor dissipates (RF-064; SPEC 07 §4 "pararrayos activo").
+ * The dissipation radius (SPEC 07 §4: 2 m) is measured HORIZONTALLY from
+ * the rod base (the swarm hovers ~1.2 m; a radius measured from the 4 m
+ * catch ring would be unreachable at hover height) — the swarm passes over
+ * the base plate, discharges and disappears. The rod is a CONTACT TRAP,
+ * not a chased source: the entity never targets it, the player baits a
+ * hunting swarm across it (RF-064; SPEC 07 §4 "pararrayos activo" — an
+ * UNARMED rod is inert furniture). `catchHeightM` remains the visual
+ * anchor height (PROP-N8-04 ring at 4 m) for diagnostics.
  */
 
 /** Per-rod runtime entry. */

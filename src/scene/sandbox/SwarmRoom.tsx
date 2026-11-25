@@ -29,9 +29,11 @@ import { DiscardSystem } from '@/scene/DiscardSystem';
  *   path, 1 s re-application cooldown) and it re-seeks after the recoil.
  * - DISCARD (RF-058, `__discard()` or the X key bind) empties the slot:
  *   the swarm loses the target mid-hunt and drops back to wander.
- * - ROD DISSIPATION: `__rod(false)` disarms the rod (ignored), `__rod(true)`
- *   arms it — the swarm prefers the armed rod over everything, dies inside
- *   its 2 m catch-ring radius and the ring flashes.
+ * - ROD DISSIPATION (contact trap, SPEC 07 §4): `__rod(false)` disarms the
+ *   rod (inert), `__rod(true)` arms it. The rod is NOT a chased source —
+ *   fill the high slot, let the swarm hunt YOU, and stand across the rod:
+ *   the swarm comes within 2 m of the armed rod, discharges into it and
+ *   disappears (the ring flashes). Left alone it never walks into the rod.
  * - EMITTER priority: with the rod disarmed and the coil emitter active,
  *   the swarm hunts the COIL first (machinery before the player's slots).
  *
