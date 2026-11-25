@@ -10,6 +10,7 @@ import {
   HeatWave,
   KillVolume,
   MolochPhase1,
+  MolochPhase2,
   Player,
 } from '@/entities';
 import { BOSS_CONFIG } from '@/core/config';
@@ -79,6 +80,10 @@ export function Level08() {
       <BossMolochRings />
       <BossServiceRing />
       <MolochPhase1 />
+      {/* F2 beat (RF-071): ring-tilt conductor + core lasers (real
+          occlusion) + ring-riding watchers + secondary regulators/coils.
+          Self-gated on `bossStore.phase === 'phase-2'`. */}
+      <MolochPhase2 />
       <BossPhaseBridges />
       {/* F1 attacks: jumpable heat-wave rings + perimeter steam vents. */}
       <HeatWave />

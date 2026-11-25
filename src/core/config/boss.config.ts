@@ -173,6 +173,86 @@ export const BOSS_CONFIG = {
   },
 
   /**
+   * PHASE-2 "La Guardia de Cristal" attack + arena tunables (RF-071,
+   * SPEC 08 §3). Consumed by `entities/MolochPhase2.tsx` (lasers, watchers,
+   * tilt conductor, secondary regulators + side coils); the tilt math
+   * composes into the `RingWalkway` carriers via `entities/bossRingMotion`.
+   */
+  phase2: {
+    /**
+     * CORE LASERS (§3: 2 rotating beams from the center, height 1.2 m,
+     * 10°/s, damage 25/s — the `boss-laser` harmony source). Beams are REAL
+     * raycasts: tilted rings and arena geometry STOP them (occlusion), so
+     * hiding behind raised geometry breaks line-of-sight. Each
+     * `laser-sweep` attack-timer firing REVERSES the sweep direction
+     * (readable pattern change on the 8 s heartbeat).
+     */
+    lasers: {
+      heightM: 1.2,
+      sweepRadPerS: Math.PI / 18, // 10°/s
+      /** Beam azimuths at mount (deg, from +X toward +Z): opposed pair. */
+      startAnglesDeg: [0, 180],
+      maxRangeM: 34, // past the outer ring's far edge
+      /** Beam half-width for the capsule touch test, m. */
+      hitRadiusM: 0.35,
+    },
+    /**
+     * RING TILT (§3: up to 12°, 8 s oscillation — the `ring-tilt` attack
+     * timer fires every 8 s and each firing plays ONE full tilt cycle on a
+     * new axis, so there are level rests between tilts). Below the 45°
+     * controller slope max: riders do NOT slide (§6 rule 3); the carrier
+     * ride machinery carries them vertically (test case: tilt mid-ring).
+     */
+    tilt: {
+      maxAngleRad: (12 * Math.PI) / 180,
+      periodS: 8,
+      /** Tilt-axis azimuths (deg), cycled per firing. */
+      axisAzimuthsDeg: [0, 90, 180, 270],
+    },
+    /**
+     * WATCHERS (§3: 3 standard Vigías on the MIDDLE walkways). They ORBIT
+     * with their host ring (positions track the rotating rings — the
+     * `WatcherAutomaton` orbit extension) and ride the tilt (ground height
+     * follows the tilted deck). Static FrequencyNode targeting does not
+     * apply to them: their detection is live per frame.
+     */
+    watchers: {
+      ringId: 'ring-c', // middle walkway (20–23 m band)
+      radiusM: 21.5, // ring C mid radius
+      deckTopYM: 0.3, // ring deck top (matches the carrier origin)
+      anglesDeg: [30, 150, 270],
+      /** Local patrol leg half-length along the tangent, m. */
+      patrolLegHalfM: 2.5,
+      /** Fair intro speed (SPEC 09 §N4 level-data override family). */
+      patrolSpeedMps: 0.9,
+    },
+    /**
+     * SECONDARY REGULATORS (§3: 2, on the middle ring B) — accept the ALTA
+     * band; 2 accepted injections destroy them →
+     * `bossStore.registerRegulatorDestroyed` → quota (config `phase2`
+     * `regulators: 2`) → the phase-3 transition. Static mounts per the SAME
+     * graybox decision as Phase 1 (frequency targeting reads static
+     * snapshots; documented in the conductor).
+     */
+    regulators: {
+      radiusM: 14.5, // ring B mid radius
+      baseYM: 0.3,
+      anglesDeg: [90, 270],
+    },
+    /**
+     * SIDE COILS (§3 "bobinas laterales (alta)"): 2 ALTA-band EMITTERS on
+     * ring C; the player absorbs their sample and injects it into the
+     * regulators. `housing: 'coil'` reuses the GAME-04 coil prop.
+     */
+    coils: {
+      radiusM: 21.5, // ring C mid radius (opposite the regulators)
+      baseYM: 0.9,
+      anglesDeg: [0, 180],
+      hz: 96,
+    },
+  },
+
+  /**
    * RING WALKWAYS (SPEC 08 §1/§6): radii per the ENM-05 §6 reconciliation
    * (4 m clear gaps; constant 3 m band) and the signed carrier speeds
    * (≤ `ringSpeedCapRadPerS`, alternating directions). Both the boss ring

@@ -196,3 +196,20 @@ export function attachBossCheckpointSync(): void {
 
 /** Total phases (observability helper for UI/debug). */
 export const BOSS_PHASE_COUNT = BOSS_PHASES.length;
+
+/**
+ * DEV-ONLY boss-phase jump (`?level=level-08&bossPhase=2` verification
+ * shortcut, E16 part 4): re-enters the fight directly at `phase` with fresh
+ * regulators/timers — the same path a retry at that phase takes
+ * (`enterPhase`), so the beat mounts exactly as it would after reaching it
+ * through F1. Production builds never call this (guarded no-op).
+ */
+export function devJumpToBossPhase(phase: BossPhaseId): void {
+  if (!import.meta.env.DEV) return;
+  const state = useBossStore.getState();
+  useBossStore.setState({
+    defeated: false,
+    checkpointPhase: phase,
+    ...enterPhase(state.phase, phase),
+  } as Partial<BossStoreState>);
+}

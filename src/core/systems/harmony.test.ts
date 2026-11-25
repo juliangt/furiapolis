@@ -200,9 +200,10 @@ describe('monotonicity and reversibility (RF-035)', () => {
   });
 
   it('keeps the damage tick and the derivation consistent', () => {
-    // Config sanity: every declared continuous source appears with a rate.
+    // Config sanity: every declared continuous source appears with a rate
+    // (steam-jet, desync-zone, turret-beam, watcher-cone, boss-laser).
     const continuous = HARMONY_DAMAGE_SOURCES.filter((d) => d.ratePerS != null);
-    expect(continuous).toHaveLength(4);
+    expect(continuous).toHaveLength(5);
     const result = tick(60, { sources: ['steam-jet'] });
     expect(result.feedback).toEqual(deriveFeedback(result.stability));
   });

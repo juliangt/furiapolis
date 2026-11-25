@@ -6,6 +6,7 @@ import type { Vec3 } from '@/core/config';
 import { getGameDelta } from '@/core/time';
 import { isRidingAnnulus, spinCarrierRider } from '@/core/systems/carrier';
 import { offerCarrierRide, playerRuntime } from './playerRuntime';
+import { bossRingMotion } from './bossRingMotion';
 import { BaseActor } from './BaseActor';
 
 /**
@@ -30,6 +31,19 @@ import { BaseActor } from './BaseActor';
  * Frame rules (AGENTS.md #1): the spin angle lives in a ref and the body
  * transform is mutated per frame — no React state. Motion advances on the
  * GAME delta (RF-137: the dance freezes while paused).
+ *
+ * TILT (E16 part 4, F2 "La Guardia de Cristal" / RF-071): every tick the
+ * carrier composes `tiltQuat × spinQuat` from the shared `bossRingMotion`
+ * singleton (written by the phase-2 TiltConductor; zero = level decks, so
+ * non-boss usage is unchanged). The tilt is REAL kinematic geometry — the
+ * walkable deck plane moves, changing what the core lasers can hit — and
+ * the ride offer carries riders VERTICALLY with it: the boarding band is
+ * tested against the tilted deck height at the rider's own position
+ * (`bossRingMotion` analytic deck plane) and the per-frame height change
+ * is offered as `delta.y` + vertical velocity (the mid-ring tilt test
+ * case: a rider aboard when the tilt starts is carried with the deck, not
+ * thrown through geometry — motion stays continuous sinusoidal and the
+ * delta path is collision-resolved like any other carrier).
  */
 
 /** Arc segments per ring (30° each, chords overlapped ~8% to seal seams). */
@@ -72,6 +86,11 @@ export function RingWalkway({
   // Mutable spin state (frame-only; never React state, rule 1).
   const angleRef = useRef(0);
   const quatRef = useRef(new Quaternion());
+  // Tilt composition scratch (module-pattern refs, mutated per frame only).
+  const tiltQuatRef = useRef(new Quaternion());
+  const tiltAxisRef = useRef(new Vector3(1, 0, 0));
+  /** Deck height under the rider on the LAST carry frame (tilt carry). */
+  const lastRiderDeckYRef = useRef<number | null>(null);
 
   const onTick = (body: RapierRigidBody, _rawDelta: number) => {
     if (!active) return; // parked: frozen pose, no carry (F3 alignment)
@@ -80,19 +99,38 @@ export function RingWalkway({
 
     angleRef.current += angularSpeedRadPerS * delta;
     quatRef.current.setFromAxisAngle(UP, angleRef.current);
+    // Publish the spin angle for ring-tracking consumers (F2 Watchers).
+    bossRingMotion.spinAngles.set(id, angleRef.current);
+
+    // Tilt compose (E16 part 4): world rotation = TILT × SPIN — spin first,
+    // then the shared horizontal-axis tilt (level when the angle is 0, so
+    // phases 1/3 and any non-boss usage behave exactly as before).
+    const { tiltAngleRad, tiltAxisAzimuthRad } = bossRingMotion;
+    if (tiltAngleRad !== 0) {
+      tiltAxisRef.current.set(Math.cos(tiltAxisAzimuthRad), 0, Math.sin(tiltAxisAzimuthRad));
+      tiltQuatRef.current.setFromAxisAngle(tiltAxisRef.current, tiltAngleRad);
+      quatRef.current.premultiply(tiltQuatRef.current);
+    }
     body.setNextKinematicRotation(quatRef.current);
 
     // Carry offer (SPEC 13 §5): exact rigid spin at the rider's own radius
-    // while the capsule center is in the annular boarding band.
+    // while the capsule center is in the annular boarding band. The band is
+    // tested against the TILTED deck height at the rider's own position.
     const rider = playerRuntime.position;
     const topY = origin[1] + thicknessM / 2;
+    let deckTopY = topY;
+    if (tiltAngleRad !== 0) {
+      deckTopY +=
+        Math.sin(tiltAngleRad) *
+        (Math.sin(tiltAxisAzimuthRad) * rider.x - Math.cos(tiltAxisAzimuthRad) * rider.z);
+    }
     if (
       isRidingAnnulus(
         rider,
         {
           centerX: origin[0],
           centerZ: origin[2],
-          topY,
+          topY: deckTopY,
           innerRadiusM,
           outerRadiusM,
         },
@@ -108,13 +146,26 @@ export function RingWalkway({
         rider.x,
         rider.z,
       );
+      // Vertical tilt carry: the deck-plane height change at the rider's
+      // position since the last carry frame (0 on first contact). Continuous
+      // sinusoidal motion + collision-resolved delta ⇒ a rider mid-ring is
+      // carried with the deck, never thrown through geometry.
+      const prevDeckY = lastRiderDeckYRef.current;
+      const deltaY = prevDeckY === null ? 0 : deckTopY - prevDeckY;
+      lastRiderDeckYRef.current = deckTopY;
       offerCarrierRide({
         carrierId: id,
-        deckY: topY,
-        delta: { x: spin.deltaX, y: 0, z: spin.deltaZ },
-        velocity: { x: spin.velocityX, y: 0, z: spin.velocityZ },
+        deckY: deckTopY,
+        delta: { x: spin.deltaX, y: deltaY, z: spin.deltaZ },
+        velocity: {
+          x: spin.velocityX,
+          y: delta > 0 ? deltaY / delta : 0,
+          z: spin.velocityZ,
+        },
         yawDelta: spin.yawDelta,
       });
+    } else {
+      lastRiderDeckYRef.current = null; // reset the carry reference
     }
   };
 

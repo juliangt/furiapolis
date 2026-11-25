@@ -21,7 +21,8 @@ export type HarmonyDamageSourceId =
   | 'electric-discharge'
   | 'turret-beam'
   | 'watcher-cone'
-  | 'heat-wave';
+  | 'heat-wave'
+  | 'boss-laser';
 
 interface DamageSourceDef {
   id: HarmonyDamageSourceId;
@@ -42,6 +43,7 @@ const TURRET_BEAM_RANGE: TuningRange = { min: 15, max: 35 };
 const WATCHER_CONE_RANGE: TuningRange = { min: 10, max: 25 };
 const HEAT_RANGE: TuningRange = { min: 20, max: 40 };
 const HEAT_COOLDOWN_RANGE: TuningRange = { min: 0.5, max: 2 };
+const BOSS_LASER_RANGE: TuningRange = { min: 15, max: 35 };
 
 /** Damage table (SPEC 05 §1.1). Initial rates, all tunable. */
 export const HARMONY_DAMAGE_SOURCES: readonly DamageSourceDef[] = [
@@ -61,6 +63,9 @@ export const HARMONY_DAMAGE_SOURCES: readonly DamageSourceDef[] = [
   // Boss Phase-1 heat-wave ring (SPEC 08 §2): 30 per contact, own
   // re-application cooldown (same one-shot model as electric discharge).
   { id: 'heat-wave', ratePerS: null, tunable: HEAT_RANGE },
+  // Boss Phase-2 core laser (RF-071, SPEC 08 §3): 25/s while the beam
+  // touches the capsule — real-raycast occlusion (tilted rings stop it).
+  { id: 'boss-laser', ratePerS: 25, tunable: BOSS_LASER_RANGE },
 ] as const;
 
 /**
@@ -76,6 +81,8 @@ export const HARMONY_DAMAGE_RATES = {
   turretBeam: 25,
   /** Vigía detection cone held on the player after alert (range 10–25). */
   watcherCone: 15,
+  /** Boss Phase-2 core laser drain while touching (range 15–35). */
+  bossLaser: 25,
 } as const;
 
 /** Electric discharge (one-shot per contact). */

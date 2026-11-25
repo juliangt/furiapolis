@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { attachAudio } from '@/core/audio';
 import { attachInterlude } from '@/core/store/interludeStore';
 import { attachCheckpointCapture } from '@/core/store/checkpointStore';
-import { attachBossCheckpointSync } from '@/core/store/bossStore';
+import { attachBossCheckpointSync, devJumpToBossPhase } from '@/core/store/bossStore';
 import { attachSavePersistence, useSaveStore } from '@/core/store/saveStore';
 import { useCampaignStore } from '@/core/store/campaignStore';
 import { LEVELS } from '@/core/config';
@@ -45,6 +45,14 @@ useCampaignStore.getState().bootFromSave();
     import.meta.env.DEV && new URLSearchParams(window.location.search).get('level');
   if (devLevel && LEVELS.some((entry) => entry.id === devLevel)) {
     useCampaignStore.setState({ levelId: devLevel });
+  }
+  // DEV-ONLY boss-phase jump (`?level=level-08&bossPhase=2`, E16 part 4):
+  // boots the arena straight at a boss phase for beat verification — dev
+  // builds only (the helper itself is a guarded no-op in production).
+  const devBossPhase =
+    import.meta.env.DEV && new URLSearchParams(window.location.search).get('bossPhase');
+  if (devBossPhase && ['1', '2', '3'].includes(devBossPhase)) {
+    devJumpToBossPhase(`phase-${devBossPhase}` as 'phase-1' | 'phase-2' | 'phase-3');
   }
 }
 // Per-level preloading (E07e part 4, RF-084): fetch ONLY the boot level's
