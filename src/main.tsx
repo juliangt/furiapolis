@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { attachAudio } from '@/core/audio';
 import { attachInterlude } from '@/core/store/interludeStore';
 import { attachCheckpointCapture } from '@/core/store/checkpointStore';
+import { attachBossCheckpointSync } from '@/core/store/bossStore';
 import { attachSavePersistence, useSaveStore } from '@/core/store/saveStore';
 import { useCampaignStore } from '@/core/store/campaignStore';
 import { LEVELS } from '@/core/config';
@@ -23,6 +24,9 @@ attachSavePersistence();
 // In-memory respawn checkpoints (issue #6 part 7): capture the session
 // snapshot on `checkpoint:requested` alongside the localStorage save.
 attachCheckpointCapture();
+// Boss retry-at-phase sync (E16 / RF-074): arena station captures re-anchor
+// the boss phase and defeat events restart the current phase.
+attachBossCheckpointSync();
 // Slot-upgrade interlude (RF-088, issue #41 part 5): bus conductor for the
 // Confitería beat (scripted camera, slot grant, persistence).
 attachInterlude();

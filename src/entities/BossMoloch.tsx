@@ -3,26 +3,35 @@ import { useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
 import { BlenderAsset } from '@/assets-pipeline';
 import type { ModelAssetId } from '@/assets-pipeline/registry';
+import { BOSS_CONFIG } from '@/core/config';
+import { useBossStore } from '@/core/store';
 import type { Vec3 } from '@/core/config';
 import { BaseActor } from './BaseActor';
 
 /**
- * BOSS MOLOCH (ENM-05, SPEC 08 §1) — E16 part 1 GRAYBOX composition.
+ * BOSS MOLOCH (ENM-05, SPEC 08 §1) — E16 part 2: phase-driven composition.
  *
  * Composes the 5 registered assets into the armillary boss:
  * - the CORE (`boss.moloch.core`, Ø12 armillary sphere) suspended over the
- *   arena's central platform — VISUAL only, never walkable (its erratic
- *   rotation ramps land in Part 2; here it spins slowly as a placeholder);
+ *   arena's central platform — VISUAL only, never walkable. Its rotation is
+ *   the ERRATIC one (SPEC 08 §6 rule 2: 0.3–1.2 rad/s with 4 s random
+ *   ramps in F1, dropping to the 0.1 rad/s "opened" threshold once the
+ *   phase quota is met — i.e. in later phases);
  * - the 4 RING-WALKWAYS (`boss.moloch.ring-a..d`, concentric pasarelas),
- *   each wrapped in its own rotating group so they are INDIVIDUALLY
- *   addressable and spin independently at ≤ 0.12 rad/s (SPEC 08 §6 speed
- *   cap). Walkable angular-carry collision (KinematicCarrier per Part 3)
- *   lands later — the graybox rotates the visuals only.
+ *   each wrapped in its own rotating group, spinning at ≤ 0.12 rad/s
+ *   (SPEC 08 §6 speed cap). Walkable angular-carry collision
+ *   (KinematicCarrier) is Part 3 — the graybox rotates visuals only.
+ *
+ * ORCHESTRATION: the boss state machine lives in `bossStore`
+ * (phase, regulators, attack timers — data-driven from `boss.config.ts`).
+ * This entity only DRIVES it: `useFrame` calls `useBossStore.getState()
+ * .tick(deltaS)`; attack behaviors themselves subscribe to
+ * `boss:attack-fired` (implemented in E16 parts 3–5 — none here yet).
  *
  * Frame rule (AGENTS.md #1): no React state — rotation mutates group refs
- * inside `useFrame`. The BaseActor mounts a fixed body (children provided,
- * so no placeholder visual / auto collider): the ring walkability colliders
- * are carrier machinery (Part 3) and the core floats above the arena.
+ * and the store is accessed via `getState()` inside `useFrame` (no
+ * subscription → no re-render per frame). The BaseActor mounts a fixed
+ * body (children provided, so no placeholder visual / auto collider).
  */
 
 /** Per-ring spin config: mid radius (m) + signed speed ≤ 0.12 rad/s cap. */
@@ -35,8 +44,21 @@ const RINGS: ReadonlyArray<{ asset: ModelAssetId; speed: number; y: number }> = 
   { asset: 'boss.moloch.ring-d', speed: -0.05, y: 0 },
 ];
 
-/** Core visual placeholder spin (rad/s) — erratic ramps are Part 2. */
-const CORE_SPIN = 0.04;
+/** Core rotation state kept in refs (never React state — AGENTS.md #1). */
+interface CoreSpinState {
+  /** Current angular speed (rad/s), eased toward `target` each ramp. */
+  current: number;
+  /** Speed the current ramp eases toward. */
+  target: number;
+  /** Seconds left in the current ramp. */
+  rampLeftS: number;
+}
+
+/** Random erratic target within the configured F1 band (§2). */
+function nextErraticTarget(): number {
+  const { erraticMinRadPerS, erraticMaxRadPerS } = BOSS_CONFIG.core;
+  return erraticMinRadPerS + Math.random() * (erraticMaxRadPerS - erraticMinRadPerS);
+}
 
 export interface BossMolochProps {
   /** Arena center (ring plane origin; the core hangs above it). */
@@ -57,14 +79,46 @@ export function BossMoloch({
 }: BossMolochProps) {
   const coreRef = useRef<Group>(null);
   const ringRefs = useRef<Array<Group | null>>([]);
+  const coreSpin = useRef<CoreSpinState>({ current: 0, target: 0, rampLeftS: 0 });
 
   useFrame((_, rawDelta) => {
-    if (!spinning) return;
     const dt = Math.min(rawDelta, 0.1); // clamp tab-refocus spikes
-    if (coreRef.current) coreRef.current.rotation.y += CORE_SPIN * dt;
-    for (let i = 0; i < RINGS.length; i++) {
-      const ring = ringRefs.current[i];
-      if (ring) ring.rotation.y += RINGS[i].speed * dt;
+    const boss = useBossStore.getState();
+
+    // Drive the boss state machine (phase clock + attack timers). Attacks
+    // are EMPTY here — parts 3–5 subscribe to `boss:attack-fired`.
+    boss.tick(dt);
+
+    if (spinning) {
+      // Core erratic rotation (visual only, SPEC 08 §6 rule 2): in phase 1
+      // re-roll the ramp target every `erraticRampS`; later phases hold the
+      // slow "opened" speed (apertura: rotation brakes to 0.1 rad/s).
+      const spin = coreSpin.current;
+      const erratic = boss.phase === 'phase-1';
+      if (erratic) {
+        if (spin.rampLeftS <= 0) {
+          spin.target = nextErraticTarget();
+          spin.rampLeftS = BOSS_CONFIG.core.erraticRampS;
+        }
+        spin.rampLeftS -= dt;
+      } else {
+        // Apertura (§2): rotation brakes to the slow opened threshold.
+        spin.target = BOSS_CONFIG.core.openedRadPerS;
+      }
+      // Linear ease toward the ramp target at the full-band ramp rate.
+      const easeRate =
+        (BOSS_CONFIG.core.erraticMaxRadPerS - BOSS_CONFIG.core.erraticMinRadPerS) /
+        BOSS_CONFIG.core.erraticRampS;
+      const gap = spin.target - spin.current;
+      const step = Math.sign(gap) * Math.min(Math.abs(gap), easeRate * dt);
+      spin.current += step;
+      if (coreRef.current) coreRef.current.rotation.y += spin.current * dt;
+
+      // Ring walkways: constant cap-respecting spins (carrier drag is Part 3).
+      for (let i = 0; i < RINGS.length; i++) {
+        const ring = ringRefs.current[i];
+        if (ring) ring.rotation.y += RINGS[i].speed * dt;
+      }
     }
   });
 
