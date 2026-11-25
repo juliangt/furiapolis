@@ -32,8 +32,14 @@ export interface KitBatchPlacement {
 export interface KitSubmeshSpec {
   /** The decoded (shared, cached) source mesh — geometry + material owner. */
   mesh: Mesh;
-  /** Local transform of the sub-mesh inside the asset scene (column-major). */
-  localMatrix: number[];
+  /**
+   * Transform of the sub-mesh relative to the asset root, hierarchy baked in
+   * (column-major). NOT the mesh's own local transform: Blender exports nest
+   * sub-meshes under transformed parents (e.g. `valve-giant`'s handwheel
+   * under `Handwheel_Spin`), and ignoring those ancestors misplaces the
+   * batched instances.
+   */
+  relativeMatrix: number[];
 }
 
 /** One instanced batch: N placements × one sub-mesh of one asset. */
@@ -73,7 +79,7 @@ export function buildKitBatchGroups(
     _world.compose(_pos, _quat, _scale);
 
     for (let submeshIndex = 0; submeshIndex < submeshes.length; submeshIndex++) {
-      const local = submeshes[submeshIndex].localMatrix;
+      const local = submeshes[submeshIndex].relativeMatrix;
       _local.fromArray(local as number[]);
       _world.multiply(_local);
       const list = bySubmesh.get(submeshIndex) ?? [];
@@ -99,6 +105,10 @@ export function buildKitBatchGroups(
 export function collectKitSubmeshes(root: Object3D): KitSubmeshSpec[] {
   const submeshes: KitSubmeshSpec[] = [];
   let skinned = false;
+  // Bake the full hierarchy: relative matrix = mesh world × inverse(root
+  // world) — same contract as `collectStaticSplit` (staticMeshMerge.ts).
+  root.updateMatrixWorld(true);
+  const rootInverse = new Matrix4().copy(root.matrixWorld).invert();
   root.traverse((child) => {
     const mesh = child as Mesh;
     if (!mesh.isMesh) return;
@@ -108,12 +118,8 @@ export function collectKitSubmeshes(root: Object3D): KitSubmeshSpec[] {
     }
     submeshes.push({
       mesh,
-      localMatrix: Array.from(
-        new Matrix4().compose(
-          mesh.position,
-          mesh.quaternion,
-          mesh.scale,
-        ).toArray(),
+      relativeMatrix: Array.from(
+        new Matrix4().copy(mesh.matrixWorld).premultiply(rootInverse).toArray(),
       ),
     });
   });

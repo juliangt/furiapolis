@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { buildKitBatchGroups, countKitInstances, type KitSubmeshSpec } from './kitInstances';
+import { BoxGeometry, Group, Matrix4, Mesh, MeshBasicMaterial } from 'three';
+import { buildKitBatchGroups, collectKitSubmeshes, countKitInstances, type KitSubmeshSpec } from './kitInstances';
 
 /**
  * Pure grouping/matrix tests for the kit instancing expansion (issue #47
  * phase 2). `KitSubmeshSpec.mesh` is only a three.js handle consumed by the
  * component — the grouping math never touches it, so stubs suffice here.
  */
-function spec(localMatrix: number[]): KitSubmeshSpec {
-  return { mesh: {} as KitSubmeshSpec['mesh'], localMatrix };
+function spec(relativeMatrix: number[]): KitSubmeshSpec {
+  return { mesh: {} as KitSubmeshSpec['mesh'], relativeMatrix };
 }
 
 describe('buildKitBatchGroups (issue #47 kit instancing)', () => {
@@ -84,5 +85,38 @@ describe('buildKitBatchGroups (issue #47 kit instancing)', () => {
     const a = buildKitBatchGroups(placements, [IDENTITY], 'kit.plate-floor');
     const b = buildKitBatchGroups(placements, [IDENTITY], 'kit.plate-floor');
     expect(a).toEqual(b);
+  });
+});
+
+describe('collectKitSubmeshes (issue #47 review fix)', () => {
+  it('bakes transformed ancestors into the relative matrix (valve-giant handwheel case)', () => {
+    // Real Blender-export shape: meshes nested under a transformed parent
+    // (Handwheel_Spin carries a translation). The relative matrix must include
+    // it, not just the mesh's own local transform.
+    const material = new MeshBasicMaterial();
+    const root = new Group();
+    const spinner = new Group();
+    spinner.name = 'Handwheel_Spin';
+    spinner.position.set(0.9, 1, 0);
+    const wheel = new Mesh(new BoxGeometry(1, 1, 1), material);
+    wheel.name = 'Handwheel_Rim';
+    spinner.add(wheel);
+    root.add(spinner);
+
+    const specs = collectKitSubmeshes(root);
+    expect(specs).toHaveLength(1);
+    const m = new Matrix4().fromArray(specs[0].relativeMatrix);
+    // Translation includes the parent's (0.9, 1, 0).
+    expect(m.elements[12]).toBeCloseTo(0.9);
+    expect(m.elements[13]).toBeCloseTo(1);
+    expect(m.elements[14]).toBeCloseTo(0);
+  });
+
+  it('returns no sub-meshes when the asset contains a SkinnedMesh (fallback path)', () => {
+    const root = new Group();
+    const skinned = new Mesh(new BoxGeometry(1, 1, 1));
+    (skinned as unknown as { isSkinnedMesh: boolean }).isSkinnedMesh = true;
+    root.add(skinned);
+    expect(collectKitSubmeshes(root)).toHaveLength(0);
   });
 });
