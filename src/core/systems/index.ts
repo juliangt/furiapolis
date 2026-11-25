@@ -14,6 +14,7 @@ export * from './pressure';
 export * from './railhoundFsm';
 export * from './reflectorAlignment';
 export * from './resonanceChain';
+export * from './resonanceConduits';
 export * from './reflectorFocus';
 export * from './story';
 export * from './targeting';
