@@ -43,25 +43,26 @@ type RowId = (typeof ACTION_ROWS)[number] | 'move' | 'slots';
 export function KeymapOverlay() {
   const phase = useGameStore((state) => state.phase);
   const open = useKeymapStore((state) => state.open);
-  const toggle = useKeymapStore((state) => state.toggle);
   const close = useKeymapStore((state) => state.close);
   const device = useLastInputDevice();
 
   const visible = open && (phase === 'playing' || phase === 'paused');
 
-  // H toggles regardless of the frame loop; Escape/H also close. The
-  // overlay closes itself if the phase leaves playing/paused.
+  // H toggles in the reachable phases regardless of the frame loop or of
+  // whether the overlay is currently open (the listener must be live to
+  // OPEN it, not only while it is open). The overlay closes itself if the
+  // phase leaves playing/paused.
   useEffect(() => {
-    if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (KEYBOARD_KEYMAP_TOGGLE.includes(event.code)) {
-        event.preventDefault();
-        toggle();
-      }
+      if (!KEYBOARD_KEYMAP_TOGGLE.includes(event.code)) return;
+      const currentPhase = useGameStore.getState().phase;
+      if (currentPhase !== 'playing' && currentPhase !== 'paused') return;
+      event.preventDefault();
+      useKeymapStore.getState().toggle();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, toggle]);
+  }, []);
 
   useEffect(() => {
     if (!visible) close();
