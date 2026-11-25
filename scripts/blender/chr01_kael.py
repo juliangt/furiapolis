@@ -3,11 +3,23 @@
 Builds the rigged playable character per docs/blender/personajes/CHR-01-kael.md
 and exports public/models/chars/kael.glb (Draco level 7, 12 in-place clips).
 
-Procedural production, same headless route as the E01/E06 kit scripts:
-  - stylized 8-heads figure (1.8 m) assembled from boxes/cylinders in a heavy
-    watchmaker silhouette (long coat, high collar, boots, monocular visor);
-  - armature with the exact bone names from the prompt (rigid per-part
-    vertex groups — see limitations in docs/plan execution notes);
+Procedural production, same headless route as the E01/E06 kit scripts.
+Issue #61 re-author of the mesh section: Kael now reads as a human artisan
+(heavy clockmaker technician in a long leather coat), not a robot:
+  - tapered limb segments (bicep/forearm bulge, wrist taper, thigh/calf/knee,
+    ankle taper) built as multi-ring tubes instead of single cylinders;
+  - the long coat is a shaped flared tube with raised collar, front opening
+    with 4 hanging panels, extra edge loops for walk deformation;
+  - head sculpted from a subdivided icosphere with jaw line, brow ridge, nose
+    hint and ear hints; guild cap with short brim and brass emblem;
+  - monocular visor (brass ring + amber lens, node VisorMonocle semantics),
+    high insulating boots with thick soles and metal toe caps, knuckle
+    gloves, 2 belt pouches, cable roll, chest plate with 3 brass buckles.
+  - skinning: small attachments stay rigid (100 % one bone); the coat body
+    and hanging panels use proximity weights blended across
+    Chest/Spine/Hips/UpperLeg_L/R so the hem follows the legs when walking.
+
+  - armature with the exact bone names from the prompt;
   - anchor empties ForkMount / HandL_Grip / HandR_Grip / Head_Top /
     VisorMonocle parented to bones;
   - 12 NLA actions (idle/walk/run/jump/fall/land/absorb/inject/pulse/hurt/
@@ -18,9 +30,11 @@ Run:
   Blender -b -P scripts/blender/chr01_kael.py -- --silhouette out.png
                                                              # b/w silhouette
 """
+import math
 import sys
 
 import bpy
+from mathutils import Vector
 
 FPS = 24
 OUT_GLB = '/Users/juliangarciatunon/proyectos/furiapolis/public/models/chars/kael.glb'
@@ -43,6 +57,8 @@ scene.unit_settings.scale_length = 1.0
 scene.render.fps = FPS
 
 # ---------------------------------------------------------------- materials
+# Exactly the 4 materials of the CHR-01 brief; the visor lens reuses brass
+# (amber-toned metallic reads as the amber lens under flat colors).
 def mat(name, hexcol, rough, metal):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -57,35 +73,41 @@ M_LEATHER = mat('FUR_Mat_LeatherDark', '#3E2F23', 0.65, 0.0)
 M_WOOL = mat('FUR_Mat_WoolCharcoal', '#2A2D31', 0.9, 0.0)
 M_BRASS = mat('FUR_Mat_Brass', '#B08D3C', 0.35, 0.9)
 M_SKIN = mat('FUR_Mat_SkinTone', '#C9A182', 0.7, 0.0)
-M_GLASS = mat('FUR_Mat_VisorGlass', '#D89A2B', 0.15, 0.0)
 
 # ---------------------------------------------------------------- mesh parts
-# Each part records (object, bone) ; after the armature exists, all parts are
-# joined into `KaelMesh` and each part's verts go 100 % into its bone's
-# vertex group (rigid skinning, adequate for the stylized figure).
+# Each entry is (object, rigid_bone_or_None, blend_bones_or_None). After the
+# armature exists, all parts are joined into `KaelMesh`:
+#   - rigid parts get 100 % of their verts in the bone's vertex group;
+#   - blend parts get proximity weights across the listed bones.
 PARTS = []
 
 
-def _part(ob, bone):
-    ob.data.materials.append(bone and _mat_for(ob) or M_WOOL)
-    PARTS.append((ob, bone))
+def _register(ob, bone, blend, material):
+    ob['fur_mat'] = material.name
+    PARTS.append((ob, bone, blend))
     return ob
 
 
-def _mat_for(ob):
-    """Material chosen at creation time via ob['fur_mat']."""
-    return bpy.data.materials[ob['fur_mat']]
+def mesh_from(name, verts, faces, material, bone, blend=None, smooth=False):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    me.validate()
+    me.update()
+    ob = bpy.data.objects.new(name, me)
+    scene.collection.objects.link(ob)
+    if smooth:
+        for p in me.polygons:
+            p.use_smooth = True
+    return _register(ob, bone, blend, material)
 
 
 def box(name, sx, sy, sz, loc, material, bone, rot=(0, 0, 0)):
     bpy.ops.mesh.primitive_cube_add(size=1, location=loc, rotation=rot)
     ob = bpy.context.active_object
     ob.name = name
-    ob['fur_mat'] = material.name
     ob.scale = (sx, sy, sz)
     bpy.ops.object.transform_apply(scale=True)
-    PARTS.append((ob, bone))
-    return ob
+    return _register(ob, bone, None, material)
 
 
 def cyl(name, r, depth, loc, material, bone, rot=(0, 0, 0), verts=12):
@@ -93,75 +115,291 @@ def cyl(name, r, depth, loc, material, bone, rot=(0, 0, 0), verts=12):
                                         location=loc, rotation=rot)
     ob = bpy.context.active_object
     ob.name = name
-    ob['fur_mat'] = material.name
     bpy.ops.object.shade_smooth()
-    PARTS.append((ob, bone))
-    return ob
+    return _register(ob, bone, None, material)
 
 
-# ------------------------------------------------------- torso / coat (wool +
-# leather), character facing -Y. Key landmark heights (8 heads, 1.8 m total):
-# hips 0.95, waist 1.15, chest 1.32, shoulders 1.42, chin 1.55, head top 1.80.
-box('Torso', 0.40, 0.24, 0.42, (0, 0, 1.18), M_WOOL, 'Spine')
-box('Chest', 0.44, 0.26, 0.30, (0, 0, 1.38), M_WOOL, 'Chest')
-# High collar
-box('Collar', 0.30, 0.22, 0.14, (0, -0.01, 1.55), M_LEATHER, 'Neck')
-# Chest plate with 3 horizontal brass buckles (leather + brass)
-box('ChestPlate', 0.34, 0.03, 0.24, (0, -0.14, 1.36), M_LEATHER, 'Chest')
+def tube(name, segs, rings, material, bone, blend=None, smooth=True,
+         cap_top=False, cap_bottom=False):
+    """Elliptical tube from per-ring profiles (z, rx, ry[, xoff, yoff]).
+
+    Multiple rings with varying radii give tapered limbs, flared coats and
+    domed caps; smooth shading + extra rings let the coat deform when walking.
+    """
+    verts = []
+    for ring in rings:
+        z, rx, ry = ring[0], ring[1], ring[2]
+        xo = ring[3] if len(ring) > 3 else 0.0
+        yo = ring[4] if len(ring) > 4 else 0.0
+        for i in range(segs):
+            a = 2 * math.pi * i / segs
+            verts.append((xo + rx * math.cos(a), yo + ry * math.sin(a), z))
+    faces = []
+    nr = len(rings)
+    for r in range(nr - 1):
+        for i in range(segs):
+            j = (i + 1) % segs
+            faces.append((r * segs + i, r * segs + j,
+                          (r + 1) * segs + j, (r + 1) * segs + i))
+
+    def cap(ring_index, flip):
+        base = len(verts)
+        ring = rings[ring_index]
+        z, rx, ry = ring[0], ring[1], ring[2]
+        xo = ring[3] if len(ring) > 3 else 0.0
+        yo = ring[4] if len(ring) > 4 else 0.0
+        verts.append((xo, yo, z))
+        for i in range(segs):
+            j = (i + 1) % segs
+            faces.append((base, ring_index * segs + (j if flip else i),
+                          ring_index * segs + (i if flip else j)))
+
+    if cap_top:
+        cap(nr - 1, False)
+    if cap_bottom:
+        cap(0, True)
+    return mesh_from(name, verts, faces, material, bone, blend, smooth)
+
+
+def grid(name, rows, material, bone, blend=None, smooth=False, close=False):
+    """Quad grid from equal-length vertex rows; `close` wraps the last column."""
+    ncols = len(rows[0])
+    verts = [v for row in rows for v in row]
+    faces = []
+    for r in range(len(rows) - 1):
+        for c in range(ncols - 1):
+            faces.append((r * ncols + c, r * ncols + c + 1,
+                          (r + 1) * ncols + c + 1, (r + 1) * ncols + c))
+        if close:
+            faces.append((r * ncols + ncols - 1, r * ncols,
+                          (r + 1) * ncols, (r + 1) * ncols + ncols - 1))
+    return mesh_from(name, verts, faces, material, bone, blend, smooth)
+
+
+# Coat skinning blend: the coat body and hanging panels share weights across
+# the spine chain and both thighs so the hem follows leg swing (issue #61).
+COAT_BLEND = ('Chest', 'Spine', 'Hips', 'UpperLeg_L', 'UpperLeg_R')
+
+# ------------------------------------------------- torso / coat (leather over
+# wool), character facing -Y. Landmark heights (8 heads, 1.8 m total):
+# hips 0.95, waist 1.15, chest 1.32, shoulders 1.42, chin ~1.52, cap top ~1.86.
+# Long coat: flared tube from the shoulders to below the knee, with extra
+# rings so it reads as heavy cloth and deforms smoothly when walking.
+tube('CoatBody', 40, [
+    (1.46, 0.185, 0.115),
+    (1.42, 0.200, 0.122),
+    (1.36, 0.210, 0.128),
+    (1.30, 0.215, 0.132),
+    (1.24, 0.208, 0.130),
+    (1.20, 0.202, 0.128),
+    (1.16, 0.196, 0.126),
+    (1.12, 0.206, 0.140),
+    (1.08, 0.216, 0.150),
+    (1.04, 0.226, 0.159),
+    (1.00, 0.236, 0.168),
+    (0.96, 0.243, 0.174),
+    (0.92, 0.250, 0.180),
+    (0.88, 0.256, 0.186),
+    (0.84, 0.262, 0.190),
+    (0.80, 0.267, 0.195),
+    (0.76, 0.271, 0.198),
+    (0.68, 0.277, 0.204),
+    (0.60, 0.281, 0.208),
+    (0.55, 0.283, 0.211),
+], M_LEATHER, 'Spine', blend=COAT_BLEND, cap_top=True)
+
+# Front opening: 4 hanging panels flanking a center gap, hanging from the
+# chest to the hem with a slight outward flare.
+for pi, xc in enumerate((-0.135, -0.055, 0.055, 0.135)):
+    rows = []
+    for ri in range(16):
+        t = ri / 15.0
+        z = 1.10 - 0.56 * t
+        y = -(0.142 + 0.19 * (1.10 - z))
+        hw = 0.030 + 0.012 * t
+        rows.append([(xc - hw, y, z), (xc - hw / 3, y, z),
+                     (xc + hw / 3, y, z), (xc + hw, y, z),
+                     (xc + hw + 0.008 * t, y - 0.004 * t, z)])
+    grid(f'CoatPanel_{pi + 1}', rows, M_LEATHER, 'Spine', blend=COAT_BLEND)
+
+# Raised collar (leather, stands above the coat's shoulder line).
+tube('Collar', 28, [
+    (1.43, 0.185, 0.125),
+    (1.50, 0.175, 0.118),
+    (1.56, 0.160, 0.110),
+    (1.60, 0.150, 0.104),
+], M_LEATHER, 'Neck', cap_top=True)
+
+# Wool inner chest visible in the collar opening.
+tube('WoolChest', 24, [
+    (1.30, 0.180, 0.115),
+    (1.38, 0.175, 0.112),
+    (1.44, 0.165, 0.108),
+    (1.48, 0.150, 0.100),
+], M_WOOL, 'Spine', cap_top=True)
+
+# Shoulder seam yoke: leather strip across the top of the shoulders.
+grid('CoatYoke', [
+    [(x, y, 1.465) for x, y in ((-0.19, 0.02), (-0.10, 0.06), (0.0, 0.07),
+                                (0.10, 0.06), (0.19, 0.02))],
+    [(x, y, 1.455) for x, y in ((-0.20, -0.06), (-0.10, -0.03), (0.0, -0.02),
+                                (0.10, -0.03), (0.20, -0.06))],
+], M_LEATHER, 'Chest')
+
+# Chest plate with 3 horizontal brass buckles (leather + brass), curved to
+# follow the coat front.
+def _plate_y(x):
+    return -(0.124 * math.sqrt(max(0.05, 1.0 - (x / 0.225) ** 2)) + 0.02)
+
+
+plate_rows = []
+for z in (1.26, 1.32, 1.38, 1.44):
+    plate_rows.append([(x * 0.17, _plate_y(x * 0.17), z)
+                       for x in [i / 6.0 - 1.0 for i in range(13)]])
+grid('ChestPlate', plate_rows, M_LEATHER, 'Chest')
 for i, z in enumerate((1.30, 1.37, 1.44)):
     box(f'Buckle_{i + 1}', 0.26, 0.02, 0.035, (0, -0.155, z), M_BRASS, 'Chest')
-# Heavy knee-length coat skirt (rigid on Hips; modest leg swing avoids poke)
-box('CoatSkirt', 0.50, 0.34, 0.62, (0, 0.01, 0.68), M_LEATHER, 'Hips')
-box('CoatTail', 0.46, 0.30, 0.20, (0, 0.10, 0.94), M_LEATHER, 'Hips')
 
 # ------------------------------------------------------------- head + cap
-cyl('NeckMesh', 0.055, 0.10, (0, 0, 1.50), M_SKIN, 'Neck')
-box('Head', 0.22, 0.24, 0.26, (0, 0, 1.66), M_SKIN, 'Head')
-box('Jaw', 0.18, 0.20, 0.08, (0, -0.02, 1.53), M_SKIN, 'Head')
-# Angled brows (strong features for the schematic vision)
-for tag, x in (('L', -0.055), ('R', 0.055)):
-    box(f'Brow_{tag}', 0.07, 0.02, 0.015, (x, -0.115, 1.70), M_LEATHER, 'Head')
-# Guild cloth cap: crown + short visor + round brass emblem (stylized tuning fork)
-cyl('CapCrown', 0.125, 0.10, (0, 0, 1.80), M_WOOL, 'Head', verts=16)
-box('CapVisor', 0.18, 0.12, 0.02, (0, -0.13, 1.775), M_WOOL, 'Head')
-cyl('CapEmblem', 0.038, 0.015, (0, -0.115, 1.815), M_BRASS, 'Head', rot=(1.5708, 0, 0), verts=12)
+# Head sculpted from a subdivided icosphere: jaw taper, brow ridge, nose hint
+# and separate ear hints give a readable face silhouette.
+bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=5, radius=1.0,
+                                      location=(0, 0, 0))
+head_ob = bpy.context.active_object
+head_ob.name = 'Head'
+HC = Vector((0.0, 0.005, 1.64))
+for v in head_ob.data.vertices:
+    d = v.co.normalized()
+    x, y, z = d.x, d.y, d.z
+    rx, ry, rz = 0.105, 0.118, 0.125
+    f = max(0.0, -z)                      # lower half -> jaw taper
+    sx = 1.0 - 0.30 * f
+    sy = 1.0 - 0.25 * f
+    rz_s = rz * (1.0 - 0.08 * f)
+    bump = 0.0
+    if y < -0.25 and 0.05 < z < 0.42:     # brow ledge
+        bump += 0.016 * (1.0 - abs(z - 0.22) / 0.2) * min(1.0, (-y - 0.25) / 0.35)
+    if y < -0.45 and abs(x) < 0.32 and -0.4 < z < 0.2:   # nose hint
+        bump += 0.036 * (1.0 - abs(x) / 0.32) \
+            * max(0.0, 1.0 - abs(z + 0.1) / 0.3) \
+            * min(1.0, (-y - 0.45) / 0.3)
+    v.co = HC + Vector((x * rx * sx, y * ry * sy - bump, z * rz_s))
+for p in head_ob.data.polygons:
+    p.use_smooth = True
+_register(head_ob, 'Head', None, M_SKIN)
+
+# Ear hints (small leather-dark side plates keep the silhouette angular).
+for tag, side in (('L', L), ('R', R)):
+    box(f'Ear_{tag}', 0.02, 0.05, 0.055, (side * 0.105, 0.005, 1.66),
+        M_SKIN, 'Head')
+
+# Neck
+tube('NeckMesh', 20, [
+    (1.46, 0.052, 0.052),
+    (1.52, 0.056, 0.056),
+    (1.55, 0.054, 0.054),
+    (1.575, 0.050, 0.050),
+], M_SKIN, 'Neck')
+
+# Guild cloth cap: domed crown + short visor + round brass emblem.
+tube('CapCrown', 28, [
+    (1.705, 0.130, 0.135),
+    (1.755, 0.128, 0.130),
+    (1.800, 0.118, 0.120),
+    (1.835, 0.085, 0.088),
+    (1.858, 0.032, 0.038),
+], M_WOOL, 'Head', cap_top=True)
+cap_rows = []
+for iy, yv in enumerate((0.03, -0.04, -0.11, -0.165)):
+    z = 1.790 - 0.012 * iy - (0.012 if iy == 3 else 0.0)
+    cap_rows.append([(x * 0.11, yv, z) for x in [i / 3.0 - 1.0 for i in range(7)]])
+grid('CapVisor', cap_rows, M_WOOL, 'Head')
+cyl('CapEmblem', 0.038, 0.015, (0, -0.118, 1.815), M_BRASS, 'Head',
+    rot=(1.5708, 0, 0), verts=20)
 
 # ------------------------------------------------- monocular visor (left eye)
-# Brass ring + amber glass lens, hinged; skinned to VisorBone so the `idle`
-# clip can tic it and gameplay can flip it (VisorMonocle empty node).
+# Brass ring + amber lens, hinged; skinned to VisorBone so the `idle` clip
+# can tic it and gameplay can flip it (VisorMonocle empty node).
 box('VisorHinge', 0.03, 0.04, 0.08, (L * 0.11, -0.06, 1.66), M_BRASS, 'VisorBone')
 cyl('VisorRing', 0.055, 0.03, (L * 0.10, -0.10, 1.66), M_BRASS, 'VisorBone',
-    rot=(1.5708, 0, 0.35), verts=16)
-cyl('VisorLens', 0.045, 0.02, (L * 0.10, -0.115, 1.66), M_GLASS, 'VisorBone',
-    rot=(1.5708, 0, 0.35), verts=16)
+    rot=(1.5708, 0, 0.35), verts=24)
+cyl('VisorLens', 0.045, 0.02, (L * 0.10, -0.115, 1.66), M_BRASS, 'VisorBone',
+    rot=(1.5708, 0, 0.35), verts=24)
 
 # ------------------------------------------------------------- arms + gloves
+# Tapered sleeve segments with a bicep bulge and elbow/wrist taper.
 for tag, side in (('L', L), ('R', R)):
-    box(f'ShoulderPad_{tag}', 0.14, 0.24, 0.10, (side * 0.26, 0, 1.44), M_LEATHER, f'Shoulder_{tag}')
-    cyl(f'UpperArm_{tag}', 0.055, 0.30, (side * 0.33, 0, 1.27), M_WOOL, f'UpperArm_{tag}')
-    cyl(f'LowerArm_{tag}', 0.05, 0.27, (side * 0.33, 0, 0.99), M_LEATHER, f'LowerArm_{tag}')
-    # Work glove with reinforced knuckles
-    box(f'Hand_{tag}', 0.10, 0.09, 0.14, (side * 0.33, 0, 0.79), M_LEATHER, f'Hand_{tag}')
+    box(f'ShoulderPad_{tag}', 0.14, 0.24, 0.10, (side * 0.26, 0, 1.44),
+        M_LEATHER, f'Shoulder_{tag}')
+    tube(f'UpperArm_{tag}', 22, [
+        (1.42, 0.056, 0.056, side * 0.33),
+        (1.38, 0.058, 0.058, side * 0.33),
+        (1.32, 0.061, 0.061, side * 0.33),   # bicep bulge
+        (1.26, 0.058, 0.058, side * 0.33),
+        (1.19, 0.053, 0.053, side * 0.33),
+        (1.13, 0.050, 0.050, side * 0.33),   # elbow
+    ], M_WOOL, f'UpperArm_{tag}', cap_top=True)
+    tube(f'LowerArm_{tag}', 22, [
+        (1.13, 0.051, 0.051, side * 0.33),
+        (1.09, 0.053, 0.053, side * 0.33),   # elbow bulge
+        (1.02, 0.048, 0.048, side * 0.33),
+        (0.95, 0.044, 0.044, side * 0.33),
+        (0.90, 0.040, 0.040, side * 0.33),
+        (0.855, 0.037, 0.037, side * 0.33),  # wrist taper
+    ], M_LEATHER, f'LowerArm_{tag}')
+    # Knuckle glove as a shaped mitt + brass reinforcement plates.
+    tube(f'Hand_{tag}', 14, [
+        (0.845, 0.046, 0.036, side * 0.33),
+        (0.815, 0.050, 0.040, side * 0.33),
+        (0.785, 0.052, 0.040, side * 0.33),
+        (0.755, 0.044, 0.034, side * 0.33),
+    ], M_LEATHER, f'Hand_{tag}', cap_top=True, cap_bottom=True)
     for k in range(3):
         box(f'Knuckle_{tag}_{k}', 0.025, 0.02, 0.025,
             (side * (0.31 + 0.025 * k), -0.055, 0.845), M_BRASS, f'Hand_{tag}')
 
 # Right forearm: rigid fork mount (CHR-02 tool mounts here separately)
 box('ForkMountPlate', 0.03, 0.12, 0.20, (R * 0.375, -0.02, 1.00), M_BRASS, 'LowerArm_R')
+box('ForkMountStrap', 0.02, 0.13, 0.03, (R * 0.365, -0.02, 0.93), M_LEATHER, 'LowerArm_R')
+box('ForkMountStrap2', 0.02, 0.13, 0.03, (R * 0.365, -0.02, 1.07), M_LEATHER, 'LowerArm_R')
 
-# ------------------------------------------------------- legs + insulating boots
+# ------------------------------------------------- legs + insulating boots
+# Wool thigh, leather boot shaft (high cane), thick sole + metal toe cap.
 for tag, side in (('L', L), ('R', R)):
-    cyl(f'UpperLeg_{tag}', 0.075, 0.42, (side * 0.115, 0, 0.74), M_WOOL, f'UpperLeg_{tag}')
-    cyl(f'LowerLeg_{tag}', 0.065, 0.38, (side * 0.115, 0, 0.33), M_WOOL, f'LowerLeg_{tag}')
-    box(f'Foot_{tag}', 0.14, 0.28, 0.10, (side * 0.115, -0.05, 0.05), M_LEATHER, f'Foot_{tag}')
-    box(f'Sole_{tag}', 0.15, 0.29, 0.04, (side * 0.115, -0.05, 0.02), M_WOOL, f'Foot_{tag}')
-    box(f'ToeCap_{tag}', 0.13, 0.05, 0.06, (side * 0.115, -0.18, 0.07), M_BRASS, f'Foot_{tag}')
+    tube(f'UpperLeg_{tag}', 22, [
+        (0.95, 0.083, 0.083, side * 0.115),
+        (0.88, 0.080, 0.080, side * 0.115),
+        (0.80, 0.076, 0.076, side * 0.115),
+        (0.72, 0.072, 0.072, side * 0.115),
+        (0.62, 0.070, 0.070, side * 0.115),
+        (0.52, 0.068, 0.068, side * 0.115),   # knee
+    ], M_WOOL, f'UpperLeg_{tag}', cap_top=True)
+    tube(f'BootShaft_{tag}', 22, [
+        (0.46, 0.072, 0.072, side * 0.115),   # knee bulge / boot top
+        (0.36, 0.066, 0.066, side * 0.115),
+        (0.26, 0.058, 0.058, side * 0.115),
+        (0.16, 0.052, 0.052, side * 0.115),
+        (0.10, 0.055, 0.055, side * 0.115),   # ankle above the sole
+    ], M_LEATHER, f'LowerLeg_{tag}', cap_top=True)
+    box(f'Foot_{tag}', 0.14, 0.28, 0.10, (side * 0.115, -0.05, 0.05),
+        M_LEATHER, f'Foot_{tag}')
+    box(f'Sole_{tag}', 0.15, 0.29, 0.04, (side * 0.115, -0.05, 0.02),
+        M_WOOL, f'Foot_{tag}')
+    box(f'ToeCap_{tag}', 0.13, 0.05, 0.06, (side * 0.115, -0.18, 0.07),
+        M_BRASS, f'Foot_{tag}')
 
 # ------------------------------------------------- belt pouches + cable roll
+tube('Belt', 40, [
+    (1.00, 0.254, 0.178),
+    (1.035, 0.252, 0.176),
+], M_LEATHER, 'Hips')
 for i, x in enumerate((L * 0.18, R * 0.20)):
-    box(f'BeltPouch_{i + 1}', 0.09, 0.07, 0.11, (x, -0.13, 0.97), M_LEATHER, 'Hips')
-cyl('CableRoll', 0.09, 0.16, (0, 0.17, 1.30), M_LEATHER, 'Chest', rot=(1.5708, 0, 0), verts=14)
-box('Belt', 0.42, 0.30, 0.05, (0, 0, 0.99), M_LEATHER, 'Hips')
+    box(f'BeltPouch_{i + 1}', 0.09, 0.07, 0.11, (x, -0.13, 0.95),
+        M_LEATHER, 'Hips')
+    box(f'BeltPouchFlap_{i + 1}', 0.095, 0.02, 0.04, (x, -0.155, 0.99),
+        M_LEATHER, 'Hips')
+cyl('CableRoll', 0.09, 0.16, (0, 0.17, 1.30), M_LEATHER, 'Chest',
+    rot=(1.5708, 0, 0), verts=20)
 
 # ------------------------------------------------------------------ armature
 ARMATURE_BONES = {
@@ -201,13 +439,41 @@ for pb in arm_ob.pose.bones:
     pb.rotation_mode = 'XYZ'
 
 # ------------------------------------------------------------------- KaelMesh
-# Assign each part's verts fully to its bone's vertex group, then join.
-for ob, bone in PARTS:
-    vg = ob.vertex_groups.new(name=bone)
-    vg.add(list(range(len(ob.data.vertices))), 1.0, 'REPLACE')
+# Vertex-group skinning, re-targeted to the new geometry (issue #61):
+#   - rigid parts (attachments, visor, extremities): 100 % to one bone;
+#   - blend parts (coat body/panels): proximity weights over COAT_BLEND with
+#     inverse-square falloff, normalized over the 3 closest bones, so every
+#     vertex is weighted and the hem follows the legs.
+def _seg_dist(p, a, b):
+    ab = b - a
+    t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-9)))
+    return (p - (a + ab * t)).length
+
+
+blend_segs = {}
+for bn in COAT_BLEND:
+    eb = arm_data.bones[bn]
+    blend_segs[bn] = (Vector(eb.head_local), Vector(eb.tail_local))
+
+for ob, bone, blend in PARTS:
+    if blend:
+        for bn in blend:
+            if ob.vertex_groups.get(bn) is None:
+                ob.vertex_groups.new(name=bn)
+        for v in ob.data.vertices:
+            co = v.co  # parts are at identity transform -> armature space
+            ws = {bn: 1.0 / (_seg_dist(co, h, t) + 0.03) ** 2
+                  for bn, (h, t) in blend_segs.items()}
+            top = sorted(ws.items(), key=lambda kv: -kv[1])[:3]
+            total = sum(w for _, w in top)
+            for bn, w in top:
+                ob.vertex_groups[bn].add([v.index], w / total, 'ADD')
+    else:
+        vg = ob.vertex_groups.get(bone) or ob.vertex_groups.new(name=bone)
+        vg.add(list(range(len(ob.data.vertices))), 1.0, 'REPLACE')
 
 bpy.ops.object.select_all(action='DESELECT')
-for ob, _ in PARTS:
+for ob, _, _ in PARTS:
     ob.select_set(True)
 bpy.context.view_layer.objects.active = PARTS[0][0]
 bpy.ops.object.join()
@@ -276,7 +542,10 @@ def key_pose(action_name, tables, frames):
     # are keyed by frame NUMBER — deriving bones from tables[0].keys() would
     # yield frame indices and key identity rotations, the defect shipped in
     # the original E07d export, fixed here and re-exported during issue #10).
-    all_bones = sorted({b for t in tables for p in t.values() for b in p.keys() if b != '__loc__'})
+    # Issue #61: widened to EVERY bone of the armature so all 20 bones carry
+    # rotation channels in all 12 clips; bones absent from a table key
+    # identity rotations (same visual result, complete fcurves).
+    all_bones = sorted(pb.name for pb in A.pose.bones)
     for frame in frames:
         scene.frame_set(frame)
         pose = None
