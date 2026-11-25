@@ -83,7 +83,7 @@ src/
 │   ├── levels/                # levelFramework.tsx + level-01/ (entry, data file, 4 puzzle mechanisms)
 │   ├── vision/                # Schematic Vision: material swap, outline effect, reveal layers
 │   └── sandbox/               # Dev scenes: game-feel sandbox, frequency test room, kit showcase
-├── ui/                        # Overlay HTML layer: HUD, Reticle, SlotHUD, LoadingScreen, DebugPanel
+├── ui/                        # Overlay HTML layer: HUD, Reticle, FrequencySlots, LoadingScreen, DebugPanel
 └── App.tsx                    # Canvas + Suspense + UI
 ```
 

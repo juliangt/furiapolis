@@ -752,7 +752,7 @@
 .freq-slots__channel-fill {
   height: 100%;
   background: var(--color-gold);
-  /* Width is written directly by SlotHUD's throttled rAF loop (~10 Hz). */
+  /* Width is written directly by FrequencySlots' throttled rAF loop (~10 Hz). */
   transition: width 80ms linear;
 }
 
