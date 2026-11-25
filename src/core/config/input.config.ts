@@ -83,12 +83,11 @@ export const ORBIT_STICK_SPEED = 3;
 export const GAMEPAD_SLOT_BUTTONS = { prev: 14, next: 15, cycle: 3 } as const; // dpad left/right, Y
 
 /**
- * Keyboard slot selection keys (SPEC 06 §3, issue #70): direct letter picks
- * Z / C / B. The old digits 1/2/3 were browser-hostile (awkward mid-combat,
- * layout-dependent reachability) and X is taken by `discardSample`. Wheel
- * cycling stays the primary slot mechanism.
+ * Keyboard slot selection keys (SPEC 06 §3, issue #74): direct digit picks
+ * 1 / 2 / 3 (slots 0 / 1 / 2). Reverted from the letter picks Z / C / B of
+ * issue #70. Wheel cycling stays the primary slot mechanism.
  */
-export const KEYBOARD_SLOT_KEYS = ['KeyZ', 'KeyC', 'KeyB'] as const;
+export const KEYBOARD_SLOT_KEYS = ['Digit1', 'Digit2', 'Digit3'] as const;
 
 /**
  * UI-only binding (issue #70): toggles the full keymap overlay ("ayuda
