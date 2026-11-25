@@ -136,7 +136,11 @@ const LEVEL_06_MECHANISM_ASSETS = [
 /** E15 part 6: N7 mounts the checkpoint altar + the Balance Valve console,
     the vertigo-spine modules (stair/walkway/coil/emitter — BlenderAsset in
     TowerSpine07/VargaLab07), the lightning rods and the lab's NPC + swarm
-    bodies. */
+    bodies. `enemy.watcher` is included even though the setback Watchers
+    only mount AFTER their PUZ-07-D relay step: a cache miss there suspends
+    inside the App-level Suspense boundary, which tears down and remounts
+    the WHOLE level subtree (VargaLab07 state reset, story conductor reset —
+    Varga's paso1 beat lost). Issue #16 integration pass. */
 const LEVEL_07_MECHANISM_ASSETS = [
   'game.calibration-station',
   'game.balance-valve',
@@ -147,6 +151,7 @@ const LEVEL_07_MECHANISM_ASSETS = [
   'prop.n8.lightning-rod',
   'char.varga',
   'enemy.spark-swarm',
+  'enemy.watcher',
 ] as const;
 
 /** Per-level asset id sets, keyed by manifest level id. Total vs `LEVELS`. */

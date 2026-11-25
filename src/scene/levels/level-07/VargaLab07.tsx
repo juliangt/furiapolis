@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { BlenderAsset } from '@/assets-pipeline/BlenderAsset';
 import { INTERACTION_STRINGS, type Vec3 } from '@/core/config';
@@ -152,20 +152,31 @@ export function VargaLab07() {
     };
   }, []);
 
+  // Mirror for the event handler: React may defer/re-run `setState` updaters
+  // during render (StrictMode double-invocation), so the bus/persistence
+  // side effects MUST NOT live inside the updater (review: the deferred
+  // render-phase store write was dropped by React — the PUZ-07-D step-1
+  // `puzzle:solved` announce never fired and Varga's paso1 beat was missed,
+  // issue #16 integration pass). The handler computes against the mirror
+  // and commits state + side effects synchronously, outside render.
+  const disconnectRef = useRef(disconnect);
+  useEffect(() => {
+    disconnectRef.current = disconnect;
+  }, [disconnect]);
+
   const handleRelayActivate = useCallback((relayId: string) => {
-    setDisconnect((prev) => {
-      const next = createEmitterDisconnectState(prev.steps);
-      next.completed = [...prev.completed];
-      const result = attemptEmitterDisconnect(next, relayId);
-      if (!result.accepted) {
-        console.info(`[level-07] relay '${relayId}' rejected (${result.reason})`);
-        return prev;
-      }
-      // Latch (persists + announces `puzzle:solved` → per-step Varga beat).
-      useSaveStore.getState().markPuzzleSolved(result.latchFlag);
-      if (result.finished) useSaveStore.getState().markPuzzleSolved(PUZ07_D_PUZZLE_ID);
-      return next;
-    });
+    const next = createEmitterDisconnectState(disconnectRef.current.steps);
+    next.completed = [...disconnectRef.current.completed];
+    const result = attemptEmitterDisconnect(next, relayId);
+    if (!result.accepted) {
+      console.info(`[level-07] relay '${relayId}' rejected (${result.reason})`);
+      return;
+    }
+    disconnectRef.current = next;
+    setDisconnect(next);
+    // Latch (persists + announces `puzzle:solved` → per-step Varga beat).
+    useSaveStore.getState().markPuzzleSolved(result.latchFlag);
+    if (result.finished) useSaveStore.getState().markPuzzleSolved(PUZ07_D_PUZZLE_ID);
   }, []);
 
   const activeWatchers = activeWatcherIds(disconnect);
