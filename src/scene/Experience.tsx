@@ -20,6 +20,7 @@ import { WaterChamberRoom } from './sandbox/WaterChamberRoom';
 import { TurretTestRoom } from './sandbox/TurretTestRoom';
 import { ShadowRoom } from './sandbox/ShadowRoom';
 import { TeatroRoom } from './sandbox/TeatroRoom';
+import { GravityRoom } from './sandbox/GravityRoom';
 import { CampaignScene } from './CampaignScene';
 import { SchematicVision } from './vision/SchematicVision';
 import { RenderPerfProbe } from './RenderPerfProbe';
@@ -106,6 +107,15 @@ const TEATRO_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'teatro';
 
 /**
+ * GravityZone VALIDATION ROOM (E15 part 1, issue #16): `?scene=gravity` —
+ * low-g column (0.3×), heavy strip (2×, priority overlap) and a coil-gated
+ * zone (frequency:emitter-changed wiring), for the altered-gravity system.
+ * Statically dev-gated like the other sandboxes.
+ */
+const GRAVITY_SCENE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'gravity';
+
+/**
  * Draw-call attribution probe (issue #47 phase 1): `?perf=1` mounts the
  * dev-only `RenderPerfProbe` (`window.__renderBreakdown()`). Statically
  * dev-gated like the scene flags.
@@ -152,7 +162,8 @@ export function Experience() {
     !WATER_SCENE_ACTIVE &&
     !TURRET_SCENE_ACTIVE &&
     !SHADOW_SCENE_ACTIVE &&
-    !TEATRO_SCENE_ACTIVE;
+    !TEATRO_SCENE_ACTIVE &&
+    !GRAVITY_SCENE_ACTIVE;
 
   // Stratum postFX preset (E08 part 2): campaign levels reference it from
   // the manifest; dev sandboxes keep the neutral scaffold look.
@@ -248,6 +259,10 @@ export function Experience() {
           /* Teatro Colón validation room (E14 part 3 / issue #15): chain +
              conduits + desynced boxes + rotating stage (angular carry). */
           <TeatroRoom />
+        ) : GRAVITY_SCENE_ACTIVE ? (
+          /* GravityZone validation room (E15 part 1 / issue #16): low-g
+             column + heavy strip (priority overlap) + coil-gated zone. */
+          <GravityRoom />
         ) : DEMO_ACTIVE ? (
           /* Scaffold demo (dev-only since E07e part 3): WorldBounds' solid
              floor + minimal physics fixtures demonstrating the physics →

@@ -7,6 +7,7 @@ export * from './detectionOccluders';
 export * from './dualWindowGate';
 export * from './calibration';
 export * from './frequency';
+export * from './gravityZones';
 export * from './garrison';
 export * from './harmony';
 export * from './hazardCycle';

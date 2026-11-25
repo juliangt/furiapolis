@@ -36,6 +36,12 @@ export const playerRuntime = {
    * every frame by the controller; dev bridges/telemetry read it.
    */
   wading: false,
+  /**
+   * Applied gravity multiplier (E15 N7, SPEC 06 §1.1 altered gravity):
+   * lerped GravityZone value the controller used this frame (1 = normal).
+   * Frame telemetry for camera/debug; written by the controller per tick.
+   */
+  gravityScale: 1,
 };
 
 /** Module-level forced state (single player instance per session). */
