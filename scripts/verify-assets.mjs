@@ -443,6 +443,84 @@ function checkColliderProxy(preset, box, label) {
 }
 
 // ---------------------------------------------------------------------------
+// Player-band walk-through guard (issue #84): a registry entry with NO
+// collider preset (or `kind: 'none'`) whose .glb bbox intersects the 0-2.2 m
+// player band is a pass-through-class risk. Each such id must be justified
+// here (reason + who owns the collision) or via a placement/entity proxy.
+// Default: WARNING. `node scripts/verify-assets.mjs --strict-colliders`
+// escalates these to ERRORS (used when auditing new props).
+// ---------------------------------------------------------------------------
+const PLAYER_BAND_TOP_M = 2.2;
+const NONE_COLLIDER_EXEMPTIONS = {
+  // Dev fixtures (generated): Experience's DEMO_ACTIVE block mounts explicit
+  // RigidBody proxies next to them.
+  'test.monolith': 'dev demo fixture — explicit proxy mounted in Experience',
+  'test.crate': 'dev demo fixture — explicit proxy mounted in Experience',
+  // Kit with documented conditional-excuse contracts (see
+  // src/scene/levels/kitColliders.ts + kitColliderCoverage.test.ts):
+  // animated consumers own any needed collision per placement.
+  'kit.gear-small': 'animated dressing — static low placements override via kitColliders (coverage test)',
+  'kit.gear-medium': 'animated dressing — static low placements override via kitColliders (coverage test)',
+  'kit.gear-large': 'animated dressing — static low placements override via kitColliders (coverage test)',
+  'kit.pipe-straight': 'overhead dressing — low static placements override via kitColliders (coverage test)',
+  'kit.pipe-elbow': 'overhead dressing — low static placements override via kitColliders (coverage test)',
+  'kit.plate-floor': 'collision owned by LevelFloors slabs',
+  'kit.dome-copper': 'background skyline, out of reach',
+  'kit.mansard-roof': 'rooftop dressing, out of reach',
+  // Entities mounting their own bodies over the mesh (RF-131):
+  'char.kael': 'player capsule is the body (character controller)',
+  'char.varga': 'non-combat NPC, mesh never collides',
+  'tool.diapason': 'attached prop on Kael fork mount',
+  'enemy.watcher': 'kinematic body owned by the Watcher entity',
+  'enemy.railhound': 'kinematic body owned by the RailHound entity',
+  'enemy.searchlight-turret': 'fixed body + housing collider owned by the entity',
+  'enemy.spark-swarm': 'kinematic body owned by the SparkSwarm entity',
+  'game.calibration-station': 'CalibrationStation mounts its own cylinder proxy',
+  'game.balance-valve': 'BalanceValve mounts its own fixed box proxy',
+  'game.node-turbine': 'FrequencyNode mounts its own housing proxy (issue #84)',
+  'game.node-coil': 'FrequencyNode mounts its own housing proxy (issue #84)',
+  'game.floodgate': 'SubstationPuzzle owns the gate CuboidCollider',
+  'game.lift-platform': 'consuming KinematicCarrier owns the deck collider',
+  'prop.n1.wagon': 'WagonPuzzle owns the explicit collider (drops on departure)',
+  'prop.n1.funicular': 'KinematicCarrier owns deck + interior colliders',
+  'prop.n1.turntable': 'pit-bottom dressing inside kv.n1.foso, unreachable',
+  'prop.n2.boiler': 'placement disc proxies in level-02 data (issue #84)',
+  'prop.n2.piston': 'KinematicCarrier owns the deck collider',
+  'prop.n2.master-valve': 'dressing on the MasterValve procedural body (walk-through by design)',
+  'prop.n4.pressure-chamber': 'PUZ-04-A CuboidColliders own the chamber shell',
+  'prop.n6.box-seat': 'KinematicCarrier owns the deck collider',
+  'prop.n6.resonator': 'Resonator entity mounts its own housing proxy (issue #84)',
+  'prop.n6.stage-rig': 'below the rideable stage deck, dressing only',
+  'prop.n7.glass-walkway': 'walkability owned by declared slab colliders',
+  'prop.n7.spiral-stairs': 'walkability owned by declared ramp/slab colliders',
+  'prop.n7.tesla-coil': 'dressing; functional zones declared separately',
+  'prop.n7.pulse-emitter': 'dressing on lab floor/walls colliders',
+  'prop.n8.pendulum': 'kinematic body owned by MolochPhase1 (issue #84)',
+  'prop.n8.ring-regulator': 'fixed proxy owned by the boss regulator entities (issue #84)',
+  'prop.n8.ring-walkway': 'walkability owned by the RingWalkway carrier',
+  'prop.n8.lightning-rod': 'LightningRod entity owns the base collider',
+  'boss.moloch.core': 'suspended arena core, meshes never collide',
+  'boss.moloch.ring-a': 'walkable collision owned by KinematicCarrier rings',
+  'boss.moloch.ring-b': 'walkable collision owned by KinematicCarrier rings',
+  'boss.moloch.ring-c': 'walkable collision owned by KinematicCarrier rings',
+  'boss.moloch.ring-d': 'walkable collision owned by KinematicCarrier rings',
+  'landmark.obelisco': 'backdrop; access scene declares its own collision',
+  'landmark.babel-dome': 'backdrop; arena floors own the collision',
+  'prop.n5.searchlight': 'rooftop fixture; level walls/pole carry physics',
+  'prop.n5.tram': 'PUZ-05-C carrier owns the deck collider',
+};
+const strictColliders = process.argv.includes('--strict-colliders');
+const NORM_EXEMPTIONS = new Map(
+  Object.entries(NONE_COLLIDER_EXEMPTIONS).map(([id, why]) => [norm(id), why]),
+);
+const noneExempt = (id) => NORM_EXEMPTIONS.has(norm(id));
+
+/** Band overlap in LOCAL space (placement origin = asset origin at y 0). */
+function bboxIntersectsPlayerBand(box) {
+  return box.min.y <= PLAYER_BAND_TOP_M && box.max.y >= 0;
+}
+
+// ---------------------------------------------------------------------------
 // Verification
 // ---------------------------------------------------------------------------
 const loader = new GLTFLoader();
@@ -492,9 +570,9 @@ for (const rel of glbFiles) {
   const preset =
     MODEL_ASSETS[registryId]?.collider ??
     NORM_MODEL_ASSETS.get(norm(registryId))?.collider;
+  const box = new Box3().setFromObject(loaded.scene);
   let proxyStatus = '';
   if (preset && preset.kind === 'solid') {
-    const box = new Box3().setFromObject(loaded.scene);
     const proxyError = checkColliderProxy(preset, box, label);
     if (proxyError) {
       errors.push(
@@ -506,8 +584,18 @@ for (const rel of glbFiles) {
     } else {
       proxyStatus = `proxy-${preset.verify}`;
     }
-  } else if (preset?.kind === 'none') {
+  } else if (!preset || preset.kind === 'none') {
     proxyStatus = 'none';
+    // Issue #84 hardening: a collider-less asset whose .glb reaches into the
+    // 0-2.2 m player band must be justified in NONE_COLLIDER_EXEMPTIONS.
+    if (bboxIntersectsPlayerBand(box) && !noneExempt(registryId)) {
+      const msg =
+        `${label}: [${registryId}] no collider preset but the .glb bbox reaches the ` +
+        `0-${PLAYER_BAND_TOP_M} m player band (y ${box.min.y.toFixed(2)}..${box.max.y.toFixed(2)}) — ` +
+        `add a preset/proxy or justify it in NONE_COLLIDER_EXEMPTIONS`;
+      if (strictColliders) errors.push(msg);
+      else warnings.push(msg);
+    }
   }
 
   // LOD1 handling: geometry name containing "lod1" -> warning-only LOD1 limit.
