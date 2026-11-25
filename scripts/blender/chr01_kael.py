@@ -31,6 +31,7 @@ Run:
                                                              # b/w silhouette
 """
 import math
+import os
 import sys
 
 import bpy
@@ -787,7 +788,11 @@ if SILHOUETTE_OUT:
     scene.camera = cam
     bpy.ops.render.render(write_still=True)
     print(f'silhouette rendered to {SILHOUETTE_OUT}')
-else:
+elif os.environ.get('FUR_KAEL_NO_EXPORT') != '1':
+    # chr01_kael_retarget.py (issue #58) execs this file to rebuild the Kael
+    # scene in-process and swaps the locomotion actions before exporting
+    # itself; the guard skips THIS script's export so only one .glb is written
+    # per run. Default behaviour (no env var) is unchanged.
     bpy.ops.export_scene.gltf(
         filepath=OUT_GLB,
         export_format='GLB',
