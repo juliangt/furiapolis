@@ -10,7 +10,9 @@
  *   - `frequency:injected`   → rising resolve at the band's tone.
  *   - `frequency:rejected`   → dissonant blip (SPEC 12 §5 "Rechazo").
  *   - `tool:invert-toggled`  → phase-flip blip at the slot's tone.
- *   - `pulse:released`       → low boom (pitch drop 120→40 Hz).
+ *   - `pulse:released`       → low boom (pitch drop 120→40 Hz); the ambience
+ *     is ducked to silence for the 0.5 s before the hit (SPEC 12 §3,
+ *     RF-114) via the pulse-charge store edges.
  * - Harmony feedback (SPEC 05 §1.2, E05 part 3): a synthesized heartbeat on
  *   the ambient bus follows `harmonyStore`'s feedback snapshot (BPM from the
  *   curve, irregular in the last tier, loudness from the vignette curve);
@@ -144,6 +146,19 @@ export function attachAudio(
   };
   pushAmbience();
   const unsubscribeCampaign = useCampaignStore.subscribe(pushAmbience);
+  // Pulse duck (SPEC 12 §3, RF-114, E18 task 4, issue #19): the Resonance
+  // Pulse silences the ambience 0.5 s (suction) before its low hit. Driven
+  // from the pulse-charge store edges (data-only, no new game events): charge
+  // start begins the duck (ramp-in 0.1 s + silence 0.5 s = `PULSE_CONFIG
+  // .holdTime`, so the silence ends exactly on the boom) and the charge
+  // ending — hit (`cancelPulseCharge` before `pulse:released`) or early
+  // release — restores the ambience at `pulseDuck.rampOutS` speed. Pause
+  // drops the duck with the rest of the ambience voices (`ambience.stop`).
+  const unsubscribePulseCharge = useToolStore.subscribe((state, previous) => {
+    if (state.pulseCharge.active === previous.pulseCharge.active) return;
+    if (state.pulseCharge.active) ambience.duck();
+    else ambience.cancelDuck();
+  });
   // Dev-only audio probe (RenderPerfProbe precedent): lets browser smoke
   // checks and ear tests read the ambience state / drive a preset change
   // without touching game state. Stripped from production builds.
@@ -303,6 +318,7 @@ export function attachAudio(
     heartbeat.dispose();
     ambience.dispose();
     unsubscribeCampaign();
+    unsubscribePulseCharge();
     murmur.dispose();
     unsubscribeStore();
     engine.detachGesture();

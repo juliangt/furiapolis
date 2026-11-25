@@ -485,6 +485,23 @@ export const AMBIENCE_CONFIG = {
   crossfadeS: 3,
   /** Event scheduler poll interval in ms (heartbeat-scheduler precedent). */
   schedulerIntervalMs: 250,
+  /**
+   * Resonance Pulse ambience duck (SPEC 12 §3, RF-114: the pulse "silences
+   * the ambience 0.5 s (suction) before the low hit"). The duck starts when
+   * the pulse charge starts (`toolStore.pulseCharge` active edge): ambience
+   * ramps to zero over `rampInS`, holds full silence for `silenceS` and ramps
+   * back over `rampOutS` right after the hit. `rampInS + silenceS` equals
+   * the pulse charge hold time (0.6 s, `PULSE_CONFIG.holdTime`), so the
+   * 0.5 s of silence ends exactly on the boom.
+   */
+  pulseDuck: {
+    /** Suction ramp-in to zero (s). */
+    rampInS: 0.1,
+    /** Full silence immediately before the hit (s) — fixed by spec. */
+    silenceS: 0.5,
+    /** Restore ramp back to the stratum gains after the hit (s). */
+    rampOutS: 1.5,
+  },
 
   /** Abisal (N1, N2): subterranean vaults — dark filtered noise + turbine
    * rumble; steam bursts, metal drips, distant shift bells. */

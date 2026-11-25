@@ -60,7 +60,7 @@ Ids canónicos de estrato: `abisal`, `portuario`, `civico`, `celeste` (E18/#19 r
 | `celeste` | N7, N8 | Viento (ruido con filtro variable) + silencio eléctrico tenso | Truenos, chispas de bobinas, latido del Corazón |
 
 - Transición entre estratos: *crossfade* de 3 s del bus Ambiente.
-- El Pulso de Resonancia silencia el ambiente 0.5 s (succión) antes del golpe grave (RF-114). **Pendiente.**
+- El Pulso de Resonancia silencia el ambiente 0.5 s (succión) antes del golpe grave (RF-114). **Hecho (E18):** el duck arranca con el inicio de la carga del pulso (`toolStore.pulseCharge`); rampa a cero en 0.1 s + silencio de 0.5 s = la carga completa de 0.6 s, así el silencio termina justo en el golpe; restauración en 1.5 s tras el golpe. Parámetros en `AMBIENCE_CONFIG.pulseDuck`; respeta la pausa.
 
 ---
 

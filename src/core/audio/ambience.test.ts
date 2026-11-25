@@ -181,3 +181,122 @@ describe('AmbienceScheduler timed events', () => {
     }
   });
 });
+
+describe('AmbienceScheduler pulse duck (SPEC 12 §3, RF-114)', () => {
+  const duck = AMBIENCE_CONFIG.pulseDuck;
+
+  it('config timings line up with the pulse charge (silence ends on the hit)', () => {
+    // Fixed by SPEC 12 §3: 0.5 s of silence immediately before the boom.
+    expect(duck.silenceS).toBe(0.5);
+    // ramp-in + silence covers the whole 0.6 s charge, so the restore lands
+    // right at the hit (PULSE_CONFIG.holdTime, frequency.config.ts).
+    expect(duck.rampInS + duck.silenceS).toBeCloseTo(0.6, 5);
+    expect(duck.rampOutS).toBeGreaterThan(0);
+  });
+
+  it('ducks to 0, holds silence for 0.5 s and restores the stratum gains', () => {
+    const { engine, updates } = makeEngine();
+    const scheduler = new AmbienceScheduler(engine);
+    scheduler.setStratum('abisal');
+    updates.length = 0;
+
+    scheduler.duck();
+    const layerIds = AMBIENCE_CONFIG.abisal.layers.map((l) => `ambience:${l.id}`);
+    // Suction: every layer ramps to 0 at duck-in speed, on the ambient bus.
+    for (const id of layerIds) {
+      const u = updates.filter((x) => x.id === id).at(-1)!;
+      expect(u.gain).toBe(0);
+      expect(u.smoothingS).toBe(duck.rampInS);
+      expect(u.bus).toBe('ambient');
+    }
+    expect(scheduler.phase).toBe('ducking');
+
+    // Inside the silence window the phase flips to 'silent'; no restores yet.
+    vi.advanceTimersByTime(duck.rampInS * 1000 - 1);
+    expect(scheduler.phase).toBe('ducking');
+    vi.advanceTimersByTime(1);
+    expect(scheduler.phase).toBe('silent');
+    expect(updates.filter((x) => x.gain > 0 && layerIds.includes(x.id))).toHaveLength(0);
+
+    // At ramp-in + silence the restore ramps every layer back to its
+    // configured gain at ramp-out speed.
+    updates.length = 0;
+    vi.advanceTimersByTime(duck.silenceS * 1000 + 1);
+    expect(scheduler.phase).toBe('idle');
+    for (const layer of AMBIENCE_CONFIG.abisal.layers) {
+      const u = updates.filter((x) => x.id === `ambience:${layer.id}`).at(-1)!;
+      expect(u.gain).toBe(layer.gain);
+      expect(u.smoothingS).toBe(duck.rampOutS);
+    }
+  });
+
+  it('cancelDuck mid-duck restores immediately', () => {
+    const { engine, updates } = makeEngine();
+    const scheduler = new AmbienceScheduler(engine);
+    scheduler.setStratum('abisal');
+    scheduler.duck();
+    vi.advanceTimersByTime(duck.rampInS * 1000 / 2);
+    updates.length = 0;
+
+    scheduler.cancelDuck();
+    expect(scheduler.phase).toBe('idle');
+    for (const layer of AMBIENCE_CONFIG.abisal.layers) {
+      const u = updates.filter((x) => x.id === `ambience:${layer.id}`).at(-1)!;
+      expect(u.gain).toBe(layer.gain);
+      expect(u.smoothingS).toBe(duck.rampOutS);
+    }
+    // The pending duck timers are gone: advancing time triggers no restore.
+    updates.length = 0;
+    vi.advanceTimersByTime(duck.silenceS * 1000 + duck.rampInS * 1000);
+    expect(updates).toHaveLength(0);
+  });
+
+  it('does not start a second duck while one is in flight', () => {
+    const { engine, updates } = makeEngine();
+    const scheduler = new AmbienceScheduler(engine);
+    scheduler.setStratum('abisal');
+    scheduler.duck();
+    updates.length = 0;
+    scheduler.duck();
+    expect(updates).toHaveLength(0);
+  });
+
+  it('cancelDuck is a no-op when idle', () => {
+    const { engine, updates } = makeEngine();
+    const scheduler = new AmbienceScheduler(engine);
+    scheduler.setStratum('abisal');
+    updates.length = 0;
+    scheduler.cancelDuck();
+    expect(scheduler.phase).toBe('idle');
+    expect(updates).toHaveLength(0);
+  });
+
+  it('pause drops the duck with the voices; resume re-fades the stratum', () => {
+    const { engine, updates, releasedAll } = makeEngine();
+    const scheduler = new AmbienceScheduler(engine);
+    scheduler.setStratum('abisal');
+    scheduler.duck();
+
+    scheduler.stop();
+    expect(scheduler.phase).toBe('idle');
+    expect(releasedAll).toHaveBeenCalled();
+
+    // No duck timers survive the pause.
+    updates.length = 0;
+    vi.advanceTimersByTime((duck.rampInS + duck.silenceS) * 1000 + 100);
+    expect(updates).toHaveLength(0);
+
+    scheduler.resume();
+    expect(scheduler.stratum).toBe('abisal');
+    expect(scheduler.phase).toBe('idle');
+  });
+
+  it('no duck without a stratum (silent ambience)', () => {
+    const { engine, updates } = makeEngine();
+    const scheduler = new AmbienceScheduler(engine);
+    scheduler.setStratum(null);
+    scheduler.duck();
+    expect(scheduler.phase).toBe('idle');
+    expect(updates).toHaveLength(0);
+  });
+});

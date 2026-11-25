@@ -18,6 +18,15 @@
  * performs the ramps (same spec object → no node rebuild), so no Web Audio
  * nodes are touched here.
  *
+ * PULSE DUCK (SPEC 12 §3, RF-114, E18 task 4): the Resonance Pulse silences
+ * the ambience 0.5 s ("suction") before its low hit. `duck()` ramps every
+ * current layer to 0 over `AMBIENCE_CONFIG.pulseDuck.rampInS`, holds silence
+ * for `silenceS` and ramps the gains back over `rampOutS` (the hit lands at
+ * the end of the silence — see hooks.ts, which drives this from the pulse
+ * charge store edge). `cancelDuck()` restores immediately (early charge
+ * release). The duck respects pause: `stop()` drops it and `resume()`
+ * re-fades the stratum normally.
+ *
  * Game-clock respect: `stop()` on `game:phase-changed → paused` clears the
  * event timer and releases every ambience voice (heartbeat precedent);
  * `resume()` re-fades the current stratum in. `null` stratum = silent.
@@ -68,6 +77,14 @@ interface EventState {
   nextAtMs: number;
 }
 
+/**
+ * Pulse-duck state machine (SPEC 12 §3): idle → ducking (ramping to 0) →
+ * silent (the 0.5 s before the hit) → idle (restore ramp issued). `restoring`
+ * marks an early cancel issuing the ramp-back — kept distinct so tests (and
+ * the dev probe) can observe it.
+ */
+export type DuckPhase = 'idle' | 'ducking' | 'silent' | 'restoring';
+
 export class AmbienceScheduler {
   private engine: AmbienceEngine;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -79,6 +96,11 @@ export class AmbienceScheduler {
   /** Pending fade-out releases (layer id → timeout handle). */
   private releaseTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+  /** Pulse-duck state machine phase (SPEC 12 §3 suction, see duck()). */
+  private duckPhase: DuckPhase = 'idle';
+  /** Pending duck timers (silence marker + restore). */
+  private duckTimers: Array<ReturnType<typeof setTimeout>> = [];
+
   constructor(engine: AmbienceEngine) {
     this.engine = engine;
   }
@@ -86,6 +108,11 @@ export class AmbienceScheduler {
   /** Stratum currently faded in (diagnostics / tests). */
   get stratum(): AmbienceStratumId | null {
     return this.currentStratum;
+  }
+
+  /** Current pulse-duck phase (diagnostics / tests / dev probe). */
+  get phase(): DuckPhase {
+    return this.duckPhase;
   }
 
   /**
@@ -96,6 +123,9 @@ export class AmbienceScheduler {
    */
   setStratum(stratum: AmbienceStratumId | null): void {
     if (stratum === this.currentStratum) return;
+    // A stratum change mid-duck is a level change during the 0.6 s charge —
+    // restore first so the duck timers never touch the new stratum's layers.
+    this.cancelDuck();
     const crossfadeMs = AMBIENCE_CONFIG.crossfadeS * 1000;
     const fade = AMBIENCE_CONFIG.crossfadeS / 3;
 
@@ -136,11 +166,79 @@ export class AmbienceScheduler {
   }
 
   /**
+   * Pulse duck (SPEC 12 §3, RF-114): suck the ambience to zero, hold
+   * `pulseDuck.silenceS` of full silence ending on the pulse hit, then ramp
+   * the stratum gains back over `pulseDuck.rampOutS`. No-op while paused,
+   * without a stratum, or if a duck is already in flight (a second charge
+   * can't start while the first is active — recharge gate).
+   */
+  duck(): void {
+    if (this.paused || this.currentStratum === null || this.duckPhase !== 'idle') return;
+    const { rampInS, silenceS } = AMBIENCE_CONFIG.pulseDuck;
+    for (const [id, spec] of this.layerSpecs) {
+      this.engine.updateSpatialEmitter(id, spec, 0, 0, {
+        bus: AMBIENCE_CONFIG.bus,
+        smoothingS: rampInS,
+      });
+    }
+    this.duckPhase = 'ducking';
+    this.duckTimers.push(
+      setTimeout(() => {
+        this.duckPhase = 'silent';
+      }, rampInS * 1000),
+    );
+    // The caller times `duck()` so this restore lands right after the hit.
+    this.duckTimers.push(setTimeout(() => this.restoreFromDuck(), (rampInS + silenceS) * 1000));
+  }
+
+  /**
+   * Cancel an in-flight duck and restore the stratum gains immediately
+   * (pulse charge released before the hit, stratum change, pause).
+   * No-op when idle.
+   */
+  cancelDuck(): void {
+    if (this.duckPhase === 'idle') return;
+    this.restoreFromDuck();
+  }
+
+  /** Issue the ramp-back to the stratum gains and clear the duck state. */
+  private restoreFromDuck(): void {
+    for (const timer of this.duckTimers) clearTimeout(timer);
+    this.duckTimers = [];
+    if (this.duckPhase === 'restoring') return;
+    this.duckPhase = 'restoring';
+    const { rampOutS } = AMBIENCE_CONFIG.pulseDuck;
+    // Read layerSpecs at fire time: a stratum change re-fades from scratch,
+    // so the restore always targets the CURRENT layers' configured gains.
+    for (const [id, spec] of this.layerSpecs) {
+      const layer = this.currentLayerGain(id);
+      this.engine.updateSpatialEmitter(id, spec, layer, 0, {
+        bus: AMBIENCE_CONFIG.bus,
+        smoothingS: rampOutS,
+      });
+    }
+    this.duckPhase = 'idle';
+  }
+
+  /** Configured gain of a currently faded-in layer (0 if unknown). */
+  private currentLayerGain(id: string): number {
+    const stratum = this.currentStratum;
+    if (stratum === null) return 0;
+    const layerId = id.slice('ambience:'.length);
+    return AMBIENCE_CONFIG[stratum].layers.find((l) => l.id === layerId)?.gain ?? 0;
+  }
+
+  /**
    * Pause: clear the event timer, cancel pending releases and release every
    * ambience voice immediately (same contract as the spatial mixer).
    */
   stop(): void {
     this.paused = true;
+    // Drop any in-flight duck WITHOUT ramps: every voice is released right
+    // below, and `resume()` re-fades the stratum from scratch anyway.
+    for (const timer of this.duckTimers) clearTimeout(timer);
+    this.duckTimers = [];
+    this.duckPhase = 'idle';
     if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;
