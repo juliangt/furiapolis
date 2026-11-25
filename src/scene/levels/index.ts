@@ -11,6 +11,8 @@ import { LEVEL_04_KIT } from './level-04/level-04.data';
 import { Level04 } from './level-04/Level04';
 import { LEVEL_05_KIT } from './level-05/level-05.data';
 import { Level05 } from './level-05/Level05';
+import { LEVEL_06_KIT } from './level-06/level-06.data';
+import { Level06 } from './level-06/Level06';
 
 /**
  * Campaign level registry (E07e part 3, SPEC 02 §2.5): maps manifest level
@@ -27,6 +29,7 @@ export const LEVEL_COMPONENTS: Readonly<Record<string, ComponentType>> = {
   'level-03': Level03,
   'level-04': Level04,
   'level-05': Level05,
+  'level-06': Level06,
 };
 
 // ---------------------------------------------------------------------------
@@ -112,6 +115,18 @@ const LEVEL_05_MECHANISM_ASSETS = [
   'prop.n5.tram-station',
 ] as const;
 
+/** E14 part 5: N6 mounts the checkpoint altar, the Balance Valve console,
+    the PUZ-06-A resonator housings (inside the Resonator entities), the
+    PUZ-06-B palco props (inside the box carriers) and the stage-rig gear
+    train (mounted by Stage06). */
+const LEVEL_06_MECHANISM_ASSETS = [
+  'game.calibration-station',
+  'game.balance-valve',
+  'prop.n6.resonator',
+  'prop.n6.box-seat',
+  'prop.n6.stage-rig',
+] as const;
+
 /** Per-level asset id sets, keyed by manifest level id. Total vs `LEVELS`. */
 const LEVEL_ASSET_IDS: Readonly<Record<string, readonly ModelAssetId[]>> = {
   'level-01': levelAssetIds(LEVEL_01_KIT, [...LEVEL_01_MECHANISM_ASSETS]),
@@ -119,6 +134,7 @@ const LEVEL_ASSET_IDS: Readonly<Record<string, readonly ModelAssetId[]>> = {
   'level-03': levelAssetIds(LEVEL_03_KIT, [...LEVEL_03_MECHANISM_ASSETS]),
   'level-04': levelAssetIds(LEVEL_04_KIT, [...LEVEL_04_MECHANISM_ASSETS]),
   'level-05': levelAssetIds(LEVEL_05_KIT, [...LEVEL_05_MECHANISM_ASSETS]),
+  'level-06': levelAssetIds(LEVEL_06_KIT, [...LEVEL_06_MECHANISM_ASSETS]),
 };
 
 /**
