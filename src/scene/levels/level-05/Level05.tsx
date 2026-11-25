@@ -43,6 +43,7 @@ import { Garrison05 } from './Garrison05';
 import { Puzzle05A } from './Puzzle05A';
 import { Puzzle05B } from './Puzzle05B';
 import { Puzzle05C } from './Puzzle05C';
+import { LevelExit05 } from './LevelExit05';
 
 /**
  * LEVEL 05 entry — "Las Galerías de la Avenida Colosal" (SPEC 09 N5, E13
@@ -153,6 +154,9 @@ export function Level05() {
           station front; PUZ-05-C's latch arms it, the HUD overlay records
           decision 5. */}
       <BalanceValve {...LEVEL_05_BALANCE_VALVE} />
+      {/* Level exit: decision 5 confirmation emits `level:completed`
+          (issue #66 — same translation contract as N6/N7). */}
+      <LevelExit05 />
 
       <DamageVolumeCoordinator />
 

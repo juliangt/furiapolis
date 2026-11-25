@@ -45,6 +45,7 @@ import { GondolaPuzzle } from './GondolaPuzzle';
 import { GantryCranes } from './GantryCranes';
 import { TimingHops } from './TimingHops';
 import { ElectrifiedRail } from './ElectrifiedRail';
+import { LevelExit03 } from './LevelExit03';
 import { formatActionTokens } from '@/core/input';
 import { t } from '@/core/i18n';
 
@@ -185,6 +186,9 @@ export function Level03() {
           door — arms on the PUZ-03-D latch, opens the same 2-step Balance
           overlay, records decision 3. */}
       <BalanceValve {...LEVEL_03_BALANCE_VALVE} />
+      {/* Level exit: decision 3 confirmation emits `level:completed`
+          (issue #66 — same translation contract as N6/N7). */}
+      <LevelExit03 />
 
       {/* Portuario rain (E11 part 10): one capped instanced draw following
           the player (SPEC 09 §N3 "lluvia fina"). */}
