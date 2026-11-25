@@ -84,7 +84,7 @@ export const LEVEL_06_WALLS: Array<{ position: Vec3; size: Vec3 }> = [
 ];
 
 // ---------------------------------------------------------------------------
-// KIT — sparse colosal dressing: an Art Déco colonnade ringing the hall
+// KIT — sparse cívico dressing: an Art Déco colonnade ringing the hall
 // (batched, few bodies) + monumental lamps at the zone corners. The hall
 // itself stays graybox (HITO-07 interior pending — documented).
 // ---------------------------------------------------------------------------

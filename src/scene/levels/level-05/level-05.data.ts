@@ -8,7 +8,7 @@ import type { ShadowCasterConfig, ShadowCasterFrequency } from '@/scene/ShadowCa
 /**
  * LEVEL-05 DATA — "Las Galerías de la Avenida Colosal" (cota +60 m, SPEC 09
  * N5). E13 part 3 (issue #14): the monumental AVENUE LAYOUT — one open civic
- * exterior (first `colosal` stratum level), three surveillance zones, and
+ * exterior (first `civico` stratum level), three surveillance zones, and
  * the DESIGNED shadow corridors. PUZ-05-A..C mount in later parts (the
  * manifest lists no puzzles while the level is a layout shell — N2 part-1
  * convention); the reflectors ALREADY mount live (they are the level's core

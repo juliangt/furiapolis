@@ -22,10 +22,15 @@ import {
 /** Band id, mirrors SPEC 03 §1.1 (kept structural to avoid core/systems import). */
 export type ToneBand = 'baja' | 'media' | 'alta';
 
-/** One oscillator voice of a tone spec. */
+/**
+ * One oscillator voice of a tone spec. `type: 'noise'` renders a looping
+ * engine-generated brown-noise buffer instead of an oscillator (ambience
+ * textures, SPEC 12 §3 — no shipped samples, RF-115).
+ */
 export interface ToneVoice {
-  type: OscillatorType;
-  /** Fundamental frequency in Hz (already multiplied — the audible pitch). */
+  type: OscillatorType | 'noise';
+  /** Oscillator frequency in Hz (already multiplied — the audible pitch).
+   * Ignored for `type: 'noise'` (the buffer has no pitch). */
   freqHz: number;
   /** Voice gain relative to the tone. */
   gain: number;
@@ -40,7 +45,7 @@ export interface ToneVoice {
 
 /** Declarative one-shot sound: voices + envelope + optional lowpass. */
 export interface ToneSpec {
-  voices: ToneVoice[];
+  voices: readonly ToneVoice[];
   /** Total duration in seconds. */
   durationS: number;
   attackS: number;
@@ -263,7 +268,7 @@ export function calibrationBellSpec(): ToneSpec {
  */
 export interface SustainedVoiceSpec {
   /** Looping oscillator voices (same shape as `ToneSpec.voices`). */
-  voices: ToneVoice[];
+  voices: readonly ToneVoice[];
   /** Optional static lowpass (band color). */
   filterHz?: number;
   /** Static band loudness; multiplied by the per-frame distance gain. */
@@ -289,6 +294,32 @@ export function sustainedBandVoiceSpec(band: ToneBand, hz: number): SustainedVoi
     voices[0] = { ...voices[0], amHz: hz * def.amMultiplier, amDepth: def.amDepth };
   }
   return { voices, filterHz: def.filterHz, gain: def.gain };
+}
+
+// ---------------------------------------------------------------------------
+// Stratum ambience (SPEC 12 §3, D-16 — E18 task 2, issue #19)
+// ---------------------------------------------------------------------------
+
+/**
+ * Structural ambience layer def (mirrors `AmbienceLayerDef` in
+ * `core/config/audio.config.ts` — config cannot import from `core/audio`,
+ * so the shapes are kept structurally identical).
+ */
+export interface AmbienceLayerInput {
+  id: string;
+  gain: number;
+  voices: ReadonlyArray<ToneVoice>;
+  filterHz?: number;
+}
+
+/**
+ * Sustained drone layer for one stratum ambience preset: an endless voice
+ * recipe rendered through the engine's ambient-voice nodes (same family as
+ * the spatial emitters) whose gain the 3 s crossfade ramps. Built once per
+ * layer id and cached by the scheduler.
+ */
+export function sustainedAmbienceLayerSpec(layer: AmbienceLayerInput): SustainedVoiceSpec {
+  return { voices: layer.voices, filterHz: layer.filterHz, gain: 1 };
 }
 
 // ---------------------------------------------------------------------------

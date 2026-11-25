@@ -27,12 +27,14 @@
 import {
   AUDIO_BUS_IDS,
   FREQUENCY_BANDS,
+  LEVELS,
   subtitleLineDurationMs,
   type AudioBusId,
   type Band,
 } from '../config';
 import { gameEvents } from '../events';
-import { useHarmonyStore, useSettingsStore, useToolStore } from '../store';
+import { useCampaignStore, useHarmonyStore, useSettingsStore, useToolStore } from '../store';
+import { AmbienceScheduler } from './ambience';
 import { audioEngine, type AudioEventTarget } from './engine';
 import { HeartbeatScheduler, heartbeatIntensity } from './heartbeat';
 import { MurmurScheduler } from './murmur';
@@ -123,10 +125,48 @@ export function attachAudio(
   };
   pushHeartbeat();
   const unsubscribeHarmony = useHarmonyStore.subscribe(pushHeartbeat);
+
+  // --- Stratum ambience (SPEC 12 §3, D-16 — E18 task 2, issue #19) --------
+  // The level manifest declares one stratum per level (`levels.config.ts`);
+  // entering a level crossfades the ambience preset over 3 s (same-stratum
+  // level changes are engine-side no-ops). Like the heartbeat it follows
+  // GAME time: pausing releases every ambience voice and stops the event
+  // scheduler; resuming re-fades the current stratum in.
+  const ambience = new AmbienceScheduler(engine);
+  const pushAmbience = () => {
+    const level = LEVELS.find((entry) => entry.id === useCampaignStore.getState().levelId);
+    ambience.setStratum(level?.stratum ?? null);
+  };
+  pushAmbience();
+  const unsubscribeCampaign = useCampaignStore.subscribe(pushAmbience);
+  // Dev-only audio probe (RenderPerfProbe precedent): lets browser smoke
+  // checks and ear tests read the ambience state / drive a preset change
+  // without touching game state. Stripped from production builds.
+  if (import.meta.env.DEV) {
+    (globalThis as {
+      __audioProbe?: {
+        info(): { stratum: string | null; ambienceVoices: number; contextState: string };
+        setStratum(stratum: Parameters<typeof ambience.setStratum>[0]): void;
+      };
+    }).__audioProbe = {
+      info: () => ({
+        stratum: ambience.stratum,
+        ambienceVoices: engine.spatialVoiceCount,
+        contextState: engine.contextState,
+      }),
+      setStratum: (stratum) => ambience.setStratum(stratum),
+    };
+  }
   const offPhaseChanged = gameEvents.on('game:phase-changed', ({ next }) => {
-    if (next === 'paused') heartbeat.stop();
-    else if (next === 'playing') pushHeartbeat();
+    if (next === 'paused') {
+      heartbeat.stop();
+      ambience.stop();
+    } else if (next === 'playing') {
+      pushHeartbeat();
+      ambience.resume();
+    }
   });
+
   const offDesync = gameEvents.on('harmony:desynced', () => {
     heartbeat.stop();
     engine.playTone(harmonicDisarmStingSpec(), 'ui');
@@ -232,6 +272,8 @@ export function attachAudio(
     offPhaseChanged();
     unsubscribeHarmony();
     heartbeat.dispose();
+    ambience.dispose();
+    unsubscribeCampaign();
     murmur.dispose();
     unsubscribeStore();
     engine.detachGesture();

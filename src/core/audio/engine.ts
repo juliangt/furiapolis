@@ -37,7 +37,22 @@ interface AudioContextLike {
   createBiquadFilter(): BiquadFilterNodeLike;
   createDynamicsCompressor(): DynamicsCompressorNodeLike;
   createStereoPanner?(): StereoPannerNodeLike;
+  createBuffer(channels: number, length: number, sampleRate: number): AudioBufferLike;
+  createBufferSource(): AudioBufferSourceNodeLike;
   destination: AudioNodeLike;
+}
+
+/** AudioBuffer surface actually used (noise generation for ambience). */
+interface AudioBufferLike {
+  getChannelData(channel: number): Float32Array;
+}
+
+/** Looping buffer source (`type: 'noise'` voices, ambience textures). */
+interface AudioBufferSourceNodeLike extends AudioNodeLike {
+  buffer: AudioBufferLike | null;
+  loop: boolean;
+  start(when?: number): void;
+  stop(when?: number): void;
 }
 
 /** An AudioParam can be a connect() destination (LFO → gain modulation). */
@@ -121,6 +136,8 @@ export class AudioEngine {
   private volumes: Record<AudioBusId | 'master', number> = { ...AUDIO_CONFIG.defaultVolumes };
   /** Sustained spatial emitter voices, keyed by emitter node id (RF-116). */
   private spatialVoices = new Map<string, SpatialVoiceNodes>();
+  /** Per-context cached brown-noise buffer (ambience textures, SPEC 12 §3). */
+  private cachedNoiseBuffer: AudioBufferLike | null = null;
 
   /** True once the context exists (init on first user gesture). */
   get initialized(): boolean {
@@ -230,33 +247,7 @@ export class AudioEngine {
     tail.connect(busInput);
 
     for (const voice of spec.voices) {
-      const osc = ctx.createOscillator();
-      osc.type = voice.type;
-      osc.frequency.setValueAtTime(voice.freqHz, v0);
-      if (voice.glideToHz !== undefined) {
-        osc.frequency.linearRampToValueAtTime(voice.glideToHz, vEnd);
-      }
-      if (voice.detuneCents) osc.detune.value = voice.detuneCents;
-
-      const voiceGain = ctx.createGain();
-      voiceGain.gain.value = voice.gain;
-      osc.connect(voiceGain);
-      voiceGain.connect(toneGain);
-
-      if (voice.amHz !== undefined && voice.amDepth !== undefined && voice.amDepth > 0) {
-        const lfo = ctx.createOscillator();
-        lfo.type = 'sine';
-        lfo.frequency.value = voice.amHz;
-        const lfoGain = ctx.createGain();
-        lfoGain.gain.value = voice.amDepth * voice.gain;
-        lfo.connect(lfoGain);
-        lfoGain.connect(voiceGain.gain);
-        lfo.start(v0);
-        lfo.stop(vEnd);
-      }
-
-      osc.start(v0);
-      osc.stop(vEnd);
+      this.startVoiceNodes(ctx, voice, voice.gain, toneGain, v0, vEnd);
     }
   }
 
@@ -269,12 +260,18 @@ export class AudioEngine {
    * `setTargetAtTime` so per-frame updates are click-free. No-op (state
    * kept) before the first gesture / without Web Audio: the next update
    * after initialization creates the voice.
+   *
+   * `options.bus` overrides the destination bus (the stratum ambiences
+   * reuse this node family on the ambient bus with a SLOW `smoothingS` —
+   * crossfade/3 as the time constant, so gains reach ~95% of their target
+   * after `crossfadeS` without any sample discontinuity).
    */
   updateSpatialEmitter(
     id: string,
     spec: SustainedVoiceSpec | null,
     gain: number,
     pan: number,
+    options: { bus?: AudioBusId; smoothingS?: number } = {},
   ): void {
     const ctx = this.context;
     if (!ctx) return; // pre-gesture / unsupported: nothing to build yet
@@ -289,9 +286,9 @@ export class AudioEngine {
       this.releaseSpatialEmitter(id);
       voice = undefined;
     }
-    const smoothing = SPATIAL_EMITTERS_CONFIG.smoothingS;
+    const smoothing = options.smoothingS ?? SPATIAL_EMITTERS_CONFIG.smoothingS;
     if (!voice) {
-      const busInput = this.buses[SPATIAL_EMITTERS_CONFIG.bus]?.input;
+      const busInput = this.buses[options.bus ?? SPATIAL_EMITTERS_CONFIG.bus]?.input;
       if (!busInput) return;
       const gainNode = ctx.createGain();
       gainNode.gain.value = 0; // fade in via the first update below
@@ -315,27 +312,9 @@ export class AudioEngine {
       const oscillators: StoppableNode[] = [];
       const t0 = ctx.currentTime;
       for (const voiceDef of spec.voices) {
-        const osc = ctx.createOscillator();
-        osc.type = voiceDef.type;
-        osc.frequency.value = voiceDef.freqHz;
-        if (voiceDef.detuneCents) osc.detune.value = voiceDef.detuneCents;
-        const voiceGain = ctx.createGain();
-        voiceGain.gain.value = voiceDef.gain * spec.gain;
-        osc.connect(voiceGain);
-        voiceGain.connect(gainNode);
-        if (voiceDef.amHz !== undefined && voiceDef.amDepth !== undefined && voiceDef.amDepth > 0) {
-          const lfo = ctx.createOscillator();
-          lfo.type = 'sine';
-          lfo.frequency.value = voiceDef.amHz;
-          const lfoGain = ctx.createGain();
-          lfoGain.gain.value = voiceDef.amDepth * voiceDef.gain;
-          lfo.connect(lfoGain);
-          lfoGain.connect(voiceGain.gain);
-          lfo.start(t0);
-          oscillators.push(lfo);
+        for (const node of this.startVoiceNodes(ctx, voiceDef, voiceDef.gain * spec.gain, gainNode, t0, null)) {
+          oscillators.push(node);
         }
-        osc.start(t0);
-        oscillators.push(osc);
       }
       voice = { spec, gain: gainNode, panner, oscillators };
       this.spatialVoices.set(id, voice);
@@ -395,9 +374,86 @@ export class AudioEngine {
     this.master = null;
     this.compressor = null;
     this.spatialVoices = new Map();
+    this.cachedNoiseBuffer = null;
   }
 
   // -- internals ------------------------------------------------------------
+
+  /**
+   * Starts one voice (oscillator, or looping noise buffer for
+   * `type: 'noise'`) into `destination` through its per-voice gain, with
+   * the optional AM tremolo LFO. `stopAt: null` = sustained (the caller
+   * stops the returned nodes); a number stops each node at that time.
+   * Returns every started node so the caller can stop them.
+   */
+  private startVoiceNodes(
+    ctx: AudioContextLike,
+    voice: { type: OscillatorType | 'noise'; freqHz: number; detuneCents?: number; amHz?: number; amDepth?: number },
+    baseGain: number,
+    destination: AudioNodeLike,
+    t0: number,
+    stopAt: number | null,
+  ): StoppableNode[] {
+    const voiceGain = ctx.createGain();
+    voiceGain.gain.value = baseGain;
+    voiceGain.connect(destination);
+    const nodes: StoppableNode[] = [];
+
+    if (voice.type === 'noise') {
+      const source = ctx.createBufferSource();
+      source.buffer = this.noiseBuffer(ctx);
+      source.loop = true;
+      source.connect(voiceGain);
+      source.start(t0);
+      nodes.push(source);
+    } else {
+      const osc = ctx.createOscillator();
+      osc.type = voice.type;
+      osc.frequency.setValueAtTime(voice.freqHz, t0);
+      if (voice.detuneCents) osc.detune.value = voice.detuneCents;
+      osc.connect(voiceGain);
+      osc.start(t0);
+      nodes.push(osc);
+    }
+
+    if (voice.amHz !== undefined && voice.amDepth !== undefined && voice.amDepth > 0) {
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = voice.amHz;
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.value = voice.amDepth * baseGain;
+      lfo.connect(lfoGain);
+      lfoGain.connect(voiceGain.gain);
+      lfo.start(t0);
+      nodes.push(lfo);
+    }
+
+    if (stopAt !== null) {
+      for (const node of nodes) node.stop(stopAt);
+    }
+    return nodes;
+  }
+
+  /**
+   * Engine-generated brown noise (integrated white, ~2 s loop): the
+   * ambience texture source — zero shipped samples (RF-115 budget).
+   * Generated once per context and cached.
+   */
+  private noiseBuffer(ctx: AudioContextLike): AudioBufferLike {
+    if (this.cachedNoiseBuffer) return this.cachedNoiseBuffer;
+    const seconds = 2;
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < data.length; i++) {
+      const white = Math.random() * 2 - 1;
+      // One-pole integrator: brown noise; the 3.5 factor restores ~full scale.
+      last = (last + 0.02 * white) / 1.02;
+      data[i] = last * 3.5;
+    }
+    this.cachedNoiseBuffer = buffer;
+    return buffer;
+  }
 
   private buildGraph(): void {
     const ctx = this.context;

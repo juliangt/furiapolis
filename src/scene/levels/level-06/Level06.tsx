@@ -68,7 +68,7 @@ export function Level06() {
   return (
     <>
       <LevelSpawn level={LEVEL_06} position={SPAWN} />
-      {/* Auditorium ambience: thin plum fog + warm brass key (colosal
+      {/* Auditorium ambience: thin plum fog + warm brass key (cívico
           interior, one shadowed key) + spot pools per puzzle area. */}
       <LevelAmbience ambience={LEVEL_06.ambience} />
 

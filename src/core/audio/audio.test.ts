@@ -155,6 +155,10 @@ class FakeParam {
     this.calls.push({ ramp: v });
     this.value = v;
   }
+  setTargetAtTime(v: number, _t: number, _tc: number) {
+    this.calls.push({ target: v });
+    this.value = v;
+  }
 }
 
 class FakeNode {
@@ -163,6 +167,7 @@ class FakeNode {
   frequency = new FakeParam();
   detune = new FakeParam();
   type = 'sine';
+  loop = false;
   started = 0;
   stopped = 0;
   connect(dest: FakeNode) {
@@ -178,6 +183,13 @@ class FakeNode {
   }
 }
 
+class FakeBuffer {
+  constructor(readonly length: number) {}
+  getChannelData(): Float32Array {
+    return new Float32Array(this.length);
+  }
+}
+
 class FakeAudioContext {
   static instances: FakeAudioContext[] = [];
   static initialState: 'suspended' | 'running' | 'closed' = 'running';
@@ -186,6 +198,8 @@ class FakeAudioContext {
   state: 'suspended' | 'running' | 'closed' = FakeAudioContext.initialState;
   destination = new FakeNode();
   oscillators: FakeNode[] = [];
+  bufferSources: FakeNode[] = [];
+  buffers: FakeBuffer[] = [];
   resumes = 0;
   closed = false;
   constructor() {
@@ -214,6 +228,16 @@ class FakeAudioContext {
   }
   createDynamicsCompressor() {
     return new FakeNode();
+  }
+  createBuffer(_channels: number, length: number, _sampleRate: number) {
+    const buffer = new FakeBuffer(length);
+    this.buffers.push(buffer);
+    return buffer;
+  }
+  createBufferSource() {
+    const source = new FakeNode();
+    this.bufferSources.push(source);
+    return source;
   }
 }
 
@@ -290,6 +314,24 @@ describe('AudioEngine (fake context)', () => {
     expect(engine.playTone(bandToneSpec('baja', 15))).toBeUndefined();
   });
 
+  it('ambient voice: noise voices render a looping engine buffer on the given bus', () => {
+    engine.onGesture();
+    engine.updateSpatialEmitter(
+      'ambience:test-noise',
+      { voices: [{ type: 'noise', freqHz: 0, gain: 1 }], filterHz: 110, gain: 1 },
+      0.4,
+      0,
+      { bus: 'ambient', smoothingS: 1 },
+    );
+    const ctx = FakeAudioContext.instances[0];
+    // One 2 s brown-noise buffer generated (48 kHz × 2) and looping.
+    expect(ctx.buffers).toHaveLength(1);
+    expect(ctx.buffers[0].length).toBe(96000);
+    expect(ctx.bufferSources).toHaveLength(1);
+    expect(ctx.bufferSources[0].started).toBe(1);
+    expect(ctx.bufferSources[0].loop).toBe(true);
+  });
+
   it('dispose closes the context and detaches gestures', () => {
     engine.onGesture();
     const ctx = FakeAudioContext.instances[0];
@@ -319,6 +361,10 @@ describe('attachAudio event routing', () => {
       detachGesture: () => {},
       playTone: (spec: ToneSpec, bus: string) => played.push({ spec, bus }),
       getVolumes: () => ({ ...AUDIO_CONFIG.defaultVolumes }),
+      // Stratum ambience (SPEC 12 §3): recorded separately from stings.
+      updateSpatialEmitter: () => {},
+      releaseSpatialEmitter: () => {},
+      releaseAllSpatialEmitters: () => {},
     };
   }
 

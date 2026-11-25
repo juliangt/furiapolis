@@ -331,6 +331,392 @@ export const VOICE_MURMUR_CONFIG = {
   },
 } as const;
 
+// ---------------------------------------------------------------------------
+// Stratum ambiences (SPEC 12 §3, D-16 — E18 task 2, issue #19)
+// ---------------------------------------------------------------------------
+
+/**
+ * Canonical stratum ids (SPEC 12 §3). `levels.config.ts` declares the SAME
+ * union as `StratumId` — the two must stay in sync (the ambience preset
+ * table is keyed by it). N1/N2 → `abisal`, N3/N4 → `portuario`,
+ * N5/N6 → `civico`, N7/N8 → `celeste`.
+ */
+export type AmbienceStratumId = 'abisal' | 'portuario' | 'civico' | 'celeste';
+
+/**
+ * One continuous drone layer of an ambience preset. Rendered by the engine
+ * as a SUSTAINED voice (same node family as the spatial emitters, ambient
+ * bus, no pan) whose gain the crossfade ramps over `crossfadeS`.
+ *
+ * `type: 'noise'` renders a looping brown-noise buffer (engine-generated,
+ * zero samples shipped) through the layer lowpass — the spec's filtered
+ * noise textures (SPEC 12 §3 "ruido marrón/rosa", "viento") without any
+ * audio files (RF-115 budget).
+ */
+export interface AmbienceLayerDef {
+  /** Stable layer id — engine voice key is `ambience:<id>`. */
+  id: string;
+  /** Steady-state layer loudness (the crossfade target gain). */
+  gain: number;
+  voices: Array<{
+    type: OscillatorType | 'noise';
+    /** Oscillator frequency in Hz (ignored for noise). */
+    freqHz?: number;
+    /** Voice gain relative to the layer. */
+    gain: number;
+    /** Detune in cents (second carrier copy). */
+    detuneCents?: number;
+    /** AM tremolo rate in Hz + depth 0..1 (turbine rumble, wind gusts). */
+    amHz?: number;
+    amDepth?: number;
+  }>;
+  /** Static lowpass in Hz (noise color / drone darkness). */
+  filterHz?: number;
+}
+
+/**
+ * One procedural timed event: a one-shot spec (same shape as `ToneSpec`)
+ * re-fired at random intervals in `[minIntervalS, maxIntervalS)`. Pure
+ * data — the scheduler jitters only the interval and the gain.
+ */
+export interface AmbienceEventDef {
+  /** Stable event id (diagnostics / tests). */
+  id: string;
+  minIntervalS: number;
+  maxIntervalS: number;
+  /** Loudness jitter range (multiplied over `spec.gain` per occurrence). */
+  gainJitter?: { min: number; max: number };
+  /** One-shot spec: voices + envelope + optional lowpass. */
+  spec: {
+    durationS: number;
+    attackS: number;
+    releaseS: number;
+    filterHz?: number;
+    gain: number;
+    voices: Array<{
+      type: OscillatorType | 'noise';
+      freqHz?: number;
+      gain: number;
+      detuneCents?: number;
+      glideToHz?: number;
+      amHz?: number;
+      amDepth?: number;
+    }>;
+  };
+}
+
+/** Stratum ambience presets (SPEC 12 §3, D-16). */
+export const AMBIENCE_CONFIG = {
+  /** Bus every ambience voice and event plays on. */
+  bus: 'ambient' as const,
+  /**
+   * Stratum crossfade in s (SPEC 12 §3: "crossfade de 3 s"). Engine gain
+   * ramps use a `setTargetAtTime` time constant of crossfade/3, which
+   * reaches ~95% of the target at exactly `crossfadeS` — click-free by
+   * construction (no discontinuities, only exponential approaches).
+   */
+  crossfadeS: 3,
+  /** Event scheduler poll interval in ms (heartbeat-scheduler precedent). */
+  schedulerIntervalMs: 250,
+
+  /** Abisal (N1, N2): subterranean vaults — dark filtered noise + turbine
+   * rumble; steam bursts, metal drips, distant shift bells. */
+  abisal: {
+    layers: [
+      {
+        id: 'abisal-noise',
+        gain: 0.4,
+        filterHz: 110,
+        voices: [{ type: 'noise', freqHz: 0, gain: 1 }],
+      },
+      {
+        id: 'abisal-turbine',
+        gain: 0.35,
+        filterHz: 300,
+        voices: [
+          { type: 'sine', freqHz: 55, gain: 1, amHz: 0.4, amDepth: 0.5 },
+          { type: 'sine', freqHz: 110, gain: 0.3 },
+        ],
+      },
+    ],
+    events: [
+      {
+        id: 'steam-burst',
+        minIntervalS: 6,
+        maxIntervalS: 13,
+        gainJitter: { min: 0.5, max: 1 },
+        spec: {
+          durationS: 1.1,
+          attackS: 0.18,
+          releaseS: 0.7,
+          filterHz: 900,
+          gain: 0.35,
+          voices: [{ type: 'noise', freqHz: 0, gain: 1 }],
+        },
+      },
+      {
+        id: 'metal-drip',
+        minIntervalS: 2.5,
+        maxIntervalS: 7,
+        gainJitter: { min: 0.4, max: 1 },
+        spec: {
+          durationS: 0.22,
+          attackS: 0.005,
+          releaseS: 0.18,
+          filterHz: 1400,
+          gain: 0.28,
+          voices: [{ type: 'sine', freqHz: 920, gain: 1, glideToHz: 340 }],
+        },
+      },
+      {
+        id: 'shift-bell',
+        minIntervalS: 22,
+        maxIntervalS: 44,
+        spec: {
+          durationS: 1.6,
+          attackS: 0.01,
+          releaseS: 1.4,
+          filterHz: 700,
+          gain: 0.16,
+          voices: [
+            { type: 'sine', freqHz: 208, gain: 1 },
+            { type: 'sine', freqHz: 313, gain: 0.4 },
+          ],
+        },
+      },
+    ],
+  },
+
+  /** Portuario (N3, N4): wet dock exterior — hissing rain bed + foghorn
+   * drone; rain showers, horns, crane chains, rail clicks. */
+  portuario: {
+    layers: [
+      {
+        id: 'portuario-rain',
+        gain: 0.3,
+        filterHz: 4200,
+        voices: [
+          { type: 'noise', freqHz: 0, gain: 1, amHz: 0.25, amDepth: 0.35 },
+        ],
+      },
+      {
+        id: 'portuario-foghorn',
+        gain: 0.28,
+        filterHz: 400,
+        voices: [{ type: 'sine', freqHz: 110, gain: 1, amHz: 0.12, amDepth: 0.55 }],
+      },
+    ],
+    events: [
+      {
+        id: 'rain-shower',
+        minIntervalS: 5,
+        maxIntervalS: 11,
+        gainJitter: { min: 0.5, max: 1.1 },
+        spec: {
+          durationS: 2.2,
+          attackS: 0.6,
+          releaseS: 1.2,
+          filterHz: 3000,
+          gain: 0.3,
+          voices: [{ type: 'noise', freqHz: 0, gain: 1 }],
+        },
+      },
+      {
+        id: 'horn',
+        minIntervalS: 17,
+        maxIntervalS: 34,
+        spec: {
+          durationS: 1.9,
+          attackS: 0.25,
+          releaseS: 1.2,
+          filterHz: 320,
+          gain: 0.4,
+          voices: [
+            { type: 'sine', freqHz: 82, gain: 1 },
+            { type: 'sine', freqHz: 164, gain: 0.3 },
+          ],
+        },
+      },
+      {
+        id: 'crane-chain',
+        minIntervalS: 9,
+        maxIntervalS: 21,
+        gainJitter: { min: 0.5, max: 1 },
+        spec: {
+          durationS: 0.5,
+          attackS: 0.01,
+          releaseS: 0.4,
+          filterHz: 1100,
+          gain: 0.3,
+          voices: [
+            { type: 'square', freqHz: 145, gain: 1, glideToHz: 92 },
+            { type: 'square', freqHz: 151, gain: 0.7, glideToHz: 97 },
+          ],
+        },
+      },
+      {
+        id: 'rail-click',
+        minIntervalS: 6,
+        maxIntervalS: 15,
+        gainJitter: { min: 0.4, max: 1 },
+        spec: {
+          durationS: 0.09,
+          attackS: 0.004,
+          releaseS: 0.07,
+          filterHz: 2200,
+          gain: 0.24,
+          voices: [{ type: 'triangle', freqHz: 680, gain: 1 }],
+        },
+      },
+    ],
+  },
+
+  /** Cívico (N5, N6): monumental civic avenue + auditorium — medium drone +
+   * 50 Hz electrical murmur with harmonics; streetlamp swells, trams,
+   * gallery echoes, spotlight sweeps. */
+  civico: {
+    layers: [
+      {
+        id: 'civico-drone',
+        gain: 0.22,
+        filterHz: 500,
+        voices: [
+          { type: 'triangle', freqHz: 98, gain: 1 },
+          { type: 'triangle', freqHz: 100, gain: 0.6, detuneCents: 8 },
+        ],
+      },
+      {
+        id: 'civico-murmur',
+        gain: 0.26,
+        filterHz: 260,
+        voices: [
+          { type: 'sine', freqHz: 50, gain: 1 },
+          { type: 'sine', freqHz: 100, gain: 0.35 },
+          { type: 'sine', freqHz: 150, gain: 0.15, amHz: 0.3, amDepth: 0.5 },
+        ],
+      },
+    ],
+    events: [
+      {
+        id: 'streetlamp-swell',
+        minIntervalS: 11,
+        maxIntervalS: 24,
+        spec: {
+          durationS: 2.4,
+          attackS: 1.0,
+          releaseS: 1.2,
+          filterHz: 480,
+          gain: 0.24,
+          voices: [{ type: 'sine', freqHz: 100, gain: 1 }],
+        },
+      },
+      {
+        id: 'tram-pass',
+        minIntervalS: 14,
+        maxIntervalS: 30,
+        gainJitter: { min: 0.6, max: 1 },
+        spec: {
+          durationS: 2.8,
+          attackS: 0.9,
+          releaseS: 1.4,
+          filterHz: 620,
+          gain: 0.3,
+          voices: [{ type: 'sawtooth', freqHz: 175, gain: 1, glideToHz: 118 }],
+        },
+      },
+      {
+        id: 'gallery-echo',
+        minIntervalS: 8,
+        maxIntervalS: 18,
+        gainJitter: { min: 0.4, max: 0.9 },
+        spec: {
+          durationS: 0.9,
+          attackS: 0.02,
+          releaseS: 0.8,
+          filterHz: 1300,
+          gain: 0.2,
+          voices: [{ type: 'triangle', freqHz: 322, gain: 1, glideToHz: 296 }],
+        },
+      },
+      {
+        id: 'spotlight-sweep',
+        minIntervalS: 10,
+        maxIntervalS: 22,
+        spec: {
+          durationS: 1.6,
+          attackS: 0.7,
+          releaseS: 0.8,
+          filterHz: 900,
+          gain: 0.18,
+          voices: [{ type: 'triangle', freqHz: 402, gain: 1, glideToHz: 254 }],
+        },
+      },
+    ],
+  },
+
+  /** Celeste (N7, N8): dome top — gusting wind (noise, slow tremolo) over a
+   * faint tense sub; thunder, coil sparks, the Heart's distant beat. */
+  celeste: {
+    layers: [
+      {
+        id: 'celeste-wind',
+        gain: 0.34,
+        filterHz: 650,
+        voices: [{ type: 'noise', freqHz: 0, gain: 1, amHz: 0.1, amDepth: 0.7 }],
+      },
+      {
+        id: 'celeste-heart',
+        gain: 0.14,
+        filterHz: 160,
+        voices: [{ type: 'sine', freqHz: 60, gain: 1, amHz: 0.08, amDepth: 0.6 }],
+      },
+    ],
+    events: [
+      {
+        id: 'thunder',
+        minIntervalS: 24,
+        maxIntervalS: 52,
+        gainJitter: { min: 0.6, max: 1 },
+        spec: {
+          durationS: 2.8,
+          attackS: 0.12,
+          releaseS: 2.2,
+          filterHz: 140,
+          gain: 0.55,
+          voices: [{ type: 'noise', freqHz: 0, gain: 1 }],
+        },
+      },
+      {
+        id: 'coil-spark',
+        minIntervalS: 4,
+        maxIntervalS: 10,
+        gainJitter: { min: 0.35, max: 0.8 },
+        spec: {
+          durationS: 0.14,
+          attackS: 0.004,
+          releaseS: 0.11,
+          filterHz: 3200,
+          gain: 0.22,
+          voices: [{ type: 'square', freqHz: 1360, gain: 1, glideToHz: 980 }],
+        },
+      },
+      {
+        id: 'heart-beat',
+        minIntervalS: 8,
+        maxIntervalS: 16,
+        spec: {
+          durationS: 0.24,
+          attackS: 0.006,
+          releaseS: 0.2,
+          filterHz: 220,
+          gain: 0.3,
+          voices: [{ type: 'sine', freqHz: 70, gain: 1, glideToHz: 46 }],
+        },
+      },
+    ],
+  },
+} as const;
+
 /** Aggregate audio config, exported via the config barrel. */
 export const AUDIO_CONFIG = {
   defaultVolumes: AUDIO_DEFAULT_VOLUMES,
@@ -342,4 +728,5 @@ export const AUDIO_CONFIG = {
   stings: STING_CONFIG,
   voiceMurmur: VOICE_MURMUR_CONFIG,
   spatialEmitters: SPATIAL_EMITTERS_CONFIG,
+  ambience: AMBIENCE_CONFIG,
 } as const;

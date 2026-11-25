@@ -13,7 +13,7 @@ Grafo de buses con compresor y `AudioContext` perezoso; síntesis por banda con 
 ## Tareas (una por parte, en orden)
 
 - [x] Emisores en el mundo (RF-116): atenuación por distancia y paneo estéreo desde el registro de nodos, con tope de emisores audibles.
-- [ ] Ambientes por estrato (4 presets con eventos procedurales) y *crossfade* de 3 s; renombrar los ids provisionales de estrato a los canónicos (`abisal`, `portuario`, `civico`, `celeste`).
+- [x] Ambientes por estrato (4 presets con eventos procedurales) y *crossfade* de 3 s; renombrar los ids provisionales de estrato a los canónicos (`abisal`, `portuario`, `civico`, `celeste`). **HECHO (E18 parte 2, issue #19):** `AMBIENCE_CONFIG` data-driven (capas de drone + eventos con intervalos aleatorios min/max por estrato) + `AmbienceScheduler` (`core/audio/ambience.ts`, crossfade 3 s vía `setTargetAtTime` tc 1 s, pausa/reanudación como el latido), cableado en `hooks.ts` al `levelId` de `campaignStore`. Ruido marrón generado por el motor (buffer 2 s, cero muestras). Ids renombrados en `levels.config.ts` (`colosal`→`civico` N5/N6, `altisferico`→`celeste` N7/N8).
 - [ ] Stings restantes: chillido de Vigía, detención de torreta, Balanza confirmada, Armonía Cero, bloqueo y desbloqueo del Diapasón.
 - [ ] Silencio de ambiente de 0.5 s antes del golpe del Pulso.
 - [ ] Límite de 24 voces; el audio respeta la pausa y el reloj de juego.

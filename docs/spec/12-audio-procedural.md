@@ -13,7 +13,7 @@
 | 1 | Arquitectura (buses, compresor, *autoplay*) | implementado | E03 |
 | 2 | Síntesis por banda con Hz exacto | implementado | E03 |
 | 2 | Emisores en el mundo (atenuación + paneo) | implementado | E18 |
-| 3 | Ambiente por estrato y transiciones | **pendiente** | E18 |
+| 3 | Ambiente por estrato y transiciones | implementado | E18 |
 | 4 | Latido de Estabilidad | implementado | E05 |
 | 5 | Stings | 7 de la lista; faltan los de Vigía, torreta, Balanza y Armonía Cero | E18 |
 | 6 | Límite de voces y mezcla | **pendiente** | E18 |
@@ -50,7 +50,7 @@ Las frecuencias del juego son graves o infrasónicas (10–120 Hz); para que sea
 
 ## 3. Ambiente por estrato (D-16)
 
-Ids canónicos de estrato: `abisal`, `portuario`, `civico`, `celeste`. El código usa hoy dos ids provisionales (`colosal`, `altisferico`) que ningún nivel utiliza: se renombran al añadir el segundo nivel.
+Ids canónicos de estrato: `abisal`, `portuario`, `civico`, `celeste` (E18/#19 renombró los provisionales `colosal`→`civico` y `altisferico`→`celeste` en el manifiesto de niveles; los 4 presets de ambiente están data-driven en `AMBIENCE_CONFIG`, `core/config/audio.config.ts`). Cada preset = capas de drone continuas (ruido marrón generado por el motor + osciladores con AM) + eventos procedurales con intervalos aleatorios min/max. El cambio de estrato hace *crossfade* de 3 s del bus Ambiente (constante de tiempo `crossfadeS/3`, sin clics) y respeta la pausa.
 
 | Estrato | Niveles | Capa continua | Eventos procedurales |
 | --- | --- | --- | --- |
