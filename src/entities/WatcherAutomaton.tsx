@@ -98,6 +98,15 @@ const _target = new Vector3();
 const _lamp = new Vector3();
 const _quat = new Quaternion();
 
+/** Ring-ride orbit (boss arena F2, E16 part 4 — SPEC 08 §3): the watcher's
+    world position tracks a rotating carrier ring around this axis. */
+export interface WatcherOrbitDef {
+  centerX: number;
+  centerZ: number;
+  /** Signed angular speed of the host ring, rad/s. */
+  angularSpeedRadPerS: number;
+}
+
 export interface WatcherAutomatonProps {
   /** Unique id (store registration + dev bridge key). */
   id: string;
@@ -105,9 +114,22 @@ export interface WatcherAutomatonProps {
   route: WatcherRouteDef;
   /** Zone light foci for detection condition 3 (mutated live by the scene). */
   foci?: readonly LightFocusParams[];
+  /**
+   * Optional RING RIDE (F2 boss watchers): route waypoints and anchors are
+   * rotated about the orbit axis by the accumulated ring angle, so the
+   * watcher's whole behavior (patrol loop, chase zone clamp) rides the
+   * rotating ring exactly — positions track the rings per RF-071.
+   */
+  orbit?: WatcherOrbitDef;
+  /**
+   * Dynamic ground height at `(x, z)` (default: static `route.groundY`).
+   * The F2 watchers stand on TILTING rings, so their mount height follows
+   * the tilted deck plane each frame.
+   */
+  groundYAt?: (x: number, z: number) => number;
 }
 
-export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps) {
+export function WatcherAutomaton({ id, route, foci = [], orbit, groundYAt }: WatcherAutomatonProps) {
   const { world } = useRapier();
   const model = useBlenderModel('enemy.watcher');
 
@@ -150,6 +172,13 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
   });
 
   const groundY = route.groundY ?? 0;
+  /** Dynamic ground height (tilted deck plane) or the static mount height. */
+  const groundAt = groundYAt ?? (() => groundY);
+  // Ring-ride orbit frame (frame-only; angle accumulates ω·dt per tick).
+  const orbitFrameRef = useRef<OrbitFrame | null>(
+    orbit ? { centerX: orbit.centerX, centerZ: orbit.centerZ, angle: 0 } : null,
+  );
+  const orbitSpeedRef = useRef(orbit?.angularSpeedRadPerS ?? 0);
 
   // --- Asset binding (same route as KaelModel / WatcherClipViewer) --------
   const handleNodes = (nodes: NamedNodeMap) => {
@@ -251,6 +280,11 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
 
     const pos = body.translation();
 
+    // Ring-ride orbit advance (RF-071): accumulate the host ring's angle;
+    // all route-frame targets below are rotated through `orbitFrame`.
+    const orbitFrame = orbitFrameRef.current;
+    if (orbitFrame) orbitFrame.angle += orbitSpeedRef.current * delta;
+
     // 1. DETECTION (D-17). Eye from the LampHead bone (fallback: config eye
     //    height), forward from the current yaw, target = player capsule.
     let eyeY = pos.y + WATCHER_DETECTION_CONFIG.eyeHeight;
@@ -307,13 +341,23 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
     );
     const fsm = fsmRef.current;
 
+    // Stun-state edge broadcast (E16 #17, SPEC 08 §3): the boss F2 opening
+    // co-condition tracks continuous neutralization off these flips. Edges
+    // only — one event per transition, never per frame.
+    const stunnedNow = fsm.state === 'stunned';
+    if (stunnedNow !== (previousFsm.state === 'stunned')) {
+      gameEvents.emit('watcher:stun-changed', { watcherId: id, stunned: stunnedNow });
+    }
+
     // Shriek edge (SPEC 07 §1): THIS watcher confirmed the detection itself
     // (`shrieked` set by the table) → shriek clip + Diapasón lock (5 s, game
     // clock — RF-008) + chain-alert broadcast. `lockTool` is idempotent while
     // locked, so several simultaneous shrieks never extend the lock.
     if (fsm.state === 'alert' && previousFsm.state !== 'alert' && fsm.shrieked) {
       useToolStore.getState().lockTool(gameNowMs());
-      gameEvents.emit('watcher:shrieked', { origin: { x: pos.x, y: groundY, z: pos.z } });
+      gameEvents.emit('watcher:shrieked', {
+        origin: { x: pos.x, y: groundAt(pos.x, pos.z), z: pos.z },
+      });
       debugRef.current.shriekCount += 1;
     }
 
@@ -328,15 +372,20 @@ export function WatcherAutomaton({ id, route, foci = [] }: WatcherAutomatonProps
       fsm.lastSeen = { ...playerRuntime.position };
     }
 
-    // 3. MOVEMENT per state (kinematic; never pushes the player).
+    // 3. MOVEMENT per state (kinematic; never pushes the player). Route
+    //    targets resolve through the orbit frame (ring ride) and the mount
+    //    height follows the (possibly tilted) deck plane.
+    const gy = groundAt(pos.x, pos.z);
     if (fsm.state === 'patrol') {
-      tickPatrol(body, route, waypointIndexRef, yawRef, delta, groundY);
+      tickPatrol(body, route, waypointIndexRef, yawRef, delta, gy, orbitFrame);
     } else if (fsm.state === 'chase') {
-      tickChase(body, fsm, yawRef, delta, groundY, route);
+      tickChase(body, fsm, yawRef, delta, gy, route, orbitFrame);
     } else if (fsm.state === 'search') {
-      tickSearch(body, fsm, yawRef, delta, groundY, route);
+      tickSearch(body, fsm, yawRef, delta, gy, route, orbitFrame);
     }
     // alert / stunned: hold position — the clips carry the in-place motion.
+    // A ring rider also rotates with the ring (yaw drifts by the same ω·dt).
+    if (orbitFrame) yawRef.current += orbitSpeedRef.current * delta;
 
     // 4. ANIMATION from the FSM mapping (cross-fade, refs only).
     const decision = resolveWatcherClip(fsm, RECOVER_WINDOW_S);
@@ -418,6 +467,34 @@ interface WatcherDebugState {
 /** Mutable yaw handle shared by the helpers. */
 type YawRef = { current: number };
 
+/** Ring-ride orbit frame (accumulated angle about a world axis point). */
+export interface OrbitFrame {
+  centerX: number;
+  centerZ: number;
+  /** Accumulated ring angle, rad. */
+  angle: number;
+}
+
+/**
+ * Resolves a route-frame point into world space through the orbit frame
+ * (identity without a frame — the standard ground watcher case).
+ */
+function orbitPoint(
+  frame: OrbitFrame | null,
+  x: number,
+  z: number,
+): { x: number; z: number } {
+  if (!frame || frame.angle === 0) return { x, z };
+  const dx = x - frame.centerX;
+  const dz = z - frame.centerZ;
+  const cos = Math.cos(frame.angle);
+  const sin = Math.sin(frame.angle);
+  return {
+    x: frame.centerX + dx * cos - dz * sin,
+    z: frame.centerZ + dx * sin + dz * cos,
+  };
+}
+
 /** Yaw at mount when `initialYaw` is absent: face the first patrol leg. */
 function initialYawToFirstWaypoint(route: WatcherRouteDef): number {
   const [ax, az] = route.waypoints[0];
@@ -435,9 +512,13 @@ function tickPatrol(
   yawRef: YawRef,
   delta: number,
   groundY: number,
+  orbitFrame: OrbitFrame | null,
 ): void {
   const waypoints = route.waypoints;
-  const [tx, tz] = waypoints[waypointIndexRef.current];
+  const [wx, wz] = waypoints[waypointIndexRef.current];
+  const target = orbitPoint(orbitFrame, wx, wz);
+  const tx = target.x;
+  const tz = target.z;
   const pos = body.translation();
   const dx = tx - pos.x;
   const dz = tz - pos.z;
@@ -468,8 +549,13 @@ function tickChase(
   delta: number,
   groundY: number,
   route: WatcherRouteDef,
+  orbitFrame: OrbitFrame | null,
 ): void {
-  const anchor: WatcherPoint = fsm.lastSeen ?? playerRuntime.position;
+  const live: WatcherPoint = fsm.lastSeen ?? playerRuntime.position;
+  // The anchor rides the ring too (chase targets are world-space snapshots
+  // of a moving frame — rotate them through the accumulated ring angle).
+  const anchored = orbitPoint(orbitFrame, live.x, live.z);
+  const anchor: WatcherPoint = { x: anchored.x, y: live.y, z: anchored.z };
   const pos = body.translation();
   const dx = anchor.x - pos.x;
   const dz = anchor.z - pos.z;
@@ -481,8 +567,11 @@ function tickChase(
     faceOnly(body, Math.atan2(dx, dz), yawRef, delta, groundY);
   }
   // SPEC 07 §1 "No puede salir de su zona": clamp to the patrol radius
-  // around the route anchor (waypoint 0).
-  const [ax, az] = route.waypoints[0];
+  // around the route anchor (waypoint 0, rotated through the orbit frame).
+  const [wx0, wz0] = route.waypoints[0];
+  const zone = orbitPoint(orbitFrame, wx0, wz0);
+  const ax = zone.x;
+  const az = zone.z;
   const zx = pos.x - ax;
   const zz = pos.z - az;
   const zDist = Math.hypot(zx, zz);
@@ -500,11 +589,13 @@ function tickSearch(
   delta: number,
   groundY: number,
   route: WatcherRouteDef,
+  orbitFrame: OrbitFrame | null,
 ): void {
   if (!fsm.lastSeen) return;
   const pos = body.translation();
-  const dx = fsm.lastSeen.x - pos.x;
-  const dz = fsm.lastSeen.z - pos.z;
+  const seen = orbitPoint(orbitFrame, fsm.lastSeen.x, fsm.lastSeen.z);
+  const dx = seen.x - pos.x;
+  const dz = seen.z - pos.z;
   const dist = Math.hypot(dx, dz);
   const baseYaw = dist > 1e-3 ? Math.atan2(dx, dz) : yawRef.current;
   if (dist > 0.5) {

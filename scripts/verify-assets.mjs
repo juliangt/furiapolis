@@ -152,6 +152,10 @@ const ASSET_OVERRIDES = {
   // E15 part 3 — ENM-04 + PROP-N8-04 prompts (docs/blender/)
   'enemy.spark-swarm': { tris: 6000 }, // ENM-04 prompt: 6k (enemy-vfx core)
   'prop.n8-lightning-rod': { tris: 5000 }, // PROP-N8-04 prompt: 5k
+  // E16 part 3 — Boss Phase-1 prop prompts (docs/blender/props/)
+  'prop.n8-pendulum': { tris: 5000 }, // PROP-N8-02 prompt: 5k
+  'prop.n8-ring-regulator': { tris: 6000 }, // PROP-N8-03 prompt: 6k
+  'prop.n8-ring-walkway': { tris: 8000 }, // PROP-N8-01 prompt: 8k
   // E15 part 5 — N7 vertigo-art prop prompts (docs/blender/props/)
   'prop.n7-spiral-stairs': { tris: 10000 }, // PROP-N7-01 prompt: 10k
   'prop.n7-glass-walkway': { tris: 6000 }, // PROP-N7-02 prompt: 6k

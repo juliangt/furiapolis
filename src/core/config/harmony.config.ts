@@ -20,7 +20,9 @@ export type HarmonyDamageSourceId =
   | 'steam-jet'
   | 'electric-discharge'
   | 'turret-beam'
-  | 'watcher-cone';
+  | 'watcher-cone'
+  | 'heat-wave'
+  | 'boss-laser';
 
 interface DamageSourceDef {
   id: HarmonyDamageSourceId;
@@ -39,6 +41,9 @@ const ELECTRIC_RANGE: TuningRange = { min: 20, max: 40 };
 const ELECTRIC_COOLDOWN_RANGE: TuningRange = { min: 0.5, max: 2 };
 const TURRET_BEAM_RANGE: TuningRange = { min: 15, max: 35 };
 const WATCHER_CONE_RANGE: TuningRange = { min: 10, max: 25 };
+const HEAT_RANGE: TuningRange = { min: 20, max: 40 };
+const HEAT_COOLDOWN_RANGE: TuningRange = { min: 0.5, max: 2 };
+const BOSS_LASER_RANGE: TuningRange = { min: 15, max: 35 };
 
 /** Damage table (SPEC 05 §1.1). Initial rates, all tunable. */
 export const HARMONY_DAMAGE_SOURCES: readonly DamageSourceDef[] = [
@@ -55,6 +60,12 @@ export const HARMONY_DAMAGE_SOURCES: readonly DamageSourceDef[] = [
   },
   { id: 'turret-beam', ratePerS: 25, tunable: TURRET_BEAM_RANGE },
   { id: 'watcher-cone', ratePerS: 15, tunable: WATCHER_CONE_RANGE },
+  // Boss Phase-1 heat-wave ring (SPEC 08 §2): 30 per contact, own
+  // re-application cooldown (same one-shot model as electric discharge).
+  { id: 'heat-wave', ratePerS: null, tunable: HEAT_RANGE },
+  // Boss Phase-2 core laser (RF-071, SPEC 08 §3): 25/s while the beam
+  // touches the capsule — real-raycast occlusion (tilted rings stop it).
+  { id: 'boss-laser', ratePerS: 25, tunable: BOSS_LASER_RANGE },
 ] as const;
 
 /**
@@ -70,6 +81,8 @@ export const HARMONY_DAMAGE_RATES = {
   turretBeam: 25,
   /** Vigía detection cone held on the player after alert (range 10–25). */
   watcherCone: 15,
+  /** Boss Phase-2 core laser drain while touching (range 15–35). */
+  bossLaser: 25,
 } as const;
 
 /** Electric discharge (one-shot per contact). */
@@ -77,6 +90,14 @@ export const HARMONY_ELECTRIC_CONFIG = {
   /** Damage per contact (range 20–40). */
   damage: 30,
   /** Re-application cooldown in s (range 0.5–2). */
+  reapplicationCooldownS: 1,
+} as const;
+
+/** Boss heat-wave ring contact (one-shot per contact, SPEC 08 §2). */
+export const HARMONY_HEAT_WAVE_CONFIG = {
+  /** Damage per contact (RF-070: 30 per contact). */
+  damage: 30,
+  /** Re-application cooldown in s (own recharge, same family as electric). */
   reapplicationCooldownS: 1,
 } as const;
 
@@ -182,6 +203,7 @@ export const HARMONY_CONFIG = {
   maxStability: 100,
   damage: HARMONY_DAMAGE_RATES,
   electric: HARMONY_ELECTRIC_CONFIG,
+  heatWave: HARMONY_HEAT_WAVE_CONFIG,
   pulseImmunityS: HARMONY_PULSE_IMMUNITY_S,
   deathEffectS: HARMONY_DEATH_EFFECT_S,
   feedbackTiers: HARMONY_FEEDBACK_TIERS,
@@ -194,6 +216,8 @@ export const HARMONY_SPEC_RANGES = {
   steamJet: STEAM_JET_RANGE,
   electric: ELECTRIC_RANGE,
   electricCooldown: ELECTRIC_COOLDOWN_RANGE,
+  heatWave: HEAT_RANGE,
+  heatWaveCooldown: HEAT_COOLDOWN_RANGE,
   turretBeam: TURRET_BEAM_RANGE,
   watcherCone: WATCHER_CONE_RANGE,
 } as const;

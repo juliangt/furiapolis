@@ -3,6 +3,7 @@ import type { CameraModeId } from '../config/camera.config';
 import type { EntityKind, GamePhase } from '../config/game.config';
 import type { AudioBusId } from '../config/audio.config';
 import type { QualityLevel } from '../config/quality.config';
+import type { BossPhaseId } from '../config/boss.config';
 import { TypedEventBus } from './event-bus';
 
 /**
@@ -212,6 +213,14 @@ export interface GameEventMap {
    */
   'watcher:shrieked': { origin: { x: number; y: number; z: number } };
   /**
+   * A Watcher's STUN state flipped (E16 #17, SPEC 08 §3): emitted by
+   * `WatcherAutomaton` on each edge into/out of the `stunned` FSM state.
+   * The boss F2 conductor consumes it to hold the "3 Vigías neutralizados
+   * ≥ 10 s" opening co-condition; every other emitter instance is ignored
+   * by id prefix. `watcherId` is the emitting automaton's id.
+   */
+  'watcher:stun-changed': { watcherId: string; stunned: boolean };
+  /**
    * Stability changed (SPEC 02 §2.3 `harmony:changed`). Emitted by the
    * minimal `harmonyStore` slice; `source` is a free-form origin tag.
    */
@@ -366,6 +375,23 @@ export interface GameEventMap {
    */
   'interlude:beat-trigger': { beatId: string };
   'debug:panel-toggled': { enabled: boolean };
+  /**
+   * Boss MOLOCH phase advanced (E16 / SPEC 08 §2–§4). Emitted by
+   * `bossStore` on phase entry (including a retry re-entry). Payload is
+   * structural (config-level ids only).
+   */
+  'boss:phase-changed': { previous: BossPhaseId | null; next: BossPhaseId };
+  /** A phase attack timer fired (behaviors subscribe in E16 parts 3–5). */
+  'boss:attack-fired': { timerId: string; phase: BossPhaseId };
+  /** A boss regulator was neutralized (SPEC 08 §2–§3 apertura counters). */
+  'boss:regulator-destroyed': { phase: BossPhaseId; total: number; required: number };
+  /**
+   * Armonía Cero (RF-072, SPEC 08 §4): the phase-3 victory sequence
+   * completed — the Heart's desfase reached 0 Hz and the boss is defeated
+   * (`bossStore.defeated` latched). The finale/cinematic (E17, SPEC 10)
+   * consumes this; arena visuals (rings parking, post-F3 override) react.
+   */
+  'boss:defeated': { phase: BossPhaseId };
 }
 
 /** Bus singleton compartido por todos los sistemas (dentro y fuera de React). */

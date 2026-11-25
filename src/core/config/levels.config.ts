@@ -517,8 +517,59 @@ export const LEVEL_07: LevelDefinition = {
   puzzleIds: ['PUZ-07-A', 'PUZ-07-B', 'PUZ-07-C', 'PUZ-07-D'],
 };
 
+// ---------------------------------------------------------------------------
+// LEVEL 8 — La Arena del Corazón (cota +350 m) · SPEC 08 §1 / SPEC 09 N8
+// Altisferico-stratum BOSS ARENA (E16, issue #17): the cloud-top platform
+// under Babel's dome — the central armillary MOLOCH core (Ø12, suspended)
+// ringed by 4 concentric rotating ring-walkways. E16 part 1: GRAYBOX ONLY
+// (cylinders + slabs) + the composed boss asset; phases/attacks land in
+// parts 2–5, so `puzzleIds` stays empty (N2-part-1 shell convention).
+// ---------------------------------------------------------------------------
+
+export const LEVEL_08: LevelDefinition = {
+  id: 'level-08',
+  name: t('level-08.name'),
+  cota: t('level-08.sign.cota'),
+  // SPEC 08 is the dome top above N7; altisferico stays its stratum family.
+  stratum: 'altisferico',
+  ambience: {
+    // Storm-top arena (SPEC 08 §1): platform suspended over the cloud sea
+    // under electric storm — thin cold fog so the ring silhouettes read, one
+    // pale storm key, warm bronze accents from the boss's emissive core.
+    fog: { color: '#1a2234', density: 0.018 },
+    accents: [
+      { color: '#ffb15e', intensity: 24, distance: 40, decay: 2, position: [0, 12, 0] },
+      { color: '#45C8D8', intensity: 18, distance: 50, decay: 2, position: [-24, 6, -24] },
+      { color: '#45C8D8', intensity: 18, distance: 50, decay: 2, position: [24, 6, 24] },
+    ],
+    lighting: {
+      ambient: { color: '#1a2436', intensity: 0.45 },
+      hemisphere: { sky: '#3a4a66', ground: '#0c1018', intensity: 0.4 },
+      key: {
+        color: '#d8e4f2',
+        intensity: 1.8,
+        position: [20, 60, 20],
+        shadow: { bias: -0.0004, normalBias: 0.02, cameraExtent: 90 },
+      },
+      rim: { color: '#5a6a92', intensity: 1.2, position: [-40, 20, -40] },
+      fill: { color: '#2a3546', intensity: 0.4, position: [40, 12, 40] },
+      spots: [
+        { color: '#ffc98f', intensity: 200, position: [0, 16, 0], target: [0, 4, 0], angle: 0.5, penumbra: 0.6, distance: 40, decay: 1.6 },
+        { color: '#ffb877', intensity: 160, position: [0, 10, 28], target: [0, 0.6, 28], angle: 0.5, penumbra: 0.7, distance: 24, decay: 1.6 },
+      ],
+    },
+    postPreset: 'portuario',
+  },
+  // Spawn on the south entry platform (the radial bridge runs north into the
+  // rings), facing the suspended core.
+  spawn: { position: [0, 34], yaw: 0 },
+  stationIds: ['st-n8-01', 'st-n8-02'],
+  // E16 parts 2–5 append the boss puzzles (regulators / Estación central).
+  puzzleIds: [],
+};
+
 /** Campaña en orden (SPEC 02 §2.5). Append level-03+ following the shape. */
-export const LEVELS: readonly LevelDefinition[] = [LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04, LEVEL_05, LEVEL_06, LEVEL_07];
+export const LEVELS: readonly LevelDefinition[] = [LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04, LEVEL_05, LEVEL_06, LEVEL_07, LEVEL_08];
 
 /** Look up a level by id (throws on unknown id — config is compile-checked). */
 export function getLevelConfig(id: string): LevelDefinition {

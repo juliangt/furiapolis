@@ -110,9 +110,9 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 | PROP-N7-02 | `prop.n7.glass-walkway` | props/PROP-N7-02-pasarela-cristal.md | Level prop | pending |
 | PROP-N7-03 | `prop.n7.tesla-coil` | props/PROP-N7-03-bobina-gigante.md | Level prop | pending |
 | PROP-N7-04 | `prop.n7.pulse-emitter` | props/PROP-N7-04-laboratorio-varga.md | Level prop | pending |
-| PROP-N8-01 | `prop.n8.ring-walkway` | props/PROP-N8-01-anillo-pasarela.md | Level prop | pending |
-| PROP-N8-02 | `prop.n8.pendulum` | props/PROP-N8-02-pendulo.md | Level prop | pending |
-| PROP-N8-03 | `prop.n8.ring-regulator` | props/PROP-N8-03-regulador-anillo.md | Level prop | pending |
+| PROP-N8-01 | `prop.n8.ring-walkway` | props/PROP-N8-01-anillo-pasarela.md | Level prop | registered (E16 parte 3 — `scripts/blender/prop22_n8_ring_walkway.py`, ~5.5k tris; servicio perimetral, sockets `PendulumSocket_01..04` / `RegulatorSocket_01..04`) |
+| PROP-N8-02 | `prop.n8.pendulum` | props/PROP-N8-02-pendulo.md | Level prop | registered (E16 parte 3 — `scripts/blender/prop20_n8_pendulum.py`, ~2.4k tris; origen en el pivote, `SwingNode`/`EmitNode`) |
+| PROP-N8-03 | `prop.n8.ring-regulator` | props/PROP-N8-03-regulador-anillo.md | Level prop | registered (E16 parte 3 — `scripts/blender/prop21_n8_ring_regulator.py`, ~3.2k tris; `BellowsSqueeze`/`DialNeedle`/`CrownGlow`/`InjectionNode`) |
 | PROP-N8-04 | `prop.n8.lightning-rod` | props/PROP-N8-04-pararrayos.md | Level prop | pending |
 
 ## Game systems (6) → `game.*`

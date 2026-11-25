@@ -29,3 +29,5 @@ export * from './volumeShapes';
 export * from './watcherCones';
 export * from './wadeRegistry';
 export * from './waterLevel';
+export * from './bossPhases';
+export * from './bossPhase3';

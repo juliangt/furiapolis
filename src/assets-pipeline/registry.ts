@@ -536,6 +536,33 @@ export const MODEL_ASSETS = {
     // LightningRod entity mounts its own fixed body + base collider.
     collider: { kind: 'none' },
   },
+  // E16 part 3 (issue #17) — Boss Phase-1 props (PROP-N8-01..03), see
+  // docs/blender/props/. `prop.n8.pendulum` = perimeter 20 Hz EMITTER
+  // (origin at the swing pivot; `SwingNode`/`EmitNode` anchors); 
+  // `prop.n8.ring-regulator` = Phase-1 frequency RECEIVER (origin at the
+  // base; `InjectionNode` marks the injection point); `prop.n8.ring-walkway`
+  // = perimeter SERVICE ring (origin at ring center). No proxy: the pendulum
+  // and regulator are frequency-node dressing (walk-through, RF-131) and the
+  // service ring is visual-only level geometry — walkable boss-ring
+  // collision is the RingWalkway carrier entity (SPEC 08 §6).
+  'prop.n8.pendulum': {
+    url: '/models/props/n8-pendulum.glb',
+    draco: true,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
+  'prop.n8.ring-regulator': {
+    url: '/models/props/n8-ring-regulator.glb',
+    draco: true,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
+  'prop.n8.ring-walkway': {
+    url: '/models/props/n8-ring-walkway.glb',
+    draco: true,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
   // E10 part 7 — N2 hero props (PROP-N2-01..04) + GAME-06, see docs/blender/.
   'prop.n2.boiler': {
     url: '/models/props/n2-boiler.glb',
@@ -709,6 +736,48 @@ export const MODEL_ASSETS = {
     // module 0.125 — documented deviation, see the Blender script). The
     // rideable stage disc is the KinematicCarrier above it; the rig is
     // background dressing below the deck, so no proxy (RF-131).
+    collider: { kind: 'none' },
+  },
+  // E16 part 1 (issue #17) — BOSS MOLOCH (ENM-05), see
+  // docs/blender/enemigos/ENM-05-moloch.md. FIVE separate files: the core
+  // (armillary sphere, erratic VISUAL rotation — never walkable) and the 4
+  // ring-walkways (Ø18/32/46/60 as exported), each an individually
+  // addressable glTF scene so the boss entity spins them independently.
+  // Root nodes: `FUR_ENM_05_MolochCore` / `FUR_ENM_05_MolochRing_A..D`.
+  // No proxy: the walkable ring collision is KinematicCarrier machinery
+  // (SPEC 08 §6, Part 3) and the core is suspended over the arena — meshes
+  // never collide (RF-131).
+  'boss.moloch.core': {
+    url: '/models/boss/moloch-core.glb',
+    // 481 KB < 3 MB class budget, 6.5k tris < 40k prompt budget; not
+    // Draco-compressed (generator export, E16 part 1).
+    draco: false,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
+  'boss.moloch.ring-a': {
+    url: '/models/boss/moloch-ring-a.glb',
+    // 333 KB / 4.3k tris each (< 6k prompt budget per ring).
+    draco: false,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
+  'boss.moloch.ring-b': {
+    url: '/models/boss/moloch-ring-b.glb',
+    draco: false,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
+  'boss.moloch.ring-c': {
+    url: '/models/boss/moloch-ring-c.glb',
+    draco: false,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
+  'boss.moloch.ring-d': {
+    url: '/models/boss/moloch-ring-d.glb',
+    draco: false,
+    source: 'blender-export',
     collider: { kind: 'none' },
   },
   // E15 part 5 — N7 vertigo-art props (PROP-N7-01..04), see docs/blender/props/.

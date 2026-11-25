@@ -1,0 +1,205 @@
+import { CylinderCollider, RigidBody } from '@react-three/rapier';
+import {
+  BossMoloch,
+  BossMolochRings,
+  BossPhaseBridges,
+  BossServiceRing,
+  CalibrationStation,
+  DamageVolume,
+  DamageVolumeCoordinator,
+  HeatWave,
+  KillVolume,
+  MolochPhase1,
+  MolochPhase2,
+  MolochPhase3,
+  Player,
+} from '@/entities';
+import { BOSS_CONFIG } from '@/core/config';
+import { useBossStore } from '@/core/store';
+import { formatActionTokens } from '@/core/input';
+import { t } from '@/core/i18n';
+import { useSettingsStore } from '@/core/store';
+import { useEffect } from 'react';
+import {
+  LevelAmbience,
+  LevelDevBridge,
+  LevelFloors,
+  LevelFrequencySystems,
+  LevelSign,
+  LevelSpawn,
+  LevelToolBridge,
+} from '../levelFramework';
+import {
+  LEVEL_08,
+  LEVEL_08_CENTRAL,
+  LEVEL_08_FLOORS,
+  LEVEL_08_KILL_VOLUMES,
+  LEVEL_08_LANDMARKS,
+  LEVEL_08_PERIMETER,
+  LEVEL_08_SIGNS,
+  LEVEL_08_STATIONS,
+  SPAWN,
+  SPAWN_YAW,
+} from './level-08.data';
+
+/**
+ * LEVEL 08 entry — "La Arena del Corazón" (SPEC 08, E16 part 1 / issue #17).
+ *
+ * THIN composition per the level framework pattern: the graybox boss arena —
+ * circular cloud-top platform (central cylinder + perimeter drum with a
+ * south entry gap + radial bridge slab) around the composed BOSS MOLOCH
+ * asset (suspended Ø12 armillary core + 4 concentric rotating
+ * ring-walkways, `BossMoloch`). Boss phases/attacks, carrier walkability and
+ * hazards land in parts 2–5; this part verifies the asset dance reads and
+ * the level is reachable/playable.
+ *
+ * Reached via the campaign flow (N7's Válvula advances through the
+ * manifest) or the dev `?level=level-08` bridge (main.tsx).
+ */
+export function Level08() {
+  // Same third-person player camera (campaign pattern).
+  const setCameraModeId = useSettingsStore((state) => state.setCameraModeId);
+  useEffect(() => {
+    setCameraModeId('orbit-player');
+  }, [setCameraModeId]);
+
+  // Armonía Cero (RF-072): once the boss is defeated the ring dance parks
+  // ("los anillos se detienen alineados", SPEC 08 §4) — reactive select.
+  const bossDefeated = useBossStore((s) => s.defeated);
+
+  return (
+    <>
+      <LevelSpawn level={LEVEL_08} position={SPAWN} />
+      {/* Storm-top ambience: thin cold fog + pale key + bronze core accent. */}
+      <LevelAmbience ambience={LEVEL_08.ambience} />
+
+      {/* Entry platform + radial bridge slabs. */}
+      <LevelFloors slabs={LEVEL_08_FLOORS} />
+      {/* Graybox arena: central platform cylinder + perimeter drum. */}
+      <Arena08 />
+
+      {/* THE BOSS: core + 4 walkable ring carriers (SPEC 08 §6 annular
+          kinematic carriers — carry + collision) + the Phase-1 beat:
+          pendulum emitters, ring regulators, service ring, phase bridges. */}
+      <BossMoloch position={[0, 0, 0]} />
+      <BossMolochRings spinning={!bossDefeated} />
+      <BossServiceRing />
+      <MolochPhase1 />
+      {/* F2 beat (RF-071): ring-tilt conductor + core lasers (real
+          occlusion) + ring-riding watchers + secondary regulators/coils.
+          Self-gated on `bossStore.phase === 'phase-2'`. */}
+      <MolochPhase2 />
+      {/* F3 beat (RF-072/RF-073): heartbeat inverted-gravity pulses, the 2 s
+          chaotic absorb window, the marked absorb→invert→project sequence at
+          st-n8-02 and the Armonía Cero victory. Self-gated on phase-3. */}
+      <MolochPhase3 />
+      <BossPhaseBridges />
+      {/* F1 attacks: jumpable heat-wave rings + perimeter steam vents. */}
+      <HeatWave />
+      <SteamVents />
+
+      <LevelFrequencySystems />
+      <DamageVolumeCoordinator />
+
+      {/* Calibration Stations: entry + central platform (F3 node spot). */}
+      {LEVEL_08_STATIONS.map((station) => (
+        <CalibrationStation key={station.id} {...station} />
+      ))}
+
+      {/* Kill volumes: the annular cloud-sea fall catcher. */}
+      {LEVEL_08_KILL_VOLUMES.map((volume) => (
+        <KillVolume key={volume.id} {...volume} />
+      ))}
+
+      {/* Diegetic hint plates (cota + ring warning). */}
+      {LEVEL_08_SIGNS.map((sign, index) => (
+        <LevelSign key={index} {...sign} text={formatActionTokens(t(sign.text))} />
+      ))}
+
+      {/* Dev-only traversal aid: window.__tpLandmark(name). */}
+      <LevelDevBridge landmarks={LEVEL_08_LANDMARKS} />
+      {/* Dev-only tool bridges: __fillSlot / __setMode / __toolState / __die. */}
+      <LevelToolBridge />
+
+      <Player position={SPAWN} yaw={SPAWN_YAW} />
+    </>
+  );
+}
+
+/** Graybox arena solids: central platform cylinder + perimeter drum posts
+    (plan's "arena en graybox (cilindros)" rule — art pass comes later). */
+function Arena08() {
+  const central = LEVEL_08_CENTRAL;
+  const drum = LEVEL_08_PERIMETER;
+  const posts = Array.from({ length: drum.count }, (_, i) => {
+    const deg = (i * 360) / drum.count;
+    // Skip the south entry gap (posts within ±gapHalfDeg of due-south).
+    const southDelta = Math.abs(((deg - drum.gapCenterDeg + 540) % 360) - 180);
+    if (southDelta < drum.gapHalfDeg) return null;
+    const rad = (deg * Math.PI) / 180;
+    return { x: drum.radius * Math.sin(rad), z: drum.radius * Math.cos(rad) };
+  }).filter((p): p is { x: number; z: number } => p !== null);
+
+  return (
+    <RigidBody type="fixed" colliders={false}>
+      {/* Central platform (top at 0.1). */}
+      <CylinderCollider args={[central.halfHeight, central.radius]} position={[0, central.centerY, 0]} />
+      <mesh position={[0, central.centerY, 0]} receiveShadow>
+        <cylinderGeometry args={[central.radius, central.radius, central.halfHeight * 2, 48]} />
+        <meshStandardMaterial color="#3a4250" roughness={0.9} metalness={0.1} />
+      </mesh>
+      {/* Perimeter drum posts. */}
+      {posts.map((post, i) => (
+        <group key={i}>
+          <CylinderCollider
+            args={[drum.postHalfHeight, drum.postRadius]}
+            position={[post.x, drum.postHalfHeight - 0.2, post.z]}
+          />
+          <mesh position={[post.x, drum.postHalfHeight - 0.2, post.z]} castShadow receiveShadow>
+            <cylinderGeometry args={[drum.postRadius, drum.postRadius, drum.postHalfHeight * 2, 12]} />
+            <meshStandardMaterial color="#2e3644" roughness={0.85} metalness={0.2} />
+          </mesh>
+        </group>
+      ))}
+    </RigidBody>
+  );
+}
+
+/** Perimeter steam vents (SPEC 08 §2): 4 valves on ring D's outer edge, 2
+    active at a time (opposite pairs alternate on the 5 s cycle via staggered
+    hazard-cycle phases), Ø1 m columns, damage 20/s (steam-jet source).
+    Phase-gated (reactive select — flips only on a phase change). */
+function SteamVents() {
+  const phase = useBossStore((s) => s.phase);
+  if (phase !== 'phase-1') return null;
+  const steam = BOSS_CONFIG.phase1.steam;
+  const halfS = steam.cyclePeriodS / 2;
+  const jets = [0, 90, 180, 270].map((deg) => {
+    const rad = (deg * Math.PI) / 180;
+    return {
+      id: `boss.steam-${deg}`,
+      position: [
+        Math.cos(rad) * steam.radiusM,
+        steam.baseYM + steam.jetHeightM / 2,
+        Math.sin(rad) * steam.radiusM,
+      ] as [number, number, number],
+      // Opposite pairs alternate: 0/90° ON first, 180/270° next.
+      cycle: { periodS: steam.cyclePeriodS, onDurationS: steam.activeS, phaseS: deg < 180 ? 0 : halfS },
+    };
+  });
+  return (
+    <>
+      {jets.map((jet) => (
+        <DamageVolume
+          key={jet.id}
+          id={jet.id}
+          kind="steam-jet"
+          shape="box"
+          size={[steam.jetDiameterM, steam.jetHeightM, steam.jetDiameterM]}
+          position={jet.position}
+          cycle={jet.cycle}
+        />
+      ))}
+    </>
+  );
+}

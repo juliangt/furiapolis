@@ -21,3 +21,4 @@ export * from './enemies.config';
 export * from './water.config';
 export * from './gravity.config';
 export * from './perf.config';
+export * from './boss.config';

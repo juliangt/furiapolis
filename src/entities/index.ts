@@ -1,5 +1,7 @@
 export { BaseActor } from './BaseActor';
 export type { BaseActorProps, ActorShape } from './BaseActor';
+export { BossMoloch } from './BossMoloch';
+export type { BossMolochProps } from './BossMoloch';
 export { InteractiveNode } from './InteractiveNode';
 export type { InteractiveNodeProps } from './InteractiveNode';
 export { TriggerVolume } from './TriggerVolume';
@@ -110,3 +112,10 @@ export {
   stepYawToward,
   updateJumpTimers,
 } from './playerMovement';
+export { RingWalkway } from './RingWalkway';
+export type { RingWalkwayProps } from './RingWalkway';
+export { HeatWave } from './HeatWave';
+export { MolochPhase1, BossServiceRing, BossPhaseBridges } from './MolochPhase1';
+export { MolochPhase2 } from './MolochPhase2';
+export { MolochPhase3 } from './MolochPhase3';
+export { BossMolochRings } from './BossMoloch';

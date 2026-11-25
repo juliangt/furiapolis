@@ -14,10 +14,16 @@ import { Level05 } from './level-05/Level05';
 import { LEVEL_06_KIT } from './level-06/level-06.data';
 import { Level06 } from './level-06/Level06';
 import { Level07 } from './level-07/Level07';
+import { Level08 } from './level-08/Level08';
 // E15 part 6: level-07 mounts no kit array (the tower is Blender modules +
 // graybox slabs composed inside its own components), so LEVEL_07_KIT stays
 // an empty list — the mechanism assets below carry the preload set.
 const LEVEL_07_KIT: Array<{ asset: ModelAssetId }> = [];
+
+// E16 part 1: level-08 mounts no kit array (the arena is graybox geometry
+// composed in its own components), so LEVEL_08_KIT stays an empty list —
+// the boss assets below carry the preload set.
+const LEVEL_08_KIT: Array<{ asset: ModelAssetId }> = [];
 
 /**
  * Campaign level registry (E07e part 3, SPEC 02 §2.5): maps manifest level
@@ -36,6 +42,7 @@ export const LEVEL_COMPONENTS: Readonly<Record<string, ComponentType>> = {
   'level-05': Level05,
   'level-06': Level06,
   'level-07': Level07,
+  'level-08': Level08,
 };
 
 // ---------------------------------------------------------------------------
@@ -154,6 +161,17 @@ const LEVEL_07_MECHANISM_ASSETS = [
   'enemy.watcher',
 ] as const;
 
+/** E16 part 1: N8 mounts the checkpoint altar + the 5 BOSS MOLOCH assets
+    (core + 4 ring-walkways, composed inside the BossMoloch entity). */
+const LEVEL_08_MECHANISM_ASSETS = [
+  'game.calibration-station',
+  'boss.moloch.core',
+  'boss.moloch.ring-a',
+  'boss.moloch.ring-b',
+  'boss.moloch.ring-c',
+  'boss.moloch.ring-d',
+] as const;
+
 /** Per-level asset id sets, keyed by manifest level id. Total vs `LEVELS`. */
 const LEVEL_ASSET_IDS: Readonly<Record<string, readonly ModelAssetId[]>> = {
   'level-01': levelAssetIds(LEVEL_01_KIT, [...LEVEL_01_MECHANISM_ASSETS]),
@@ -163,6 +181,7 @@ const LEVEL_ASSET_IDS: Readonly<Record<string, readonly ModelAssetId[]>> = {
   'level-05': levelAssetIds(LEVEL_05_KIT, [...LEVEL_05_MECHANISM_ASSETS]),
   'level-06': levelAssetIds(LEVEL_06_KIT, [...LEVEL_06_MECHANISM_ASSETS]),
   'level-07': levelAssetIds(LEVEL_07_KIT, [...LEVEL_07_MECHANISM_ASSETS]),
+  'level-08': levelAssetIds(LEVEL_08_KIT, [...LEVEL_08_MECHANISM_ASSETS]),
 };
 
 /**

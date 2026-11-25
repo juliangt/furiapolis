@@ -50,6 +50,14 @@ export interface FrequencyNodeDef {
    * tractable rail sections). Standard receivers never accept it.
    */
   acceptsZeroHz?: boolean;
+  /**
+   * Receptors: accept SPECIAL out-of-band samples (band `null`, SPEC 03
+   * §1.2 — e.g. the boss Heart's chaotic frequency, SPEC 08 §4 RF-072).
+   * Off by default: standard receivers reject them with `invalid-frequency`
+   * (SPEC 03 §1.1). Distinct from `acceptsZeroHz`, which is exclusive to
+   * the 0 Hz brake sample.
+   */
+  acceptsSpecial?: boolean;
   /** Emitters: emitted frequency in Hz. */
   baseHz?: number;
   /** Per-band effect table for multi-band receptors (SPEC 03 §7 case 6). */
@@ -189,7 +197,7 @@ export function commitCapture(
 
 /** Minimal receptor state needed to validate an injection. */
 export interface ReceptorState {
-  def: Pick<FrequencyNodeDef, 'id' | 'role' | 'bandsAccepted' | 'acceptsZeroHz'>;
+  def: Pick<FrequencyNodeDef, 'id' | 'role' | 'bandsAccepted' | 'acceptsZeroHz' | 'acceptsSpecial'>;
   /** Whether the receptor's mechanism animation is currently running. */
   busy: boolean;
 }
@@ -221,9 +229,14 @@ export function validateInject(
   }
 
   // Out-of-band samples (0 < hz < 10, band gaps, > 120) are invalid for
-  // every receptor (SPEC 03 §1.1).
+  // every receptor (SPEC 03 §1.1) UNLESS it declares `acceptsSpecial`
+  // (RF-072: the Heart consumes the chaotic white sample).
   const band = classifyBand(slot.sample.hz);
-  if (band === null) return { ok: false, reason: 'invalid-frequency' };
+  if (band === null) {
+    return receptor.def.acceptsSpecial === true
+      ? { ok: true }
+      : { ok: false, reason: 'invalid-frequency' };
+  }
 
   const accepted = receptor.def.bandsAccepted;
   if (!accepted || accepted.length === 0) return { ok: false, reason: 'band-mismatch' };

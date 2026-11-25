@@ -200,10 +200,36 @@ describe('monotonicity and reversibility (RF-035)', () => {
   });
 
   it('keeps the damage tick and the derivation consistent', () => {
-    // Config sanity: every declared continuous source appears with a rate.
+    // Config sanity: every declared continuous source appears with a rate
+    // (steam-jet, desync-zone, turret-beam, watcher-cone, boss-laser).
     const continuous = HARMONY_DAMAGE_SOURCES.filter((d) => d.ratePerS != null);
-    expect(continuous).toHaveLength(4);
+    expect(continuous).toHaveLength(5);
     const result = tick(60, { sources: ['steam-jet'] });
     expect(result.feedback).toEqual(deriveFeedback(result.stability));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Heat-wave one-shot contact (boss F1, SPEC 08 §2 — E16 part 3)
+// ---------------------------------------------------------------------------
+
+describe('tickHarmony — heat-wave contact', () => {
+  const BASE = { deltaS: 0.1, sources: ['heat-wave'] as const, pulseImmunityRemainingS: 0 };
+
+  it('applies HARMONY_CONFIG.heatWave.damage (30) once when ready', () => {
+    const r = tickHarmony(100, { ...BASE, electricContactElapsedS: 99, heatWaveContactElapsedS: 99 });
+    expect(r.stability).toBe(70);
+    expect(r.heatWaveContactApplied).toBe(true);
+  });
+
+  it('does NOT reapply within the cooldown (caller resets the clock to 0)', () => {
+    const r = tickHarmony(70, { ...BASE, electricContactElapsedS: 99, heatWaveContactElapsedS: 0.2 });
+    expect(r.stability).toBe(70);
+    expect(r.heatWaveContactApplied).toBe(false);
+  });
+
+  it('ready defaults when the caller omits the clock (arena-less callers unaffected)', () => {
+    const r = tickHarmony(100, { ...BASE, electricContactElapsedS: 99 });
+    expect(r.stability).toBe(70);
   });
 });

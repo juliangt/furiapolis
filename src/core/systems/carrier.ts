@@ -348,6 +348,41 @@ export function isRidingCarrier(
   return inBand && inX && inZ;
 }
 
+/**
+ * Annular deck geometry for the ring-walkway ride test (boss arena, SPEC 08
+ * §6): a rotating annulus about a center, defined by its radial band.
+ */
+export interface AnnulusDeck {
+  /** Annulus center X/Z. */
+  centerX: number;
+  centerZ: number;
+  /** World Y of the walkable deck top surface. */
+  topY: number;
+  /** Inner radius, m (no deck below this). */
+  innerRadiusM: number;
+  /** Outer radius, m. */
+  outerRadiusM: number;
+}
+
+/**
+ * True when the player capsule center is inside the carry band over an
+ * ANNULAR deck: vertically within `[topY − 0.25, topY + bandAbove]` and
+ * horizontally within `[inner − margin, outer + margin]` of the center.
+ * Same band contract as `isRidingCarrier` (SPEC 13 §5) in annular form —
+ * a jump OFF the ring exceeds `bandAbove`, the grounded flag is not part
+ * of the contract.
+ */
+export function isRidingAnnulus(
+  rider: RiderProbe,
+  deck: AnnulusDeck,
+  bandAbove: number,
+  marginM = 0.35,
+): boolean {
+  const inBand = rider.y >= deck.topY - 0.25 && rider.y <= deck.topY + bandAbove;
+  const r = Math.hypot(rider.x - deck.centerX, rider.z - deck.centerZ);
+  return inBand && r >= deck.innerRadiusM - marginM && r <= deck.outerRadiusM + marginM;
+}
+
 // ---------------------------------------------------------------------------
 // Overlap resolution (SPEC 13 §5.1 req 3) and velocity inheritance (req 2)
 // ---------------------------------------------------------------------------

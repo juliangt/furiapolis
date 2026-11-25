@@ -19,6 +19,11 @@
  *                      own (`shrieked: false`)
  *   patrol|alert|chase|search → stunned   pulse edge (5 s) — highest priority
  *   stunned → patrol   stun timer expires
+ *   stunned (held)     a pulse edge DURING stun re-arms the 5 s window
+ *                      (E16 #17, SPEC 08 §3: the boss F2 opening requires
+ *                      HOLDABLE neutralization — without re-arming, a 5 s
+ *                      stun could never hold ≥ 10 s. Base levels unaffected:
+ *                      a mid-stun pulse previously did nothing).
  *
  * Memory / anti-flicker (plan part-0 finding 1): the strict hysteresis of
  * `stepDetectionHysteresis` resets on the FIRST frame without conditions, so
@@ -132,7 +137,9 @@ export function stepWatcherFsm(
 
   switch (current.state) {
     case 'stunned': {
-      const t = current.stateTimeS + deltaS;
+      // A pulse edge during stun re-arms the window (see the header table —
+      // E16 #17 / SPEC 08 §3 holdable neutralization).
+      const t = inputs.stunned ? 0 : current.stateTimeS + deltaS;
       if (t >= STUN_S) return { state: 'patrol', stateTimeS: 0, lostVisionS: 0, lastSeen: null, shrieked: false };
       return { ...current, stateTimeS: t };
     }

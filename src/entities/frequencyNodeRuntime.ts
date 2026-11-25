@@ -30,6 +30,11 @@ export interface FrequencyNodeRuntime {
    * N3 tractable rail sections). Standard receivers never accept 0 Hz.
    */
   readonly acceptsZeroHz: boolean;
+  /**
+   * Receiver: accepts SPECIAL out-of-band samples (band `null`, SPEC 03
+   * §1.2 — the boss Heart's chaotic frequency, RF-072). Default off.
+   */
+  readonly acceptsSpecial?: boolean;
   /** Emitter: emitted frequency in Hz (0 for pure receivers). */
   readonly hz: number;
   /** Receiver per-band effect table (SPEC 03 §7 case 6). */
@@ -105,6 +110,7 @@ export function toFrequencyNodeDef(node: FrequencyNodeRuntime) {
     role: node.kind === 'emitter' ? ('emisor' as const) : ('receptor' as const),
     bandsAccepted: node.kind === 'receiver' ? node.bands : undefined,
     acceptsZeroHz: node.kind === 'receiver' ? node.acceptsZeroHz : undefined,
+    acceptsSpecial: node.kind === 'receiver' ? (node.acceptsSpecial ?? false) : undefined,
     baseHz: node.kind === 'emitter' ? node.hz : undefined,
     effectByBand: node.effects,
     range: node.range,
