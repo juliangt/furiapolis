@@ -59,6 +59,8 @@ export const INTERACTION_STRINGS = {
   calibration: { name: t('interaction.calibration.name'), action: t('interaction.calibration.action') },
   /** Balance Valve display name + action verb (SPEC 05 §4.1, E08 part 4). */
   balance: { name: t('interaction.balance.name'), action: t('interaction.balance.action') },
+  /** E15 part 4 (issue #16): PUZ-07-D relay lever (Varga's lab). */
+  labLever: { name: t('interaction.labLever.name'), action: t('interaction.labLever.action') },
   // Action glyphs are NOT stored here anymore: `core/input` resolves them
   // per last-used device (SPEC 11 §6, issue #40 E07e part 2).
 } as const;

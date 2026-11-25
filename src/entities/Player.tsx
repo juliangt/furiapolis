@@ -33,6 +33,13 @@ import {
   type XZVector,
 } from './playerMovement';
 import { inheritCarrierVelocity } from '@/core/systems/carrier';
+import {
+  beginGravityTransition,
+  createGravityTransition,
+  getGravityZones,
+  resolveGravityScale,
+  stepGravityTransition,
+} from '@/core/systems/gravityZones';
 import { getWadeVolumes } from '@/core/systems/wadeRegistry';
 import { probeWadeDepth, wadeSpeedScale } from '@/core/systems/waterLevel';
 
@@ -71,6 +78,10 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
   const yawRef = useRef(yaw);
   const timersRef = useRef<JumpTimers>(resetJumpTimers());
   const groundedRef = useRef(true);
+  // Altered gravity (E15 N7, issue #16 part 1 — SPEC 06 §1.1): lerped
+  // multiplier driven by the registered GravityZone volumes. Pure frame
+  // state (rule 1) — the math lives in `core/systems/gravityZones.ts`.
+  const gravityTransitionRef = useRef(createGravityTransition());
 
   // Rapier character controller lifecycle (tuned from CONTROLLER_CONFIG only).
   useEffect(() => {
@@ -168,6 +179,7 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     velocityRef.current = { x: 0, z: 0 };
     verticalVelocityRef.current = 0;
     groundedRef.current = true;
+    gravityTransitionRef.current = createGravityTransition();
     yawRef.current = snapshot?.yaw ?? yaw;
     timersRef.current = resetJumpTimers();
     // SPEC 03 §7 case 5: slots keep their checkpoint content after death
@@ -273,9 +285,25 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     // remains a separate fallback consumed below.
     const ride = consumeCarrierRide();
 
+    // --- Altered gravity (E15 N7, issue #16 part 1 — SPEC 06 §1.1) ------
+    // GravityZone volumes containing the capsule set the target multiplier
+    // (highest priority wins, clamped 0.3×–2×); the applied value lerps
+    // toward it within GRAVITY_ZONE_CONFIG.transitionS (≤ 0.5 s). Air
+    // control below is NOT scaled: horizontal acceleration stays absolute,
+    // so steering authority is preserved in low gravity (RF-054).
+    const capsuleCenter = body.translation();
+    const gravityTarget = resolveGravityScale(
+      getGravityZones()
+        .filter((volume) => volume.contains(capsuleCenter))
+        .map((volume) => volume.def),
+    );
+    beginGravityTransition(gravityTransitionRef.current, gravityTarget);
+    const gravityScale = stepGravityTransition(gravityTransitionRef.current, delta);
+    const gravity = JUMP_CONFIG.gravity * gravityScale;
+
     // --- Vertical velocity ----------------------------------------------
     if (jumpRequested) {
-      let vy = jumpVelocity(JUMP_CONFIG.gravity, JUMP_CONFIG.jumpHeight);
+      let vy = jumpVelocity(gravity, JUMP_CONFIG.jumpHeight);
       let vxz: XZVector = velocityRef.current;
       // Velocity inheritance on jump (SPEC 13 §5.1 req 2): a jump off a
       // moving carrier adds its instantaneous velocity, capped
@@ -293,7 +321,7 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
       }
       verticalVelocityRef.current = vy;
     } else if (!groundedRef.current) {
-      verticalVelocityRef.current -= JUMP_CONFIG.gravity * delta;
+      verticalVelocityRef.current -= gravity * delta;
       // Terminal velocity (SPEC 06 §1.1): bound long falls; upward motion
       // (jump impulse / rising arc) is never clamped.
       verticalVelocityRef.current = clampFallVelocity(
@@ -314,7 +342,6 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     // probe uses the FEET height (capsule center minus bottom hemisphere);
     // deep tanks are kept unreachable by level geometry, so any positive
     // depth here is a legal wade.
-    const capsuleCenter = body.translation();
     const feetY = capsuleCenter.y - (CAPSULE_HALF_HEIGHT + CAPSULE_RADIUS);
     let wadeDepth = 0;
     for (const volume of getWadeVolumes()) {
@@ -322,6 +349,7 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
       if (depth > wadeDepth) wadeDepth = depth;
     }
     playerRuntime.wading = wadeDepth > 0;
+    playerRuntime.gravityScale = gravityScale;
     const speedMultiplier = movementLocked
       ? 0
       : channeling

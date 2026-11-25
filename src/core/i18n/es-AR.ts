@@ -83,6 +83,24 @@ export const ES_AR_DICTIONARY = {
   'story.interlude.confiteria.5':
     'La Avenida te dejó pasar entre sus sombras, y eso el Gremio no lo olvida. Tercera ranura del Diapasón, Kael: ahora el Molino suena con vos.',
 
+  // --- E15 parte 4 (issue #16): Varga NPC — PLACEHOLDER lines (production
+  // --- text arrives with SPEC 10). The confrontation is scripted, not
+  // --- combat: lab entry + one beat per disconnection step + finale.
+  'story.n7.varga.entrada.1':
+    '[PLACEHOLDER] ¿Otro mensajero del Gremio? Nadie sube a la Torre sin que yo lo sepa: la bobina anuncia cada visita.',
+  'story.n7.varga.entrada.2':
+    '[PLACEHOLDER] Soy Varga. Este emisor de pulsos es mi obra: carne y máquina afinadas juntas. Y no pienso desconectarlo.',
+  'story.n7.varga.paso1.1':
+    '[PLACEHOLDER] ¿Toqués mi emisor? Que sea entonces a lo grande: VIGÍA, despierta. Que el invitado aprenda mis modales.',
+  'story.n7.varga.paso2.1':
+    '[PLACEHOLDER] Dos cortes y ya sangra la frecuencia. Segundo VIGÍA: patrullá la sala. La obra se defiende sola.',
+  'story.n7.varga.paso3.1':
+    '[PLACEHOLDER] El último relé... ¡no! ¡Mi creación! Tercer VIGÍA, ahora, o se apaga todo lo que construí.',
+  'story.n7.varga.finale.1':
+    '[PLACEHOLDER] Está muerto... mi emisor está muerto. Llevate tu orden, Afinador. Yo me quedo con lo que queda.',
+  'story.n7.varga.finale.2':
+    '[PLACEHOLDER] Subí. La Torre entera escuchó este silencio. Que Vance lo escuche también.',
+
   // --- End-of-demo panel (E07e part 3: last level completed — E08's
   // --- valve/balance screen replaces it) ------------------------------------
   'campaign.demoEnd.title': 'FIN DE LA DEMO',
@@ -106,6 +124,9 @@ export const ES_AR_DICTIONARY = {
   'interaction.calibration.action': 'Calibrar',
   'interaction.balance.name': 'Válvula de Distribución',
   'interaction.balance.action': 'Decidir',
+  /** E15 part 4 (issue #16): PUZ-07-D relay lever (Varga's lab). */
+  'interaction.labLever.name': 'Relé del Emisor',
+  'interaction.labLever.action': 'Desconectar',
   /** Device glyphs live in `core/input/glyphs.ts` (SPEC 11 §6) — resolved
       per last-used device, not per language. */
 
@@ -234,6 +255,25 @@ export const ES_AR_DICTIONARY = {
   'level-06.sign.palcos': 'PALCOS MÓVILES: INYECTA MEDIA EN LA RECEPTORA DE CADA PALCO PARA APARCARLO AL ALCANCE — LOS TRES CICLOS ESTÁN DESFAZADOS: MIRÁ EL RITMO',
   'level-06.sign.compuerta': 'COMPUERTA DOBLE: DOS RANURAS, DOS BANDAS (MEDIA + ALTA) EN LA MISMA VENTANA. CAMBIÁ DE RANURA RÁPIDO',
   'level-06.sign.coloso': 'PUENTE AÉREO — COLOSO KAVANAGH-MOLOCH. LA COMPUERTA DOBLE ABRE EL PASO: LA CIUDAD SIGUE ARRIBA',
+
+  // --- Level 07 — Torre Barolo-Rotwang (SPEC 09 N7, E15 part 5) ------------
+  // Cota plates: diegetic tower altitude readable while ascending — the
+  // vertigo legibility contract (no camera effects, environment carries it).
+  'level-07.sign.cota.base': 'COTA +140 m — BASE BAROLO-ROTWANG',
+  'level-07.sign.cota.low': 'COTA +160 m — ESCALERA HELICOIDAL',
+  'level-07.sign.cota.mid': 'COTA +180 m — PASARELAS DE CRISTAL',
+  'level-07.sign.cota.high': 'COTA +200 m — CAMPO DE BOBINAS',
+  'level-07.sign.cota.upper': 'COTA +220 m — ASCENSO FINAL',
+  'level-07.sign.cota.lab': 'COTA +240 m — LABORATORIO VARGA',
+
+  // --- Level 07 — meta (SPEC 09 N7, E15 part 6) -----------------------------
+  'level-07.name': 'La Torre Barolo-Rotwang',
+  'level-07.sign.cota': 'COTA +140 → +240 m — TORRE BAROLO-ROTWANG',
+
+  // --- Level 07 — diegetic signs (SPEC 09 N7) -------------------------------
+  'level-07.sign.gravedad': 'CAMPO DE BOBINAS: LA GRAVEDAD BAJA A 0.3× — SALTOS LARGOS, CAÍDA LENTA. LA PASARELA DE ARRIBA ESTÁ INVERTIDA: CRUZA POR DEBAJO',
+  'level-07.sign.enjambres': 'CORREDOR DE BOBINAS: LOS ENJAMBRES BUSCAN FUENTES DE FRECUENCIA ALTA. CON LAS RANURAS ALTAS VACÍAS TE IGNORAN — O ATRAÉLOS A UN PARARRAYOS',
+  'level-07.sign.varga': 'LABORATORIO VARGA: DESCONECTÁ EL EMISOR DE PULSOS EN 3 RELÉS, EN ORDEN. CADA PASO DESPIERTA UN VIGÍA',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

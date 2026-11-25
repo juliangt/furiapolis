@@ -13,6 +13,11 @@ import { LEVEL_05_KIT } from './level-05/level-05.data';
 import { Level05 } from './level-05/Level05';
 import { LEVEL_06_KIT } from './level-06/level-06.data';
 import { Level06 } from './level-06/Level06';
+import { Level07 } from './level-07/Level07';
+// E15 part 6: level-07 mounts no kit array (the tower is Blender modules +
+// graybox slabs composed inside its own components), so LEVEL_07_KIT stays
+// an empty list — the mechanism assets below carry the preload set.
+const LEVEL_07_KIT: Array<{ asset: ModelAssetId }> = [];
 
 /**
  * Campaign level registry (E07e part 3, SPEC 02 §2.5): maps manifest level
@@ -30,6 +35,7 @@ export const LEVEL_COMPONENTS: Readonly<Record<string, ComponentType>> = {
   'level-04': Level04,
   'level-05': Level05,
   'level-06': Level06,
+  'level-07': Level07,
 };
 
 // ---------------------------------------------------------------------------
@@ -127,6 +133,27 @@ const LEVEL_06_MECHANISM_ASSETS = [
   'prop.n6.stage-rig',
 ] as const;
 
+/** E15 part 6: N7 mounts the checkpoint altar + the Balance Valve console,
+    the vertigo-spine modules (stair/walkway/coil/emitter — BlenderAsset in
+    TowerSpine07/VargaLab07), the lightning rods and the lab's NPC + swarm
+    bodies. `enemy.watcher` is included even though the setback Watchers
+    only mount AFTER their PUZ-07-D relay step: a cache miss there suspends
+    inside the App-level Suspense boundary, which tears down and remounts
+    the WHOLE level subtree (VargaLab07 state reset, story conductor reset —
+    Varga's paso1 beat lost). Issue #16 integration pass. */
+const LEVEL_07_MECHANISM_ASSETS = [
+  'game.calibration-station',
+  'game.balance-valve',
+  'prop.n7.spiral-stairs',
+  'prop.n7.glass-walkway',
+  'prop.n7.tesla-coil',
+  'prop.n7.pulse-emitter',
+  'prop.n8.lightning-rod',
+  'char.varga',
+  'enemy.spark-swarm',
+  'enemy.watcher',
+] as const;
+
 /** Per-level asset id sets, keyed by manifest level id. Total vs `LEVELS`. */
 const LEVEL_ASSET_IDS: Readonly<Record<string, readonly ModelAssetId[]>> = {
   'level-01': levelAssetIds(LEVEL_01_KIT, [...LEVEL_01_MECHANISM_ASSETS]),
@@ -135,6 +162,7 @@ const LEVEL_ASSET_IDS: Readonly<Record<string, readonly ModelAssetId[]>> = {
   'level-04': levelAssetIds(LEVEL_04_KIT, [...LEVEL_04_MECHANISM_ASSETS]),
   'level-05': levelAssetIds(LEVEL_05_KIT, [...LEVEL_05_MECHANISM_ASSETS]),
   'level-06': levelAssetIds(LEVEL_06_KIT, [...LEVEL_06_MECHANISM_ASSETS]),
+  'level-07': levelAssetIds(LEVEL_07_KIT, [...LEVEL_07_MECHANISM_ASSETS]),
 };
 
 /**

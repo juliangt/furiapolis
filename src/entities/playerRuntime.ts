@@ -36,6 +36,20 @@ export const playerRuntime = {
    * every frame by the controller; dev bridges/telemetry read it.
    */
   wading: false,
+  /**
+   * Applied gravity multiplier (E15 N7, SPEC 06 §1.1 altered gravity):
+   * lerped GravityZone value the controller used this frame (1 = normal).
+   * Frame telemetry for camera/debug; written by the controller per tick.
+   */
+  gravityScale: 1,
+  /**
+   * Dev-only camera-yaw request (E15 part 5 verification harness): when
+   * non-null, the orbital camera rig SNAPS `yawRef` to this angle next frame
+   * and clears it — deterministic aiming for automated fall-cost runs (the
+   * drag-to-steer path cannot hit a heading precisely). Production never
+   * writes it (same lifecycle convention as `requestTeleport`).
+   */
+  devCameraYaw: null as number | null,
 };
 
 /** Module-level forced state (single player instance per session). */

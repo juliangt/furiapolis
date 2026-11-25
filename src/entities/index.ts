@@ -35,8 +35,30 @@ export { RailHound } from './RailHound';
 export type { RailHoundProps } from './RailHound';
 export { SearchlightTurret } from './SearchlightTurret';
 export type { SearchlightTurretProps } from './SearchlightTurret';
+export { SparkSwarm } from './SparkSwarm';
+export type { SparkSwarmProps } from './SparkSwarm';
+export { LightningRod } from './LightningRod';
+export type { LightningRodProps } from './LightningRod';
+export {
+  getLightningRods,
+  getLightningRod,
+  registerLightningRod,
+  unregisterLightningRod,
+  setLightningRodArmed,
+  notifyRodDissipation,
+} from './lightningRodRuntime';
+export type { LightningRodRuntime } from './lightningRodRuntime';
 export { WatcherAutomaton } from './WatcherAutomaton';
 export type { WatcherAutomatonProps } from './WatcherAutomaton';
+export { Varga } from './Varga';
+export type { VargaProps } from './Varga';
+export {
+  getVarga,
+  registerVarga,
+  unregisterVarga,
+  setVargaClip,
+} from './vargaRuntime';
+export type { VargaClipName, VargaRuntimeEntry } from './vargaRuntime';
 export { DetectionOccluder } from './DetectionOccluder';
 export type { DetectionOccluderProps } from './DetectionOccluder';
 export { createOcclusionQuery } from './detectionOcclusion';

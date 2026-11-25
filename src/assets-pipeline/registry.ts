@@ -310,6 +310,16 @@ export const MODEL_ASSETS = {
     // character controller (SPEC 13 §1); the mesh must never collide.
     collider: { kind: 'none' },
   },
+  // E15 part 4 — Dr. Varga NPC (CHR-03), see docs/blender/personajes/.
+  'char.varga': {
+    url: '/models/chars/varga.glb',
+    draco: true,
+    source: 'blender-export',
+    // No proxy: the NPC is non-combat scenery (SPEC 09 §N7 — present but not
+    // fought); the mesh never collides. Clips: idle / talk / gesture_reveal /
+    // work / collapse (prompt's 5 minimum), all in place.
+    collider: { kind: 'none' },
+  },
   // E07d part 2 — Kael's tool (CHR-02), see docs/blender/personajes/.
   'tool.diapason': {
     url: '/models/chars/diapason.glb',
@@ -501,6 +511,31 @@ export const MODEL_ASSETS = {
     // housing collider over the BaseActor (mesh never collides, RF-131).
     collider: { kind: 'none' },
   },
+  // E15 part 3 — fourth enemy (ENM-04), see docs/blender/enemigos/.
+  'enemy.spark-swarm': {
+    url: '/models/enemies/spark-swarm.glb',
+    // 142 KB < 200 KB → draco off (ENM-04 prompt export rule).
+    draco: false,
+    source: 'blender-export',
+    // NO clips: the swarm is a floating anomaly — the FSM drives translation
+    // (steering) and spins the `Ring_01..03` containment-ring holders
+    // gyroscopically. `PlasmaNode` anchors the engine's plasma/arc/particle
+    // VFX; `Claw_01..06` are the arc-flicker origins. Core only (1,792 tris).
+    // No proxy: the SparkSwarm entity floats via its own kinematic body; the
+    // mesh never collides (RF-131).
+    collider: { kind: 'none' },
+  },
+  // E15 part 3 — Swarm dissipator prop (PROP-N8-04), see docs/blender/props/.
+  'prop.n8.lightning-rod': {
+    url: '/models/props/n8-lightning-rod.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N8-04: 12 m dissipator spire, origin at the base center. The
+    // `CatchNode` empty sits centered in the Ø1.5 m catch ring at 4 m — the
+    // swarm dissipation radius is measured from that anchor. No proxy: the
+    // LightningRod entity mounts its own fixed body + base collider.
+    collider: { kind: 'none' },
+  },
   // E10 part 7 — N2 hero props (PROP-N2-01..04) + GAME-06, see docs/blender/.
   'prop.n2.boiler': {
     url: '/models/props/n2-boiler.glb',
@@ -674,6 +709,54 @@ export const MODEL_ASSETS = {
     // module 0.125 — documented deviation, see the Blender script). The
     // rideable stage disc is the KinematicCarrier above it; the rig is
     // background dressing below the deck, so no proxy (RF-131).
+    collider: { kind: 'none' },
+  },
+  // E15 part 5 — N7 vertigo-art props (PROP-N7-01..04), see docs/blender/props/.
+  'prop.n7.spiral-stairs': {
+    url: '/models/props/n7-spiral-stairs.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N7-01: ONE helical module = 3/4 turn (270 deg) rising 8 m around
+    // the Ø2.4 m core (origin at the core-axis base, Z = rotation axis at
+    // export). Modules STACK: each stack level adds exactly (8 m, 270 deg),
+    // so a stair run is N copies at position + rotation-y = level*270 deg.
+    // 26 treads at 0.3 m rise (walkable, no jump). No proxy: level data
+    // declares the walkable volumes (stairs collide via ramp/slab colliders,
+    // SPEC 13 §2 — mesh never collides, RF-131).
+    collider: { kind: 'none' },
+  },
+  'prop.n7.glass-walkway': {
+    url: '/models/props/n7-glass-walkway.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N7-02: see-through glass walkway module 8.0 × 2.4 m, deck top at
+    // +0.25 m over the origin (center of the base). Real transparency
+    // (glTF alphaMode BLEND, alpha 0.35) — the void below must read. Ends
+    // standardized (splice plates at x ±4) for chaining modules in line.
+    // No proxy: walkability is a declared slab collider in level data.
+    collider: { kind: 'none' },
+  },
+  'prop.n7.tesla-coil': {
+    url: '/models/props/n7-tesla-coil.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N7-03: monumental Tesla coil, 6 m tall, origin at the base
+    // center. `FieldNode` empty sits in the torus terminal center (z 5.6
+    // local) — the GravityZone/arc anchor; `InjectionNode` floats in front
+    // of the capacitor bank (absorb/inject point). No proxy: dressing; the
+    // functional gravity zones are declared separately.
+    collider: { kind: 'none' },
+  },
+  'prop.n7.pulse-emitter': {
+    url: '/models/props/n7-pulse-emitter.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N7-04: Varga's pulse emitter (PUZ-07-D objective), 4 × 3 × 2.5 m,
+    // origin at the base center. `Regulator_01..03` empties pivot at each
+    // handwheel (the 3 disconnection steps) with `InjectionNode_01..03` in
+    // front; `CoreGlobe` sits in the glass-sphere center (the engine rotates
+    // + lights the mechanical heart). No proxy: the lab floor/walls are
+    // level-data colliders.
     collider: { kind: 'none' },
   },
 } satisfies Record<string, ModelAssetDefinition>;

@@ -20,6 +20,11 @@ import { WaterChamberRoom } from './sandbox/WaterChamberRoom';
 import { TurretTestRoom } from './sandbox/TurretTestRoom';
 import { ShadowRoom } from './sandbox/ShadowRoom';
 import { TeatroRoom } from './sandbox/TeatroRoom';
+import { GravityRoom } from './sandbox/GravityRoom';
+import { Puz07Room } from './sandbox/Puz07Room';
+import { SwarmRoom } from './sandbox/SwarmRoom';
+import { LabRoom } from './sandbox/LabRoom';
+import { BaroloRoom } from './sandbox/BaroloRoom';
 import { CampaignScene } from './CampaignScene';
 import { SchematicVision } from './vision/SchematicVision';
 import { RenderPerfProbe } from './RenderPerfProbe';
@@ -106,6 +111,54 @@ const TEATRO_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'teatro';
 
 /**
+ * GravityZone VALIDATION ROOM (E15 part 1, issue #16): `?scene=gravity` —
+ * low-g column (0.3×), heavy strip (2×, priority overlap) and a coil-gated
+ * zone (frequency:emitter-changed wiring), for the altered-gravity system.
+ * Statically dev-gated like the other sandboxes.
+ */
+const GRAVITY_SCENE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'gravity';
+
+/**
+ * PUZ-07 VALIDATION ROOM (E15 part 2, issue #16): `?scene=puz07` — the
+ * 0.3× vertical jump course (PUZ-07-A) + the under-walkway inverted-fallback
+ * stretch (PUZ-07-B), with checkpoint pads, latch triggers and a kill
+ * volume, for the part-2 puzzles. Statically dev-gated like the others.
+ */
+const PUZ07_SCENE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'puz07';
+
+/**
+ * Spark Swarm VALIDATION ROOM (E15 part 3, issue #16): `?scene=swarm` — the
+ * ENM-04 emergent threat (wander → seek → discharge FSM): ignores a player
+ * with empty high slots, hunts a filled alta slot (hunt cue), 30/contact
+ * electric damage, and the armed lightning rod dissipating it (RF-064).
+ * Statically dev-gated like the others.
+ */
+const SWARM_SCENE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'swarm';
+
+/**
+ * VARGA LAB VALIDATION ROOM (E15 part 4, issue #16): `?scene=lab` — the
+ * PUZ-07-C coil-stretch corridor (swarm pressure + rod safe corridors +
+ * PUZ-07-C latch) and PUZ-07-D, Varga's 3-step emitter disconnection with
+ * the per-step Watcher setback and the scripted non-combat confrontation
+ * (E09b story pipeline + CHR-03 NPC). Statically dev-gated like the others.
+ */
+const LAB_SCENE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'lab';
+
+/**
+ * BAROLO-ROTWANG VERTIGO ROOM (E15 part 5, issue #16): `?scene=barolo` — the
+ * tower's verticality art as reusable level-07 blocks: stacked helical
+ * stairs + chained crystal walkways + fog below + cota signage, with ONE
+ * kill volume and module-split checkpoints (fall cost ≤ 60 s, measured).
+ * Statically dev-gated like the others.
+ */
+const BAROLO_SCENE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'barolo';
+
+/**
  * Draw-call attribution probe (issue #47 phase 1): `?perf=1` mounts the
  * dev-only `RenderPerfProbe` (`window.__renderBreakdown()`). Statically
  * dev-gated like the scene flags.
@@ -152,7 +205,9 @@ export function Experience() {
     !WATER_SCENE_ACTIVE &&
     !TURRET_SCENE_ACTIVE &&
     !SHADOW_SCENE_ACTIVE &&
-    !TEATRO_SCENE_ACTIVE;
+    !TEATRO_SCENE_ACTIVE &&
+    !GRAVITY_SCENE_ACTIVE &&
+    !PUZ07_SCENE_ACTIVE;
 
   // Stratum postFX preset (E08 part 2): campaign levels reference it from
   // the manifest; dev sandboxes keep the neutral scaffold look.
@@ -248,6 +303,28 @@ export function Experience() {
           /* Teatro Colón validation room (E14 part 3 / issue #15): chain +
              conduits + desynced boxes + rotating stage (angular carry). */
           <TeatroRoom />
+        ) : GRAVITY_SCENE_ACTIVE ? (
+          /* GravityZone validation room (E15 part 1 / issue #16): low-g
+             column + heavy strip (priority overlap) + coil-gated zone. */
+          <GravityRoom />
+        ) : PUZ07_SCENE_ACTIVE ? (
+          /* PUZ-07 validation room (E15 part 2 / issue #16): 0.3× jump
+             course + under-walkway inverted-fallback stretch. */
+          <Puz07Room />
+        ) : SWARM_SCENE_ACTIVE ? (
+          /* Spark Swarm validation room (E15 part 3 / issue #16): ENM-04
+             hunt semantics + lightning-rod dissipation (RF-064). */
+          <SwarmRoom />
+        ) : LAB_SCENE_ACTIVE ? (
+          /* Varga lab validation room (E15 part 4 / issue #16): PUZ-07-C
+             swarm-management corridor + PUZ-07-D 3-step disconnection with
+             per-step Watcher setbacks + the Varga confrontation. */
+          <LabRoom />
+        ) : BAROLO_SCENE_ACTIVE ? (
+          /* Barolo-Rotwang vertigo room (E15 part 5 / issue #16): stacked
+             helical stairs + crystal walkways + fog below + cota signage;
+             falls → kill volume → nearest checkpoint (≤ 60 s). */
+          <BaroloRoom />
         ) : DEMO_ACTIVE ? (
           /* Scaffold demo (dev-only since E07e part 3): WorldBounds' solid
              floor + minimal physics fixtures demonstrating the physics →
