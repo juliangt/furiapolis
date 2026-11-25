@@ -377,6 +377,13 @@ export interface GameEventMap {
   'boss:attack-fired': { timerId: string; phase: BossPhaseId };
   /** A boss regulator was neutralized (SPEC 08 §2–§3 apertura counters). */
   'boss:regulator-destroyed': { phase: BossPhaseId; total: number; required: number };
+  /**
+   * Armonía Cero (RF-072, SPEC 08 §4): the phase-3 victory sequence
+   * completed — the Heart's desfase reached 0 Hz and the boss is defeated
+   * (`bossStore.defeated` latched). The finale/cinematic (E17, SPEC 10)
+   * consumes this; arena visuals (rings parking, post-F3 override) react.
+   */
+  'boss:defeated': { phase: BossPhaseId };
 }
 
 /** Bus singleton compartido por todos los sistemas (dentro y fuera de React). */

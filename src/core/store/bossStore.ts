@@ -156,7 +156,9 @@ export const useBossStore = create<BossStoreState>()((set, get) => ({
   },
 
   markDefeated: () => {
+    if (get().defeated) return; // latched — Armonía Cero fires once
     set({ defeated: true });
+    gameEvents.emit('boss:defeated', { phase: get().phase });
   },
 
   reset: () => {

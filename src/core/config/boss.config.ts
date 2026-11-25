@@ -253,6 +253,84 @@ export const BOSS_CONFIG = {
   },
 
   /**
+   * PHASE-3 "El Pulso de Diez Horas" beat tunables (RF-072 / RF-073, SPEC 08
+   * §4 — E16 part 5). Consumed by `entities/MolochPhase3.tsx`; the pure beat
+   * + sequence rules live in `core/systems/bossPhase3.ts`.
+   */
+  phase3: {
+    /**
+     * BEAT WINDOWS per `heartbeat` firing (§4): the inverted-gravity pulse
+     * lasts 3 s; the chaotic frequency is absorbable for 2 s after the
+     * beat (§4: "solo durante la ventana de latido"). Backlash gravity is
+     * the wrong-order punishment's extra inverted stretch (2 s).
+     */
+    pulse: { pulseDurationS: 3, absorbWindowS: 2, backlashGravityS: 2 },
+    /**
+     * PULSE GRAVITY ZONE (arena-wide, §4 "invierte la gravedad local de la
+     * arena"): a cylinder over the whole arena that registers into the E15
+     * gravity-zone registry (reuse — `core/systems/gravityZones.ts` + the
+     * Player probe). `inverted: true` maps to the plan-approved strong-low
+     * fallback via GRAVITY_ZONE_CONFIG (SPEC 08 §6 rule 6: the fallback
+     * keeps F3 unblocked; true ceiling gravity stays a config-only flip).
+     * Higher priority than the base zone; the backlash zone outranks it.
+     */
+    pulseZone: {
+      radiusM: 40,
+      baseYM: -6,
+      heightM: 60,
+      scale: 0.3, // §6 rule 6: 0.3× (the −0.5× upward impulse is the fallback)
+      priority: 10,
+      backlashPriority: 20,
+    },
+    /**
+     * HEART NODES: the chaotic emitter (white, out-of-band sample — §4
+     * "muestra blanca, fuera de banda"; 133 Hz sits above the alta ceiling
+     * of 120) and the victory receptor mounted at the suspended core.
+     * `emitterRangeM` reaches the central platform from core height.
+     */
+    heart: {
+      emitterId: 'boss.heart-chaos',
+      receptorId: 'boss.heart-receptor',
+      coreHeightM: 7, // matches BossMoloch default coreHeight
+      emitterHeightM: 8.5,
+      receptorHeightM: 4.5,
+      chaoticHz: 133,
+      emitterRangeM: 16,
+      receptorRangeM: 14,
+      /** Core pulsation amplitude (§4: 1.2 m on the Ø12 core → 0.1 scale). */
+      pulseScaleAmplitude: 0.1,
+    },
+    /**
+     * CENTRAL STATION (RF-073 marks): the st-n8-02 position from
+     * `level-08.data.ts` (kept here as the sequence's single tuning point —
+     * the marks + invert-radius read it). The 3-step order is taught by
+     * geometric marks (inward arrows / flip arrows / outward burst), no text.
+     */
+    station: {
+      positionM: [2.5, 0.1, 2] as [number, number, number],
+      /** Radius (m, plan view) where the invert toggle credits step 2. */
+      invertRadiusM: 5,
+      marksHeightM: 3.2,
+    },
+    /**
+     * BACKLASH (§4 "contragolpe"): a massive heat wave (same family and
+     * damage source as the F1 wave — 30 per contact, non-lethal) plus the
+     * extra inverted-gravity stretch. Still obeys the §6 rule 5 jump-window
+     * contract (width ≥ speed × window).
+     */
+    backlash: {
+      wave: {
+        startRadiusM: 2,
+        maxRadiusM: 40,
+        speedMPerS: 5,
+        jumpWindowS: 0.35,
+        minWidthM: 2,
+        heightM: 1.2,
+      },
+    },
+  },
+
+  /**
    * RING WALKWAYS (SPEC 08 §1/§6): radii per the ENM-05 §6 reconciliation
    * (4 m clear gaps; constant 3 m band) and the signed carrier speeds
    * (≤ `ringSpeedCapRadPerS`, alternating directions). Both the boss ring
