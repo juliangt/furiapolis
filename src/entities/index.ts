@@ -50,6 +50,15 @@ export {
 export type { LightningRodRuntime } from './lightningRodRuntime';
 export { WatcherAutomaton } from './WatcherAutomaton';
 export type { WatcherAutomatonProps } from './WatcherAutomaton';
+export { Varga } from './Varga';
+export type { VargaProps } from './Varga';
+export {
+  getVarga,
+  registerVarga,
+  unregisterVarga,
+  setVargaClip,
+} from './vargaRuntime';
+export type { VargaClipName, VargaRuntimeEntry } from './vargaRuntime';
 export { DetectionOccluder } from './DetectionOccluder';
 export type { DetectionOccluderProps } from './DetectionOccluder';
 export { createOcclusionQuery } from './detectionOcclusion';

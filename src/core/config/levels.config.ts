@@ -93,9 +93,14 @@ export type PuzzleId =
   | 'PUZ-06-B'
   | 'PUZ-06-C'
   // E15 part 2 (issue #16): PUZ-07-A/B latched from the sandbox prototype
-  // room; A..C..D land with level-07's module (parts 3-6 append theirs).
+  // room; the level-07 module (parts 5-6) absorbs them with the manifest.
   | 'PUZ-07-A'
-  | 'PUZ-07-B';
+  | 'PUZ-07-B'
+  // E15 part 4 (issue #16): PUZ-07-C (coil-stretch swarm management) and
+  // PUZ-07-D (Varga's lab 3-step emitter disconnection) latched from the
+  // `?scene=lab` sandbox; same absorption note as A/B above.
+  | 'PUZ-07-C'
+  | 'PUZ-07-D';
 
 /** Un nivel de la campaña: orden + ambiente + ids declarativos. */
 export interface LevelDefinition {

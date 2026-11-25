@@ -6,6 +6,8 @@ export * from './detection';
 export * from './detectionOccluders';
 export * from './dualWindowGate';
 export * from './calibration';
+export * from './coilCorridor';
+export * from './emitterDisconnect';
 export * from './frequency';
 export * from './gravityZones';
 export * from './garrison';

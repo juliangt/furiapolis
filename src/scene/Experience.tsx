@@ -23,6 +23,7 @@ import { TeatroRoom } from './sandbox/TeatroRoom';
 import { GravityRoom } from './sandbox/GravityRoom';
 import { Puz07Room } from './sandbox/Puz07Room';
 import { SwarmRoom } from './sandbox/SwarmRoom';
+import { LabRoom } from './sandbox/LabRoom';
 import { CampaignScene } from './CampaignScene';
 import { SchematicVision } from './vision/SchematicVision';
 import { RenderPerfProbe } from './RenderPerfProbe';
@@ -135,6 +136,16 @@ const PUZ07_SCENE_ACTIVE =
  */
 const SWARM_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'swarm';
+
+/**
+ * VARGA LAB VALIDATION ROOM (E15 part 4, issue #16): `?scene=lab` — the
+ * PUZ-07-C coil-stretch corridor (swarm pressure + rod safe corridors +
+ * PUZ-07-C latch) and PUZ-07-D, Varga's 3-step emitter disconnection with
+ * the per-step Watcher setback and the scripted non-combat confrontation
+ * (E09b story pipeline + CHR-03 NPC). Statically dev-gated like the others.
+ */
+const LAB_SCENE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'lab';
 
 /**
  * Draw-call attribution probe (issue #47 phase 1): `?perf=1` mounts the
@@ -293,6 +304,11 @@ export function Experience() {
           /* Spark Swarm validation room (E15 part 3 / issue #16): ENM-04
              hunt semantics + lightning-rod dissipation (RF-064). */
           <SwarmRoom />
+        ) : LAB_SCENE_ACTIVE ? (
+          /* Varga lab validation room (E15 part 4 / issue #16): PUZ-07-C
+             swarm-management corridor + PUZ-07-D 3-step disconnection with
+             per-step Watcher setbacks + the Varga confrontation. */
+          <LabRoom />
         ) : DEMO_ACTIVE ? (
           /* Scaffold demo (dev-only since E07e part 3): WorldBounds' solid
              floor + minimal physics fixtures demonstrating the physics →
