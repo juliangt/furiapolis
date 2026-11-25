@@ -224,8 +224,21 @@ export function BalanceValve({
         </RigidBody>
         {/* Decision console (registered `game.balance-valve`, GAME-02).
             excludeVision: the amber/brass read stays out of the schematic
-            swap (same mechanism as the calibration altar). */}
-        <BlenderAsset asset="game.balance-valve" onNodesReady={handleNodesReady} userData={{ excludeVision: true }} />
+            swap (same mechanism as the calibration altar). Static merge
+            (issue #47 phase 3): only the driveable named nodes keep their
+            meshes; the rest folds into per-material merged draws. */}
+        <BlenderAsset
+          asset="game.balance-valve"
+          onNodesReady={handleNodesReady}
+          userData={{ excludeVision: true }}
+          mergeStaticExcept={[
+            'BalanceNeedle',
+            'WheelCrystal',
+            'WheelIron',
+            'GateCrystal',
+            'GateIron',
+          ]}
+        />
       </group>
     </InteractiveNode>
   );

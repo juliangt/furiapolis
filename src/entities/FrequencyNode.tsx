@@ -218,6 +218,10 @@ export function FrequencyNode({
           rotation-y={housingRotationY}
           onNodesReady={handleHousingNodes}
           userData={{ excludeVision: true }}
+          // Static merge (issue #47 phase 3): only the turbine's `WheelSpin`
+          // animates; the coil has no animated nodes — every other sub-mesh
+          // folds into per-material merged draws.
+          mergeStaticExcept={housing === 'turbine' ? ['WheelSpin'] : []}
         />
       ) : null}
       {/* Band indicator: emissive disc + thin ring inside the camera-facing

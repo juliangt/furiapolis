@@ -263,11 +263,15 @@ export function CalibrationStation({ id, levelId, position = [0, 0, 0] }: Calibr
       {/* Altar asset (registered `game.calibration-station`, GAME-01): the
           named nodes GlowNode/DialNeedle/Chimes carry the feedback above.
           excludeVision keeps the emissive bowl readable under the schematic
-          swap (SPEC 05 §2, same mechanism as the band mechanisms). */}
+          swap (SPEC 05 §2, same mechanism as the band mechanisms).
+          Static merge (issue #47 phase 3): the driveable named nodes keep
+          their meshes (GlowNode's material is cloned per instance); the rest
+          of the altar folds into per-material merged draws. */}
       <BlenderAsset
         asset="game.calibration-station"
         onNodesReady={handleNodesReady}
         userData={{ excludeVision: true }}
+        mergeStaticExcept={['GlowNode', 'DialNeedle', 'Chimes']}
       />
     </group>
   );

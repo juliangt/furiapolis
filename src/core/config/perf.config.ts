@@ -1,0 +1,50 @@
+/**
+ * Render budgets (issue #47 phase 3): draw-call ceilings checked by the
+ * dev-only tooling (`DebugPanel` display + `?perf=1` probe warning).
+ *
+ * History of the N1 budget (dev build, 1280x720, main+shadow pass):
+ *   - pre-#47: 12,252 draw calls (every kit piece a separate mesh);
+ *   - phase 2 (kit instancing): 1,607;
+ *   - phase 3 (mechanism static merge): 988 (see
+ *     docs/plan/issue-47-phase-1-render-breakdown.md for the method).
+ *
+ * Why NOT the aspirational < 600 discussed in the issue: after phase 3 the
+ * mechanism entities cost only ~64 meshes (coil 238→21, turbine 210→20,
+ * station 170→10, valve →10, floodgate →3). The remaining bulk is the ~524
+ * kit `InstancedMesh`es from phase 2 (one per asset sub-mesh; each draws in
+ * the main pass AND the shadow pass). Getting under 600 requires merging
+ * kit sub-mesh geometry per asset (phase 4), not entity work.
+ *
+ * The budget is a REGRESSION tripwire, not a target: dev-only code compares
+ * the sampled per-frame `renderer.info.render.calls` against it and warns /
+ * shows an over-budget flag in the DebugPanel. Production builds strip the
+ * checks (they never read this config at runtime).
+ */
+
+/** Per-level draw-call budgets; the global default covers unlisted levels. */
+export const RENDER_BUDGET_CONFIG = {
+  /** Fallback budget for levels without an explicit entry. */
+  defaultMaxDrawCalls: 1200,
+  /**
+   * Measured per level after issue #47 phase 3 (see doc above). N2–N5
+   * measured at the spawn view during the integration pass (dev build,
+   * 1280×720, main+shadow pass); budgets add ~6–13% headroom over the
+   * measured value. Other views may sit a bit higher — the budget is a
+   * tripwire, not a target.
+   */
+  perLevel: {
+    'level-01': 1100, // measured 988 at spawn
+    'level-02': 1750, // measured 1613 at spawn (many un-batched prop.n2.* mechanisms)
+    'level-03': 1750, // measured 1611 at spawn
+    'level-04': 1350, // measured 1251 at spawn
+    'level-05': 700, // measured 616 at spawn
+  } as Record<string, number>,
+} as const;
+
+/** Budget for a level id (explicit entry or the global default). */
+export function renderBudgetForLevel(levelId: string | undefined): number {
+  if (levelId && RENDER_BUDGET_CONFIG.perLevel[levelId] !== undefined) {
+    return RENDER_BUDGET_CONFIG.perLevel[levelId];
+  }
+  return RENDER_BUDGET_CONFIG.defaultMaxDrawCalls;
+}

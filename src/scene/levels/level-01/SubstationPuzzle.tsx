@@ -181,6 +181,9 @@ export function SubstationPuzzle() {
             position={[0, -1.8, 0]}
             rotation-y={Math.PI / 2}
             scale={[4 / 6, 3.6 / 3, 0.7 / 0.6]}
+            // Static merge (issue #47 phase 3): the panel has no animated
+            // nodes — everything folds into per-material merged draws.
+            mergeStaticExcept={[]}
           />
         </group>
       </RigidBody>
