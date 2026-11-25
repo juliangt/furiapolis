@@ -3,9 +3,10 @@ export const ASSETS_CONFIG = {
   baseUrl: '/',
 
   /**
-   * Ruta del decodificador Draco para GLBs comprimidos.
-   * Para producción, self-hospeda los binarios (p. ej. copiados de
-   * `node_modules/three/examples/jsm/libs/draco/`) y apunta aquí.
+   * Path of the self-hosted Draco decoder for compressed GLBs (issue #21,
+   * part 4). The binaries in `public/draco/` are vendored (committed) from
+   * `node_modules/three/examples/jsm/libs/draco/gltf/` — no CDN fetch at
+   * runtime. Update them there if the three.js version changes.
    */
-  dracoDecoderPath: 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/',
+  dracoDecoderPath: '/draco/',
 } as const;
