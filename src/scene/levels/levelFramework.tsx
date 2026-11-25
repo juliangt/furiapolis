@@ -6,11 +6,14 @@ import { getColliderPreset } from '@/assets-pipeline/registry';
 import type { ColliderPreset, ColliderShape, ModelAssetId } from '@/assets-pipeline/registry';
 import type { LevelDefinition, LevelAmbience as LevelAmbienceData, Vec3 } from '@/core/config';
 import { QUALITY_CONFIG, DECORATION_PRESETS } from '@/core/config';
-import type { InstancedMesh, Object3D } from 'three';
+import type { InstancedMesh, Mesh, Object3D } from 'three';
 import { AdditiveBlending, BoxGeometry, CylinderGeometry, Matrix4, MeshStandardMaterial, NormalBlending } from 'three';
 import { VISION_CONFIG } from '@/core/config';
 import { buildDecorInstanceGroups } from './decorationInstances';
 import type { DecorInstanceGroup, DecorRun } from './decorationInstances';
+import { useBlenderModel } from '@/assets-pipeline/loaders';
+import { buildKitBatchGroups, collectKitSubmeshes } from './kitInstances';
+import type { KitBatchGroup } from './kitInstances';
 import { gameEvents } from '@/core/events';
 import {
   useCheckpointStore,
@@ -291,14 +294,23 @@ function DecorInstancedMesh({
 }
 
 // ---------------------------------------------------------------------------
-// LevelKit — renders kit/prop BlenderAssets purely from a data array
-// (same pattern as KitShowcase). Assets MUST be registered in
-// `assets-pipeline/registry.ts` (rule 3) — the ids are typed.
+// LevelKit — renders kit/prop assets purely from a data array (same pattern
+// as KitShowcase). Assets MUST be registered in `assets-pipeline/registry.ts`
+// (rule 3) — the ids are typed.
+//
+// Visuals (issue #47 phase 2): placements group per (assetId, sub-mesh
+// geometry, material) into ONE InstancedMesh each (`kitInstances.ts`),
+// reusing the cached decoded asset — N1 drops ~11.4k draws to ~dozens.
+// Static: matrices are written once at mount (same pattern as LevelDecoration).
+// Visión Esquemática is already validated on InstancedMesh (the swap is plain
+// `mesh.material = shared`); the perf probe attributes batches via the
+// `userData.assetId` tag on each InstancedMesh.
 //
 // Collision (RF-131, SPEC 13 §2.1): each piece's registry `collider` preset
-// is mounted as ONE fixed RigidBody around the visual (the .glb itself never
+// is mounted as ONE fixed RigidBody with proxy shapes (the .glb itself never
 // contributes colliders). A placement can override or disable the preset via
-// `collider` (`null` = no collision for this placement only).
+// `collider` (`null` = no collision for this placement only). The collider
+// path is byte-identical to the pre-batching one — batching is visual-only.
 // ---------------------------------------------------------------------------
 
 export interface KitPiecePlacement {
@@ -343,21 +355,28 @@ function KitProxyShapes({ shapes }: { shapes: readonly ColliderShape[] }) {
 }
 
 export function LevelKit({ pieces }: { pieces: readonly KitPiecePlacement[] }) {
+  // Group placements per asset id so visuals batch into ONE InstancedMesh per
+  // (assetId, sub-mesh geometry, material) — issue #47 phase 2. Colliders stay
+  // exactly as before (per-placement fixed RigidBody + registry proxies,
+  // completely untouched by the visual batching).
+  const byAsset = useMemo(() => {
+    const groups = new Map<ModelAssetId, KitPiecePlacement[]>();
+    for (const piece of pieces) {
+      const list = groups.get(piece.asset) ?? [];
+      list.push(piece);
+      groups.set(piece.asset, list);
+    }
+    return [...groups.entries()];
+  }, [pieces]);
+
   return (
     <>
+      {/* Colliders: unchanged per-placement path (placement override > registry preset). */}
       {pieces.map((piece, index) => {
-        // Resolve the proxy: placement override > registry preset > none.
         const override = piece.collider;
         const preset = override !== undefined ? override : getColliderPreset(piece.asset);
         const shapes = preset && preset.kind === 'solid' ? preset.shapes : [];
-        const body = (
-          <BlenderAsset
-            asset={piece.asset}
-            position={piece.position}
-            rotation-y={piece.rotationY ?? 0}
-          />
-        );
-        if (shapes.length === 0) return <Fragment key={`${piece.asset}-${index}`}>{body}</Fragment>;
+        if (shapes.length === 0) return <Fragment key={`${piece.asset}-${index}`} />;
         return (
           <RigidBody
             key={`${piece.asset}-${index}`}
@@ -366,13 +385,118 @@ export function LevelKit({ pieces }: { pieces: readonly KitPiecePlacement[] }) {
             position={piece.position}
             rotation-y={piece.rotationY ?? 0}
           >
-            {/* Visual only here (position/rotation already on the body). */}
-            <BlenderAsset asset={piece.asset} />
             <KitProxyShapes shapes={shapes} />
           </RigidBody>
         );
       })}
+      {/* Visuals: instanced batches, one component per asset id. */}
+      {byAsset.map(([assetId, placements]) => (
+        <KitAssetBatch key={assetId} assetId={assetId} placements={placements} />
+      ))}
     </>
+  );
+}
+
+/**
+ * One asset's batched visuals (issue #47 phase 2): suspends on the cached
+ * decoded asset (`useBlenderModel` — same cache as `BlenderAsset`, no double
+ * decode), scans its renderable sub-meshes, and mounts one `InstancedMesh`
+ * per (sub-mesh geometry, material) with the placement world matrices
+ * composed at mount. Assets containing `SkinnedMesh` (animated) fall back to
+ * individual `BlenderAsset`s with a DEV-only warning — none exist today.
+ */
+function KitAssetBatch({
+  assetId,
+  placements,
+}: {
+  assetId: ModelAssetId;
+  placements: readonly KitPiecePlacement[];
+}) {
+  const model = useBlenderModel(assetId);
+
+  const submeshes = useMemo(() => collectKitSubmeshes(model.scene), [model]);
+
+  // Skinned assets cannot join instanced batches → individual clones path.
+  // (Hooks stay unconditional: an empty sub-mesh list simply yields no groups.)
+  const groups = useMemo(
+    () => buildKitBatchGroups(placements, submeshes, assetId),
+    [placements, submeshes, assetId],
+  );
+
+  if (submeshes.length === 0) {
+    if (import.meta.env.DEV) {
+      console.warn(
+        `[level] kit asset "${assetId}" contains skinned meshes — rendering ${placements.length} placement(s) individually (no instancing)`,
+      );
+    }
+    return (
+      <>
+        {placements.map((piece, index) => (
+          <BlenderAsset
+            key={index}
+            asset={piece.asset}
+            position={piece.position}
+            rotation-y={piece.rotationY ?? 0}
+          />
+        ))}
+      </>
+    );
+  }
+
+  return (
+    <>
+      {groups.map((group) => (
+        <KitInstancedMesh
+          key={group.submeshIndex}
+          group={group}
+          source={submeshes[group.submeshIndex].mesh}
+        />
+      ))}
+    </>
+  );
+}
+
+/** Mount-time matrix write for one batch (static — zero per-frame work). */
+const _kitMat = new Matrix4();
+
+function KitInstancedMesh({
+  group,
+  source,
+}: {
+  group: KitBatchGroup;
+  source: Mesh;
+}) {
+  const meshRef = useRef<InstancedMesh>(null);
+
+  useLayoutEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    for (let i = 0; i < group.matrices.length; i++) {
+      _kitMat.fromArray(group.matrices[i] as number[]);
+      mesh.setMatrixAt(i, _kitMat);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [group]);
+
+  // Dispose ONLY the instanced buffers on unmount — geometry/material are
+  // owned by the GLTF cache (`useBlenderModel`/`useGLTF`) and must survive
+  // level switches. `dispose={null}` disables R3F's auto-dispose traversal.
+  useEffect(() => () => {
+    meshRef.current?.dispose();
+  }, []);
+
+  // Frustum-culled (default) via the computed instance bounding sphere:
+  // off-screen batches (and their shadow casts) drop out of the frame.
+  return (
+    <instancedMesh
+      ref={meshRef}
+      args={[source.geometry, source.material, group.matrices.length]}
+      castShadow
+      receiveShadow
+      dispose={null}
+      userData={{ ...source.userData, assetId: group.assetId }}
+    />
   );
 }
 
