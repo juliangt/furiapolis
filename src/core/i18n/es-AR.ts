@@ -330,6 +330,20 @@ export const ES_AR_DICTIONARY = {
   // --- E17 part 1 (issue #18): access scene (obelisco + ascensor ceremonial)
   'camera.mode.obeliscoRide': 'Ascensor del Obelisco',
   'level-08.sign.plaza': 'PLAZA DE LA CONVERGENCIA — OBELISCO CRONOMÉTRICO. EL ASCENSOR CEREMONIAL SUBE A LA CÚPULA DE BABEL',
+  // --- E17 part 4 (issue #18): ending scenes (SPEC 10 §4) ------------------
+  // Camera labels (scripted dolly modes, not in the HUD buttons).
+  'camera.mode.endingMediador': 'Final — Amanecer en el Obelisco',
+  'camera.mode.endingTorreCristal': 'Final — Torre de Cristal',
+  'camera.mode.endingSubsueloHierro': 'Final — Subsuelo de Hierro',
+  // Title cards. Final copy lands in production (SPEC 10 §5) — the [PLACEHOLDER]
+  // mark flags these lines like the story beats do.
+  'ending.kicker': 'FURIAPOLIS — LA BALANZA',
+  'ending.title.mediador': '[PLACEHOLDER] El Mediador',
+  'ending.subtitle.mediador': '[PLACEHOLDER] El Reloj recalibra: los puentes se abren y la luz de las torres baja, lentamente, hasta las calderas.',
+  'ending.title.torre-cristal': '[PLACEHOLDER] La Torre de Cristal',
+  'ending.subtitle.torre-cristal': '[PLACEHOLDER] Las torres brillan y se elevan; la utopía flota en silencio y el subsuelo queda en penumbra de vapor frío.',
+  'ending.title.subsuelo-hierro': '[PLACEHOLDER] El Subsuelo de Hierro',
+  'ending.subtitle.subsuelo-hierro': '[PLACEHOLDER] La energía va a las fábricas y al puerto; las torres se apagan una a una y las chimeneas rugen bajo un cielo de humo.',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

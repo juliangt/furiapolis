@@ -32,9 +32,28 @@ interface ScriptedPose {
 
 /**
  * Resuelve la pose deseada de un modo "scripted" en el instante `time`.
- * Sin `drift` configurado → trípode virtual (pose fija con suavizado).
+ * `dolly` (E17 part 4) — glide eased de `positionFrom → positionTo` sobre
+ * `durationS` (smoothstep, luego mantiene el keyframe final); sin dolly,
+ * `drift` orbita; sin nada → trípode virtual (pose fija con suavizado).
  */
 function resolveScriptedPose(mode: CameraModeDefinition, time: number): ScriptedPose {
+  const dolly = mode.dolly;
+  if (dolly) {
+    const t = Math.min(time / dolly.durationS, 1);
+    const e = t * t * (3 - 2 * t); // smoothstep
+    return {
+      position: [
+        dolly.positionFrom[0] + (dolly.positionTo[0] - dolly.positionFrom[0]) * e,
+        dolly.positionFrom[1] + (dolly.positionTo[1] - dolly.positionFrom[1]) * e,
+        dolly.positionFrom[2] + (dolly.positionTo[2] - dolly.positionFrom[2]) * e,
+      ],
+      target: [
+        dolly.targetFrom[0] + (dolly.targetTo[0] - dolly.targetFrom[0]) * e,
+        dolly.targetFrom[1] + (dolly.targetTo[1] - dolly.targetFrom[1]) * e,
+        dolly.targetFrom[2] + (dolly.targetTo[2] - dolly.targetFrom[2]) * e,
+      ],
+    };
+  }
   const drift = mode.drift;
   if (!drift) return { position: mode.position, target: mode.target };
   const angle = time * drift.angularSpeed;

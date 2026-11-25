@@ -22,3 +22,4 @@ export * from './water.config';
 export * from './gravity.config';
 export * from './perf.config';
 export * from './boss.config';
+export * from './endings.config';

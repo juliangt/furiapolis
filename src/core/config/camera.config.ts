@@ -8,7 +8,10 @@ export type CameraModeId =
   | 'cinematic'
   | 'surveillance'
   | 'confiteria'
-  | 'obelisco-ride';
+  | 'obelisco-ride'
+  | 'ending-mediador'
+  | 'ending-torre-cristal'
+  | 'ending-subsuelo-hierro';
 
 export interface CameraModeDefinition {
   id: CameraModeId;
@@ -29,6 +32,19 @@ export interface CameraModeDefinition {
    * hold it. `targetLift` raises the look-at point above the player origin.
    */
   followOffset?: { position: Vec3; targetLift: number };
+  /**
+   * Dolly path (E17 part 4, issue #18 — ending scenes): an eased glide
+   * `positionFrom → positionTo` / `targetFrom → targetTo` over `durationS`
+   * (smoothstep, then the pose HOLDS at the `to` keyframe). When present it
+   * takes precedence over `drift` in `resolveScriptedPose`.
+   */
+  dolly?: {
+    positionFrom: Vec3;
+    positionTo: Vec3;
+    targetFrom: Vec3;
+    targetTo: Vec3;
+    durationS: number;
+  };
   /**
    * Deriva automática para modos "scripted". Si se omite, la cámara queda
    * clavada en `position`/`target` (trípode virtual).
@@ -127,10 +143,73 @@ export const CAMERA_CONFIG = {
       damping: 1.6,
       followOffset: { position: [7.5, 3, 11], targetLift: 3 },
     },
+    // ------------------------------------------------------------------
+    // E17 part 4 (issue #18) — the 3 ending-scene dollies (SPEC 10 §4).
+    // Config-driven poses over the ending compositions (endings.config.ts
+    // owns choreography); NOT offered in the HUD buttons (interludeModeIds).
+    // ------------------------------------------------------------------
+    // Mediador: glide from over the cloud sea up along the Obelisco portal
+    // (plaza at [0,-48,56]) toward the crown — dawn breaking over the city.
+    'ending-mediador': {
+      id: 'ending-mediador',
+      label: t('camera.mode.endingMediador'),
+      fov: 46,
+      position: [22, -34, 74],
+      target: [0, -34, 56],
+      damping: 1.2,
+      dolly: {
+        positionFrom: [22, -34, 74],
+        positionTo: [10, -12, 64],
+        targetFrom: [0, -34, 56],
+        targetTo: [0, 6, 56],
+        durationS: 30,
+      },
+    },
+    // Torre de Cristal: start framing the arena, then pull back and up while
+    // the tower ring rises past it — the utopia detaching from the city.
+    'ending-torre-cristal': {
+      id: 'ending-torre-cristal',
+      label: t('camera.mode.endingTorreCristal'),
+      fov: 44,
+      position: [26, 6, 40],
+      target: [0, 8, 0],
+      damping: 1.2,
+      dolly: {
+        positionFrom: [26, 6, 40],
+        positionTo: [38, 30, 56],
+        targetFrom: [0, 8, 0],
+        targetTo: [0, 20, 0],
+        durationS: 28,
+      },
+    },
+    // Subsuelo de Hierro: descend from the arena edge into the machine pit —
+    // ending framed on the Usina cluster as the lights go out.
+    'ending-subsuelo-hierro': {
+      id: 'ending-subsuelo-hierro',
+      label: t('camera.mode.endingSubsueloHierro'),
+      fov: 48,
+      position: [4, -2, 26],
+      target: [0, -4, 4],
+      damping: 1.2,
+      dolly: {
+        positionFrom: [4, -2, 26],
+        positionTo: [26, -22, 44],
+        targetFrom: [0, -4, 4],
+        targetTo: [8, -30, 28],
+        durationS: 28,
+      },
+    },
   } satisfies Record<CameraModeId, CameraModeDefinition>,
   /**
    * Modes reserved for scripted narrative moments; never listed in the HUD
    * camera buttons (the interlude conductor owns switching and restore).
    */
-  interludeModeIds: ['confiteria', 'obelisco-ride'] as readonly CameraModeId[],
+  interludeModeIds: [
+    'confiteria',
+    'obelisco-ride',
+    // Ending-scene dollies (E17 part 4) — scripted narrative modes.
+    'ending-mediador',
+    'ending-torre-cristal',
+    'ending-subsuelo-hierro',
+  ] as readonly CameraModeId[],
 };

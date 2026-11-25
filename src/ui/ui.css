@@ -1184,3 +1184,60 @@
   pointer-events: none;
   z-index: 60;
 }
+
+/* Ending title card (E17 part 4, issue #18): catalog text over the ending
+   scene's scripted camera. Presentation-only, pointer-events off. */
+.ending-card {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 14vh;
+  pointer-events: none;
+  z-index: 55;
+  animation: ending-card-in 1.6s ease both;
+}
+
+.ending-card__panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 640px;
+  padding: 1.4rem 2.2rem;
+  text-align: center;
+  background: rgba(10, 13, 22, 0.55);
+  border: 1px solid rgba(212, 175, 55, 0.4);
+}
+
+.ending-card__kicker {
+  font-size: 11px;
+  letter-spacing: 0.35em;
+  color: #d8a94e;
+}
+
+.ending-card__title {
+  margin: 0;
+  font-size: 2rem;
+  letter-spacing: 0.12em;
+  color: #f0e6d2;
+}
+
+.ending-card__subtitle {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: #b9c2d4;
+}
+
+@keyframes ending-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

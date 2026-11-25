@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { BalanceSide } from '../config';
+import { gameEvents } from '../events';
 import { useBalanceStore } from './balanceStore';
 import { useEndingStore } from './endingStore';
 
@@ -35,5 +36,33 @@ describe('endingStore', () => {
     expect(useEndingStore.getState().sceneId).toBe('ending-subsuelo-hierro');
     useEndingStore.getState().reset();
     expect(useEndingStore.getState().sceneId).toBeNull();
+  });
+
+  it('markSceneFinished fires the Part-5 seam once (E17 part 4)', () => {
+    const finished: string[] = [];
+    gameEvents.on('ending:scene-finished', ({ sceneId }) => finished.push(sceneId));
+    // No-op before a scene is selected.
+    useEndingStore.getState().markSceneFinished();
+    expect(finished).toEqual([]);
+    useBalanceStore.setState({ decisions: ALL });
+    useEndingStore.getState().beginEnding();
+    useEndingStore.getState().markSceneFinished();
+    expect(finished).toEqual(['ending-mediador']);
+    expect(useEndingStore.getState().sceneFinished).toBe(true);
+    // Idempotent: a re-fired timer cannot double-fire the seam.
+    useEndingStore.getState().markSceneFinished();
+    expect(finished).toEqual(['ending-mediador']);
+  });
+
+  it('title window toggles and beginEnding resets the playback flags', () => {
+    useBalanceStore.setState({ decisions: ALL });
+    useEndingStore.getState().beginEnding();
+    useEndingStore.getState().setTitleVisible(true);
+    expect(useEndingStore.getState().titleVisible).toBe(true);
+    useEndingStore.getState().beginEnding(); // latched — flags untouched
+    expect(useEndingStore.getState().titleVisible).toBe(true);
+    useEndingStore.getState().reset();
+    expect(useEndingStore.getState().titleVisible).toBe(false);
+    expect(useEndingStore.getState().sceneFinished).toBe(false);
   });
 });

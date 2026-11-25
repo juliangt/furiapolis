@@ -18,6 +18,10 @@ import { useBalanceStore } from './balanceStore';
 export interface EndingState {
   /** Selected scene id once the ending flow started; `null` until then. */
   sceneId: EndingSceneId | null;
+  /** The playing scene wants the title card visible (E17 part 4 window). */
+  titleVisible: boolean;
+  /** The scene finished its cinematic — Part 5's start seam (SPEC 10 §4). */
+  sceneFinished: boolean;
 
   /**
    * Resolve the run's decision sequence and start the ending flow:
@@ -25,23 +29,53 @@ export interface EndingState {
    * by the EndingDirector at `boss:defeated` (Armonía Cero).
    */
   beginEnding: () => void;
+  /** Title-card window control (set by the scene conductor's timers). */
+  setTitleVisible: (visible: boolean) => void;
+  /**
+   * Fire the Part-5 seam ONCE: latches `sceneFinished` and emits
+   * `ending:scene-finished {sceneId}`. Idempotent (re-entry safe).
+   */
+  markSceneFinished: () => void;
   /** Clear the selection (new game / save cleared). */
   reset: () => void;
 }
 
 export const useEndingStore = create<EndingState>()((set, get) => ({
   sceneId: null,
+  titleVisible: false,
+  sceneFinished: false,
 
   beginEnding: () => {
     if (get().sceneId !== null) return; // Latched: the ending plays once.
     const sceneId = resolveEndingSceneId(useBalanceStore.getState().decisions);
     if (sceneId === null) return; // Fewer than 8 decisions — caller bug; do not start.
-    set({ sceneId });
+    set({ sceneId, titleVisible: false, sceneFinished: false });
     gameEvents.emit('ending:started', { sceneId });
   },
 
-  reset: () => set({ sceneId: null }),
+  setTitleVisible: (visible) => set({ titleVisible: visible }),
+
+  markSceneFinished: () => {
+    const { sceneId, sceneFinished } = get();
+    if (sceneId === null || sceneFinished) return; // Idempotent.
+    set({ sceneFinished: true });
+    gameEvents.emit('ending:scene-finished', { sceneId });
+  },
+
+  reset: () => set({ sceneId: null, titleVisible: false, sceneFinished: false }),
 }));
 
 /** Selector: selected ending scene id (atomic). */
 export const selectEndingSceneId = (state: EndingState): EndingSceneId | null => state.sceneId;
+
+/**
+ * DEV-only shortcut (`?level=level-08&ending=mediador`, E17 part 4, following
+ * the `?bossPhase=` pattern): force the ending selection without playing the
+ * campaign — emits the same `ending:started` event the real flow uses, so
+ * the director + scene pipeline is exercised end to end. No-op in production.
+ */
+export function devForceEnding(sceneId: EndingSceneId): void {
+  if (!import.meta.env.DEV) return;
+  useEndingStore.setState({ sceneId, titleVisible: false, sceneFinished: false });
+  gameEvents.emit('ending:started', { sceneId });
+}

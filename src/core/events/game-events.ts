@@ -401,6 +401,12 @@ export interface GameEventMap {
    * is structural (config-level scene id only).
    */
   'ending:started': { sceneId: EndingSceneId };
+  //
+  // E17 part 4 seam (issue #18): the playing ending scene finished its
+  // cinematic — fired ONCE by `endingStore.markSceneFinished` after the
+  // scripted camera + composition + title-card sequence. Part 5 (rótulo +
+  // Balanza summary + credits, SPEC 10 §4) consumes this event.
+  'ending:scene-finished': { sceneId: EndingSceneId };
 }
 
 /** Bus singleton compartido por todos los sistemas (dentro y fuera de React). */
