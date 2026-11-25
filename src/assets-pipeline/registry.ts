@@ -536,6 +536,33 @@ export const MODEL_ASSETS = {
     // LightningRod entity mounts its own fixed body + base collider.
     collider: { kind: 'none' },
   },
+  // E16 part 3 (issue #17) — Boss Phase-1 props (PROP-N8-01..03), see
+  // docs/blender/props/. `prop.n8.pendulum` = perimeter 20 Hz EMITTER
+  // (origin at the swing pivot; `SwingNode`/`EmitNode` anchors); 
+  // `prop.n8.ring-regulator` = Phase-1 frequency RECEIVER (origin at the
+  // base; `InjectionNode` marks the injection point); `prop.n8.ring-walkway`
+  // = perimeter SERVICE ring (origin at ring center). No proxy: the pendulum
+  // and regulator are frequency-node dressing (walk-through, RF-131) and the
+  // service ring is visual-only level geometry — walkable boss-ring
+  // collision is the RingWalkway carrier entity (SPEC 08 §6).
+  'prop.n8.pendulum': {
+    url: '/models/props/n8-pendulum.glb',
+    draco: true,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
+  'prop.n8.ring-regulator': {
+    url: '/models/props/n8-ring-regulator.glb',
+    draco: true,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
+  'prop.n8.ring-walkway': {
+    url: '/models/props/n8-ring-walkway.glb',
+    draco: true,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
   // E10 part 7 — N2 hero props (PROP-N2-01..04) + GAME-06, see docs/blender/.
   'prop.n2.boiler': {
     url: '/models/props/n2-boiler.glb',
