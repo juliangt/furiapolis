@@ -31,3 +31,4 @@ export * from './wadeRegistry';
 export * from './waterLevel';
 export * from './bossPhases';
 export * from './bossPhase3';
+export * from './endings';

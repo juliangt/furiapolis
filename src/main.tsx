@@ -5,6 +5,8 @@ import { attachInterlude } from '@/core/store/interludeStore';
 import { attachCheckpointCapture } from '@/core/store/checkpointStore';
 import { attachBossCheckpointSync, devJumpToBossPhase } from '@/core/store/bossStore';
 import { attachSavePersistence, useSaveStore } from '@/core/store/saveStore';
+import { attachEndingFlow } from '@/core/store/endingFlowStore';
+import { devForceEnding } from '@/core/store/endingStore';
 import { useCampaignStore } from '@/core/store/campaignStore';
 import { LEVELS } from '@/core/config';
 import { preloadLevelAssets } from '@/scene/levels';
@@ -27,6 +29,9 @@ attachCheckpointCapture();
 // Boss retry-at-phase sync (E16 / RF-074): arena station captures re-anchor
 // the boss phase and defeat events restart the current phase.
 attachBossCheckpointSync();
+// Post-ending flow (E17 part 5, issue #18): bus `ending:scene-finished`
+// (fired once by the Part-4 scene conductor) opens the summary screen.
+attachEndingFlow();
 // Slot-upgrade interlude (RF-088, issue #41 part 5): bus conductor for the
 // Confitería beat (scripted camera, slot grant, persistence).
 attachInterlude();
@@ -53,6 +58,20 @@ useCampaignStore.getState().bootFromSave();
     import.meta.env.DEV && new URLSearchParams(window.location.search).get('bossPhase');
   if (devBossPhase && ['1', '2', '3'].includes(devBossPhase)) {
     devJumpToBossPhase(`phase-${devBossPhase}` as 'phase-1' | 'phase-2' | 'phase-3');
+  }
+  // DEV-ONLY ending-scene shortcut (`?level=level-08&ending=mediador`, E17
+  // part 4, same `?bossPhase=` pattern): forces the RF-043 selection so the
+  // ending scenes are verifiable without a full campaign run. Values are the
+  // scene ids' suffixes; unknown values are ignored (fail-safe).
+  const devEnding =
+    import.meta.env.DEV && new URLSearchParams(window.location.search).get('ending');
+  const DEV_ENDING_IDS = {
+    mediador: 'ending-mediador',
+    'torre-cristal': 'ending-torre-cristal',
+    'subsuelo-hierro': 'ending-subsuelo-hierro',
+  } as const;
+  if (devEnding && devEnding in DEV_ENDING_IDS) {
+    devForceEnding(DEV_ENDING_IDS[devEnding as keyof typeof DEV_ENDING_IDS]);
   }
 }
 // Per-level preloading (E07e part 4, RF-084): fetch ONLY the boot level's

@@ -5,6 +5,9 @@ import { useCampaignStore, useSettingsStore } from '@/core/store';
 import { Experience } from '@/scene/Experience';
 import { StatsSampler } from '@/scene/StatsSampler';
 import { DebugPanel } from '@/ui/DebugPanel';
+import { FadeOverlay } from '@/ui/FadeOverlay';
+import { EndingTitleCard } from '@/ui/EndingTitleCard';
+import { EndingFlowOverlay } from '@/ui/EndingFlowOverlay';
 import { HUD } from '@/ui/HUD';
 import { LoadingScreen } from '@/ui/LoadingScreen';
 
@@ -44,6 +47,15 @@ export default function App() {
           the existing loading flow also covers level transitions. */}
       <LoadingScreen key={campaignLevelId} />
       <HUD />
+      {/* Screen fade (E17 part 1): scripted-camera hand-overs (N8 access
+          elevator ride). Presentation-only, pointer-events off. */}
+      <FadeOverlay />
+      {/* Ending title card (E17 part 4): catalog text over the ending-scene
+          camera, driven by the ending store's title window. */}
+      <EndingTitleCard />
+      {/* Post-ending flow (E17 part 5): summary of the 8 decisions → credits
+          → "Nueva partida / Continuar". Driven by endingFlowStore.stage. */}
+      <EndingFlowOverlay />
       <DebugPanel />
     </main>
   );

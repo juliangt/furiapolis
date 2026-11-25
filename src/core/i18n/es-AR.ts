@@ -125,6 +125,27 @@ export const ES_AR_DICTIONARY = {
   'story.n7.varga.finale.2':
     '[PLACEHOLDER] Subí. La Torre entera escuchó este silencio. Que Vance lo escuche también.',
 
+  // --- Beats de N8 (E17 parte 2, issue #18 / SPEC 10 §3 fila N8): cierre de
+  // --- arcos de Vance y Clara — PLACEHOLDER lines (production text arrives
+  // --- with SPEC 10). Post-F1 Vance offering · post-F2 Clara go-ahead ·
+  // --- pre-F3 Clara guidance · post-Armonía Cero Vance closure.
+  'story.n8.vance.ofrecimiento.1':
+    '[PLACEHOLDER] Vance: El Corazón responde a usted, Afinador. Deténgase ahora y la Torre le abrirá todos los ascensores de la ciudad.',
+  'story.n8.vance.ofrecimiento.2':
+    '[PLACEHOLDER] Vance: Es mi última oferta. El orden tiene premio; la disonancia, factura. Registre la cifra y decida.',
+  'story.n8.clara.vistobueno.1':
+    '[PLACEHOLDER] Clara: El Gremio escucha cada golpe de esos anillos, Kael. Tenés el visto bueno: ninguno de los nuestros va a cortarte la luz.',
+  'story.n8.clara.vistobueno.2':
+    '[PLACEHOLDER] Clara: Tres fases y el Corazón queda afuera. Los tubos van a resonar con vos hasta el final.',
+  'story.n8.clara.nodo.1':
+    '[PLACEHOLDER] Clara: Ya estás sobre la plataforma central: ese es el nodo. Calibrá la estación y esperá la ventana del latido.',
+  'story.n8.clara.nodo.2':
+    '[PLACEHOLDER] Clara: Absorbé lo que escupió el Corazón y devolvésela invertida. Sin apuro: el Gremio apuesta por vos.',
+  'story.n8.vance.cierre.1':
+    '[PLACEHOLDER] Vance: Armonía Cero alcanzada. Sesión cerrada... y sin embargo, usted sigue afinando. Interesante.',
+  'story.n8.vance.cierre.2':
+    '[PLACEHOLDER] Vance: Suba, Afinador. La Torre quiere conversar sobre lo que viene después. La Balanza ya está pesando.',
+
   // --- End-of-demo panel (E07e part 3: last level completed — E08's
   // --- valve/balance screen replaces it) ------------------------------------
   'campaign.demoEnd.title': 'FIN DE LA DEMO',
@@ -306,6 +327,57 @@ export const ES_AR_DICTIONARY = {
   // Diegetic guard plate (SPEC 08 §3 apertura): the F2 co-condition taught
   // diegetically — the taught pulse is the neutralization tool, no tutorial.
   'level-08.sign.vigias': 'GUARDIA DE CRISTAL: EL PULSO DEL DIAPASÓN NEUTRALIZA A LOS VIGÍAS — CON LOS TRES ATURDIDOS A LA VEZ, EL NÚCLEO SE EXPONE',
+  // --- E17 part 1 (issue #18): access scene (obelisco + ascensor ceremonial)
+  'camera.mode.obeliscoRide': 'Ascensor del Obelisco',
+  'level-08.sign.plaza': 'PLAZA DE LA CONVERGENCIA — OBELISCO CRONOMÉTRICO. EL ASCENSOR CEREMONIAL SUBE A LA CÚPULA DE BABEL',
+  // --- E17 part 4 (issue #18): ending scenes (SPEC 10 §4) ------------------
+  // Camera labels (scripted dolly modes, not in the HUD buttons).
+  'camera.mode.endingMediador': 'Final — Amanecer en el Obelisco',
+  'camera.mode.endingTorreCristal': 'Final — Torre de Cristal',
+  'camera.mode.endingSubsueloHierro': 'Final — Subsuelo de Hierro',
+  // Title cards. Final copy lands in production (SPEC 10 §5) — the [PLACEHOLDER]
+  // mark flags these lines like the story beats do.
+  'ending.kicker': 'FURIAPOLIS — LA BALANZA',
+  'ending.title.mediador': '[PLACEHOLDER] El Mediador',
+  'ending.subtitle.mediador': '[PLACEHOLDER] El Reloj recalibra: los puentes se abren y la luz de las torres baja, lentamente, hasta las calderas.',
+  'ending.title.torre-cristal': '[PLACEHOLDER] La Torre de Cristal',
+  'ending.subtitle.torre-cristal': '[PLACEHOLDER] Las torres brillan y se elevan; la utopía flota en silencio y el subsuelo queda en penumbra de vapor frío.',
+  'ending.title.subsuelo-hierro': '[PLACEHOLDER] El Subsuelo de Hierro',
+  'ending.subtitle.subsuelo-hierro': '[PLACEHOLDER] La energía va a las fábricas y al puerto; las torres se apagan una a una y las chimeneas rugen bajo un cielo de humo.',
+  // --- E17 part 5 (issue #18): summary / credits / post-credits -------------
+  'ending.summary.title': 'Resumen de la Balanza',
+  'ending.summary.subtitle': 'Las ocho vueltas de la válvula maestra, en orden.',
+  'ending.summary.decision': 'Decisión {index}',
+  'ending.summary.continue': 'Continuar',
+  // Credits: ALL lines are production copy pending — every value carries the
+  // [PLACEHOLDER] mark like the title cards (SPEC 10 §5). Keys are declared
+  // in `core/config/credits.config.ts` (data-driven scroll).
+  'credits.heading.game': '[PLACEHOLDER] FURIAPOLIS',
+  'credits.line.game.1': '[PLACEHOLDER] Una historia de máquinas y frecuencias',
+  'credits.line.game.2': '[PLACEHOLDER] La Balanza ha hablado',
+  'credits.heading.direction': '[PLACEHOLDER] DIRECCIÓN',
+  'credits.line.direction.1': '[PLACEHOLDER] Nombre del director',
+  'credits.heading.design': '[PLACEHOLDER] DISEÑO DE JUEGO',
+  'credits.line.design.1': '[PLACEHOLDER] Nombre del diseñador',
+  'credits.line.design.2': '[PLACEHOLDER] Nombre del diseñador de niveles',
+  'credits.heading.programming': '[PLACEHOLDER] PROGRAMACIÓN',
+  'credits.line.programming.1': '[PLACEHOLDER] Nombre del programador',
+  'credits.line.programming.2': '[PLACEHOLDER] Nombre del programador de herramientas',
+  'credits.heading.art': '[PLACEHOLDER] ARTE',
+  'credits.line.art.1': '[PLACEHOLDER] Nombre del artista',
+  'credits.line.art.2': '[PLACEHOLDER] Nombre del artista de entornos',
+  'credits.heading.audio': '[PLACEHOLDER] AUDIO',
+  'credits.line.audio.1': '[PLACEHOLDER] Nombre del compositor',
+  'credits.heading.thanks': '[PLACEHOLDER] AGRADECIMIENTOS',
+  'credits.line.thanks.1': '[PLACEHOLDER] A la ciudad que nunca duerme',
+  'credits.line.thanks.2': '[PLACEHOLDER] Y a quien afinó hasta el final',
+  'credits.skip': 'Saltar',
+  'ending.postcredits.kicker': 'FURIAPOLIS — LA BALANZA',
+  'ending.postcredits.title': 'Fin de la campaña',
+  'ending.postcredits.subtitle': '[PLACEHOLDER] La ciudad queda afinada… por ahora.',
+  'ending.postcredits.newGame': 'Nueva partida',
+  'ending.postcredits.continue': 'Continuar',
+  'ending.postcredits.hint': 'Elegí con 1 o 2, confirmá con {action:interact}',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

@@ -127,6 +127,18 @@ gameEvents.on('balance:decision-confirmed', () => {
   feedEvent({ kind: 'gameplay', eventId: 'balance:decision-confirmed' });
 });
 
+// Boss beats (E17 part 2, SPEC 10 §3 N8 row): `bossStore` announces phase
+// transitions and the Armonía Cero victory on the bus; the conductor maps
+// them to the engine's gameplay convention (`boss:phase-changed:<next>` /
+// `boss:defeated`) so N8's closure beats fire at the scripted moments.
+gameEvents.on('boss:phase-changed', ({ next }) => {
+  feedEvent({ kind: 'gameplay', eventId: `boss:phase-changed:${next}` });
+});
+
+gameEvents.on('boss:defeated', () => {
+  feedEvent({ kind: 'gameplay', eventId: 'boss:defeated' });
+});
+
 // Slot-upgrade interlude (RF-088, issue #41 part 5): the conductor
 // (`interludeStore`) registers the Confitería beat via `setStoryLevel`
 // right before emitting this trigger, so it goes through the REAL engine

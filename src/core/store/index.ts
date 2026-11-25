@@ -13,3 +13,6 @@ export * from './storyStore';
 export * from './interludeStore';
 export * from './keymapStore';
 export * from './bossStore';
+export * from './fadeStore';
+export * from './endingStore';
+export * from './endingFlowStore';

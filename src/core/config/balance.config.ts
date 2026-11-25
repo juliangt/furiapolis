@@ -81,6 +81,21 @@ export const BALANCE_NEUTRAL_EFFECTS: Record<BalanceEffectParamId, number> = Obj
 /** Ending ids resolved after the 8th decision (boss defeated). */
 export type BalanceEnding = 'mediador' | 'torre-cristal' | 'subsuelo-hierro';
 
+/**
+ * Scene id selected by the EndingDirector for each ending (E17 part 3,
+ * issue #18): structural ids only — the player-facing rótulo texts are
+ * catalog keys (RF-109) consumed by Part 4's ending scenes. One scene per
+ * RF-043 outcome; the pure mapping lives in `core/systems/endings.ts`.
+ */
+export type EndingSceneId = 'ending-mediador' | 'ending-torre-cristal' | 'ending-subsuelo-hierro';
+
+/** Fixed ending → scene id correspondence (SPEC 10 §4, RF-043). */
+export const ENDING_SCENE_IDS: Record<BalanceEnding, EndingSceneId> = {
+  mediador: 'ending-mediador',
+  'torre-cristal': 'ending-torre-cristal',
+  'subsuelo-hierro': 'ending-subsuelo-hierro',
+} as const;
+
 /** Aggregate balance config, exported via the config barrel. */
 export const BALANCE_CONFIG = {
   totalDecisions: BALANCE_TOTAL_DECISIONS,
