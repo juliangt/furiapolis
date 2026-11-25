@@ -1,0 +1,99 @@
+/**
+ * Furiapolis — Art Déco design tokens (SPEC 11 §1, issue #20 part 1).
+ *
+ * SINGLE SOURCE OF TRUTH for UI visual identity. Everything in `ui.css`,
+ * `deco.css` and inline styles must consume these custom properties —
+ * never hardcode raw values in component CSS.
+ *
+ * Colors (SPEC 11 §1 palette):
+ *   ink      #141414  background black
+ *   ivory    #EDEAE2  primary text
+ *   brass    #B08D3C  frame / outline metal
+ *   gold     #E8A33D  accent (active states, highlights)
+ *   cyan     #45C8D8  frequency band (harmonic)
+ *   crimson  #C84B5A  frequency band (danger / inverted)
+ *
+ * Typography scale:
+ *   display font: Poiret One (Déco headers), body: Jost, mono fallback.
+ *   sizes: --font-size-xs 12 · sm 14 · md 16 · lg 20 · xl 28 · 2xl 40 px.
+ *
+ * Spacing scale (4 px base): --space-1 4 · 2 8 · 3 12 · 4 16 · 5 24 ·
+ *   6 32 · 7 48 · 8 64 px.
+ *
+ * Frame primitives: --radius-sm 2 · --radius-md 4 (Déco is sharp; radii
+ * stay minimal) · --step-size 6 px (one step of a stepped Déco frame) ·
+ * --line-hair 1px / --line-bold 2px outline weights.
+ *
+ * Motion: --transition-fast 120ms · --transition-base 240ms ·
+ *   --transition-slow 500ms (HUD fades, SPEC 11 §2).
+ *
+ * Z-index layers (UI overlay stack): base 10 (HUD) → prompt 20 →
+ *   overlays 30 → subtitles 40 → fade 50 → debug 90.
+ *
+ * Legacy aliases at the bottom keep the pre-existing variable names
+ * (`--color-*`, `--font-*`) working for `ui.css` until it is migrated.
+ */
+
+:root {
+  /* ---- Colors ---- */
+  --deco-ink: #141414;
+  --deco-ink-soft: rgba(20, 20, 20, 0.78);
+  --deco-ivory: #edeae2;
+  --deco-ivory-dim: rgba(237, 234, 226, 0.6);
+  --deco-brass: #b08d3c;
+  --deco-brass-dim: rgba(176, 141, 60, 0.45);
+  --deco-gold: #e8a33d;
+  --deco-cyan: #45c8d8;
+  --deco-crimson: #c84b5a;
+
+  /* ---- Typography ---- */
+  --font-display: 'Poiret One', 'Didot', serif;
+  --font-body: 'Jost', 'Futura', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', monospace;
+  --font-size-xs: 12px;
+  --font-size-sm: 14px;
+  --font-size-md: 16px;
+  --font-size-lg: 20px;
+  --font-size-xl: 28px;
+  --font-size-2xl: 40px;
+  --tracking-display: 0.18em; /* wide Déco letter spacing for headers */
+
+  /* ---- Spacing (4px base) ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* ---- Frame / motif primitives ---- */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --step-size: 6px; /* one "step" of a stepped Déco frame */
+  --line-hair: 1px;
+  --line-bold: 2px;
+
+  /* ---- Motion ---- */
+  --transition-fast: 120ms;
+  --transition-base: 240ms;
+  --transition-slow: 500ms;
+  --ease-deco: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ---- Z-index layers ---- */
+  --z-hud: 10;
+  --z-prompt: 20;
+  --z-overlay: 30;
+  --z-subtitles: 40;
+  --z-fade: 50;
+  --z-debug: 90;
+
+  /* ---- Legacy aliases (pre-tokens names, consumed by ui.css) ---- */
+  --color-ink: var(--deco-ink);
+  --color-panel: var(--deco-ink-soft);
+  --color-gold: var(--deco-brass);
+  --color-gold-dim: var(--deco-brass-dim);
+  --color-text: var(--deco-ivory);
+  --color-text-dim: var(--deco-ivory-dim);
+}

@@ -53,6 +53,7 @@ export function Subtitles() {
   // without putting side effects inside setState updaters).
   const displayRef = useRef<SubtitleDisplay | null>(null);
   const subtitlesEnabled = useSettingsStore((state) => state.subtitles);
+  const subtitleSize = useSettingsStore((state) => state.subtitleSize);
   const lastDevice = useLastInputDevice();
 
   const setBoth = useCallback((next: SubtitleDisplay | null) => {
@@ -147,7 +148,10 @@ export function Subtitles() {
   const glyph = actionGlyph('interact', lastDevice) ?? (lastDevice === 'gamepad' ? 'X' : 'E');
 
   return (
-    <div className={`subtitles subtitles--${display.channel}`} role="status">
+    <div
+      className={`subtitles subtitles--size-${subtitleSize} subtitles--${display.channel}`}
+      role="status"
+    >
       <div className="subtitles__box">
         <span className="subtitles__channel">{t(CHANNEL_LABEL_KEYS[display.channel])}</span>
         <p className="subtitles__line">{t(display.lines[display.lineIndex])}</p>

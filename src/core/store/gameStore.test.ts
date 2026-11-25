@@ -8,6 +8,12 @@ beforeEach(() => {
 });
 
 describe('gameStore', () => {
+  it('boots at the main menu (E19 part 3, issue #20)', () => {
+    // The app entry loads the save and composes the level BEFORE React
+    // mounts, but the game only enters through the menu.
+    expect(useGameStore.getInitialState().phase).toBe('menu');
+  });
+
   it('setPhase transitions the phase and emits game:phase-changed', () => {
     const handler = vi.fn();
     gameEvents.on('game:phase-changed', handler);

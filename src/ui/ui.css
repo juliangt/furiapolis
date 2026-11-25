@@ -98,6 +98,71 @@
   background: var(--color-panel);
 }
 
+/* HUD idle fade (SPEC 11 §2): 40% opacity after 5 s without relevant
+   input; the class is toggled by HUD's low-rate interval via direct DOM
+   writes. Opacity transitions back on the next activity. */
+.hud--dim {
+  opacity: 0.4;
+}
+
+/* --- Stability edge (RF-103, issue #20 part 2): screen-edge stability
+   communication, no numbers ever (SPEC 05 §1 / SPEC 11 §2). UI edge layer
+   complementing the scene-side PostFX vignette. Intensity rides the
+   `--stability-edge` custom property (0–1, written directly by
+   StabilityEdge's ~10 Hz rAF loop); the tier picks the color. Tier 0 (full
+   stability) renders nothing. */
+.stability-edge {
+  --stability-edge: 0;
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  opacity: var(--stability-edge);
+  transition: opacity 200ms linear;
+  /* Déco stepped outline framing: layered inset hairlines + glow. */
+  box-shadow:
+    inset 0 0 0 var(--line-hair) color-mix(in srgb, var(--tier-color, var(--deco-gold)) 70%, transparent),
+    inset 0 0 0 calc(var(--line-hair) + var(--step-size)) color-mix(in srgb, var(--tier-color, var(--deco-gold)) 30%, transparent),
+    inset 0 0 calc(var(--space-7)) color-mix(in srgb, var(--tier-color, var(--deco-gold)) 55%, transparent);
+}
+
+.stability-edge[data-tier='1'] {
+  --tier-color: var(--deco-gold);
+}
+
+.stability-edge[data-tier='2'] {
+  --tier-color: var(--deco-gold);
+}
+
+/* Colorblind shape channel (SPEC 11 §4, issue #20 part 5): from tier 2 the
+   inner outline turns DASHED, so the worsening tiers are told apart by
+   pattern as well as intensity (tiers 1/2 share the gold hue). */
+.stability-edge::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--step-size) * 2);
+  border: var(--line-hair) solid transparent;
+  pointer-events: none;
+}
+
+.stability-edge[data-tier='2']::after,
+.stability-edge[data-tier='3']::after {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--tier-color, var(--deco-gold)) 65%, transparent);
+}
+
+.stability-edge[data-tier='3'] {
+  --tier-color: var(--deco-crimson);
+  animation: stability-edge-pulse 1.1s ease-in-out infinite;
+}
+
+/* Critical tier: slow irregular-feel pulse (doubles with the heartbeat). */
+@keyframes stability-edge-pulse {
+  50% {
+    opacity: calc(var(--stability-edge) * 0.55);
+  }
+}
+
 /* ---------- Panel de debug ---------- */
 
 .debug-panel {
@@ -118,6 +183,20 @@
 
 .debug-panel__title {
   margin: 0 0 10px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+}
+
+/* RNF-012 (issue #20 part 6): section headings for the extended panel —
+   Diapasón / Estabilidad / Enemigos (FSM) below the main runtime grid. */
+.debug-panel__section {
+  margin: 12px 0 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--deco-brass-dim);
   font-family: var(--font-body);
   font-size: 11px;
   font-weight: 600;
@@ -287,7 +366,8 @@
   color: var(--color-ink);
 }
 
-/* --- Frequency reticle (RF-101, issue #4 part 4). Placeholder art (E19). */
+/* --- Frequency reticle (RF-101, issue #4 part 4). Definitive Art Déco art
+   (issue #20 part 2): token ring + hairline Déco cross ticks. */
 .reticle {
   position: fixed;
   top: 50%;
@@ -298,15 +378,39 @@
   z-index: 5;
 }
 
+/* Déco cross ticks: hairline horizontal + vertical, shorter than the ring
+   so they read as framing marks, never as a full crosshair. */
+.reticle::before,
+.reticle::after {
+  content: '';
+  position: absolute;
+  background: var(--deco-ivory-dim);
+}
+
+.reticle::before {
+  top: 0;
+  left: -24px;
+  width: 48px;
+  height: var(--line-hair);
+}
+
+.reticle::after {
+  top: -24px;
+  left: 0;
+  width: var(--line-hair);
+  height: 48px;
+}
+
 .reticle__ring {
   position: absolute;
   top: -14px;
   left: -14px;
   width: 28px;
   height: 28px;
-  border: 2px solid rgba(220, 224, 235, 0.5);
+  border: var(--line-bold) solid var(--deco-ivory-dim);
   border-radius: 50%;
-  transition: border-color 120ms ease, transform 120ms ease;
+  transition: border-color var(--transition-fast) var(--ease-deco),
+    transform var(--transition-fast) var(--ease-deco);
 }
 
 .reticle__dot {
@@ -315,12 +419,12 @@
   left: -1.5px;
   width: 3px;
   height: 3px;
-  background: rgba(220, 224, 235, 0.8);
+  background: var(--deco-ivory);
   border-radius: 50%;
 }
 
 .reticle--idle .reticle__ring {
-  border-color: rgba(220, 224, 235, 0.35);
+  border-color: var(--deco-ivory-dim);
 }
 
 .reticle--engaged .reticle__ring {
@@ -329,8 +433,8 @@
 }
 
 .reticle--rejected .reticle__ring {
-  border-color: #d5453c;
-  box-shadow: 0 0 8px 0 rgba(213, 69, 60, 0.8);
+  border-color: var(--deco-crimson);
+  box-shadow: 0 0 8px 0 var(--deco-crimson);
 }
 
 .reticle__reason {
@@ -339,21 +443,23 @@
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
-  font-size: 12px;
-  color: #d5453c;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.08em;
+  color: var(--deco-crimson);
+  text-shadow: 0 1px 2px var(--deco-ink);
 }
 
 /* E09 part 4 (issue #10): Watcher shriek lock (SPEC 03 §5 "Bloqueo") — the
    reticle grays out and holds the RUIDO caption for the whole 5 s lock. */
 .reticle--tool-locked .reticle__ring {
-  border-color: rgba(150, 156, 175, 0.9);
+  border-color: var(--deco-ivory-dim);
   box-shadow: none;
   filter: grayscale(1);
 }
 
 .reticle__reason--locked {
-  color: #969caf;
+  color: var(--deco-ivory-dim);
   letter-spacing: 0.12em;
 }
 
@@ -365,9 +471,10 @@
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
-  font-size: 12px;
-  color: rgba(220, 224, 235, 0.9);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--deco-ivory);
+  text-shadow: 0 1px 2px var(--deco-ink);
 }
 
 /* Part 7 (issue #4): transient flashes for invert phase (RF-018) and the
@@ -375,7 +482,7 @@
 .reticle--invert .reticle__ring {
   transform: scale(1.3) rotate(180deg);
   border-style: dashed;
-  border-color: rgba(220, 224, 235, 0.9);
+  border-color: var(--deco-gold);
 }
 
 /* RF-058: discarding a sample blinks the reticle like an inversion (SPEC 03
@@ -383,26 +490,26 @@
 .reticle--discard .reticle__ring {
   transform: scale(1.3);
   border-style: dashed;
-  border-color: rgba(220, 224, 235, 0.9);
+  border-color: var(--deco-gold);
 }
 
 .reticle--pulse .reticle__ring {
   transform: scale(1.8);
-  border-color: rgba(69, 200, 216, 0.9);
-  box-shadow: 0 0 12px 2px rgba(69, 200, 216, 0.5);
+  border-color: var(--deco-cyan);
+  box-shadow: 0 0 12px 2px var(--deco-cyan);
 }
 
 .reticle--pulse-failed .reticle__ring {
-  border-color: #d5453c;
-  box-shadow: 0 0 10px 0 rgba(213, 69, 60, 0.8);
+  border-color: var(--deco-crimson);
+  box-shadow: 0 0 10px 0 var(--deco-crimson);
 }
 
-/* --- Diapasón slot HUD (RF-011 / RF-018 / RF-019, issue #4 part 9).
-   Placeholder art (E19). Bottom-center strip under the reticle. */
-/* --- Diapasón slot HUD (RF-011 / RF-018 / RF-019, issue #4 part 9;
-   first art pass E08 part 6, issue #9 — SPEC 11 §2/§3: three Art Déco
-   medallions, top right; definitive art stays E19). */
-.slot-hud {
+/* --- Diapasón frequency slots (RF-011 / RF-018 / RF-019; definitive Art
+   Déco art, issue #20 part 2 — SPEC 11 §2/§3: three medallions top right,
+   brass frame on the active slot, colorblind band pattern, phase icon).
+   All values come from ui/tokens.css (SPEC 11 §1). */
+
+.freq-slots {
   position: fixed;
   top: 72px;
   right: 20px;
@@ -412,19 +519,19 @@
   gap: 8px;
   z-index: 6;
   pointer-events: none;
-  transition: opacity 160ms ease, filter 160ms ease;
+  transition: opacity var(--transition-base) var(--ease-deco), filter var(--transition-base) var(--ease-deco);
 }
 
-.slot-hud--locked {
+.freq-slots--locked {
   filter: grayscale(1) brightness(0.7);
 }
 
-.slot-hud__slots {
+.freq-slots__slots {
   display: flex;
   gap: 12px;
 }
 
-.slot-hud__cell {
+.freq-slots__cell {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -437,7 +544,7 @@
 }
 
 /* The medallion: ink disc in a stepped brass ring. */
-.slot-hud__medal {
+.freq-slots__medal {
   position: relative;
   width: 46px;
   height: 46px;
@@ -455,36 +562,36 @@
 }
 
 /* Active slot: the brass frame (SPEC 11 §2) — double gold ring + glow. */
-.slot-hud__cell--active .slot-hud__medal {
+.freq-slots__cell--active .freq-slots__medal {
   border-color: var(--color-gold);
   box-shadow:
-    inset 0 0 0 3px rgba(20, 20, 20, 0.85),
-    inset 0 0 0 4px rgba(216, 169, 78, 0.6),
-    0 0 12px 0 rgba(216, 169, 78, 0.45);
+    inset 0 0 0 3px var(--deco-ink),
+    inset 0 0 0 4px var(--deco-gold),
+    0 0 12px 0 var(--deco-brass);
 }
 
-.slot-hud__cell--active {
+.freq-slots__cell--active {
   transform: translateY(-3px);
 }
 
-.slot-hud__cell--locked .slot-hud__medal {
+.freq-slots__cell--locked .freq-slots__medal {
   opacity: 0.45;
   border-style: dashed;
 }
 
-.slot-hud__cell--empty .slot-hud__medal {
+.freq-slots__cell--empty .freq-slots__medal {
   border-style: dashed;
 }
 
 /* RF-058: the discarded slot flashes bright once, then reads as empty. */
-.slot-hud__cell--flash .slot-hud__medal {
-  animation: slot-hud-flash 250ms ease-out;
+.freq-slots__cell--flash .freq-slots__medal {
+  animation: freq-slots-flash 250ms ease-out;
 }
 
-@keyframes slot-hud-flash {
+@keyframes freq-slots-flash {
   0% {
-    box-shadow: 0 0 14px 4px rgba(237, 234, 226, 0.85);
-    border-color: rgba(237, 234, 226, 0.95);
+    box-shadow: 0 0 14px 4px var(--deco-ivory);
+    border-color: var(--deco-ivory);
   }
   100% {
     box-shadow: none;
@@ -492,34 +599,34 @@
 }
 
 /* Inverted phase: dashed brass ring around the medallion (double channel). */
-.slot-hud__cell--inverted .slot-hud__medal {
+.freq-slots__cell--inverted .freq-slots__medal {
   border-style: dashed;
 }
 
 /* Band disc inside the medallion; the colorblind mode swaps the outline
    pattern per band (SPEC 11 §4, patterns from SPEC 04 §6). */
-.slot-hud__band {
+.freq-slots__band {
   width: 24px;
   height: 24px;
   border-radius: 50%;
   flex: none;
-  box-shadow: 0 0 8px 0 rgba(237, 234, 226, 0.25);
+  box-shadow: 0 0 8px 0 color-mix(in srgb, var(--deco-ivory) 25%, transparent);
 }
 
-.slot-hud__band[data-pattern='dashed'] {
+.freq-slots__band[data-pattern='dashed'] {
   border: 2px dashed var(--color-text);
 }
 
-.slot-hud__band[data-pattern='dotted'] {
+.freq-slots__band[data-pattern='dotted'] {
   border: 2px dotted var(--color-text);
 }
 
-.slot-hud__band[data-pattern='double'] {
+.freq-slots__band[data-pattern='double'] {
   border: 3px double var(--color-text);
 }
 
 /* Slot digit, top of the medallion. */
-.slot-hud__key {
+.freq-slots__key {
   position: absolute;
   top: -4px;
   left: 50%;
@@ -535,7 +642,7 @@
 }
 
 /* Phase icon: triangle pointing up (normal); girado 180° when inverted. */
-.slot-hud__phase-glyph {
+.freq-slots__phase-glyph {
   position: absolute;
   bottom: 2px;
   left: 50%;
@@ -544,16 +651,16 @@
   height: 0;
   border-left: 4px solid transparent;
   border-right: 4px solid transparent;
-  border-bottom: 6px solid var(--color-text);
+  border-bottom: 6px solid var(--deco-ivory);
 }
 
-.slot-hud__cell--inverted .slot-hud__phase-glyph {
+.freq-slots__cell--inverted .freq-slots__phase-glyph {
   transform: translateX(-50%) rotate(180deg);
   border-bottom-color: transparent;
-  border-top: 6px solid var(--color-text);
+  border-top: 6px solid var(--deco-ivory);
 }
 
-.slot-hud__caption {
+.freq-slots__caption {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -562,14 +669,14 @@
   text-align: center;
 }
 
-.slot-hud__hz {
+.freq-slots__hz {
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.08em;
   color: var(--color-text);
 }
 
-.slot-hud__phase {
+.freq-slots__phase {
   font-family: var(--font-mono);
   font-size: 8px;
   letter-spacing: 0.1em;
@@ -577,7 +684,7 @@
   text-transform: uppercase;
 }
 
-.slot-hud__status {
+.freq-slots__status {
   font-family: var(--font-mono);
   font-size: 8px;
   letter-spacing: 0.12em;
@@ -585,13 +692,13 @@
   text-transform: uppercase;
 }
 
-.slot-hud__mode {
+.freq-slots__mode {
   display: flex;
   gap: 6px;
   align-items: center;
 }
 
-.slot-hud__mode-chip {
+.freq-slots__mode-chip {
   font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: 0.2em;
@@ -601,33 +708,33 @@
   border: 1px solid transparent;
 }
 
-.slot-hud__mode-chip--active {
+.freq-slots__mode-chip--active {
   color: var(--color-gold);
   border-color: var(--color-gold-dim);
 }
 
-.slot-hud__lock {
+.freq-slots__lock {
   font-family: var(--font-display);
   font-size: 13px;
   letter-spacing: 0.5em;
   color: #d5453c;
   margin-left: 8px;
-  animation: slot-hud-noise 600ms steps(2) infinite;
+  animation: freq-slots-noise 600ms steps(2) infinite;
 }
 
-@keyframes slot-hud-noise {
+@keyframes freq-slots-noise {
   50% {
     opacity: 0.35;
   }
 }
 
-.slot-hud__channel {
+.freq-slots__channel {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.slot-hud__channel-label {
+.freq-slots__channel-label {
   font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: 0.3em;
@@ -635,17 +742,17 @@
   color: var(--color-gold);
 }
 
-.slot-hud__channel-track {
+.freq-slots__channel-track {
   width: 160px;
   height: 4px;
-  background: rgba(220, 224, 235, 0.15);
+  background: color-mix(in srgb, var(--deco-ivory) 15%, transparent);
   overflow: hidden;
 }
 
-.slot-hud__channel-fill {
+.freq-slots__channel-fill {
   height: 100%;
   background: var(--color-gold);
-  /* Width is written directly by SlotHUD's throttled rAF loop (~10 Hz). */
+  /* Width is written directly by FrequencySlots' throttled rAF loop (~10 Hz). */
   transition: width 80ms linear;
 }
 
@@ -690,8 +797,8 @@
 }
 
 /* E07b phase 5 (RF-007/RF-102): central interaction prompt (SPEC 06 §4).
-   Centered near the bottom, same chip tone language as the HUD. Pointer
-   transparent like the rest of the HUD overlay. */
+   Centered near the bottom, stepped Déco plate language. Pointer transparent
+   like the rest of the HUD overlay. Definitive tokens (issue #20 part 2). */
 .interaction-prompt {
   position: absolute;
   bottom: 18%;
@@ -700,14 +807,16 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 14px;
-  border-radius: 6px;
-  background: rgba(16, 12, 8, 0.72);
-  border: 1px solid rgba(232, 169, 79, 0.45);
-  color: #e8e4dc;
-  font-size: 13px;
+  padding: var(--space-2) var(--space-4);
+  background: var(--deco-ink-soft);
+  border: var(--line-hair) solid var(--deco-brass);
+  outline: var(--line-hair) solid var(--deco-brass-dim);
+  outline-offset: calc(var(--step-size) / -2);
+  color: var(--deco-ivory);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
   letter-spacing: 0.04em;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 1px 2px var(--deco-ink);
   pointer-events: none;
   white-space: nowrap;
 }
@@ -718,21 +827,21 @@
   justify-content: center;
   min-width: 22px;
   height: 22px;
-  padding: 0 4px;
-  border-radius: 4px;
-  border: 1px solid rgba(232, 169, 79, 0.7);
-  color: #e8a94f;
+  padding: 0 var(--space-1);
+  border: var(--line-hair) solid var(--deco-gold);
+  color: var(--deco-gold);
+  font-family: var(--font-mono);
   font-weight: 700;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .interaction-prompt__name {
   font-weight: 600;
-  color: #e8a94f;
+  color: var(--deco-gold);
 }
 
 .interaction-prompt__action {
-  color: #cfc9bd;
+  color: var(--deco-ivory-dim);
 }
 
 /* Balance tally marker (E08 part 4, RF-042): running campaign computation,
@@ -741,75 +850,81 @@
   position: absolute;
   top: 76px;
   left: 20px;
-  padding: 4px 10px;
-  border-radius: 4px;
-  border: 1px solid rgba(232, 169, 79, 0.4);
-  background: rgba(16, 12, 8, 0.55);
-  color: #e8a94f;
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-hair) solid var(--deco-brass-dim);
+  background: var(--deco-ink-soft);
+  color: var(--deco-gold);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--font-size-xs);
   letter-spacing: 0.18em;
   pointer-events: none;
 }
 
-/* Balance decision screen (E08 part 4, RF-104): 2-step diegetic overlay.
-   Keyboard-driven while the pointer stays locked (buttons kept for mouse
-   fallback); the definitive composition is E19. */
+/* Balance decision screen — DEFINITIVE (E19 part 3, issue #20 / RF-104,
+   SPEC 11 §3): the E08 v1 flow (choose → confirm, irreversible on confirm)
+   restyled with the Art Déco tokens + DecoFrame. Keyboard-driven while the
+   pointer stays locked (buttons kept for mouse fallback). Consequences use
+   the double-channel principle: each effect row carries a DISTINCT glyph
+   (shape channel) plus the side accent (color channel), so colorblind
+   players still tell the effects and the chosen side apart. */
 .balance-overlay {
   position: fixed;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 30;
+  z-index: var(--z-overlay);
   pointer-events: none;
 }
 
 .balance-overlay__panel {
-  min-width: 420px;
-  max-width: 560px;
-  padding: 28px 36px;
-  background: rgba(10, 12, 16, 0.9);
-  border: 1px solid var(--color-gold);
+  min-width: 440px;
+  max-width: 580px;
   font-family: var(--font-mono);
-  color: var(--color-gold);
   text-align: center;
 }
 
 .balance-overlay__title {
   margin: 0;
-  font-size: 22px;
-  letter-spacing: 0.3em;
+  font-family: var(--font-display);
+  font-size: var(--font-size-xl);
+  letter-spacing: var(--tracking-display);
+  color: var(--deco-gold);
 }
 
 .balance-overlay__subtitle {
-  margin: 6px 0 0;
-  font-size: 10px;
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-xs);
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: rgba(220, 224, 235, 0.55);
+  color: var(--deco-ivory-dim);
 }
 
 .balance-overlay__tally {
-  margin: 14px 0 0;
-  font-size: 14px;
+  margin: var(--space-4) 0 0;
+  font-size: var(--font-size-sm);
   letter-spacing: 0.12em;
+  color: var(--deco-ivory);
 }
 
 .balance-overlay__count {
-  color: rgba(220, 224, 235, 0.45);
-  font-size: 10px;
+  color: var(--deco-ivory-dim);
+  font-size: var(--font-size-xs);
 }
 
 .balance-overlay__prompt {
-  margin: 18px 0 14px;
-  font-size: 12px;
-  color: rgba(220, 224, 235, 0.85);
+  margin: var(--space-4) 0 var(--space-3);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.08em;
+  color: var(--deco-ivory);
 }
 
+/* Levers: twin Déco plates. Side identity is double-channeled — gold edge
+   on the LEFT for Cristal, steel edge on the RIGHT for Hierro (color +
+   geometry), plus the summary text. */
 .balance-overlay__levers {
   display: flex;
-  gap: 16px;
+  gap: var(--space-4);
   justify-content: center;
 }
 
@@ -817,117 +932,456 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 16px 14px;
-  background: rgba(16, 12, 8, 0.6);
-  border: 1px solid rgba(232, 169, 79, 0.45);
-  color: #e8e4dc;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3);
+  background: rgba(20, 20, 20, 0.6);
+  border: var(--line-hair) solid var(--deco-brass-dim);
+  color: var(--deco-ivory);
   font-family: var(--font-mono);
   cursor: pointer;
   pointer-events: auto;
+  transition: border-color var(--transition-fast) var(--ease-deco),
+    background var(--transition-fast) var(--ease-deco);
 }
 
 .balance-overlay__lever:hover,
 .balance-overlay__lever:focus-visible {
-  border-color: var(--color-gold);
+  border-color: var(--deco-gold);
   background: rgba(40, 30, 14, 0.7);
+  outline: none;
 }
 
 .balance-overlay__lever--cristal {
-  border-left: 3px solid #e8a33d;
+  border-left: var(--line-bold) solid var(--deco-gold);
 }
 
 .balance-overlay__lever--hierro {
-  border-right: 3px solid #9aa0a6;
+  border-right: var(--line-bold) solid var(--deco-ivory-dim);
 }
 
 .balance-overlay__lever-side {
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   letter-spacing: 0.16em;
-  color: var(--color-gold);
   text-transform: uppercase;
+  color: var(--deco-gold);
 }
 
 .balance-overlay__lever-summary {
-  font-size: 10px;
+  font-size: var(--font-size-xs);
   line-height: 1.5;
-  color: rgba(220, 224, 235, 0.7);
+  color: var(--deco-ivory-dim);
 }
 
 .balance-overlay__chosen {
-  margin: 4px 0 12px;
-  font-size: 15px;
+  margin: var(--space-1) 0 var(--space-3);
+  font-size: var(--font-size-md);
   letter-spacing: 0.2em;
   text-transform: uppercase;
 }
 
 .balance-overlay__chosen--cristal {
-  color: #e8a33d;
+  color: var(--deco-gold);
 }
 
 .balance-overlay__chosen--hierro {
-  color: #c8ccd0;
+  color: var(--deco-ivory);
 }
 
+/* Consequence rows (double channel): distinct glyph per effect parameter
+   (shape channel) + side accent bar (color channel). */
 .balance-overlay__consequences {
-  margin: 0 0 16px;
+  margin: 0 0 var(--space-4);
   padding: 0;
   list-style: none;
   text-align: left;
 }
 
 .balance-overlay__consequence {
-  margin: 6px 0;
-  font-size: 11px;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+  padding-left: var(--space-3);
+  font-size: var(--font-size-xs);
   line-height: 1.5;
-  color: rgba(220, 224, 235, 0.85);
+  color: var(--deco-ivory);
 }
 
-.balance-overlay__consequence::before {
-  content: '· ';
-  color: var(--color-gold);
+.balance-overlay__consequence--cristal {
+  border-left: var(--line-bold) solid var(--deco-gold);
+}
+
+.balance-overlay__consequence--hierro {
+  border-left: var(--line-bold) solid var(--deco-ivory-dim);
+}
+
+.balance-overlay__consequence-icon {
+  color: var(--deco-brass);
+  flex: none;
 }
 
 .balance-overlay__actions {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   justify-content: center;
 }
 
 .balance-overlay__button {
-  padding: 8px 22px;
-  background: rgba(16, 12, 8, 0.6);
-  border: 1px solid rgba(232, 169, 79, 0.45);
-  color: #e8e4dc;
+  padding: var(--space-2) var(--space-5);
+  background: rgba(20, 20, 20, 0.6);
+  border: var(--line-hair) solid var(--deco-brass-dim);
+  color: var(--deco-ivory);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   letter-spacing: 0.12em;
   cursor: pointer;
   pointer-events: auto;
+  transition: border-color var(--transition-fast) var(--ease-deco);
 }
 
 .balance-overlay__button:hover,
 .balance-overlay__button:focus-visible {
-  border-color: var(--color-gold);
+  border-color: var(--deco-gold);
+  outline: none;
 }
 
 .balance-overlay__button--confirm {
-  color: var(--color-gold);
+  color: var(--deco-gold);
   font-weight: 700;
 }
 
 .balance-overlay__hint {
-  margin: 16px 0 0;
-  font-size: 9px;
+  margin: var(--space-4) 0 0;
+  font-size: var(--font-size-xs);
   letter-spacing: 0.2em;
-  color: rgba(220, 224, 235, 0.45);
+  color: var(--deco-ivory-dim);
 }
 
-/* --- Story subtitles (RF-093, SPEC 10 §6; issue #41 part 3). Bottom box
-   with the channel name; per-channel styling: Clara's acoustic tube is
-   warm bronze (left-anchored), Vance's screens are monochrome ice
-   (centered, letterspaced). Text size is configurable via
-   `--subtitles-size` (RF-093 "tamaño configurable"). ------------------- */
+/* --- Main menu (E19 part 3, issue #20): boot plate over the scripted city
+   drift. DecoFrame + sunburst; options highlight with a Déco diamond. ---- */
+.main-menu {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--z-overlay);
+}
+
+.main-menu__panel {
+  width: 400px;
+  max-width: calc(100vw - var(--space-8));
+}
+
+.main-menu__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+  font-family: var(--font-mono);
+}
+
+.main-menu__kicker {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--deco-ivory-dim);
+}
+
+.main-menu__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-2xl);
+  letter-spacing: var(--tracking-display);
+  color: var(--deco-gold);
+}
+
+.main-menu__tagline {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.08em;
+  color: var(--deco-ivory-dim);
+}
+
+.main-menu__notice {
+  margin: 0;
+  max-width: 34ch;
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-hair) solid var(--deco-crimson);
+  color: var(--deco-crimson);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+
+.main-menu__options {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  width: 100%;
+}
+
+.main-menu__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  border: var(--line-hair) solid transparent;
+  color: var(--deco-ivory-dim);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--transition-fast) var(--ease-deco),
+    border-color var(--transition-fast) var(--ease-deco);
+}
+
+.main-menu__option--active,
+.main-menu__option:hover,
+.main-menu__option:focus-visible {
+  color: var(--deco-gold);
+  border-color: var(--deco-brass-dim);
+  outline: none;
+}
+
+.main-menu__option-mark {
+  flex: none;
+  width: var(--space-4);
+  text-align: center;
+}
+
+.main-menu__hint {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.2em;
+  color: var(--deco-ivory-dim);
+}
+
+/* --- Settings screen (RF-106, SPEC 11 §3; issue #20 part 4). Déco plate
+   over the current phase (menu today, pause later); native controls styled
+   with tokens. ---------------------------------------------------------- */
+.settings-screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  z-index: calc(var(--z-overlay) + 1);
+}
+
+.settings-screen__panel {
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.settings-screen__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  font-family: var(--font-mono);
+}
+
+.settings-screen__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-xl);
+  letter-spacing: var(--tracking-display);
+  text-align: center;
+  color: var(--deco-gold);
+}
+
+.settings-screen__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) 0 0;
+  border: none;
+  border-top: var(--line-hair) solid var(--deco-brass-dim);
+}
+
+.settings-screen__legend {
+  padding-right: 0;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--deco-brass);
+}
+
+.settings-screen__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.settings-screen__label {
+  flex: 1 1 40%;
+  font-size: var(--font-size-sm);
+  color: var(--deco-ivory);
+}
+
+.settings-screen__value {
+  flex: none;
+  min-width: 5ch;
+  text-align: right;
+  font-size: var(--font-size-sm);
+  color: var(--deco-ivory-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-screen__range {
+  flex: 1 1 60%;
+  height: var(--line-bold);
+  appearance: none;
+  background: var(--deco-brass-dim);
+  cursor: pointer;
+}
+
+.settings-screen__range::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  background: var(--deco-gold);
+  border: var(--line-hair) solid var(--deco-ink);
+  transform: rotate(45deg); /* diamond thumb, Déco motif */
+}
+
+.settings-screen__range:focus-visible {
+  outline: var(--line-hair) solid var(--deco-gold);
+  outline-offset: 4px;
+}
+
+.settings-screen__segment,
+.settings-screen__toggle {
+  display: inline-flex;
+}
+
+.settings-screen__segment {
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.settings-screen__segment-option,
+.settings-screen__toggle {
+  padding: var(--space-1) var(--space-3);
+  background: transparent;
+  border: var(--line-hair) solid var(--deco-brass-dim);
+  color: var(--deco-ivory-dim);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color var(--transition-fast) var(--ease-deco),
+    border-color var(--transition-fast) var(--ease-deco);
+}
+
+.settings-screen__segment-option--active,
+.settings-screen__segment-option:hover,
+.settings-screen__segment-option:focus-visible,
+.settings-screen__toggle[aria-pressed='true'],
+.settings-screen__toggle:hover,
+.settings-screen__toggle:focus-visible {
+  color: var(--deco-gold);
+  border-color: var(--deco-gold);
+  outline: none;
+}
+
+.settings-screen__toggle[aria-pressed='true'] {
+  background: var(--deco-ink-soft);
+}
+
+/* Triple-channel preview (SPEC 04 §6 / SPEC 11 §4, issue #20 part 5): band
+   name + color chip + the band's distinguishing pattern. The pattern shows
+   in both modes (it teaches the shapes); `data-pattern` is only set while
+   colorblind mode is ON, mirroring the HUD band discs. */
+.settings-screen__color-preview {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.settings-screen__swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.14em;
+  color: var(--deco-ivory-dim);
+}
+
+.settings-screen__swatch-chip {
+  width: var(--space-3);
+  height: var(--space-3);
+  background: var(--band-color, var(--deco-cyan));
+}
+
+/* Pattern channel: dashed / dotted / double horizontal strokes (SPEC 04 §6),
+   same semantics as the HUD band discs. */
+.settings-screen__swatch-chip--pattern-dashed {
+  background:
+    repeating-linear-gradient(to bottom, var(--band-color) 0 2px, transparent 2px 4px);
+}
+
+.settings-screen__swatch-chip--pattern-dotted {
+  background:
+    radial-gradient(circle, var(--band-color) 1px, transparent 1.5px) 0 0 / 4px 4px;
+}
+
+.settings-screen__swatch-chip--pattern-double {
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      var(--band-color) 0 1px,
+      transparent 1px 2px,
+      var(--band-color) 2px 3px,
+      transparent 3px 6px
+    );
+}
+
+.settings-screen__back {
+  align-self: center;
+  padding: var(--space-2) var(--space-6);
+  background: transparent;
+  border: var(--line-bold) solid var(--deco-brass);
+  color: var(--deco-ivory);
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  letter-spacing: var(--tracking-display);
+  cursor: pointer;
+  transition: color var(--transition-fast) var(--ease-deco),
+    border-color var(--transition-fast) var(--ease-deco);
+}
+
+.settings-screen__back:hover,
+.settings-screen__back:focus-visible {
+  color: var(--deco-gold);
+  border-color: var(--deco-gold);
+  outline: none;
+}
+
+.settings-screen__hint {
+  margin: 0;
+  text-align: center;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.2em;
+  color: var(--deco-ivory-dim);
+}
+
+/* --- Story subtitles (RF-093, SPEC 10 §6; issue #41 part 3, definitive
+   Déco pass + size-fix E19 part 5, issue #20): bottom box with the channel
+   name; per-channel styling (Clara's acoustic tube warm amber, Vance's
+   screens monochrome cyan-ice, Varga's speakers neutral mint). Text size is
+   configurable via the `subtitles--size-*` modifier on the ROOT element
+   (issue #20 part 4); every channel styling targets the root class too, so
+   the size and channel modifiers never nest. ------------------------------- */
 .subtitles {
   position: absolute;
   bottom: 6%;
@@ -935,29 +1389,45 @@
   transform: translateX(-50%);
   width: min(72ch, 86%);
   pointer-events: none;
-  font-size: var(--subtitles-size, 17px);
+  z-index: 12;
+  font-size: var(--font-size-md);
 }
 
+/* RF-093 configurable size (issue #20 part 4): the setting maps to a size
+   class on the root; tokens carry the scale. */
+.subtitles--size-small {
+  font-size: var(--font-size-sm);
+}
+
+.subtitles--size-normal {
+  font-size: var(--font-size-md);
+}
+
+.subtitles--size-large {
+  font-size: var(--font-size-lg);
+}
+
+/* Déco plate: ink panel, brass hairline, ivory line (tokens, E19 part 5). */
 .subtitles__box {
   display: flex;
   flex-direction: column;
   gap: 6px;
   padding: 12px 18px;
-  border-radius: 6px;
-  background: rgba(16, 12, 8, 0.78);
-  border: 1px solid rgba(232, 169, 79, 0.35);
+  background: var(--deco-ink-soft);
+  border: 1px solid var(--deco-brass-dim);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--deco-brass) 22%, transparent);
 }
 
 .subtitles__channel {
   font-size: 0.7em;
   font-weight: 700;
   letter-spacing: 0.22em;
-  color: var(--color-gold);
+  color: var(--deco-gold);
 }
 
 .subtitles__line {
   margin: 0;
-  color: #e8e4dc;
+  color: var(--deco-ivory);
   line-height: 1.45;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
@@ -969,14 +1439,14 @@
   align-self: flex-end;
   font-size: 0.65em;
   letter-spacing: 0.14em;
-  color: rgba(220, 224, 235, 0.45);
+  color: var(--deco-ivory-dim);
 }
 
 .subtitles__hint-glyph {
   display: inline-block;
   min-width: 1.6em;
   padding: 1px 4px;
-  border: 1px solid rgba(220, 224, 235, 0.35);
+  border: 1px solid var(--deco-ivory-dim);
   border-radius: 3px;
   text-align: center;
 }
@@ -984,40 +1454,97 @@
 /* Clara through the bronze voice tube: warm, left-anchored, organic. */
 .subtitles--clara-tube {
   left: 30%;
-  transform: translateX(-50%);
 }
 
 .subtitles--clara-tube .subtitles__box {
-  border-color: rgba(224, 148, 62, 0.55);
+  border-color: color-mix(in srgb, var(--deco-gold) 60%, transparent);
   text-align: left;
 }
 
 .subtitles--clara-tube .subtitles__channel {
-  color: #e0943e;
+  color: var(--deco-gold);
 }
 
-/* Vance on the monochrome screens: cold, centered, bureaucratic. */
+/* Vance on the monochrome screens: cold, centered, bureaucratic. Cyan is
+   the same hue the world uses for the media band. */
 .subtitles--vance-screen .subtitles__box {
-  border-color: rgba(170, 200, 230, 0.5);
-  background: rgba(10, 14, 20, 0.82);
+  border-color: color-mix(in srgb, var(--deco-cyan) 50%, transparent);
+  background: color-mix(in srgb, var(--deco-ink) 88%, #0a0e14);
   text-align: center;
 }
 
 .subtitles--vance-screen .subtitles__channel {
-  color: #aac8e6;
+  color: var(--deco-cyan);
 }
 
 .subtitles--vance-screen .subtitles__line {
   letter-spacing: 0.04em;
 }
 
-/* Dr. Varga's lab speakers: neutral tint (v0 — E15 gives the scene). */
+/* Dr. Varga's lab speakers: neutral mint tint (v0 — E15 gives the scene). */
 .subtitles--varga-speaker .subtitles__box {
   border-color: rgba(150, 220, 180, 0.45);
 }
 
 .subtitles--varga-speaker .subtitles__channel {
   color: #96dcb4;
+}
+
+/* ---------------------------------------------------------------------------
+   Desynchronization screen (RF-108, SPEC 11 §3, issue #20 part 5):
+   full-screen ink plate with a crimson Déco frame during the < 2 s death
+   window. Fade IN via animation on mount, fade OUT via the `--leaving`
+   opacity transition (DesyncScreen keeps it mounted one grace tick).
+   Presentation only — never gates input.
+   --------------------------------------------------------------------------- */
+
+.desync-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--deco-ink) 88%, transparent);
+  animation: desync-fade-in 120ms ease-out both;
+}
+
+.desync-screen--leaving {
+  opacity: 0;
+  transition: opacity 220ms ease-in;
+}
+
+.desync-screen__plate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 26px 48px;
+  background: var(--deco-ink-soft);
+  border: 1px solid color-mix(in srgb, var(--deco-crimson) 60%, transparent);
+  box-shadow:
+    inset 0 0 0 var(--line-hair) color-mix(in srgb, var(--deco-crimson) 35%, transparent),
+    0 0 calc(var(--space-7)) color-mix(in srgb, var(--deco-crimson) 30%, transparent);
+}
+
+.desync-screen__title {
+  font-family: var(--font-display, var(--font-mono));
+  font-size: var(--font-size-xl);
+  letter-spacing: 0.28em;
+  color: var(--deco-crimson);
+}
+
+.desync-screen__line {
+  font-size: var(--font-size-sm);
+  letter-spacing: 0.1em;
+  color: var(--deco-ivory-dim);
+}
+
+@keyframes desync-fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -1203,32 +1730,34 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--space-2);
   max-width: 640px;
-  padding: 1.4rem 2.2rem;
+  padding: var(--space-5) var(--space-7);
   text-align: center;
-  background: rgba(10, 13, 22, 0.55);
-  border: 1px solid rgba(212, 175, 55, 0.4);
+  background: var(--deco-ink-soft);
+  border: var(--line-hair) solid var(--deco-brass);
 }
 
 .ending-card__kicker {
-  font-size: 11px;
-  letter-spacing: 0.35em;
-  color: #d8a94e;
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--tracking-display);
+  text-transform: uppercase;
+  color: var(--deco-gold);
 }
 
 .ending-card__title {
   margin: 0;
-  font-size: 2rem;
-  letter-spacing: 0.12em;
-  color: #f0e6d2;
+  font-family: var(--font-display);
+  font-size: var(--font-size-2xl);
+  letter-spacing: var(--tracking-display);
+  color: var(--deco-ivory);
 }
 
 .ending-card__subtitle {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--font-size-md);
   line-height: 1.5;
-  color: #b9c2d4;
+  color: var(--deco-ivory-dim);
 }
 
 @keyframes ending-card-in {
@@ -1255,83 +1784,131 @@
   align-items: center;
   justify-content: center;
   background: rgba(8, 10, 16, 0.72);
-  z-index: 50;
+  z-index: var(--z-fade);
 }
 
 .ending-flow--credits {
-  background: #060810;
+  background: var(--deco-ink);
   display: block;
   overflow: hidden;
 }
 
+/* Definitive Déco panel (issue #20 part 6): DecoFrame supplies the stepped
+   brass rule; this class only does layout over it. */
 .ending-flow__panel {
   width: min(640px, 92vw);
   max-height: 88vh;
   overflow-y: auto;
-  padding: 30px 44px;
-  border: 1px solid rgba(200, 214, 240, 0.22);
-  border-radius: 10px;
-  background: linear-gradient(180deg, rgba(16, 21, 33, 0.94), rgba(10, 13, 21, 0.94));
-  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+  padding: var(--space-6) var(--space-7);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   text-align: center;
 }
 
+/* Ending variant accents (issue #20 part 6): one Déco accent per computed
+   ending — Mediador keeps the brass/gold frame, Torre de Cristal shifts the
+   frame + kicker to the cyan band, Subsuelo de Hierro to crimson. */
+.ending-flow--torre-cristal .deco-frame,
+.ending-flow--torre-cristal.deco-frame {
+  border-color: var(--deco-cyan);
+}
+
+.ending-flow--subsuelo-hierro .deco-frame,
+.ending-flow--subsuelo-hierro.deco-frame {
+  border-color: var(--deco-crimson);
+}
+
+.ending-flow--torre-cristal .ending-flow__kicker {
+  color: var(--deco-cyan);
+}
+
+.ending-flow--subsuelo-hierro .ending-flow__kicker {
+  color: var(--deco-crimson);
+}
+
+.ending-flow--torre-cristal .ending-flow__divider {
+  --ending-divider-color: var(--deco-cyan);
+}
+
+.ending-flow--subsuelo-hierro .ending-flow__divider {
+  --ending-divider-color: var(--deco-crimson);
+}
+
+.ending-flow__divider {
+  --ending-divider-color: var(--deco-brass);
+}
+
+.ending-flow__divider .sunburst-divider__rule,
+.level-error__divider .sunburst-divider__rule {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--ending-divider-color, var(--deco-brass)) 20%,
+    var(--ending-divider-color, var(--deco-brass)) 80%,
+    transparent
+  );
+}
+
+.ending-flow__divider .sunburst-divider__chevron,
+.level-error__divider .sunburst-divider__chevron {
+  border-color: var(--ending-divider-color, var(--deco-brass));
+}
+
 .ending-flow__kicker {
-  font-size: 0.72rem;
-  letter-spacing: 0.28em;
-  color: #8fa2c4;
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--tracking-display);
   text-transform: uppercase;
+  color: var(--deco-gold);
 }
 
 .ending-flow__title {
   margin: 0;
-  font-size: 1.9rem;
-  letter-spacing: 0.08em;
-  color: #f0e6d2;
+  font-family: var(--font-display);
+  font-size: var(--font-size-2xl);
+  letter-spacing: var(--tracking-display);
+  color: var(--deco-ivory);
 }
 
 .ending-flow__subtitle {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--font-size-md);
   line-height: 1.5;
-  color: #b9c2d4;
+  color: var(--deco-ivory-dim);
   max-width: 46ch;
 }
 
 .ending-flow__tally {
-  margin: 4px 0 0;
-  font-size: 1rem;
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-md);
   letter-spacing: 0.12em;
-  color: #e8d9b0;
+  color: var(--deco-gold);
 }
 
 .ending-flow__count {
-  color: #8fa2c4;
-  font-size: 0.85rem;
+  color: var(--deco-ivory-dim);
+  font-size: var(--font-size-sm);
 }
 
 .ending-flow__summary {
   list-style: none;
-  margin: 6px 0 0;
+  margin: var(--space-2) 0 0;
   padding: 0;
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .ending-flow__row {
   display: grid;
   grid-template-columns: 1fr auto auto;
-  gap: 14px;
+  gap: var(--space-4);
   align-items: baseline;
-  padding: 6px 12px;
-  border-bottom: 1px solid rgba(200, 214, 240, 0.08);
-  font-size: 0.9rem;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--line-hair) solid var(--deco-brass-dim);
+  font-size: var(--font-size-sm);
 }
 
 .ending-flow__row:last-child {
@@ -1339,12 +1916,12 @@
 }
 
 .ending-flow__row-index {
-  color: #8fa2c4;
+  color: var(--deco-ivory-dim);
   text-align: left;
 }
 
 .ending-flow__row-level {
-  color: #dfe6f2;
+  color: var(--deco-ivory);
   text-align: left;
   flex: 1;
 }
@@ -1352,47 +1929,50 @@
 .ending-flow__row-side {
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  font-size: 0.78rem;
+  font-size: var(--font-size-xs);
 }
 
 .ending-flow__row-side--cristal {
-  color: #9fd0ff;
+  color: var(--deco-cyan);
 }
 
 .ending-flow__row-side--hierro {
-  color: #e8a94f;
+  color: var(--deco-gold);
 }
 
 .ending-flow__actions {
   display: flex;
-  gap: 12px;
-  margin-top: 10px;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
 }
 
 .ending-flow__button {
-  padding: 10px 26px;
-  border: 1px solid rgba(200, 214, 240, 0.3);
-  border-radius: 6px;
-  background: rgba(22, 29, 45, 0.85);
-  color: #dfe6f2;
-  font-size: 0.95rem;
+  padding: var(--space-3) var(--space-6);
+  border: var(--line-hair) solid var(--deco-brass-dim);
+  border-radius: var(--radius-sm);
+  background: var(--deco-ink-soft);
+  color: var(--deco-ivory);
+  font-size: var(--font-size-md);
   letter-spacing: 0.08em;
   cursor: pointer;
+  transition: border-color var(--transition-fast) var(--ease-deco),
+    background var(--transition-fast) var(--ease-deco);
 }
 
 .ending-flow__button:hover {
-  background: rgba(40, 52, 78, 0.9);
+  border-color: var(--deco-brass);
+  background: rgba(237, 234, 226, 0.06);
 }
 
 .ending-flow__button--primary {
-  border-color: rgba(232, 217, 176, 0.55);
-  color: #f0e6d2;
+  border-color: var(--deco-gold);
+  color: var(--deco-gold);
 }
 
 .ending-flow__hint {
-  margin: 4px 0 0;
-  font-size: 0.78rem;
-  color: #8fa2c4;
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--deco-ivory-dim);
 }
 
 /* Credits scroll: content starts below the fold and rises to above it. */
@@ -1424,38 +2004,255 @@
   }
 }
 
+.ending-flow__credits-scroll .ending-flow__title {
+  margin-bottom: var(--space-3);
+}
+
 .ending-flow__credits-section {
-  margin: 34px 0;
+  margin: var(--space-6) 0;
 }
 
 .ending-flow__credits-heading {
-  margin: 0 0 8px;
-  font-size: 0.8rem;
-  letter-spacing: 0.3em;
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  letter-spacing: var(--tracking-display);
   text-transform: uppercase;
-  color: #8fa2c4;
+  color: var(--deco-gold);
 }
 
 .ending-flow__credits-line {
-  margin: 4px 0;
-  font-size: 1rem;
-  color: #e6ddc6;
+  margin: var(--space-1) 0;
+  font-size: var(--font-size-md);
+  color: var(--deco-ivory);
 }
 
 .ending-flow__skip {
   position: absolute;
-  right: 24px;
-  bottom: 20px;
-  padding: 8px 18px;
-  border: 1px solid rgba(200, 214, 240, 0.3);
-  border-radius: 6px;
-  background: rgba(22, 29, 45, 0.85);
-  color: #b9c2d4;
-  font-size: 0.85rem;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  padding: var(--space-2) var(--space-5);
+  border: var(--line-hair) solid var(--deco-brass-dim);
+  border-radius: var(--radius-sm);
+  background: var(--deco-ink-soft);
+  color: var(--deco-ivory-dim);
+  font-size: var(--font-size-sm);
   letter-spacing: 0.08em;
   cursor: pointer;
+  transition: border-color var(--transition-fast) var(--ease-deco),
+    color var(--transition-fast) var(--ease-deco);
 }
 
 .ending-flow__skip:hover {
-  background: rgba(40, 52, 78, 0.9);
+  border-color: var(--deco-brass);
+  color: var(--deco-ivory);
+}
+
+/* ==========================================================================
+   Level error screen (RNF-008, issue #20 part 6): friendly full-screen
+   plate when the level composition/boot throws. Same Déco plate language
+   as the ending flow (DecoFrame + sunburst, tokens only).
+   ========================================================================== */
+.level-error {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--deco-ink);
+  z-index: var(--z-fade);
+}
+
+.level-error__panel {
+  width: min(520px, 90vw);
+  padding: var(--space-7) var(--space-7);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.level-error__kicker {
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--tracking-display);
+  text-transform: uppercase;
+  color: var(--deco-gold);
+}
+
+.level-error__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-2xl);
+  letter-spacing: var(--tracking-display);
+  color: var(--deco-ivory);
+}
+
+.level-error__divider {
+  --ending-divider-color: var(--deco-gold);
+}
+
+.level-error__line {
+  margin: 0;
+  font-size: var(--font-size-md);
+  line-height: 1.5;
+  color: var(--deco-ivory-dim);
+  max-width: 40ch;
+}
+
+.level-error__actions {
+  display: flex;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.level-error__button {
+  padding: var(--space-3) var(--space-6);
+  border: var(--line-hair) solid var(--deco-brass-dim);
+  border-radius: var(--radius-sm);
+  background: var(--deco-ink-soft);
+  color: var(--deco-ivory);
+  font-size: var(--font-size-md);
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: border-color var(--transition-fast) var(--ease-deco),
+    color var(--transition-fast) var(--ease-deco);
+}
+
+.level-error__button:hover {
+  border-color: var(--deco-brass);
+}
+
+.level-error__button--primary {
+  border-color: var(--deco-gold);
+  color: var(--deco-gold);
+}
+
+/* --- UI focus navigation (issue #20 part 7, RF-105 / SPEC 11 §4): the
+   roving gamepad/keyboard focus ring. Double channel per SPEC 04: the gold
+   outline is the COLOR channel; the thicker border weight + glow is the
+   non-color channel, so focus is legible regardless of hue perception. */
+[data-ui-focus='true'] {
+  outline: var(--line-bold) solid var(--deco-gold);
+  outline-offset: 3px;
+  /* Glow channel: a soft brass halo that never carries meaning alone. */
+  box-shadow: 0 0 0 var(--line-hair) rgba(176, 141, 60, 0.55),
+    0 0 14px rgba(232, 163, 61, 0.4);
+}
+
+.settings-screen__segment[data-ui-focus='true'] {
+  background: rgba(216, 169, 78, 0.08);
+}
+
+.settings-screen__row[data-ui-focus='true'] .settings-screen__label {
+  color: var(--deco-gold);
+}
+
+.hud__chip--hint {
+  text-transform: none;
+  letter-spacing: 0.14em;
+  color: var(--deco-ivory-dim);
+}
+
+.loading-screen__hint {
+  margin: 8px 0 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: var(--color-text-dim);
+}
+
+.ending-flow__hint--skip {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+}
+
+/* --- Pause menu (RF-105, SPEC 11 §3; issue #20 part 8). Déco plate over the
+   frozen simulation, same visual grammar as the main menu. --------------- */
+.pause-menu {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--z-overlay);
+}
+
+.pause-menu__panel {
+  width: 360px;
+  max-width: calc(100vw - var(--space-8));
+}
+
+.pause-menu__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+  font-family: var(--font-mono);
+}
+
+.pause-menu__kicker {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--deco-ivory-dim);
+}
+
+.pause-menu__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-2xl);
+  letter-spacing: var(--tracking-display);
+  color: var(--deco-gold);
+}
+
+.pause-menu__options {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  width: 100%;
+}
+
+.pause-menu__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  border: var(--line-hair) solid transparent;
+  color: var(--deco-ivory-dim);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--transition-fast) var(--ease-deco),
+    border-color var(--transition-fast) var(--ease-deco);
+}
+
+.pause-menu__option--active,
+.pause-menu__option:hover,
+.pause-menu__option:focus-visible {
+  color: var(--deco-gold);
+  border-color: var(--deco-brass-dim);
+  outline: none;
+}
+
+.pause-menu__option-mark {
+  flex: none;
+  width: var(--space-4);
+  text-align: center;
+}
+
+.pause-menu__hint {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.2em;
+  color: var(--deco-ivory-dim);
 }

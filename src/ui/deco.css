@@ -1,0 +1,108 @@
+/**
+ * Art Déco frame/motif styles (issue #20 part 1). Presentational only:
+ * consumes tokens from `tokens.css`, no store or scene dependencies.
+ */
+
+/* Stepped Déco frame: outer brass rule + inset stepped corners built
+   from stacked box-shadows and corner notches. */
+.deco-frame {
+  position: relative;
+  padding: var(--space-5);
+  border: var(--line-hair) solid var(--deco-brass);
+  border-radius: var(--radius-sm);
+  background: var(--deco-ink-soft);
+  color: var(--deco-ivory);
+}
+
+/* Inner second rule (classic double Déco border). */
+.deco-frame::before {
+  content: '';
+  position: absolute;
+  inset: var(--space-2);
+  border: var(--line-hair) solid var(--deco-brass-dim);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+
+/* Stepped corners: four small brass squares notched into the frame. */
+.deco-frame::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--line-bold));
+  pointer-events: none;
+  background:
+    /* top-left */ radial-gradient(
+        var(--deco-brass) 2px,
+        transparent 2px
+      )
+      top left / var(--step-size) var(--step-size) no-repeat,
+    /* top-right */ radial-gradient(var(--deco-brass) 2px, transparent 2px)
+      top right / var(--step-size) var(--step-size) no-repeat,
+    /* bottom-left */ radial-gradient(var(--deco-brass) 2px, transparent 2px)
+      bottom left / var(--step-size) var(--step-size) no-repeat,
+    /* bottom-right */ radial-gradient(var(--deco-brass) 2px, transparent 2px)
+      bottom right / var(--step-size) var(--step-size) no-repeat;
+}
+
+.deco-frame--gold {
+  border-color: var(--deco-gold);
+}
+
+.deco-frame--plain {
+  background: transparent;
+}
+
+/* Sunburst / chevron divider: a row of Déco chevrons flanked by rules. */
+.sunburst-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.sunburst-divider__rule {
+  flex: 1;
+  height: var(--line-hair);
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--deco-brass) 20%,
+    var(--deco-brass) 80%,
+    transparent
+  );
+}
+
+.sunburst-divider__burst {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+/* One chevron built from two skewed half-bars. */
+.sunburst-divider__chevron {
+  width: var(--space-2);
+  height: var(--space-3);
+  border-top: var(--line-bold) solid var(--deco-brass);
+  border-left: var(--line-bold) solid var(--deco-brass);
+  transform: rotate(45deg) skew(-10deg, -10deg);
+}
+
+.sunburst-divider__chevron:last-child {
+  transform: rotate(-135deg) skew(-10deg, -10deg);
+}
+
+.sunburst-divider--gold .sunburst-divider__rule,
+.sunburst-divider--gold .sunburst-divider__chevron {
+  border-color: var(--deco-gold);
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--deco-gold) 20%,
+    var(--deco-gold) 80%,
+    transparent
+  );
+}
+
+.sunburst-divider--gold .sunburst-divider__chevron {
+  background: none;
+}

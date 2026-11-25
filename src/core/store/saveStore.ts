@@ -5,7 +5,10 @@ import { buildSaveBalance, restoreBalanceDecisions } from '../systems/balance';
 import { useBalanceStore } from './balanceStore';
 import { useEndingStore } from './endingStore';
 import { useHarmonyStore } from './harmonyStore';
-import { useSettingsStore } from './settingsStore';
+import { SUBTITLE_SIZES, useSettingsStore } from './settingsStore';
+
+/** Lookup set for the valid subtitle-size ids (save-load guard). */
+const SUBTITLE_SIZE_SET = new Set<string>(SUBTITLE_SIZES);
 import { useToolStore } from './toolStore';
 import {
   buildSaveSettings,
@@ -193,6 +196,15 @@ function applySettings(settings: SavedSettings): void {
   // them — fall back to the config/store defaults.
   store.setReduceAberration(settings.reduceAberration ?? false);
   store.setCameraSensitivity(settings.sensitivity ?? PLAYER_CAMERA_CONFIG.sensitivity);
+  // Optional additive field (issue #20 part 4): legacy v1 saves lack it.
+  // The validator only checks `typeof === 'string'`, so guard unknown ids
+  // (same pattern as the quality guard above).
+  store.setSubtitleSize(
+    settings.subtitleSize !== undefined &&
+    SUBTITLE_SIZE_SET.has(settings.subtitleSize)
+      ? (settings.subtitleSize as Parameters<typeof store.setSubtitleSize>[0])
+      : 'normal',
+  );
   store.setAudioVolume('master', settings.volumes.master);
   store.setAudioVolume('ambient', settings.volumes.ambient);
   store.setAudioVolume('mechanics', settings.volumes.mechanic);

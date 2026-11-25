@@ -60,6 +60,8 @@ export interface SavedSettings {
   reduceAberration?: boolean;
   /** Camera mouse sensitivity in rad/px (issue #34, SPEC 06 §2). */
   sensitivity?: number;
+  /** Subtitle text size (RF-093, issue #20 part 4): 'small' | 'normal' | 'large'. */
+  subtitleSize?: string;
   volumes: {
     master: number;
     ambient: number;
@@ -136,6 +138,7 @@ export function buildSaveSettings(settings: {
   colorblindMode: boolean;
   reduceAberration: boolean;
   cameraSensitivity: number;
+  subtitleSize: string;
   audioVolumes: Record<'master' | 'ambient' | 'mechanics' | 'ui', number>;
 }): SavedSettings {
   return {
@@ -144,6 +147,7 @@ export function buildSaveSettings(settings: {
     colorblind: settings.colorblindMode,
     reduceAberration: settings.reduceAberration,
     sensitivity: settings.cameraSensitivity,
+    subtitleSize: settings.subtitleSize,
     // Schema names the bus `mechanic`; the store/audio bus is `mechanics`.
     volumes: {
       master: settings.audioVolumes.master,
@@ -234,6 +238,8 @@ export function parseSave(raw: string): ParseSaveResult {
     (data.settings.reduceAberration !== undefined &&
       typeof data.settings.reduceAberration !== 'boolean') ||
     (data.settings.sensitivity !== undefined && !isFiniteNumber(data.settings.sensitivity)) ||
+    (data.settings.subtitleSize !== undefined &&
+      typeof data.settings.subtitleSize !== 'string') ||
     // Optional additive field (RF-094, issue #41): validated ONLY when
     // present so legacy v1 saves without it still parse.
     (data.storyBeatsFired !== undefined &&

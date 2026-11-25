@@ -11,7 +11,7 @@ import {
   PLAYER_CAMERA_CONFIG,
   SPAWN_CONFIG,
 } from '@/core/config';
-import type { CameraModeDefinition } from '@/core/config/camera.config';
+import type { CameraModeDefinition, CameraModeId } from '@/core/config/camera.config';
 import { attachOrbitInput, attachPointerLock, detachOrbitInput, readOrbitInput } from '@/core/input';
 import { useGameStore, useSettingsStore } from '@/core/store';
 import { playerRuntime } from '@/entities/playerRuntime';
@@ -267,7 +267,12 @@ function OrbitPlayerCamera() {
  * Añadir un modo nuevo = añadir entrada en la config; nada más.
  */
 export function CameraRig() {
-  const modeId = useSettingsStore((state) => state.cameraModeId);
+  // E19 part 3 (issue #20): while the main menu is up the rig hands the
+  // frame to the scripted `menu` drift over the city landmark — the
+  // player's saved camera mode is untouched and restored on entry.
+  const menuActive = useGameStore((state) => state.phase) === 'menu';
+  const settingsModeId = useSettingsStore((state) => state.cameraModeId);
+  const modeId: CameraModeId = menuActive ? 'menu' : settingsModeId;
   const mode: CameraModeDefinition = CAMERA_CONFIG.modes[modeId];
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
 

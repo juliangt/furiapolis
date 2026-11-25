@@ -6,11 +6,13 @@ import {
   useCampaignStore,
   useDebugStore,
   useGameStore,
+  useHarmonyStore,
   useSettingsStore,
   useStoryStore,
+  useToolStore,
 } from '@/core/store';
 import { assetCache } from '@/assets-pipeline/loaders/AssetCache';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import './ui.css';
 
 /**
@@ -131,6 +133,14 @@ export function DebugPanel() {
     const timer = window.setInterval(() => setDecoDraws(countDecorationDraws()), 500);
     return () => window.clearInterval(timer);
   }, [panelVisible]);
+  // RNF-012 extended sections (issue #20 part 6): Diapasón state, Estabilidad
+  // and the enemy FSM mirror — all read-only store reads.
+  const tool = useToolStore((state) => state);
+  const stability = useHarmonyStore((state) => state.stability);
+  const feedbackTier = useHarmonyStore((state) => state.feedback);
+  const desynced = useHarmonyStore((state) => state.desynced);
+  const enemyFsmStates = useDebugStore((state) => state.enemyFsmStates);
+  const enemyFsmIds = Object.keys(enemyFsmStates).sort();
 
   if (!visible) return null;
 
@@ -212,6 +222,54 @@ export function DebugPanel() {
           <small className="debug-panel__detail">(objetivo ≤ 2 ms)</small>
         </dd>
       </dl>
+
+      {/* RNF-012 (issue #20 part 6): the three live sections the extended
+          panel adds — Diapasón state, Estabilidad and enemy FSM phases.
+          All read-only store mirrors; no ui → entities imports (the FSM map
+          is fed by the `enemy:fsm-changed` bus edge via debugStore). */}
+      <h3 className="debug-panel__section">Diapasón</h3>
+      <dl className="debug-panel__grid">
+        <dt>Modo</dt>
+        <dd>{tool.mode}</dd>
+        <dt>Ranura activa</dt>
+        <dd>{tool.activeSlotIndex + 1} / {tool.slots.length}</dd>
+        <dt>Ranuras liberadas</dt>
+        <dd>{tool.slots.filter((slot) => slot.kind !== 'locked').length} / {tool.slots.length}</dd>
+        <dt>Captura</dt>
+        <dd>
+          {tool.capture.active
+            ? `${Math.round(tool.capture.progress * 100)}% · ${tool.capture.sourceId ?? '—'}`
+            : '—'}
+        </dd>
+        <dt>Bloqueo (Vigía)</dt>
+        <dd>{tool.lock.locked ? 'ACTIVO' : 'off'}</dd>
+      </dl>
+
+      <h3 className="debug-panel__section">Estabilidad</h3>
+      <dl className="debug-panel__grid">
+        <dt>Valor</dt>
+        <dd>{stability} / 100</dd>
+        <dt>Nivel de feedback</dt>
+        <dd>{feedbackTier.tier}</dd>
+        <dt>Desincronizado</dt>
+        <dd>{desynced ? 'SÍ' : 'no'}</dd>
+      </dl>
+
+      <h3 className="debug-panel__section">Enemigos (FSM)</h3>
+      {enemyFsmIds.length === 0 ? (
+        <p className="debug-panel__detail">sin enemigos registrados</p>
+      ) : (
+        <dl className="debug-panel__grid">
+          {enemyFsmIds.map((id) => (
+            <Fragment key={id}>
+              <dt>
+                {enemyFsmStates[id].kind} · {id}
+              </dt>
+              <dd>{enemyFsmStates[id].state}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      )}
       <div className="debug-panel__toggles">
         <label>
           <input

@@ -100,6 +100,7 @@ describe('saveStore round-trip', () => {
       colorblind: true,
       reduceAberration: false,
       sensitivity: PLAYER_CAMERA_CONFIG.sensitivity,
+      subtitleSize: 'normal',
       volumes: { master: 0.8, ambient: 0.7, mechanic: 0.9, ui: 0.8 },
     });
 
@@ -294,6 +295,53 @@ describe('saveStore round-trip', () => {
     // Defaults: aberration reduction off, sensitivity back to config value.
     expect(useSettingsStore.getState().reduceAberration).toBe(false);
     expect(useSettingsStore.getState().cameraSensitivity).toBe(PLAYER_CAMERA_CONFIG.sensitivity);
+  });
+
+  it('persists subtitleSize and restores it (issue #20 part 4 round-trip)', () => {
+    useSettingsStore.getState().setSubtitleSize('large');
+    useSaveStore.getState().saveSettingsPortion();
+
+    const stored = JSON.parse(storage.get(SAVE_STORAGE_KEY)!) as SaveData;
+    expect(stored.settings.subtitleSize).toBe('large');
+
+    // Reset stores, then load: the size comes back.
+    useSettingsStore.setState({ subtitleSize: 'normal' });
+    useSaveStore.getState().loadSave();
+    expect(useSettingsStore.getState().subtitleSize).toBe('large');
+  });
+
+  it('loads a legacy save without subtitleSize and falls back from an unknown id (issue #20 part 4)', () => {
+    // Legacy v1 save without the optional field.
+    const legacy: SaveData = {
+      ...validSave,
+      settings: {
+        quality: 'high',
+        subs: true,
+        colorblind: false,
+        volumes: { master: 0.5, ambient: 0.5, mechanic: 0.5, ui: 0.5 },
+      },
+    };
+    storage.set(SAVE_STORAGE_KEY, serializeSave(legacy));
+    useSettingsStore.getState().setSubtitleSize('small');
+
+    useSaveStore.getState().loadSave();
+
+    expect(useSaveStore.getState().discardedReason).toBeNull();
+    expect(useSettingsStore.getState().subtitleSize).toBe('normal');
+
+    // A tampered save with an unknown size id falls back too (the validator
+    // only checks `typeof === 'string'`).
+    const corrupt: SaveData = {
+      ...validSave,
+      settings: { ...validSave.settings, subtitleSize: 'huge' },
+    };
+    storage.set(SAVE_STORAGE_KEY, serializeSave(corrupt));
+    useSettingsStore.getState().setSubtitleSize('large');
+
+    useSaveStore.getState().loadSave();
+
+    expect(useSaveStore.getState().discardedReason).toBeNull();
+    expect(useSettingsStore.getState().subtitleSize).toBe('normal');
   });
 
   it('falls back to the default quality on an unknown quality id (corrupt save guard)', () => {

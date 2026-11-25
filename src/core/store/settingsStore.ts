@@ -5,7 +5,14 @@ import { PLAYER_CAMERA_CONFIG } from '@/core/config/player.config';
 import { DEFAULT_QUALITY, QUALITY_CONFIG, type QualityLevel } from '@/core/config/quality.config';
 import { gameEvents } from '@/core/events';
 
+/** Subtitle text size (RF-093: configurable size, issue #20 part 4). */
+export type SubtitleSize = 'small' | 'normal' | 'large';
+
+export const SUBTITLE_SIZES: readonly SubtitleSize[] = ['small', 'normal', 'large'];
+
 export interface SettingsState {
+  /** Subtitle text size (RF-093, SPEC 02 §4 `settings.subtitleSize`). */
+  subtitleSize: SubtitleSize;
   quality: QualityLevel;
   cameraModeId: CameraModeId;
   /** Per-bus audio volumes, 0..1 (SPEC 12 §1 / RF-113). */
@@ -39,6 +46,7 @@ export interface SettingsState {
   setReduceAberration: (enabled: boolean) => void;
   toggleReduceAberration: () => void;
   setSubtitles: (enabled: boolean) => void;
+  setSubtitleSize: (size: SubtitleSize) => void;
   toggleSubtitles: () => void;
   setCameraSensitivity: (sensitivity: number) => void;
 }
@@ -57,6 +65,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   colorblindMode: false,
   reduceAberration: false,
   subtitles: true,
+  subtitleSize: 'normal',
   cameraSensitivity: PLAYER_CAMERA_CONFIG.sensitivity,
 
   setQuality: (quality) => {
@@ -127,6 +136,14 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
 
   toggleSubtitles: () => {
     get().setSubtitles(!get().subtitles);
+  },
+
+  setSubtitleSize: (size) => {
+    const previous = get().subtitleSize;
+    if (previous === size) return;
+    set({ subtitleSize: size });
+    // No bus event needed: the subtitle layer reads the store directly and
+    // the save system subscribes to the whole store (instant persistence).
   },
 
   setCameraSensitivity: (sensitivity) => {

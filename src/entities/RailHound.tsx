@@ -260,10 +260,16 @@ export function RailHound({ id, def }: RailHoundProps) {
 
     // 2. FSM step (pure table; diverted is terminal — the route swap above
     //    carries the behavior).
+    const previousState = fsmRef.current.state;
     if (fsmRef.current.state !== 'diverted') {
       fsmRef.current = stepRailHoundFsm(fsmRef.current, { brakeEdge, divertEdge: false }, delta);
     }
     const fsm = fsmRef.current;
+
+    // Debug mirror (RNF-012, issue #20 part 6): FSM state EDGES only.
+    if (fsm.state !== previousState) {
+      gameEvents.emit('enemy:fsm-changed', { id, kind: 'railhound', state: fsm.state });
+    }
 
     // 3. Movement: ping-pong the active route at the cruise speed.
     // Switch-less hounds (N4 interior, 0 Hz consolidation) always run the
