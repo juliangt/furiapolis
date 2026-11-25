@@ -112,3 +112,8 @@ export {
   stepYawToward,
   updateJumpTimers,
 } from './playerMovement';
+export { RingWalkway } from './RingWalkway';
+export type { RingWalkwayProps } from './RingWalkway';
+export { HeatWave } from './HeatWave';
+export { MolochPhase1, BossServiceRing, BossPhaseBridges } from './MolochPhase1';
+export { BossMolochRings } from './BossMoloch';

@@ -7,9 +7,11 @@ import { BOSS_CONFIG } from '@/core/config';
 import { useBossStore } from '@/core/store';
 import type { Vec3 } from '@/core/config';
 import { BaseActor } from './BaseActor';
+import { RingWalkway } from './RingWalkway';
 
 /**
- * BOSS MOLOCH (ENM-05, SPEC 08 §1) — E16 part 2: phase-driven composition.
+ * BOSS MOLOCH (ENM-05, SPEC 08 §1) — E16 parts 2–3: phase-driven
+ * composition + walkable ring carriers.
  *
  * Composes the 5 registered assets into the armillary boss:
  * - the CORE (`boss.moloch.core`, Ø12 armillary sphere) suspended over the
@@ -17,16 +19,19 @@ import { BaseActor } from './BaseActor';
  *   the ERRATIC one (SPEC 08 §6 rule 2: 0.3–1.2 rad/s with 4 s random
  *   ramps in F1, dropping to the 0.1 rad/s "opened" threshold once the
  *   phase quota is met — i.e. in later phases);
- * - the 4 RING-WALKWAYS (`boss.moloch.ring-a..d`, concentric pasarelas),
- *   each wrapped in its own rotating group, spinning at ≤ 0.12 rad/s
- *   (SPEC 08 §6 speed cap). Walkable angular-carry collision
- *   (KinematicCarrier) is Part 3 — the graybox rotates visuals only.
+ * - the 4 RING-WALKWAYS (`boss.moloch.ring-a..d`) mounted as
+ *   `RingWalkway` ANNULAR KINEMATIC CARRIERS (SPEC 08 §6: walkable
+ *   pasarelas at ≤ 0.12 rad/s, annular collision — never a solid disc),
+ *   with speeds/radii from `BOSS_CONFIG.rings` (single source of truth
+ *   shared with the carry math). The Blender ring visual rides INSIDE each
+ *   carrier body, so visual rotation and angular carry agree by
+ *   construction.
  *
  * ORCHESTRATION: the boss state machine lives in `bossStore`
  * (phase, regulators, attack timers — data-driven from `boss.config.ts`).
  * This entity only DRIVES it: `useFrame` calls `useBossStore.getState()
- * .tick(deltaS)`; attack behaviors themselves subscribe to
- * `boss:attack-fired` (implemented in E16 parts 3–5 — none here yet).
+ * .tick(deltaS)`; attack behaviors subscribe to `boss:attack-fired`
+ * (`HeatWave` + steam vents live in the level composition).
  *
  * Frame rule (AGENTS.md #1): no React state — rotation mutates group refs
  * and the store is accessed via `getState()` inside `useFrame` (no
@@ -34,14 +39,12 @@ import { BaseActor } from './BaseActor';
  * body (children provided, so no placeholder visual / auto collider).
  */
 
-/** Per-ring spin config: mid radius (m) + signed speed ≤ 0.12 rad/s cap. */
-const RINGS: ReadonlyArray<{ asset: ModelAssetId; speed: number; y: number }> = [
-  // Alternating directions, slower outside (same edge-speed family):
-  // a Ø18 @0.12 · b Ø32 @-0.08 · c Ø46 @0.06 · d Ø60 @-0.05 rad/s.
-  { asset: 'boss.moloch.ring-a', speed: 0.12, y: 0 },
-  { asset: 'boss.moloch.ring-b', speed: -0.08, y: 0 },
-  { asset: 'boss.moloch.ring-c', speed: 0.06, y: 0 },
-  { asset: 'boss.moloch.ring-d', speed: -0.05, y: 0 },
+/** Ring visuals by config index (`BOSS_CONFIG.rings[i].id` = ring-a..d). */
+const RING_ASSETS: readonly ModelAssetId[] = [
+  'boss.moloch.ring-a',
+  'boss.moloch.ring-b',
+  'boss.moloch.ring-c',
+  'boss.moloch.ring-d',
 ];
 
 /** Core rotation state kept in refs (never React state — AGENTS.md #1). */
@@ -78,7 +81,6 @@ export function BossMoloch({
   children,
 }: BossMolochProps) {
   const coreRef = useRef<Group>(null);
-  const ringRefs = useRef<Array<Group | null>>([]);
   const coreSpin = useRef<CoreSpinState>({ current: 0, target: 0, rampLeftS: 0 });
 
   useFrame((_, rawDelta) => {
@@ -86,45 +88,40 @@ export function BossMoloch({
     const boss = useBossStore.getState();
 
     // Drive the boss state machine (phase clock + attack timers). Attacks
-    // are EMPTY here — parts 3–5 subscribe to `boss:attack-fired`.
+    // subscribe to `boss:attack-fired` (HeatWave + steam vents in the level).
     boss.tick(dt);
 
-    if (spinning) {
-      // Core erratic rotation (visual only, SPEC 08 §6 rule 2): in phase 1
-      // re-roll the ramp target every `erraticRampS`; later phases hold the
-      // slow "opened" speed (apertura: rotation brakes to 0.1 rad/s).
-      const spin = coreSpin.current;
-      const erratic = boss.phase === 'phase-1';
-      if (erratic) {
-        if (spin.rampLeftS <= 0) {
-          spin.target = nextErraticTarget();
-          spin.rampLeftS = BOSS_CONFIG.core.erraticRampS;
-        }
-        spin.rampLeftS -= dt;
-      } else {
-        // Apertura (§2): rotation brakes to the slow opened threshold.
-        spin.target = BOSS_CONFIG.core.openedRadPerS;
+    // Core erratic rotation (visual only, SPEC 08 §6 rule 2): in phase 1
+    // re-roll the ramp target every `erraticRampS`; later phases hold the
+    // slow "opened" speed (apertura: rotation brakes to 0.1 rad/s).
+    const spin = coreSpin.current;
+    const erratic = boss.phase === 'phase-1';
+    if (spinning && erratic) {
+      if (spin.rampLeftS <= 0) {
+        spin.target = nextErraticTarget();
+        spin.rampLeftS = BOSS_CONFIG.core.erraticRampS;
       }
-      // Linear ease toward the ramp target at the full-band ramp rate.
-      const easeRate =
-        (BOSS_CONFIG.core.erraticMaxRadPerS - BOSS_CONFIG.core.erraticMinRadPerS) /
-        BOSS_CONFIG.core.erraticRampS;
-      const gap = spin.target - spin.current;
-      const step = Math.sign(gap) * Math.min(Math.abs(gap), easeRate * dt);
-      spin.current += step;
-      if (coreRef.current) coreRef.current.rotation.y += spin.current * dt;
-
-      // Ring walkways: constant cap-respecting spins (carrier drag is Part 3).
-      for (let i = 0; i < RINGS.length; i++) {
-        const ring = ringRefs.current[i];
-        if (ring) ring.rotation.y += RINGS[i].speed * dt;
-      }
+      spin.rampLeftS -= dt;
+    } else {
+      // Apertura (§2) / parked: rotation brakes to the slow opened threshold.
+      spin.target = BOSS_CONFIG.core.openedRadPerS;
     }
+    // Linear ease toward the ramp target at the full-band ramp rate.
+    const easeRate =
+      (BOSS_CONFIG.core.erraticMaxRadPerS - BOSS_CONFIG.core.erraticMinRadPerS) /
+      BOSS_CONFIG.core.erraticRampS;
+    const gap = spin.target - spin.current;
+    const step = Math.sign(gap) * Math.min(Math.abs(gap), easeRate * dt);
+    spin.current += step;
+    if (coreRef.current) coreRef.current.rotation.y += spin.current * dt;
   });
 
   return (
-    // Fixed body (RF-131): the boss visuals never collide — walkable ring
-    // collision arrives with the KinematicCarrier work (Part 3).
+    // Fixed body (RF-131): the boss CORE visuals never collide. The rings
+    // are NOT children of this body — each mounts its own RingWalkway
+    // kinematic carrier (annular collision + angular carry, SPEC 08 §6),
+    // positioned in world space so the walkable bands align with the
+    // graybox arena radii.
     <BaseActor id="boss.moloch" kind="scenery" dynamic={false} position={position}>
       {/* Core — suspended armillary sphere (Ø12, local origin at center). */}
       <group position={[0, coreHeight, 0]}>
@@ -132,20 +129,33 @@ export function BossMoloch({
           <BlenderAsset asset="boss.moloch.core" />
         </group>
       </group>
-      {/* Ring walkways — concentric, each its own rotation node. */}
-      {RINGS.map((ring, index) => (
-        <group key={ring.asset} position={[0, ring.y, 0]}>
-          <group
-            ref={(node) => {
-              ringRefs.current[index] = node;
-            }}
-            rotation-y={index * (Math.PI / 2)}
-          >
-            <BlenderAsset asset={ring.asset} />
-          </group>
-        </group>
-      ))}
       {children}
     </BaseActor>
+  );
+}
+
+/**
+ * The 4 walkable ring carriers (mounted NEXT to the boss body by the level:
+ * world-space kinematic bodies, one per `BOSS_CONFIG.rings` entry). Kept as
+ * a sibling composition so `BossMoloch`'s fixed body stays purely visual.
+ * `spinning: false` (F3 Armonía Cero) parks the carriers and the core alike.
+ */
+export function BossMolochRings({ spinning = true }: { spinning?: boolean }) {
+  return (
+    <>
+      {BOSS_CONFIG.rings.map((ring, index) => (
+        <RingWalkway
+          key={ring.id}
+          id={`boss.carrier.${ring.id}`}
+          origin={[0, 0, 0]} // deck top = thickness/2 = 0.3 (matches the ENM-05 ring assets)
+          innerRadiusM={ring.innerRadiusM}
+          outerRadiusM={ring.outerRadiusM}
+          angularSpeedRadPerS={ring.speedRadPerS}
+          active={spinning}
+        >
+          <BlenderAsset asset={RING_ASSETS[index]} />
+        </RingWalkway>
+      ))}
+    </>
   );
 }

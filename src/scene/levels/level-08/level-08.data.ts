@@ -35,7 +35,11 @@ export const SPAWN_YAW = 0;
 
 export const LEVEL_08_FLOORS: LevelFloorSlab[] = [
   { position: [0, -0.4, 34], size: [8, 1, 8] }, // entry platform, z 30..38
-  { position: [0, -0.15, 18], size: [3, 0.5, 24] }, // radial bridge, z 6..30 (top 0.1)
+  // ALWAYS-open bridge stub: entry platform → ring D's outer edge (the F1
+  // walkway). The gaps ring D → central are crossed by the PHASE-opened
+  // bridges (see BossPhaseBridges in entities/MolochPhase1 — they appear
+  // when the 4 regulators are braked, SPEC 08 §2 apertura).
+  { position: [0, -0.15, 29.5], size: [3, 0.5, 5] }, // z 27..32 (top 0.1)
 ];
 
 // ---------------------------------------------------------------------------

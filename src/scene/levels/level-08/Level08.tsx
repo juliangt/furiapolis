@@ -1,5 +1,19 @@
 import { CylinderCollider, RigidBody } from '@react-three/rapier';
-import { BossMoloch, CalibrationStation, DamageVolumeCoordinator, KillVolume, Player } from '@/entities';
+import {
+  BossMoloch,
+  BossMolochRings,
+  BossPhaseBridges,
+  BossServiceRing,
+  CalibrationStation,
+  DamageVolume,
+  DamageVolumeCoordinator,
+  HeatWave,
+  KillVolume,
+  MolochPhase1,
+  Player,
+} from '@/entities';
+import { BOSS_CONFIG } from '@/core/config';
+import { useBossStore } from '@/core/store';
 import { formatActionTokens } from '@/core/input';
 import { t } from '@/core/i18n';
 import { useSettingsStore } from '@/core/store';
@@ -58,8 +72,17 @@ export function Level08() {
       {/* Graybox arena: central platform cylinder + perimeter drum. */}
       <Arena08 />
 
-      {/* THE BOSS: core + 4 independently rotating ring-walkways. */}
+      {/* THE BOSS: core + 4 walkable ring carriers (SPEC 08 §6 annular
+          kinematic carriers — carry + collision) + the Phase-1 beat:
+          pendulum emitters, ring regulators, service ring, phase bridges. */}
       <BossMoloch position={[0, 0, 0]} />
+      <BossMolochRings />
+      <BossServiceRing />
+      <MolochPhase1 />
+      <BossPhaseBridges />
+      {/* F1 attacks: jumpable heat-wave rings + perimeter steam vents. */}
+      <HeatWave />
+      <SteamVents />
 
       <LevelFrequencySystems />
       <DamageVolumeCoordinator />
@@ -125,5 +148,44 @@ function Arena08() {
         </group>
       ))}
     </RigidBody>
+  );
+}
+
+/** Perimeter steam vents (SPEC 08 §2): 4 valves on ring D's outer edge, 2
+    active at a time (opposite pairs alternate on the 5 s cycle via staggered
+    hazard-cycle phases), Ø1 m columns, damage 20/s (steam-jet source).
+    Phase-gated (reactive select — flips only on a phase change). */
+function SteamVents() {
+  const phase = useBossStore((s) => s.phase);
+  if (phase !== 'phase-1') return null;
+  const steam = BOSS_CONFIG.phase1.steam;
+  const halfS = steam.cyclePeriodS / 2;
+  const jets = [0, 90, 180, 270].map((deg) => {
+    const rad = (deg * Math.PI) / 180;
+    return {
+      id: `boss.steam-${deg}`,
+      position: [
+        Math.cos(rad) * steam.radiusM,
+        steam.baseYM + steam.jetHeightM / 2,
+        Math.sin(rad) * steam.radiusM,
+      ] as [number, number, number],
+      // Opposite pairs alternate: 0/90° ON first, 180/270° next.
+      cycle: { periodS: steam.cyclePeriodS, onDurationS: steam.activeS, phaseS: deg < 180 ? 0 : halfS },
+    };
+  });
+  return (
+    <>
+      {jets.map((jet) => (
+        <DamageVolume
+          key={jet.id}
+          id={jet.id}
+          kind="steam-jet"
+          shape="box"
+          size={[steam.jetDiameterM, steam.jetHeightM, steam.jetDiameterM]}
+          position={jet.position}
+          cycle={jet.cycle}
+        />
+      ))}
+    </>
   );
 }
