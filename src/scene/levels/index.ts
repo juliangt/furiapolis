@@ -1,49 +1,120 @@
-import type { ComponentType } from 'react';
+import { lazy } from 'react';
+import type { ComponentType, LazyExoticComponent } from 'react';
 import { preloadAssets } from '@/assets-pipeline';
 import type { ModelAssetId } from '@/assets-pipeline/registry';
-import { LEVEL_01_KIT } from './level-01/level-01.data';
-import { Level01 } from './level-01/Level01';
-import { LEVEL_02_KIT } from './level-02/level-02.data';
-import { Level02 } from './level-02/Level02';
-import { LEVEL_03_KIT } from './level-03/level-03.data';
-import { Level03 } from './level-03/Level03';
-import { LEVEL_04_KIT } from './level-04/level-04.data';
-import { Level04 } from './level-04/Level04';
-import { LEVEL_05_KIT } from './level-05/level-05.data';
-import { Level05 } from './level-05/Level05';
-import { LEVEL_06_KIT } from './level-06/level-06.data';
-import { Level06 } from './level-06/Level06';
-import { Level07 } from './level-07/Level07';
-import { Level08 } from './level-08/Level08';
-// E15 part 6: level-07 mounts no kit array (the tower is Blender modules +
-// graybox slabs composed inside its own components), so LEVEL_07_KIT stays
-// an empty list — the mechanism assets below carry the preload set.
-const LEVEL_07_KIT: Array<{ asset: ModelAssetId }> = [];
+import { LEVELS, getNextLevelId } from '@/core/config';
 
-// E16 part 1: level-08 mounts no kit array (the arena is graybox geometry
-// composed in its own components), so LEVEL_08_KIT stays an empty list —
-// the boss assets below carry the preload set.
-const LEVEL_08_KIT: Array<{ asset: ModelAssetId }> = [];
+// Issue #21 part 2 (RF-084): every level module is a DYNAMIC import, so each
+// level (component + its data) lands in its own build chunk instead of the
+// main bundle. `LEVEL_COMPONENTS` exposes React.lazy wrappers around the
+// cached loaders below; ALL level entries (boot, `?level=` fixture, save
+// restore, post-credits restart) go through the same async loader via
+// `CampaignScene`, so the chunk boundary holds for every boot path.
+
+/** Minimal shape of a kit placement for set computation (see LevelKit). */
+interface AssetBearer {
+  asset: ModelAssetId;
+}
+
+/** What a per-level chunk yields: the scene component + its kit placements. */
+interface LevelModule {
+  component: ComponentType;
+  kit: readonly AssetBearer[];
+}
+
+type LevelModuleLoader = () => Promise<LevelModule>;
+
+// E15 part 6 / E16 part 1: levels 07/08 mount no kit array (tower/arena are
+// Blender modules + graybox composed inside their own components), so their
+// kits stay empty lists — the mechanism assets below carry the preload set.
+const EMPTY_KIT: readonly AssetBearer[] = [];
+
+const LEVEL_LOADERS: Readonly<Record<string, LevelModuleLoader>> = {
+  'level-01': async () => {
+    const [{ Level01 }, { LEVEL_01_KIT }] = await Promise.all([
+      import('./level-01/Level01'),
+      import('./level-01/level-01.data'),
+    ]);
+    return { component: Level01, kit: LEVEL_01_KIT };
+  },
+  'level-02': async () => {
+    const [{ Level02 }, { LEVEL_02_KIT }] = await Promise.all([
+      import('./level-02/Level02'),
+      import('./level-02/level-02.data'),
+    ]);
+    return { component: Level02, kit: LEVEL_02_KIT };
+  },
+  'level-03': async () => {
+    const [{ Level03 }, { LEVEL_03_KIT }] = await Promise.all([
+      import('./level-03/Level03'),
+      import('./level-03/level-03.data'),
+    ]);
+    return { component: Level03, kit: LEVEL_03_KIT };
+  },
+  'level-04': async () => {
+    const [{ Level04 }, { LEVEL_04_KIT }] = await Promise.all([
+      import('./level-04/Level04'),
+      import('./level-04/level-04.data'),
+    ]);
+    return { component: Level04, kit: LEVEL_04_KIT };
+  },
+  'level-05': async () => {
+    const [{ Level05 }, { LEVEL_05_KIT }] = await Promise.all([
+      import('./level-05/Level05'),
+      import('./level-05/level-05.data'),
+    ]);
+    return { component: Level05, kit: LEVEL_05_KIT };
+  },
+  'level-06': async () => {
+    const [{ Level06 }, { LEVEL_06_KIT }] = await Promise.all([
+      import('./level-06/Level06'),
+      import('./level-06/level-06.data'),
+    ]);
+    return { component: Level06, kit: LEVEL_06_KIT };
+  },
+  'level-07': async () => {
+    const { Level07 } = await import('./level-07/Level07');
+    return { component: Level07, kit: EMPTY_KIT };
+  },
+  'level-08': async () => {
+    const { Level08 } = await import('./level-08/Level08');
+    return { component: Level08, kit: EMPTY_KIT };
+  },
+};
+
+/** Cached per-level module loaders: one `import()` per level, ever. */
+const moduleCache = new Map<string, Promise<LevelModule>>();
+
+/**
+ * Load (and memoize) a level module. Unknown ids fall back to the first
+ * level (config error, fail-safe — same convention as `LEVEL_COMPONENTS`).
+ */
+export function loadLevelModule(levelId: string): Promise<LevelModule> {
+  const id = LEVEL_LOADERS[levelId] ? levelId : 'level-01';
+  let promise = moduleCache.get(id);
+  if (!promise) {
+    promise = LEVEL_LOADERS[id]();
+    moduleCache.set(id, promise);
+  }
+  return promise;
+}
 
 /**
  * Campaign level registry (E07e part 3, SPEC 02 §2.5): maps manifest level
- * ids to their scene entry components. The campaign scene consumes it via
- * `CampaignScene`; a new level appends both a `LEVELS` entry in
- * `core/config/levels.config.ts` and a line here — nothing else changes.
+ * ids to their LAZY scene entry components (issue #21 part 2). The campaign
+ * scene consumes it via `CampaignScene`; a new level appends both a `LEVELS`
+ * entry in `core/config/levels.config.ts` and a loader above — nothing else
+ * changes.
  *
  * Registry is total against `LEVELS`: a manifest id without an entry falls
  * back to the first level at the consumption site (config error, fail-safe).
  */
-export const LEVEL_COMPONENTS: Readonly<Record<string, ComponentType>> = {
-  'level-01': Level01,
-  'level-02': Level02,
-  'level-03': Level03,
-  'level-04': Level04,
-  'level-05': Level05,
-  'level-06': Level06,
-  'level-07': Level07,
-  'level-08': Level08,
-};
+export const LEVEL_COMPONENTS: Readonly<Record<string, LazyExoticComponent<ComponentType>>> = Object.fromEntries(
+  Object.keys(LEVEL_LOADERS).map((id) => [
+    id,
+    lazy(() => loadLevelModule(id).then((mod) => ({ default: mod.component }))),
+  ]),
+) as Readonly<Record<string, LazyExoticComponent<ComponentType>>>;
 
 // ---------------------------------------------------------------------------
 // Per-level preloading (E07e part 4, issue #40 — RF-084)
@@ -172,24 +243,65 @@ const LEVEL_08_MECHANISM_ASSETS = [
   'boss.moloch.ring-d',
 ] as const;
 
-/** Per-level asset id sets, keyed by manifest level id. Total vs `LEVELS`. */
-const LEVEL_ASSET_IDS: Readonly<Record<string, readonly ModelAssetId[]>> = {
-  'level-01': levelAssetIds(LEVEL_01_KIT, [...LEVEL_01_MECHANISM_ASSETS]),
-  'level-02': levelAssetIds(LEVEL_02_KIT, [...LEVEL_02_MECHANISM_ASSETS]),
-  'level-03': levelAssetIds(LEVEL_03_KIT, [...LEVEL_03_MECHANISM_ASSETS]),
-  'level-04': levelAssetIds(LEVEL_04_KIT, [...LEVEL_04_MECHANISM_ASSETS]),
-  'level-05': levelAssetIds(LEVEL_05_KIT, [...LEVEL_05_MECHANISM_ASSETS]),
-  'level-06': levelAssetIds(LEVEL_06_KIT, [...LEVEL_06_MECHANISM_ASSETS]),
-  'level-07': levelAssetIds(LEVEL_07_KIT, [...LEVEL_07_MECHANISM_ASSETS]),
-  'level-08': levelAssetIds(LEVEL_08_KIT, [...LEVEL_08_MECHANISM_ASSETS]),
+/** Per-level mechanism asset ids, keyed by manifest level id. Total vs `LEVELS`. */
+const LEVEL_MECHANISM_ASSETS: Readonly<Record<string, readonly ModelAssetId[]>> = {
+  'level-01': LEVEL_01_MECHANISM_ASSETS,
+  'level-02': LEVEL_02_MECHANISM_ASSETS,
+  'level-03': LEVEL_03_MECHANISM_ASSETS,
+  'level-04': LEVEL_04_MECHANISM_ASSETS,
+  'level-05': LEVEL_05_MECHANISM_ASSETS,
+  'level-06': LEVEL_06_MECHANISM_ASSETS,
+  'level-07': LEVEL_07_MECHANISM_ASSETS,
+  'level-08': LEVEL_08_MECHANISM_ASSETS,
 };
 
 /**
- * Kick off the download of ONLY the given level's assets. The fetches land
- * in DefaultLoadingManager, so `useProgress` (LoadingScreen) reports real
- * progress and gates the "Entrar" button on actual completion. Unknown ids
- * are a no-op (fail-safe, same convention as `LEVEL_COMPONENTS`).
+ * Kick off the download of ONLY the given level's assets. Resolves the level
+ * chunk first (cached loader), so the kit placements come from the level's
+ * own dynamic chunk. The fetches land in DefaultLoadingManager, so
+ * `useProgress` (LoadingScreen) reports real progress and gates the "Entrar"
+ * button on actual completion. Unknown ids are a no-op (fail-safe, same
+ * convention as `LEVEL_COMPONENTS`).
  */
-export function preloadLevelAssets(levelId: string): void {
-  preloadAssets(LEVEL_ASSET_IDS[levelId] ?? []);
+export async function preloadLevelAssets(levelId: string): Promise<void> {
+  const [mod, mechanisms] = await Promise.all([
+    loadLevelModule(levelId),
+    Promise.resolve(LEVEL_MECHANISM_ASSETS[levelId] ?? []),
+  ]);
+  preloadAssets(levelAssetIds(mod.kit, [...mechanisms]));
+}
+
+// ---------------------------------------------------------------------------
+// Next-level preload (RF-084, issue #21 part 2): kick off the NEXT level's
+// chunk + assets while the player is still in the current level, so the
+// transition's LoadingScreen resolves from cache with no hitch.
+// ---------------------------------------------------------------------------
+
+/** Next levels already warm-started (module chunk + asset downloads). */
+const preloadedNext = new Set<string>();
+
+/**
+ * Fire-and-forget warm start of the level AFTER `levelId`: dynamic-import
+ * its chunk and start its asset downloads. Idempotent — only the first call
+ * per level does any work (import cache dedupes regardless). No-op on the
+ * last level (end of campaign) and on unknown ids.
+ */
+export function preloadNextLevel(levelId: string): void {
+  const next = getNextLevelId(levelId);
+  if (!next || preloadedNext.has(next)) return;
+  preloadedNext.add(next);
+  void loadLevelModule(next).catch(() => undefined);
+  void preloadLevelAssets(next).catch(() => undefined);
+}
+
+/**
+ * Whether `stationId` is the PENULTIMATE Calibration Station of `levelId`
+ * (the RF-084 preload trigger: by the time the player reaches the last
+ * station / level exit, the next level is already warm). Pure — exported
+ * for tests. Unknown level ids / null stations (boot seed) are false.
+ */
+export function isPenultimateCheckpoint(levelId: string, stationId: string | null): boolean {
+  const stations = LEVELS.find((entry) => entry.id === levelId)?.stationIds ?? [];
+  if (!stationId || stations.length < 2) return false;
+  return stationId === stations[stations.length - 2];
 }
