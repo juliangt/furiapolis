@@ -1,4 +1,4 @@
-import { CAMERA_CONFIG, QUALITY_CONFIG } from '@/core/config';
+import { CAMERA_CONFIG, QUALITY_CONFIG, renderBudgetForLevel } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import type { StoryBeat } from '@/core/systems/story';
 import {
@@ -117,6 +117,8 @@ export function DebugPanel() {
   const gridVisible = useDebugStore((state) => state.gridVisible);
   const toggleGrid = useDebugStore((state) => state.toggleGrid);
   const entityCount = useGameStore(selectEntityCount);
+  // Draw-call budget (issue #47 phase 3): per-level ceiling from perf config.
+  const drawBudget = renderBudgetForLevel(useCampaignStore.getState().levelId);
   const cameraModeId = useSettingsStore((state) => state.cameraModeId);
   const quality = useSettingsStore((state) => state.quality);
   const colorblindMode = useSettingsStore((state) => state.colorblindMode);
@@ -141,7 +143,17 @@ export function DebugPanel() {
         <dt>Frame</dt>
         <dd>{stats.frameMs} ms</dd>
         <dt>Draw calls</dt>
-        <dd>{stats.drawCalls}</dd>
+        <dd>
+          {stats.drawCalls}
+          <small
+            className="debug-panel__detail"
+            style={{ color: stats.drawCalls > drawBudget ? '#ff7b6b' : undefined }}
+          >
+            {' '}
+            (budget ≤ {drawBudget}
+            {stats.drawCalls > drawBudget ? ' — OVER' : ''})
+          </small>
+        </dd>
         {import.meta.env.DEV && (
           <>
             <dt>Deco draws (RF-123)</dt>

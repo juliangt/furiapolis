@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import type { InstancedMesh, Mesh, Object3D, Scene } from 'three';
+import { renderBudgetForLevel } from '@/core/config';
+import { useCampaignStore } from '@/core/store';
 
 /**
  * ===========================================================================
@@ -100,7 +102,18 @@ export function RenderPerfProbe() {
       const sorted = Object.fromEntries(
         Object.entries(groups).sort(([, a], [, b]) => b.meshes - a.meshes),
       );
-      return { visibleMeshes, total: total(groups), byAsset: sorted };
+      const totals = total(groups);
+      // Draw-call budget check (issue #47 phase 3): compare the sampled
+      // per-frame `renderer.info` calls against the level's budget and warn
+      // when over — a regression tripwire, not a target.
+      const calls = (bridge.__renderInfo as { calls?: number } | undefined)?.calls;
+      const budget = renderBudgetForLevel(useCampaignStore.getState().levelId);
+      if (typeof calls === 'number' && calls > budget) {
+        console.warn(
+          `[perf] OVER BUDGET: ${calls} draw calls > ${budget} (level ${useCampaignStore.getState().levelId ?? '?'}) — see RENDER_BUDGET_CONFIG`,
+        );
+      }
+      return { visibleMeshes, total: totals, budget, drawCalls: calls, overBudget: typeof calls === 'number' ? calls > budget : null, byAsset: sorted };
     };
     console.info(
       '[perf] probe ready: __renderBreakdown() → visible meshes + triangles grouped by asset id (issue #47)',

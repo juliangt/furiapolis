@@ -19,3 +19,4 @@ export * from './decoration.config';
 export * from './story.config';
 export * from './enemies.config';
 export * from './water.config';
+export * from './perf.config';
