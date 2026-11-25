@@ -11,7 +11,7 @@ import './ui.css';
  * Throttle for channel-progress DOM writes, in ms (~10 Hz). The store is
  * written per frame (data-only); this HUD reads it on a rAF loop at this
  * cadence and mutates the bar width DIRECTLY on the DOM node — zero React
- * re-renders from progress (AGENTS.md rule 1).
+ * re-renders from progress (AGENTS.md rule 1 / SPEC 11 §2).
  */
 const PROGRESS_WRITE_INTERVAL_MS = 100;
 
@@ -39,25 +39,25 @@ function SlotCell({
   flash,
   keyGlyph,
 }: SlotViewProps & { flash: boolean; keyGlyph: string }) {
-  const classes = ['slot-hud__cell'];
-  if (active) classes.push('slot-hud__cell--active');
-  if (slot.kind === 'locked') classes.push('slot-hud__cell--locked');
-  if (slot.kind === 'empty') classes.push('slot-hud__cell--empty');
-  if (flash) classes.push('slot-hud__cell--flash');
+  const classes = ['freq-slots__cell'];
+  if (active) classes.push('freq-slots__cell--active');
+  if (slot.kind === 'locked') classes.push('freq-slots__cell--locked');
+  if (slot.kind === 'empty') classes.push('freq-slots__cell--empty');
+  if (flash) classes.push('freq-slots__cell--flash');
   const inverted = slot.kind === 'filled' && slot.sample.phase === -1;
-  if (inverted) classes.push('slot-hud__cell--inverted');
+  if (inverted) classes.push('freq-slots__cell--inverted');
 
   const milestone = SLOT_CONFIG.unlockAtNode[index];
 
   return (
     <div className={classes.join(' ')} data-slot={index}>
-      <div className="slot-hud__medal">
+      <div className="freq-slots__medal">
         {/* Issue #70: slot glyph mirrors the active binding (keyboard letter
             or gamepad button), device-aware per SPEC 11 §4. */}
-        <span className="slot-hud__key">{keyGlyph}</span>
+        <span className="freq-slots__key">{keyGlyph}</span>
         {slot.kind === 'filled' && (
           <span
-            className="slot-hud__band"
+            className="freq-slots__band"
             data-pattern={colorblind ? (sampleBandPattern(slot.sample.band) ?? undefined) : undefined}
             style={{ background: sampleBandColor(slot.sample.band) }}
             aria-hidden
@@ -65,23 +65,23 @@ function SlotCell({
         )}
         {slot.kind === 'filled' && (
           <span
-            className="slot-hud__phase-glyph"
+            className="freq-slots__phase-glyph"
             title={inverted ? TOOL_HUD_LABELS.phaseInverted : TOOL_HUD_LABELS.phaseNormal}
           />
         )}
       </div>
-      <span className="slot-hud__caption">
+      <span className="freq-slots__caption">
         {slot.kind === 'filled' ? (
           <>
-            <span className="slot-hud__hz">
+            <span className="freq-slots__hz">
               {slot.sample.hz} {TOOL_HUD_LABELS.hzUnit}
             </span>
-            <span className={inverted ? 'slot-hud__phase slot-hud__phase--inverted' : 'slot-hud__phase'}>
+            <span className={inverted ? 'freq-slots__phase freq-slots__phase--inverted' : 'freq-slots__phase'}>
               {inverted ? TOOL_HUD_LABELS.phaseInverted : TOOL_HUD_LABELS.phaseNormal}
             </span>
           </>
         ) : (
-          <span className="slot-hud__status">
+          <span className="freq-slots__status">
             {slot.kind === 'locked'
               ? `${TOOL_HUD_LABELS.slotLocked} · ${TOOL_HUD_LABELS.slotLockedReason(milestone)}`
               : TOOL_HUD_LABELS.slotEmpty}
@@ -93,9 +93,10 @@ function SlotCell({
 }
 
 /**
- * Diapasón slot HUD — RF-011 / RF-018 / RF-019 (E03; first art pass E08
- * part 6, issue #9 — SPEC 11 §2/§3: three Art Déco medallions, top right;
- * active slot wears the brass frame; definitive art stays in E19).
+ * Diapasón frequency slots — RF-011 / RF-018 / RF-019 (SPEC 11 §2/§3).
+ * Definitive component, replacing the E08 intermediate `SlotHUD` (issue #20
+ * part 2): three Art Déco medallions top right, brass frame on the active
+ * slot, colorblind band pattern, phase icon, channel progress bar.
  *
  * Subscription discipline (AGENTS.md rule 1): every reactive value is an
  * atomic selector (slots / activeSlotIndex / mode / lock / colorblind), so
@@ -106,7 +107,7 @@ function SlotCell({
  * While the Diapasón is locked by the Vigía screech (SPEC 03 §5 "Bloqueo"),
  * the HUD grays out and shows the `RUIDO` caption.
  */
-export function SlotHUD() {
+export function FrequencySlots() {
   // Atomic selectors — each triggers a re-render only when its slice changes.
   const slots = useToolStore((state) => state.slots);
   const activeSlotIndex = useToolStore((state) => state.activeSlotIndex);
@@ -169,12 +170,12 @@ export function SlotHUD() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  const classes = ['slot-hud'];
-  if (locked) classes.push('slot-hud--locked');
+  const classes = ['freq-slots'];
+  if (locked) classes.push('freq-slots--locked');
 
   return (
     <div className={classes.join(' ')} aria-hidden>
-      <div className="slot-hud__slots">
+      <div className="freq-slots__slots">
         {slots.map((slot, index) => (
           <SlotCell
             key={index}
@@ -187,22 +188,22 @@ export function SlotHUD() {
           />
         ))}
       </div>
-      <div className="slot-hud__mode">
+      <div className="freq-slots__mode">
         {MODE_ORDER.map((entry) => (
           <span
             key={entry}
-            className={entry === mode ? 'slot-hud__mode-chip slot-hud__mode-chip--active' : 'slot-hud__mode-chip'}
+            className={entry === mode ? 'freq-slots__mode-chip freq-slots__mode-chip--active' : 'freq-slots__mode-chip'}
           >
             {TOOL_HUD_LABELS.modes[entry]}
           </span>
         ))}
-        {locked && <span className="slot-hud__lock">{TOOL_HUD_LABELS.lockLabel}</span>}
+        {locked && <span className="freq-slots__lock">{TOOL_HUD_LABELS.lockLabel}</span>}
       </div>
       {channeling && (
-        <div className="slot-hud__channel">
-          <span className="slot-hud__channel-label">{TOOL_HUD_LABELS.channeling}</span>
-          <div className="slot-hud__channel-track">
-            <div ref={fillRef} className="slot-hud__channel-fill" style={{ width: '0%' }} />
+        <div className="freq-slots__channel">
+          <span className="freq-slots__channel-label">{TOOL_HUD_LABELS.channeling}</span>
+          <div className="freq-slots__channel-track">
+            <div ref={fillRef} className="freq-slots__channel-fill" style={{ width: '0%' }} />
           </div>
         </div>
       )}

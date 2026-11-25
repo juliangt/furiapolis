@@ -10,9 +10,9 @@
 
 | Componente | Estado a E07 | Etapa |
 | --- | --- | --- |
-| `Reticle` | hecho (E03): estados `idle`, `hovering`, `locked-in-range`, `rejected` con motivo; destellos de inversión y pulso | arte en E19 |
-| `SlotHUD` | hecho (E03): 3 ranuras, activa destacada, bloqueada con motivo, banda y fase, barra de canal. **Primer pase de arte (E08 parte 6):** tres medallones Art Déco arriba a la derecha (SPEC 11 §2), marco latón en la activa, trama daltónica por banda en el disco, icono de fase girado al invertir | arte definitiva en E19 |
-| Feedback de Estabilidad | hecho (E05) como viñeta y aberración; sin patrón de borde | E19 |
+| `Reticle` | hecho (E03): estados `idle`, `hovering`, `locked-in-range`, `rejected` con motivo; destellos de inversión y pulso. **Arte definitiva (E19 parte 2):** anillo y cruces finas de tokens Art Déco | hecho |
+| `FrequencySlots` | hecho (E03 como `SlotHUD`): 3 ranuras, activa destacada, bloqueada con motivo, banda y fase, barra de canal. **Arte definitiva (E19 parte 2, issue #20):** componente renombrado a `FrequencySlots.tsx` (`SlotHUD` eliminado), tres medallones Art Déco arriba a la derecha, marco latón en la activa, trama daltónica por banda en el disco, icono de fase girado al invertir | hecho |
+| Feedback de Estabilidad | hecho (E05) como viñeta y aberración. **Borde de pantalla hecho (E19 parte 2):** `StabilityEdge.tsx`, marco de borde por niveles (sin números, RF-103), escrituras DOM a ~10 Hz | hecho |
 | `HUD` (marco del scaffold) | marca, fase, botón de pausa, calidad, modos de cámara, botón de Depuración | se sustituye en E19 |
 | `LoadingScreen` | progreso real de `useProgress` sobre la precarga del nivel actual (no todo el registry, E07e parte 4); entrada con `Enter` o botón | E19 |
 | `DebugPanel` | FPS, ms de frame, draw calls, coste de la Visión, entidades, assets, física wireframe, modo daltónico | E19 |
@@ -39,9 +39,9 @@
 | --- | --- | --- | --- |
 | Ranuras del Diapasón | Superior derecha, 3 medallones | Hz + color de banda; vacía = contorno; bloqueada = candado con motivo; activa = marco latón; fase invertida = icono girado | hecho |
 | Retícula | Centro | Neutra (punto) / emisor apuntado (anillo + Hz) / receptor apuntado (anillo hueco + banda) / fuera de rango (gris) / en curso (arco de progreso) / rechazo con motivo | hecho, sin etiqueta de Hz |
-| Estabilidad | Borde de pantalla | Viñeta progresiva + patrón de contorno (sin números, RF-103) | viñeta hecha |
-| Prompt de interacción | Centro-bajo | `[E] Calibrar estación`, con histéresis de 0.2 s | pendiente |
-| Marcador de Balanza | Superior izquierda, discreto | Iconos cristal/hierro con el recuento (solo tras la primera decisión) | pendiente |
+| Estabilidad | Borde de pantalla | Viñeta progresiva + patrón de contorno (sin números, RF-103) | hecho (E19 parte 2: `StabilityEdge`, la viñeta PostFX queda en escena) |
+| Prompt de interacción | Centro-bajo | `[E] Calibrar estación`, con histéresis de 0.2 s | hecho (E07b; placa Art Déco definitiva en E19 parte 2) |
+| Marcador de Balanza | Superior izquierda, discreto | Iconos cristal/hierro con el recuento (solo tras la primera decisión) | hecho (componente propio `BalanceMarker.tsx`, E19 parte 2) |
 | Etiquetas de estado | Centro-bajo | «Visión Esquemática» / «Diapasón inhabilitado: ruido (4 s)» | bloqueo hecho («RUIDO») |
 
 - El HUD se atenúa al 40 % tras 5 s sin cambios relevantes y reaparece al cambiar algo.
@@ -79,8 +79,8 @@
 
 - `ui/` solo lee stores y runtimes de `core` y emite acciones a stores o eventos. No importa `scene/` ni `entities/` (única excepción: `DebugPanel` lee el caché de assets).
 - Nada de estado React por frame: suscripciones atómicas por selector y escritura directa al DOM para los progresos.
-- Existentes: `HUD.tsx` (compone), `Reticle.tsx`, `SlotHUD.tsx`, `LoadingScreen.tsx`, `DebugPanel.tsx`, `LevelCompletedOverlay.tsx`, `InteractionPrompt.tsx`, `BalanceOverlay.tsx`, `BalanceMarker.tsx`, `Subtitles.tsx` (E09b, issue #41: caja inferior bus-only por canal, RF-093 — ver SPEC 10 §6).
-- Previstos: `StabilityEdge.tsx`, `PauseMenu.tsx`, `SettingsScreen.tsx`, `MainMenu.tsx`, `DesyncScreen.tsx`, `EndScreen.tsx`.
+- Existentes: `HUD.tsx` (compone), `Reticle.tsx`, `FrequencySlots.tsx` (antes `SlotHUD.tsx`, eliminado), `StabilityEdge.tsx`, `BalanceMarker.tsx`, `LoadingScreen.tsx`, `DebugPanel.tsx`, `LevelCompletedOverlay.tsx`, `InteractionPrompt.tsx`, `BalanceOverlay.tsx`, `BalanceMarker.tsx`, `Subtitles.tsx` (E09b, issue #41: caja inferior bus-only por canal, RF-093 — ver SPEC 10 §6).
+- Previstos: `PauseMenu.tsx`, `SettingsScreen.tsx`, `MainMenu.tsx`, `DesyncScreen.tsx`, `EndScreen.tsx`.
 - CSS propio por componente (`ui.css`); sin frameworks CSS nuevos.
 
 ---

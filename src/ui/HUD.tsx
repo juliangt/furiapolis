@@ -1,15 +1,25 @@
+import { useEffect, useRef } from 'react';
 import { CAMERA_CONFIG, GAME_CONFIG, QUALITY_CONFIG, type CameraModeId } from '@/core/config';
 import {
   useDebugStore,
   useGameStore,
   useSettingsStore,
-  useBalanceStore,
   useKeymapStore,
 } from '@/core/store';
 import { t } from '@/core/i18n';
+import {
+  getInteractionSnapshot,
+  subscribeInteraction,
+} from '@/core/systems/interaction';
+import {
+  getTargetingSnapshot,
+  subscribeTargeting,
+} from '@/core/systems/targeting';
 import { Reticle } from './Reticle';
-import { SlotHUD } from './SlotHUD';
+import { FrequencySlots } from './FrequencySlots';
+import { StabilityEdge } from './StabilityEdge';
 import { InteractionPrompt } from './InteractionPrompt';
+import { BalanceMarker } from './BalanceMarker';
 import { LevelCompletedOverlay } from './LevelCompletedOverlay';
 import { BalanceOverlay } from './BalanceOverlay';
 import { Subtitles } from './Subtitles';
@@ -17,35 +27,27 @@ import { InterludeOverlay } from './InterludeOverlay';
 import { KeymapOverlay } from './KeymapOverlay';
 import './ui.css';
 
-/**
- * Balance tally marker (RF-042 / SPEC 05 §5): the running "2 Cristal · 1
- * Hierro" computation, always visible during gameplay. Reads the decision
- * registry — one store subscription, zero per-frame work.
- */
-function BalanceMarker() {
-  // Subscribe to the decisions ARRAY (stable reference between decisions —
-  // a fresh-object selector here would loop useSyncExternalStore), derive
-  // the tally outside the store.
-  const decisions = useBalanceStore((state) => state.decisions);
-  const cristal = decisions.filter((side) => side === 'cristal').length;
-  const hierro = decisions.length - cristal;
-  return (
-    <div className="balance-marker" role="status">
-      {t('balance.tally', { cristal, hierro })}
-    </div>
-  );
-}
-
 // Player-selectable modes only: scripted interlude modes (CAMERA_CONFIG
 // .interludeModeIds) are owned by the narrative conductor, not the HUD.
 const CAMERA_MODE_ORDER = (
   Object.keys(CAMERA_CONFIG.modes) as CameraModeId[]
 ).filter((modeId) => !CAMERA_CONFIG.interludeModeIds.includes(modeId));
 
+/** Idle fade threshold (SPEC 11 §2): 5 s without relevant input → 40%. */
+const IDLE_FADE_MS = 5000;
+/** Poll cadence for the idle check — DOM-only, well under frame cost. */
+const IDLE_CHECK_INTERVAL_MS = 500;
+
 /**
- * Capa HTML superpuesta al canvas. El contenedor es transparente a los
- * eventos (pointer-events: none); solo los controles capturan entrada.
- * Toda la interacción pasa por stores de zustand — la escena no importa UI.
+ * HTML layer over the canvas. The container is transparent to pointer
+ * events (pointer-events: none); only the controls capture input. All
+ * interaction flows through zustand stores — `scene/` never imports `ui/`.
+ *
+ * Definitive HUD composition (issue #20 part 2): reticle, frequency slots,
+ * stability edge, interaction prompt and balance marker, all token-styled.
+ * The whole frame fades to 40% opacity after 5 s without relevant input and
+ * wakes on the next change — implemented as a class toggle via direct DOM
+ * writes (no React re-renders, AGENTS.md rule 1).
  */
 export function HUD() {
   const phase = useGameStore((state) => state.phase);
@@ -57,8 +59,46 @@ export function HUD() {
   const togglePanel = useDebugStore((state) => state.togglePanel);
   const toggleKeymap = useKeymapStore((state) => state.toggle);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // HUD idle fade (SPEC 11 §2): track "relevant input" — real pointer/
+  // keyboard activity plus HUD-relevant state changes (targeting and
+  // interaction snapshots). A low-rate interval compares timestamps and
+  // toggles `hud--dim` on the container; opacity transitions in CSS.
+  useEffect(() => {
+    let lastActivity = performance.now();
+    const touch = () => {
+      lastActivity = performance.now();
+    };
+    const events: Array<[keyof WindowEventMap, () => void]> = [
+      ['pointermove', touch],
+      ['pointerdown', touch],
+      ['keydown', touch],
+    ];
+    for (const [type, handler] of events) window.addEventListener(type, handler, { passive: true });
+    // Snapshot CHANGES are event-rate; seed with the current snapshot so a
+    // change already settled before mount still pokes the timer once.
+    touch();
+    getTargetingSnapshot();
+    getInteractionSnapshot();
+    const offTargeting = subscribeTargeting(touch);
+    const offInteraction = subscribeInteraction(touch);
+    const interval = setInterval(() => {
+      const root = rootRef.current;
+      if (!root) return;
+      const dim = performance.now() - lastActivity > IDLE_FADE_MS;
+      root.classList.toggle('hud--dim', dim);
+    }, IDLE_CHECK_INTERVAL_MS);
+    return () => {
+      for (const [type, handler] of events) window.removeEventListener(type, handler);
+      offTargeting();
+      offInteraction();
+      clearInterval(interval);
+    };
+  }, []);
+
   return (
-    <div className="hud">
+    <div ref={rootRef} className="hud">
       <header className="hud__brand">
         <h1 className="hud__title">{GAME_CONFIG.title}</h1>
         <span className="hud__version">v{GAME_CONFIG.version}</span>
@@ -67,7 +107,9 @@ export function HUD() {
       {/* Frequency reticle (RF-101): visible only during gameplay. */}
       {phase === 'playing' && <Reticle />}
       {/* Diapasón slots (RF-011/018/019): gameplay only, same convention. */}
-      {phase === 'playing' && <SlotHUD />}
+      {phase === 'playing' && <FrequencySlots />}
+      {/* Stability edge framing (RF-103): no numbers ever. */}
+      {phase === 'playing' && <StabilityEdge />}
       {/* Interaction prompt (RF-007/RF-102): gameplay only. */}
       {phase === 'playing' && <InteractionPrompt />}
       {/* Balance tally marker (RF-042): gameplay only. */}

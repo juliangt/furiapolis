@@ -98,6 +98,54 @@
   background: var(--color-panel);
 }
 
+/* HUD idle fade (SPEC 11 §2): 40% opacity after 5 s without relevant
+   input; the class is toggled by HUD's low-rate interval via direct DOM
+   writes. Opacity transitions back on the next activity. */
+.hud--dim {
+  opacity: 0.4;
+}
+
+/* --- Stability edge (RF-103, issue #20 part 2): screen-edge stability
+   communication, no numbers ever (SPEC 05 §1 / SPEC 11 §2). UI edge layer
+   complementing the scene-side PostFX vignette. Intensity rides the
+   `--stability-edge` custom property (0–1, written directly by
+   StabilityEdge's ~10 Hz rAF loop); the tier picks the color. Tier 0 (full
+   stability) renders nothing. */
+.stability-edge {
+  --stability-edge: 0;
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  opacity: var(--stability-edge);
+  transition: opacity 200ms linear;
+  /* Déco stepped outline framing: layered inset hairlines + glow. */
+  box-shadow:
+    inset 0 0 0 var(--line-hair) color-mix(in srgb, var(--tier-color, var(--deco-gold)) 70%, transparent),
+    inset 0 0 0 calc(var(--line-hair) + var(--step-size)) color-mix(in srgb, var(--tier-color, var(--deco-gold)) 30%, transparent),
+    inset 0 0 calc(var(--space-7)) color-mix(in srgb, var(--tier-color, var(--deco-gold)) 55%, transparent);
+}
+
+.stability-edge[data-tier='1'] {
+  --tier-color: var(--deco-gold);
+}
+
+.stability-edge[data-tier='2'] {
+  --tier-color: var(--deco-gold);
+}
+
+.stability-edge[data-tier='3'] {
+  --tier-color: var(--deco-crimson);
+  animation: stability-edge-pulse 1.1s ease-in-out infinite;
+}
+
+/* Critical tier: slow irregular-feel pulse (doubles with the heartbeat). */
+@keyframes stability-edge-pulse {
+  50% {
+    opacity: calc(var(--stability-edge) * 0.55);
+  }
+}
+
 /* ---------- Panel de debug ---------- */
 
 .debug-panel {
@@ -287,7 +335,8 @@
   color: var(--color-ink);
 }
 
-/* --- Frequency reticle (RF-101, issue #4 part 4). Placeholder art (E19). */
+/* --- Frequency reticle (RF-101, issue #4 part 4). Definitive Art Déco art
+   (issue #20 part 2): token ring + hairline Déco cross ticks. */
 .reticle {
   position: fixed;
   top: 50%;
@@ -298,15 +347,39 @@
   z-index: 5;
 }
 
+/* Déco cross ticks: hairline horizontal + vertical, shorter than the ring
+   so they read as framing marks, never as a full crosshair. */
+.reticle::before,
+.reticle::after {
+  content: '';
+  position: absolute;
+  background: var(--deco-ivory-dim);
+}
+
+.reticle::before {
+  top: 0;
+  left: -24px;
+  width: 48px;
+  height: var(--line-hair);
+}
+
+.reticle::after {
+  top: -24px;
+  left: 0;
+  width: var(--line-hair);
+  height: 48px;
+}
+
 .reticle__ring {
   position: absolute;
   top: -14px;
   left: -14px;
   width: 28px;
   height: 28px;
-  border: 2px solid rgba(220, 224, 235, 0.5);
+  border: var(--line-bold) solid var(--deco-ivory-dim);
   border-radius: 50%;
-  transition: border-color 120ms ease, transform 120ms ease;
+  transition: border-color var(--transition-fast) var(--ease-deco),
+    transform var(--transition-fast) var(--ease-deco);
 }
 
 .reticle__dot {
@@ -315,12 +388,12 @@
   left: -1.5px;
   width: 3px;
   height: 3px;
-  background: rgba(220, 224, 235, 0.8);
+  background: var(--deco-ivory);
   border-radius: 50%;
 }
 
 .reticle--idle .reticle__ring {
-  border-color: rgba(220, 224, 235, 0.35);
+  border-color: var(--deco-ivory-dim);
 }
 
 .reticle--engaged .reticle__ring {
@@ -329,8 +402,8 @@
 }
 
 .reticle--rejected .reticle__ring {
-  border-color: #d5453c;
-  box-shadow: 0 0 8px 0 rgba(213, 69, 60, 0.8);
+  border-color: var(--deco-crimson);
+  box-shadow: 0 0 8px 0 var(--deco-crimson);
 }
 
 .reticle__reason {
@@ -339,21 +412,23 @@
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
-  font-size: 12px;
-  color: #d5453c;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.08em;
+  color: var(--deco-crimson);
+  text-shadow: 0 1px 2px var(--deco-ink);
 }
 
 /* E09 part 4 (issue #10): Watcher shriek lock (SPEC 03 §5 "Bloqueo") — the
    reticle grays out and holds the RUIDO caption for the whole 5 s lock. */
 .reticle--tool-locked .reticle__ring {
-  border-color: rgba(150, 156, 175, 0.9);
+  border-color: var(--deco-ivory-dim);
   box-shadow: none;
   filter: grayscale(1);
 }
 
 .reticle__reason--locked {
-  color: #969caf;
+  color: var(--deco-ivory-dim);
   letter-spacing: 0.12em;
 }
 
@@ -365,9 +440,10 @@
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
-  font-size: 12px;
-  color: rgba(220, 224, 235, 0.9);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--deco-ivory);
+  text-shadow: 0 1px 2px var(--deco-ink);
 }
 
 /* Part 7 (issue #4): transient flashes for invert phase (RF-018) and the
@@ -375,7 +451,7 @@
 .reticle--invert .reticle__ring {
   transform: scale(1.3) rotate(180deg);
   border-style: dashed;
-  border-color: rgba(220, 224, 235, 0.9);
+  border-color: var(--deco-gold);
 }
 
 /* RF-058: discarding a sample blinks the reticle like an inversion (SPEC 03
@@ -383,26 +459,26 @@
 .reticle--discard .reticle__ring {
   transform: scale(1.3);
   border-style: dashed;
-  border-color: rgba(220, 224, 235, 0.9);
+  border-color: var(--deco-gold);
 }
 
 .reticle--pulse .reticle__ring {
   transform: scale(1.8);
-  border-color: rgba(69, 200, 216, 0.9);
-  box-shadow: 0 0 12px 2px rgba(69, 200, 216, 0.5);
+  border-color: var(--deco-cyan);
+  box-shadow: 0 0 12px 2px var(--deco-cyan);
 }
 
 .reticle--pulse-failed .reticle__ring {
-  border-color: #d5453c;
-  box-shadow: 0 0 10px 0 rgba(213, 69, 60, 0.8);
+  border-color: var(--deco-crimson);
+  box-shadow: 0 0 10px 0 var(--deco-crimson);
 }
 
-/* --- Diapasón slot HUD (RF-011 / RF-018 / RF-019, issue #4 part 9).
-   Placeholder art (E19). Bottom-center strip under the reticle. */
-/* --- Diapasón slot HUD (RF-011 / RF-018 / RF-019, issue #4 part 9;
-   first art pass E08 part 6, issue #9 — SPEC 11 §2/§3: three Art Déco
-   medallions, top right; definitive art stays E19). */
-.slot-hud {
+/* --- Diapasón frequency slots (RF-011 / RF-018 / RF-019; definitive Art
+   Déco art, issue #20 part 2 — SPEC 11 §2/§3: three medallions top right,
+   brass frame on the active slot, colorblind band pattern, phase icon).
+   All values come from ui/tokens.css (SPEC 11 §1). */
+
+.freq-slots {
   position: fixed;
   top: 72px;
   right: 20px;
@@ -412,19 +488,19 @@
   gap: 8px;
   z-index: 6;
   pointer-events: none;
-  transition: opacity 160ms ease, filter 160ms ease;
+  transition: opacity var(--transition-base) var(--ease-deco), filter var(--transition-base) var(--ease-deco);
 }
 
-.slot-hud--locked {
+.freq-slots--locked {
   filter: grayscale(1) brightness(0.7);
 }
 
-.slot-hud__slots {
+.freq-slots__slots {
   display: flex;
   gap: 12px;
 }
 
-.slot-hud__cell {
+.freq-slots__cell {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -437,7 +513,7 @@
 }
 
 /* The medallion: ink disc in a stepped brass ring. */
-.slot-hud__medal {
+.freq-slots__medal {
   position: relative;
   width: 46px;
   height: 46px;
@@ -455,36 +531,36 @@
 }
 
 /* Active slot: the brass frame (SPEC 11 §2) — double gold ring + glow. */
-.slot-hud__cell--active .slot-hud__medal {
+.freq-slots__cell--active .freq-slots__medal {
   border-color: var(--color-gold);
   box-shadow:
-    inset 0 0 0 3px rgba(20, 20, 20, 0.85),
-    inset 0 0 0 4px rgba(216, 169, 78, 0.6),
-    0 0 12px 0 rgba(216, 169, 78, 0.45);
+    inset 0 0 0 3px var(--deco-ink),
+    inset 0 0 0 4px var(--deco-gold),
+    0 0 12px 0 var(--deco-brass);
 }
 
-.slot-hud__cell--active {
+.freq-slots__cell--active {
   transform: translateY(-3px);
 }
 
-.slot-hud__cell--locked .slot-hud__medal {
+.freq-slots__cell--locked .freq-slots__medal {
   opacity: 0.45;
   border-style: dashed;
 }
 
-.slot-hud__cell--empty .slot-hud__medal {
+.freq-slots__cell--empty .freq-slots__medal {
   border-style: dashed;
 }
 
 /* RF-058: the discarded slot flashes bright once, then reads as empty. */
-.slot-hud__cell--flash .slot-hud__medal {
-  animation: slot-hud-flash 250ms ease-out;
+.freq-slots__cell--flash .freq-slots__medal {
+  animation: freq-slots-flash 250ms ease-out;
 }
 
-@keyframes slot-hud-flash {
+@keyframes freq-slots-flash {
   0% {
-    box-shadow: 0 0 14px 4px rgba(237, 234, 226, 0.85);
-    border-color: rgba(237, 234, 226, 0.95);
+    box-shadow: 0 0 14px 4px var(--deco-ivory);
+    border-color: var(--deco-ivory);
   }
   100% {
     box-shadow: none;
@@ -492,34 +568,34 @@
 }
 
 /* Inverted phase: dashed brass ring around the medallion (double channel). */
-.slot-hud__cell--inverted .slot-hud__medal {
+.freq-slots__cell--inverted .freq-slots__medal {
   border-style: dashed;
 }
 
 /* Band disc inside the medallion; the colorblind mode swaps the outline
    pattern per band (SPEC 11 §4, patterns from SPEC 04 §6). */
-.slot-hud__band {
+.freq-slots__band {
   width: 24px;
   height: 24px;
   border-radius: 50%;
   flex: none;
-  box-shadow: 0 0 8px 0 rgba(237, 234, 226, 0.25);
+  box-shadow: 0 0 8px 0 color-mix(in srgb, var(--deco-ivory) 25%, transparent);
 }
 
-.slot-hud__band[data-pattern='dashed'] {
+.freq-slots__band[data-pattern='dashed'] {
   border: 2px dashed var(--color-text);
 }
 
-.slot-hud__band[data-pattern='dotted'] {
+.freq-slots__band[data-pattern='dotted'] {
   border: 2px dotted var(--color-text);
 }
 
-.slot-hud__band[data-pattern='double'] {
+.freq-slots__band[data-pattern='double'] {
   border: 3px double var(--color-text);
 }
 
 /* Slot digit, top of the medallion. */
-.slot-hud__key {
+.freq-slots__key {
   position: absolute;
   top: -4px;
   left: 50%;
@@ -535,7 +611,7 @@
 }
 
 /* Phase icon: triangle pointing up (normal); girado 180° when inverted. */
-.slot-hud__phase-glyph {
+.freq-slots__phase-glyph {
   position: absolute;
   bottom: 2px;
   left: 50%;
@@ -544,16 +620,16 @@
   height: 0;
   border-left: 4px solid transparent;
   border-right: 4px solid transparent;
-  border-bottom: 6px solid var(--color-text);
+  border-bottom: 6px solid var(--deco-ivory);
 }
 
-.slot-hud__cell--inverted .slot-hud__phase-glyph {
+.freq-slots__cell--inverted .freq-slots__phase-glyph {
   transform: translateX(-50%) rotate(180deg);
   border-bottom-color: transparent;
-  border-top: 6px solid var(--color-text);
+  border-top: 6px solid var(--deco-ivory);
 }
 
-.slot-hud__caption {
+.freq-slots__caption {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -562,14 +638,14 @@
   text-align: center;
 }
 
-.slot-hud__hz {
+.freq-slots__hz {
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.08em;
   color: var(--color-text);
 }
 
-.slot-hud__phase {
+.freq-slots__phase {
   font-family: var(--font-mono);
   font-size: 8px;
   letter-spacing: 0.1em;
@@ -577,7 +653,7 @@
   text-transform: uppercase;
 }
 
-.slot-hud__status {
+.freq-slots__status {
   font-family: var(--font-mono);
   font-size: 8px;
   letter-spacing: 0.12em;
@@ -585,13 +661,13 @@
   text-transform: uppercase;
 }
 
-.slot-hud__mode {
+.freq-slots__mode {
   display: flex;
   gap: 6px;
   align-items: center;
 }
 
-.slot-hud__mode-chip {
+.freq-slots__mode-chip {
   font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: 0.2em;
@@ -601,33 +677,33 @@
   border: 1px solid transparent;
 }
 
-.slot-hud__mode-chip--active {
+.freq-slots__mode-chip--active {
   color: var(--color-gold);
   border-color: var(--color-gold-dim);
 }
 
-.slot-hud__lock {
+.freq-slots__lock {
   font-family: var(--font-display);
   font-size: 13px;
   letter-spacing: 0.5em;
   color: #d5453c;
   margin-left: 8px;
-  animation: slot-hud-noise 600ms steps(2) infinite;
+  animation: freq-slots-noise 600ms steps(2) infinite;
 }
 
-@keyframes slot-hud-noise {
+@keyframes freq-slots-noise {
   50% {
     opacity: 0.35;
   }
 }
 
-.slot-hud__channel {
+.freq-slots__channel {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.slot-hud__channel-label {
+.freq-slots__channel-label {
   font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: 0.3em;
@@ -635,14 +711,14 @@
   color: var(--color-gold);
 }
 
-.slot-hud__channel-track {
+.freq-slots__channel-track {
   width: 160px;
   height: 4px;
-  background: rgba(220, 224, 235, 0.15);
+  background: color-mix(in srgb, var(--deco-ivory) 15%, transparent);
   overflow: hidden;
 }
 
-.slot-hud__channel-fill {
+.freq-slots__channel-fill {
   height: 100%;
   background: var(--color-gold);
   /* Width is written directly by SlotHUD's throttled rAF loop (~10 Hz). */
@@ -690,8 +766,8 @@
 }
 
 /* E07b phase 5 (RF-007/RF-102): central interaction prompt (SPEC 06 §4).
-   Centered near the bottom, same chip tone language as the HUD. Pointer
-   transparent like the rest of the HUD overlay. */
+   Centered near the bottom, stepped Déco plate language. Pointer transparent
+   like the rest of the HUD overlay. Definitive tokens (issue #20 part 2). */
 .interaction-prompt {
   position: absolute;
   bottom: 18%;
@@ -700,14 +776,16 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 14px;
-  border-radius: 6px;
-  background: rgba(16, 12, 8, 0.72);
-  border: 1px solid rgba(232, 169, 79, 0.45);
-  color: #e8e4dc;
-  font-size: 13px;
+  padding: var(--space-2) var(--space-4);
+  background: var(--deco-ink-soft);
+  border: var(--line-hair) solid var(--deco-brass);
+  outline: var(--line-hair) solid var(--deco-brass-dim);
+  outline-offset: calc(var(--step-size) / -2);
+  color: var(--deco-ivory);
+  font-family: var(--font-body);
+  font-size: var(--font-size-sm);
   letter-spacing: 0.04em;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 1px 2px var(--deco-ink);
   pointer-events: none;
   white-space: nowrap;
 }
@@ -718,21 +796,21 @@
   justify-content: center;
   min-width: 22px;
   height: 22px;
-  padding: 0 4px;
-  border-radius: 4px;
-  border: 1px solid rgba(232, 169, 79, 0.7);
-  color: #e8a94f;
+  padding: 0 var(--space-1);
+  border: var(--line-hair) solid var(--deco-gold);
+  color: var(--deco-gold);
+  font-family: var(--font-mono);
   font-weight: 700;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
 }
 
 .interaction-prompt__name {
   font-weight: 600;
-  color: #e8a94f;
+  color: var(--deco-gold);
 }
 
 .interaction-prompt__action {
-  color: #cfc9bd;
+  color: var(--deco-ivory-dim);
 }
 
 /* Balance tally marker (E08 part 4, RF-042): running campaign computation,
@@ -741,13 +819,12 @@
   position: absolute;
   top: 76px;
   left: 20px;
-  padding: 4px 10px;
-  border-radius: 4px;
-  border: 1px solid rgba(232, 169, 79, 0.4);
-  background: rgba(16, 12, 8, 0.55);
-  color: #e8a94f;
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-hair) solid var(--deco-brass-dim);
+  background: var(--deco-ink-soft);
+  color: var(--deco-gold);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--font-size-xs);
   letter-spacing: 0.18em;
   pointer-events: none;
 }

@@ -134,10 +134,10 @@
 
 | ID | Requisito | Criterio de aceptación | Prio | Estado |
 | --- | --- | --- | --- | --- |
-| RF-100 | HUD del Diapasón: 3 ranuras con Hz + color de banda; ranura activa destacada | Legible a 1080p sin mirar al centro de pantalla | P0 | parcial (E03). HUD funcional; arte definitivo en E19 |
+| RF-100 | HUD del Diapasón: 3 ranuras con Hz + color de banda; ranura activa destacada | Legible a 1080p sin mirar al centro de pantalla | P0 | hecho (E03; arte definitiva `FrequencySlots` en E19 parte 2) |
 | RF-101 | Retícula con estados: neutra / emisor apuntado / receptor apuntado / fuera de rango | El estado se percibe sin leer texto | P0 | hecho (E03) |
 | RF-102 | Prompts de interacción contextuales (`E`) con nombre y acción | Aparecen/desaparecen sin parpadeo (histéresis 0.2 s) | P0 | hecho (E07b) |
-| RF-103 | Medidor de Estabilidad no numérico (viñeta + patrón de borde) | Gradiente continuo perceptible en cambios de 10 puntos | P0 | parcial (E05). Viñeta y aberración hechas; patrón de borde pendiente (E19) |
+| RF-103 | Medidor de Estabilidad no numérico (viñeta + patrón de borde) | Gradiente continuo perceptible en cambios de 10 puntos | P0 | hecho (E05 viñeta y aberración; borde `StabilityEdge` en E19 parte 2) |
 | RF-104 | Pantalla de Balanza: palanca con dos opciones y consecuencias resumidas | Confirmación en dos pasos; muestra cómputo actual | P0 | pendiente (E08) |
 | RF-105 | Pausa (`Esc`) con: reanudar, ajustes, volver al menú; **toda** la simulación se congela | Ningún sistema avanza en pausa | P0 | parcial (E07b). Reloj de juego único y pausa total: `Esc` pausa/reanuda y toda la simulación se congela; ajustes y volver al menú en el menú de pausa quedan para E19 |
 | RF-106 | Ajustes: calidad gráfica, sensibilidad cámara, volúmenes (maestra/ambiente/mecánica/UI), subtítulos ON/OFF, modo daltónico, reducir aberración | Cada ajuste persiste en localStorage y aplica sin recargar | P1 | pendiente (E19). `reduceAberration` existe pero no se persiste |

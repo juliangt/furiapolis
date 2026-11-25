@@ -12,8 +12,8 @@ const FLASH_MS = 250;
  * `hovering` / `locked-in-range` / `rejected` (+ reason label).
  *
  * Subscribes to the targeting snapshot CHANGES only (event rate, never
- * frame rate); the frame path lives in `scene/TargetingSystem`. Minimal
- * placeholder art — definitive art lands in E19.
+ * frame rate); the frame path lives in `scene/TargetingSystem`. Definitive
+ * Art Déco art (issue #20 part 2): token-styled ring + hairline cross ticks.
  *
  * Part 7: transient flashes on the typed tool events — invert phase
  * (RF-018, metallic click feedback) and resonance pulse (RF-019 success /
@@ -22,7 +22,8 @@ const FLASH_MS = 250;
  * E09 part 4 (issue #10): a Watcher shriek lock (SPEC 03 §5 "Bloqueo") pins
  * a persistent `reticle--tool-locked` state with the `RUIDO` caption for the
  * whole 5 s — the reticle half of the mandatory dual feedback (the shriek
- * sting on the mechanics bus is the audio half; the SlotHUD grays out too).
+ * sting on the mechanics bus is the audio half; the FrequencySlots HUD
+ * grays out too).
  */
 export function Reticle() {
   // Updated only on snapshot CHANGE (subscribeTargeting fires on change).
