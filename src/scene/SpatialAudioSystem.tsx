@@ -1,9 +1,9 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { SPATIAL_EMITTERS_CONFIG } from '@/core/config';
 import { audioEngine, SpatialEmitterMixer, sustainedBandVoiceSpec, type SpatialCandidate, type SpatialListener } from '@/core/audio';
-import { gameEvents } from '@/core/events';
 import { frequencyNodeRegistry } from '@/entities/frequencyNodeRuntime';
+import { createSpatialPauseGate, snapshotSpatialCandidates } from './spatialAudioRuntime';
 
 /**
  * Frame-driven spatial audio for world emitters (RF-116, SPEC 12 §2
@@ -43,8 +43,6 @@ const scratchCandidates: SpatialCandidate[] = Array.from({ length: MAX_CANDIDATE
 
 const scratchListener: SpatialListener = { x: 0, y: 0, z: 0, rightX: 1, rightY: 0, rightZ: 0 };
 
-const pausedState = { paused: false };
-
 function specForEmitter(id: string): ReturnType<typeof sustainedBandVoiceSpec> {
   const node = frequencyNodeRegistry.get(id);
   return sustainedBandVoiceSpec(node?.bands[0] ?? 'media', node?.hz ?? 45);
@@ -62,38 +60,22 @@ export function SpatialAudioSystem() {
   // Pause gate: the spec requires audio to respect the game clock (E18 task
   // list; heartbeat precedent in hooks.ts). Pausing releases every voice —
   // resuming rebuilds them on the next frame from the current pose.
+  const gateRef = useRef<ReturnType<typeof createSpatialPauseGate> | null>(null);
   useEffect(() => {
-    const offPhase = gameEvents.on('game:phase-changed', ({ next }) => {
-      if (next === 'paused') {
-        pausedState.paused = true;
-        mixer.releaseAll();
-      } else if (next === 'playing') {
-        pausedState.paused = false;
-      }
-    });
+    gateRef.current = createSpatialPauseGate(mixer);
     return () => {
-      offPhase();
+      gateRef.current?.dispose();
+      gateRef.current = null;
       mixer.dispose(); // releases voices + drops the spec cache
     };
   }, [mixer]);
 
   useFrame(() => {
-    if (pausedState.paused) return;
+    if (gateRef.current?.isPaused()) return;
 
     // Snapshot emitters into scratch slots (fixed capacity; registry
     // registration is static per level, far below the cap in practice).
-    let count = 0;
-    for (const node of frequencyNodeRegistry.values()) {
-      if (count >= scratchCandidates.length) break;
-      if (node.kind !== 'emitter' || node.hz <= 0) continue;
-      const slot = scratchCandidates[count];
-      slot.id = node.id;
-      slot.x = node.position[0];
-      slot.y = node.position[1];
-      slot.z = node.position[2];
-      slot.active = node.active;
-      count++;
-    }
+    const count = snapshotSpatialCandidates(frequencyNodeRegistry.values(), scratchCandidates);
 
     // Listener pose: camera position + right basis column of its world
     // matrix (mutating the scratch object — no vector allocations).

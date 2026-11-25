@@ -5,9 +5,9 @@
  * minimal fake AudioContext; hook routing runs against a recording engine.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AUDIO_CONFIG, BAND_TONES } from '../config';
+import { AUDIO_CONFIG, AMBIENCE_CONFIG, BAND_TONES, LEVELS, type AmbienceStratumId } from '../config';
 import { gameEvents } from '../events';
-import { useToolStore } from '../store';
+import { useCampaignStore, useSettingsStore, useToolStore } from '../store';
 import { AudioEngine, type AudioEventTarget } from './engine';
 import { attachAudio } from './hooks';
 import {
@@ -511,18 +511,38 @@ describe('attachAudio event routing', () => {
   function recordingEngine() {
     const played: Array<{ spec: ToneSpec; bus: string }> = [];
     const attached: unknown[] = [];
+    const volumes: Array<{ bus: string; volume: number }> = [];
+    const spatialUpdates: Array<{
+      id: string;
+      gain: number;
+      pan: number;
+      smoothingS?: number;
+      bus?: string;
+    }> = [];
+    const released: string[] = [];
+    const releasedAll = vi.fn();
     return {
       played,
       attached,
-      setVolume: () => {},
+      volumes,
+      spatialUpdates,
+      released,
+      releasedAll,
+      setVolume: (bus: string, volume: number) => volumes.push({ bus, volume }),
       attach: (target: unknown) => attached.push(target),
       detachGesture: () => {},
       playTone: (spec: ToneSpec, bus: string) => played.push({ spec, bus }),
       getVolumes: () => ({ ...AUDIO_CONFIG.defaultVolumes }),
       // Stratum ambience (SPEC 12 §3): recorded separately from stings.
-      updateSpatialEmitter: () => {},
-      releaseSpatialEmitter: () => {},
-      releaseAllSpatialEmitters: () => {},
+      updateSpatialEmitter: (
+        id: string,
+        _spec: unknown,
+        gain: number,
+        pan: number,
+        options?: { smoothingS?: number; bus?: string },
+      ) => spatialUpdates.push({ id, gain, pan, smoothingS: options?.smoothingS, bus: options?.bus }),
+      releaseSpatialEmitter: (id: string) => released.push(id),
+      releaseAllSpatialEmitters: releasedAll,
     };
   }
 
@@ -645,5 +665,93 @@ describe('attachAudio event routing', () => {
     expect(gameEvents.listenerCount('pulse:released')).toBe(0);
     gameEvents.emit('pulse:released', { origin: { x: 0, y: 0, z: 0 }, radius: 10 });
     expect(engine.played).toHaveLength(0);
+  });
+
+  // -- E18 integration seams (issue #19) -------------------------------------
+
+  it('settings volume changes reach the engine live (store subscription)', () => {
+    const engine = recordingEngine();
+    const detach = attachAudio(undefined, { engine: engine as never });
+    try {
+      // Seed: every bus + master is applied once at attach.
+      const seeded = engine.volumes.map((v) => v.bus).sort();
+      expect(seeded).toEqual(['ambient', 'master', 'mechanics', 'ui']);
+      expect(engine.volumes.every((v) => v.volume === AUDIO_CONFIG.defaultVolumes[v.bus as keyof typeof AUDIO_CONFIG.defaultVolumes])).toBe(true);
+
+      // Live update: only the changed bus reaches the engine.
+      engine.volumes.length = 0;
+      useSettingsStore.getState().setAudioVolume('mechanics', 0.15);
+      useSettingsStore.getState().setAudioVolume('master', 0.4);
+      expect(engine.volumes).toEqual([
+        { bus: 'mechanics', volume: 0.15 },
+        { bus: 'master', volume: 0.4 },
+      ]);
+    } finally {
+      detach();
+      // Restore defaults so other tests (and attaches) see clean volumes.
+      useSettingsStore.setState({ audioVolumes: { ...AUDIO_CONFIG.defaultVolumes } });
+    }
+  });
+
+  it('pulse charge edges duck and restore the ambience (store subscription)', () => {
+    const engine = recordingEngine();
+    // Pin a known stratum: level-01 → abisal.
+    useCampaignStore.setState({ levelId: 'level-01' });
+    const detach = attachAudio(undefined, { engine: engine as never });
+    try {
+      engine.spatialUpdates.length = 0;
+      const layerIds = AMBIENCE_CONFIG.abisal.layers.map((l) => `ambience:${l.id}`);
+      const duck = AMBIENCE_CONFIG.pulseDuck;
+
+      // Charge start → suction: every layer ramps to 0 at ramp-in speed.
+      useToolStore.setState({ pulseCharge: { active: true, progress: 0, sourceId: 's1' } });
+      for (const id of layerIds) {
+        const u = engine.spatialUpdates.filter((x) => x.id === id).at(-1)!;
+        expect(u.gain).toBe(0);
+        expect(u.smoothingS).toBe(duck.rampInS);
+        expect(u.bus).toBe('ambient');
+      }
+
+      // Charge end (hit or early release) → restore at ramp-out speed.
+      engine.spatialUpdates.length = 0;
+      useToolStore.setState({ pulseCharge: { active: false, progress: 0, sourceId: null } });
+      for (const layer of AMBIENCE_CONFIG.abisal.layers) {
+        const u = engine.spatialUpdates.filter((x) => x.id === `ambience:${layer.id}`).at(-1)!;
+        expect(u.gain).toBe(layer.gain);
+        expect(u.smoothingS).toBe(duck.rampOutS);
+      }
+    } finally {
+      detach();
+      useToolStore.setState({ pulseCharge: { active: false, progress: 0, sourceId: null } });
+    }
+  });
+
+  it('campaign levelId maps every manifest level to its stratum ambience', () => {
+    const engine = recordingEngine();
+    const detach = attachAudio(undefined, { engine: engine as never });
+    try {
+      expect(LEVELS).toHaveLength(8);
+      const canonical: AmbienceStratumId[] = ['abisal', 'portuario', 'civico', 'celeste'];
+      for (const level of LEVELS) {
+        // Manifest integrity: every level declares a canonical stratum that
+        // the ambience preset actually defines.
+        expect(canonical).toContain(level.stratum);
+        expect(AMBIENCE_CONFIG[level.stratum]).toBeDefined();
+
+        // Reset to silence before each level so consecutive same-stratum
+        // levels (N1→N2) don't read as idempotent no-ops.
+        useCampaignStore.setState({ levelId: '' });
+        engine.spatialUpdates.length = 0;
+        useCampaignStore.setState({ levelId: level.id });
+        const fadedIn = new Set(
+          engine.spatialUpdates.filter((u) => u.gain > 0 && u.bus === 'ambient').map((u) => u.id),
+        );
+        const expected = AMBIENCE_CONFIG[level.stratum].layers.map((l) => `ambience:${l.id}`);
+        expect([...fadedIn].sort()).toEqual([...expected].sort());
+      }
+    } finally {
+      detach();
+      useCampaignStore.setState({ levelId: 'level-01' });
+    }
   });
 });
