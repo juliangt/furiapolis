@@ -35,6 +35,19 @@ export { RailHound } from './RailHound';
 export type { RailHoundProps } from './RailHound';
 export { SearchlightTurret } from './SearchlightTurret';
 export type { SearchlightTurretProps } from './SearchlightTurret';
+export { SparkSwarm } from './SparkSwarm';
+export type { SparkSwarmProps } from './SparkSwarm';
+export { LightningRod } from './LightningRod';
+export type { LightningRodProps } from './LightningRod';
+export {
+  getLightningRods,
+  getLightningRod,
+  registerLightningRod,
+  unregisterLightningRod,
+  setLightningRodArmed,
+  notifyRodDissipation,
+} from './lightningRodRuntime';
+export type { LightningRodRuntime } from './lightningRodRuntime';
 export { WatcherAutomaton } from './WatcherAutomaton';
 export type { WatcherAutomatonProps } from './WatcherAutomaton';
 export { DetectionOccluder } from './DetectionOccluder';

@@ -14,6 +14,7 @@ export * from './hazardCycle';
 export * from './inject';
 export * from './pressure';
 export * from './railhoundFsm';
+export * from './sparkSwarm';
 export * from './reflectorAlignment';
 export * from './resonanceChain';
 export * from './resonanceConduits';

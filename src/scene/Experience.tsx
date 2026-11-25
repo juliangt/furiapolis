@@ -22,6 +22,7 @@ import { ShadowRoom } from './sandbox/ShadowRoom';
 import { TeatroRoom } from './sandbox/TeatroRoom';
 import { GravityRoom } from './sandbox/GravityRoom';
 import { Puz07Room } from './sandbox/Puz07Room';
+import { SwarmRoom } from './sandbox/SwarmRoom';
 import { CampaignScene } from './CampaignScene';
 import { SchematicVision } from './vision/SchematicVision';
 import { RenderPerfProbe } from './RenderPerfProbe';
@@ -124,6 +125,16 @@ const GRAVITY_SCENE_ACTIVE =
  */
 const PUZ07_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'puz07';
+
+/**
+ * Spark Swarm VALIDATION ROOM (E15 part 3, issue #16): `?scene=swarm` — the
+ * ENM-04 emergent threat (wander → seek → discharge FSM): ignores a player
+ * with empty high slots, hunts a filled alta slot (hunt cue), 30/contact
+ * electric damage, and the armed lightning rod dissipating it (RF-064).
+ * Statically dev-gated like the others.
+ */
+const SWARM_SCENE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'swarm';
 
 /**
  * Draw-call attribution probe (issue #47 phase 1): `?perf=1` mounts the
@@ -278,6 +289,10 @@ export function Experience() {
           /* PUZ-07 validation room (E15 part 2 / issue #16): 0.3× jump
              course + under-walkway inverted-fallback stretch. */
           <Puz07Room />
+        ) : SWARM_SCENE_ACTIVE ? (
+          /* Spark Swarm validation room (E15 part 3 / issue #16): ENM-04
+             hunt semantics + lightning-rod dissipation (RF-064). */
+          <SwarmRoom />
         ) : DEMO_ACTIVE ? (
           /* Scaffold demo (dev-only since E07e part 3): WorldBounds' solid
              floor + minimal physics fixtures demonstrating the physics →

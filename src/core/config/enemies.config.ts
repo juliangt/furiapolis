@@ -276,3 +276,43 @@ export interface TurretDef {
    */
   initialYawOffset?: number;
 }
+
+// ---------------------------------------------------------------------------
+// Spark Swarm (ENM-04) — SPEC 07 §4, E15 part 3 (issue #16). A floating
+// plasma anomaly: no patrol, no player detection — it hunts HIGH-frequency
+// sources (active alta emitters AND the player's filled alta slots).
+// ---------------------------------------------------------------------------
+
+export const SPARK_SWARM_CONFIG = {
+  /** Seek speed (m/s). SPEC 07 §5 table: 4.5 ("esquivable corriendo"). */
+  seekSpeedMps: 4.5,
+  /** Wander drift speed (m/s): slow, directionless. */
+  wanderSpeedMps: 1.2,
+  /** Acceleration toward the cruise speed (m/s²) — "aceleración lenta". */
+  accelerationMps2: 3,
+  /** High-source detection radius (m). SPEC 07 §5 table: 18. */
+  detectionRangeM: 18,
+  /** Contact radius (m): within this of the target, the swarm discharges. */
+  contactRadiusM: 1.1,
+  /**
+   * Contact discharge damage. SPEC 07 §5 table: 30 per contact; the 1 s
+   * re-application cooldown is owned by the harmony store's electric clock
+   * (same path as the E05 coils — volumes add nothing).
+   */
+  dischargeDamage: 30,
+  /**
+   * Discharge recoil hold (s): after touching a source the swarm reels back
+   * for this long before seeking again (the spec's "recarga de 1 s").
+   */
+  dischargeRecoilS: 1,
+  /**
+   * Lightning-rod dissipation radius (m). SPEC 07 §4: "a menos de 2 m del
+   * pararrayos activo se descarga y desaparece".
+   */
+  rodDissipateRadiusM: 2,
+  /** Hover height above the ground the swarm floats at (m). */
+  hoverHeightM: 1.2,
+  /** Hover bob amplitude (m) / bob rate (rad/s) — idle drift legibility. */
+  bobAmplitudeM: 0.12,
+  bobRateRadS: 2.4,
+} as const;
