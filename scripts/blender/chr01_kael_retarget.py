@@ -16,23 +16,32 @@ chr01_kael.py keeps its default behaviour unchanged. Animation data only:
 the armature, hierarchy, skinning, mesh, materials and anchor nodes are
 NEVER touched by this script.
 
-Method (per-frame rotation transfer in world-orientation space):
+Method (per-frame WORLD-SPACE MOTION DELTA transfer, issue #81 fix):
   for every mapped bone pair (source s -> target t) and every output frame:
-      q_t = q_align[t] * q_s        (quaternions, armature/world space)
+      q_t = (q_s * inverse(q_stance_s)) * q_rest_t   (quaternions, world space)
   where q_s is the source bone's current WORLD rotation (sampled by setting
   the scene frame; the Mixamo object matrix baked into the FBX — scale 0.01
   cm->m and Rx(+90) Y-up->Z-up — is included via matrix_world decompose) and
-  q_align[t] = q_rest_t * inverse(q_stance_s_world) is the per-bone
-  STANCE alignment (review fix of issue #58): the reference is the source's
-  world rotation in the neutral standing pose sampled from the idle clip's
-  mid frame (capture_stance), NOT the FBX bind rest. The Mixamo bind rest is
-  a T-pose while every clip poses the arms down, so a bind-rest alignment
-  would compose the "lower the arms from T-pose" delta onto Kael's arms-down
-  rest and swing the arms backwards. With the stance reference the target
-  reproduces its rest pose when the source stands neutral and inherits the
-  full motion delta of the source chain (parents
-  included, because the source quats are world orientations). Chest also
-  absorbs the delta of mixamorig:Spine2 (Kael has one fewer spine bone).
+  q_stance_s is the source's world rotation in the neutral standing pose
+  sampled from the idle clip's mid frame (capture_stance). The parenthesized
+  factor is therefore the source bone's WORLD-SPACE motion delta away from
+  the stance, which is applied DIRECTLY to the target bone's rest world
+  rotation: at the stance the target reproduces its rest pose, and every
+  delta keeps its WORLD axis (a forward leg swing about world X stays about
+  world X) regardless of the roll conventions of either rig.
+  (Issue #81: the previous transfer composed q_align @ q_s with
+  q_align = q_rest_t * inverse(q_stance_s) — a full FRAME transform between
+  the two bones. Kael's leg bones carry an edit roll ~175 deg apart from the
+  Mixamo legs (both point down, rolled half a turn), so that q_align is a
+  ~180 deg yaw: conjugating each frame's world delta through it inverted the
+  horizontal leg swing and Kael walked with the legs stepping BACKWARDS.
+  Applying the delta without the frame transform keeps the swing direction.)
+  Both rigs face -Y in Blender, so the world deltas transfer unmirrored.
+  The stance reference (not the FBX bind rest) is still what makes this
+  work: the Mixamo bind rest is a T-pose while every clip poses the arms
+  down, so a bind-rest reference would bake the "lower the arms from
+  T-pose" delta into the target. Chest also absorbs the delta of
+  mixamorig:Spine2 (Kael has one fewer spine bone).
   Local rotations + the Hips translation are solved from the desired
   armature-space matrices (top-down, parents first) and keyed as XYZ euler,
   matching the convention of the 12 procedural clips in chr01_kael.py.
@@ -228,15 +237,15 @@ def retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q):
     if missing:
         raise RuntimeError(f'{fbx_name}.fbx: missing Mixamo bones {missing}')
 
-    # Object matrix of the FBX armature (0.01 scale + Rx(+90)): rotations are
-    # Per-target stance alignment: q_align = rest_target * inverse(stance_source),
-    # where stance_source is the source's world rotation in the neutral
-    # stance (idle mid frame, see capture_stance) — NOT the FBX bind rest,
-    # which is a T-pose and would swing Kael's arms (issue #58 review).
-    q_align = {}
-    for s_name, t_name in BONE_MAP:
-        q_rest_t = rot_quat(kael.data.bones[t_name].matrix_local)
-        q_align[t_name] = q_rest_t @ stance_q[s_name].inverted()
+    # Per-target rest world rotation (armature space == world: the Kael
+    # armature object has an identity matrix). The transfer applies the
+    # source's world-space motion delta straight onto this rest orientation
+    # (issue #81: do NOT route the delta through a frame transform — the
+    # rigs' bone rolls differ by ~180 deg on the legs, which inverted the
+    # horizontal swing).
+    q_rest_t = {}
+    for _, t_name in BONE_MAP:
+        q_rest_t[t_name] = rot_quat(kael.data.bones[t_name].matrix_local)
 
     # Chest additionally absorbs the own-delta of mixamorig:Spine2 (Kael has
     # one fewer spine segment), measured FROM THE STANCE so the neutral pose
@@ -334,7 +343,9 @@ def retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q):
             new_m = {}
             for s_name, t_name in BONE_MAP:
                 pb = kael.pose.bones[t_name]
-                q = q_align[t_name] @ q_src[t_name]
+                # World-space motion delta from the stance, applied to the
+                # target's rest world rotation (keeps the delta's world axis).
+                q = (q_src[t_name] @ stance_q[s_name].inverted()) @ q_rest_t[t_name]
                 if t_name == 'Chest':
                     # extra own-delta of mixamorig:Spine2 (world space),
                     # relative to its stance rotation so the neutral maps to
