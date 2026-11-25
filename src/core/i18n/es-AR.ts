@@ -422,9 +422,13 @@ export const ES_AR_DICTIONARY = {
   'settings.toggle.off': 'Desactivado',
   'settings.accessibility.colorblind': 'Modo daltónico',
   'settings.accessibility.reduceAberration': 'Reducir aberración cromática',
-  'settings.colorblind.preview': 'Vista previa de bandas (texto y color, doble canal)',
-  'settings.colorblind.preview.harmonic': 'Armónica',
-  'settings.colorblind.preview.danger': 'Peligro',
+  'settings.colorblind.preview': 'Vista previa de bandas (texto, color y trama)',
+  'settings.colorblind.band.baja': 'Banda baja',
+  'settings.colorblind.band.media': 'Banda media',
+  'settings.colorblind.band.alta': 'Banda alta',
+  // --- Desincronización (RF-108, SPEC 11 §3 / issue #20 parte 5) ----------
+  'desync.title': 'DESINCRONIZACIÓN',
+  'desync.subtitle': 'Desarme armónico… recalibrando desde el último punto de control',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

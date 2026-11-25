@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { t, type TranslationKey } from '@/core/i18n';
 import { formatActionTokens } from '@/core/input/glyphs';
+import { FREQUENCY_BANDS } from '@/core/config/frequency.config';
 import { QUALITY_CONFIG, type QualityLevel } from '@/core/config/quality.config';
 import { PLAYER_CAMERA_CONFIG } from '@/core/config/player.config';
 import { AUDIO_CONFIG, type AudioBusId } from '@/core/config/audio.config';
@@ -190,14 +191,20 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
                 </button>
               </div>
               <div className="settings-screen__color-preview" aria-label={t('settings.colorblind.preview')}>
-                <span className="settings-screen__swatch settings-screen__swatch--harmonic">
-                  <span className="settings-screen__swatch-chip" aria-hidden="true" />
-                  {t('settings.colorblind.preview.harmonic')}
-                </span>
-                <span className="settings-screen__swatch settings-screen__swatch--danger">
-                  <span className="settings-screen__swatch-chip" aria-hidden="true" />
-                  {t('settings.colorblind.preview.danger')}
-                </span>
+                {/* Triple channel per band (SPEC 11 §4, issue #20 part 5):
+                    name + color + the band's distinguishing pattern (shown
+                    always, so the preview teaches the colorblind shapes too). */}
+                {FREQUENCY_BANDS.map((band) => (
+                  <span key={band.id} className="settings-screen__swatch">
+                    <span
+                      className={`settings-screen__swatch-chip settings-screen__swatch-chip--pattern-${band.pattern}`}
+                      data-pattern={colorblindMode ? band.pattern : undefined}
+                      style={{ '--band-color': band.color } as CSSProperties}
+                      aria-hidden="true"
+                    />
+                    {t(`settings.colorblind.band.${band.id}`)}
+                  </span>
+                ))}
               </div>
               <div className="settings-screen__row">
                 <span className="settings-screen__label">{t('settings.accessibility.reduceAberration')}</span>

@@ -6,6 +6,7 @@ import { Experience } from '@/scene/Experience';
 import { StatsSampler } from '@/scene/StatsSampler';
 import { DebugPanel } from '@/ui/DebugPanel';
 import { DecoSample } from '@/ui/DecoSample';
+import { DesyncScreen } from '@/ui/DesyncScreen';
 import { FadeOverlay } from '@/ui/FadeOverlay';
 import { EndingTitleCard } from '@/ui/EndingTitleCard';
 import { EndingFlowOverlay } from '@/ui/EndingFlowOverlay';
@@ -60,6 +61,10 @@ export default function App() {
       {/* Screen fade (E17 part 1): scripted-camera hand-overs (N8 access
           elevator ride). Presentation-only, pointer-events off. */}
       <FadeOverlay />
+      {/* Desynchronization screen (RF-108, issue #20 part 5): presentation
+          only — reads the harmonyStore desync latch; the death/respawn flow
+          is untouched. */}
+      <DesyncScreen />
       {/* Ending title card (E17 part 4): catalog text over the ending-scene
           camera, driven by the ending store's title window. */}
       <EndingTitleCard />
