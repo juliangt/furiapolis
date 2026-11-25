@@ -210,6 +210,27 @@ export const STING_CONFIG = {
     baseHz: 220,
     gain: 0.55,
   } as const,
+  /**
+   * Dual-window gate (E14 / issue #15 part 4, SPEC 09 §N6 `PUZ-06-C`) —
+   * diegetic feedback for the skill check (no HUD copy):
+   * - `dualGateProgress`: a soft blip when the FIRST injection opens the
+   *   shared window — "the interval started, bring the other band".
+   * - `dualGateReset`: the near-miss sting — a WIDER dissonance than the
+   *   chain reset (a tritone-flavored detune) so "you were close but the
+   *   pair clashed" reads without punishing (no damage, no checkpoint loss).
+   * - `dualGateOpen`: the two-band CONFIRM — a consonant dyad (media + alta
+   *   agreeing) struck once on `gate:dual-success`. Two voices, not four:
+   *   the puzzle is exactly a pair, so the resolve is a pair.
+   */
+  dualGateProgress: { durationS: 0.22, baseHz: 520, gain: 0.35 } as const,
+  dualGateReset: { durationS: 0.5, startHz: 240, endHz: 90, detuneHz: 26, gain: 0.6 } as const,
+  dualGateOpen: {
+    durationS: 1.0,
+    /** Consonant dyad ratios over the base (fifth + octave = the pair agrees). */
+    ratios: [1, 1.5, 2],
+    baseHz: 260,
+    gain: 0.55,
+  } as const,
 } as const;
 
 /**

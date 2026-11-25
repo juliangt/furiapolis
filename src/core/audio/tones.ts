@@ -367,3 +367,66 @@ export function chainOpenChordSpec(): ToneSpec {
     gain,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Dual-window gate (E14 / issue #15 part 4, SPEC 09 §N6 PUZ-06-C)
+// ---------------------------------------------------------------------------
+
+/**
+ * Dual-gate first-injection mark: a soft short blip when the shared window
+ * OPENS — "the interval started, bring the other band" — read by ear
+ * (RF-110), diegetic only. Same family as the chain's progress blip but a
+ * fixed pitch (the gate has no steps: one credit is one credit).
+ */
+export function dualGateProgressSpec(): ToneSpec {
+  const { durationS, baseHz, gain } = STING_CONFIG.dualGateProgress;
+  return {
+    voices: [{ type: 'sine', freqHz: baseHz, gain: 1 }],
+    durationS,
+    attackS: 0.005,
+    releaseS: durationS - 0.01,
+    gain,
+  };
+}
+
+/**
+ * Dual-gate near-miss sting: a WIDER dissonance than the chain reset (a
+ * tritone-flavored detune) sliding down — "you were close but the pair
+ * clashed". Non-punitive by contract: it informs, it never damages.
+ */
+export function dualGateResetStingSpec(): ToneSpec {
+  const { durationS, startHz, endHz, detuneHz, gain } = STING_CONFIG.dualGateReset;
+  return {
+    voices: [
+      { type: 'sine', freqHz: startHz, gain: 1, glideToHz: endHz },
+      { type: 'sine', freqHz: startHz + detuneHz, gain: 1, glideToHz: endHz + detuneHz },
+    ],
+    durationS,
+    attackS: 0.01,
+    releaseS: durationS - 0.05,
+    filterHz: 1200,
+    gain,
+  };
+}
+
+/**
+ * Dual-gate solved — the two bands agreeing: a consonant DYAD (fifth +
+ * octave over the base, i.e. media + alta resolving together), struck once
+ * on `gate:dual-success`. The RF-087 latch makes this strictly once per
+ * campaign state.
+ */
+export function dualGateOpenSpec(): ToneSpec {
+  const { durationS, ratios, baseHz, gain } = STING_CONFIG.dualGateOpen;
+  const voiceGains = [1, 0.75, 0.5];
+  return {
+    voices: ratios.map((ratio, index) => ({
+      type: 'sine' as const,
+      freqHz: baseHz * ratio,
+      gain: voiceGains[index] ?? 0.3,
+    })),
+    durationS,
+    attackS: 0.01,
+    releaseS: durationS - 0.02,
+    gain,
+  };
+}

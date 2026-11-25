@@ -38,6 +38,9 @@ import { HeartbeatScheduler, heartbeatIntensity } from './heartbeat';
 import { MurmurScheduler } from './murmur';
 import {
   calibrationBellSpec,
+  dualGateOpenSpec,
+  dualGateProgressSpec,
+  dualGateResetStingSpec,
   captureCompletedSpec,
   chainOpenChordSpec,
   chainProgressSpec,
@@ -189,6 +192,19 @@ export function attachAudio(
     }),
     gameEvents.on('chain:success', () => {
       engine.playTone(chainOpenChordSpec(), 'mechanics');
+    }),
+    // Dual-window gate (E14 part 4, SPEC 09 §N6 PUZ-06-C): diegetic
+    // feedback on the mechanics bus — a blip when the shared window opens,
+    // the wider near-miss dissonance on the non-punitive miss, and the
+    // two-band consonant dyad when the gate latches open.
+    gameEvents.on('gate:dual-progress', () => {
+      engine.playTone(dualGateProgressSpec(), 'mechanics');
+    }),
+    gameEvents.on('gate:dual-failed', () => {
+      engine.playTone(dualGateResetStingSpec(), 'mechanics');
+    }),
+    gameEvents.on('gate:dual-success', () => {
+      engine.playTone(dualGateOpenSpec(), 'mechanics');
     }),
     // Voice murmur (SPEC 10 §1.1 rule D-12, issue #41 part 4): the
     // subtitle layer announces each displayed line (`story:line-started`,

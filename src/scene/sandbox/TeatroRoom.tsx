@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useThree } from '@react-three/fiber';
-import { CuboidCollider, RigidBody } from '@react-three/rapier';
+import { useFrame } from '@react-three/fiber';
+import { CuboidCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
+import type { MeshStandardMaterial } from 'three';
 import { BlenderAsset } from '@/assets-pipeline/BlenderAsset';
-import { RESONATOR_CONFIG, SPAWN_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
+import { RESONATOR_CONFIG, SPAWN_CONFIG, WORLD_PALETTE, type Band, type Vec3 } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { useSaveStore, useSettingsStore } from '@/core/store';
-import { Player, Resonator, FrequencyNode, playerRuntime, requestTeleport, startResonatorEcho } from '@/entities';
+import { Player, Resonator, FrequencyNode, playerRuntime, requestTeleport, startResonatorEcho, setReceiverCurrentEffect } from '@/entities';
+import { DualGateConductor } from '@/scene/DualGateConductor';
 import { ResonanceChainConductor } from '@/scene/ResonanceChainConductor';
 import { ResonanceConduits } from '@/scene/ResonanceConduits';
 import { MovingPlatform } from '@/scene/MovingPlatform';
@@ -32,9 +35,18 @@ import { MovingPlatform } from '@/scene/MovingPlatform';
  *   (latched from the save — documented choice per the plan's "gated by a
  *   sub-puzzle or chained to the door").
  *
+ * - DUAL GATE `PUZ-06-C` (part 4): two receivers (media + alta) share ONE
+ *   acceptance window — `DualGateConductor` + `DualAcousticGate` door on the
+ *   west wall. The skill check for slot switching: inject one band, switch
+ *   slot, inject the other BEFORE the window closes. Near-miss feedback
+ *   names the late/missing band (diegetic sting + door flash).
+ *
  * Dev bridges: `__startEcho(id)` drives the chain without aiming,
- * `__chainEvents()` dumps the recorded chain events, `__teatro()` returns
- * the conduit + gate state, `__teleport(x, z)` for coarse navigation.
+ * `__chainEvents()` dumps the recorded chain events, `__gateInject(band)`
+ * drives a gate receiver's injection without aiming, `__gateState()` /
+ * `__gateEvents()` dump the dual-gate latch + event log, `__teatro()`
+ * returns the conduit + gate state, `__teleport(x, z)` for coarse
+ * navigation.
  */
 const SPAWN: Vec3 = [0, SPAWN_CONFIG.capsuleHeight / 2 + 0.1, 2];
 
@@ -81,7 +93,126 @@ const BOX_PLATFORMS = [
 const STAGE_CENTER: Vec3 = [0, 0.4, 8];
 const STAGE_ANGULAR_SPEED = 0.45;
 
+/**
+ * Dual-gate fixture (part 4, `PUZ-06-C`): media + alta into two receivers
+ * sharing one acceptance window (5 s base, Balanza-scaled by the
+ * conductor). Order is FREE — either band may land first.
+ */
+const GATE_ID = 'PUZ-06-C';
+const GATE_RECEIVERS = [
+  { id: 'rx.n6.gate.media', band: 'media' as const, position: [-14, 1.2, -8] as Vec3 },
+  { id: 'rx.n6.gate.alta', band: 'alta' as const, position: [-14, 1.2, 2] as Vec3 },
+];
+const GATE_DOOR_X = -20.2;
+/** Band trim colors on the door (media teal / alta gold — palette accents). */
+const GATE_TRIM: Record<'media' | 'alta', string> = {
+  media: '#45C8D8',
+  alta: WORLD_PALETTE.accentGold,
+};
+
 const COLOR_GROUND = '#1c2135';
+
+/**
+ * Dual-band acoustic gate door (part 4, mirrors part 2's
+ * `AcousticDoorPlaceholder` pattern): a kinematic slab blocking the west
+ * wall alcove that RISES on `gate:dual-success` and FLASHES on
+ * `gate:dual-failed`. Two band trims (media teal / alta gold) glow while
+ * their credit is alive in the shared window — the diegetic "which band is
+ * in / which is missing" read. Latched open from the save on mount
+ * (RF-087); no per-frame React state (rule 1).
+ */
+function DualAcousticGate({ gateId }: { gateId: string }) {
+  const bodyRef = useRef<RapierRigidBody>(null);
+  const slabMaterialRef = useRef<MeshStandardMaterial>(null);
+  const trimRefs = useRef<Record<'media' | 'alta', MeshStandardMaterial | null>>({ media: null, alta: null });
+  const openRef = useRef(false);
+  const flashRemainingRef = useRef(0);
+  const litRef = useRef<Record<'media' | 'alta', boolean>>({ media: false, alta: false });
+
+  useEffect(() => {
+    // RF-087 restore: a solved gate starts with the door already open.
+    if (useSaveStore.getState().puzzlesSolved.includes(gateId)) openRef.current = true;
+    const offs = [
+      gameEvents.on('gate:dual-progress', ({ gateId: id, band }) => {
+        if (id === gateId && (band === 'media' || band === 'alta')) litRef.current[band] = true;
+      }),
+      gameEvents.on('gate:dual-failed', ({ gateId: id }) => {
+        if (id !== gateId || openRef.current) return;
+        flashRemainingRef.current = 0.9;
+        litRef.current.media = false;
+        litRef.current.alta = false;
+      }),
+      gameEvents.on('gate:dual-success', ({ gateId: id }) => {
+        if (id === gateId) {
+          openRef.current = true;
+          litRef.current.media = false;
+          litRef.current.alta = false;
+        }
+      }),
+    ];
+    return () => {
+      for (const off of offs) off();
+    };
+  }, [gateId]);
+
+  const baseX = GATE_DOOR_X;
+  useFrame((_, delta) => {
+    const body = bodyRef.current;
+    if (body) {
+      const targetX = openRef.current ? baseX + 2.6 : baseX;
+      const x = body.translation().x + (targetX - body.translation().x) * Math.min(1, delta * 3);
+      body.setNextKinematicTranslation({ x, y: 1.4, z: -3 });
+    }
+    const slab = slabMaterialRef.current;
+    if (slab) {
+      if (flashRemainingRef.current > 0) {
+        flashRemainingRef.current = Math.max(0, flashRemainingRef.current - delta);
+        slab.emissive.set('#C84B5A');
+        slab.emissiveIntensity = 2.2 * (flashRemainingRef.current / 0.9);
+      } else {
+        slab.emissive.set('#45C8D8');
+        slab.emissiveIntensity = openRef.current ? 0.8 : 0.35;
+      }
+    }
+    for (const band of ['media', 'alta'] as const) {
+      const trim = trimRefs.current[band];
+      if (trim) {
+        trim.emissiveIntensity += ((litRef.current[band] ? 2.2 : 0.15) - trim.emissiveIntensity) * Math.min(1, delta * 6);
+      }
+    }
+  });
+
+  return (
+    <RigidBody ref={bodyRef} type="kinematicPosition" colliders={false} position={[baseX, 1.4, -3]}>
+      <CuboidCollider args={[0.15, 1.4, 1.6]} />
+      <mesh castShadow rotation-y={Math.PI / 2}>
+        <boxGeometry args={[3.2, 2.8, 0.3]} />
+        <meshStandardMaterial
+          ref={slabMaterialRef}
+          color="#3d4a70"
+          emissive="#45C8D8"
+          emissiveIntensity={0.35}
+          roughness={0.5}
+          metalness={0.3}
+        />
+      </mesh>
+      {/* Band trims: vertical stripes per required band (credit glow). */}
+      {(['media', 'alta'] as const).map((band, index) => (
+        <mesh key={band} position={[0.17, 0, index === 0 ? -0.9 : 0.9]} rotation-y={Math.PI / 2}>
+          <boxGeometry args={[0.32, 2.4, 0.08]} />
+          <meshStandardMaterial
+            ref={(material) => {
+              trimRefs.current[band] = material;
+            }}
+            color={GATE_TRIM[band]}
+            emissive={GATE_TRIM[band]}
+            emissiveIntensity={0.15}
+          />
+        </mesh>
+      ))}
+    </RigidBody>
+  );
+}
 
 /**
  * Dev-only conduit probe (`__conduits()`): per-segment emissiveIntensity of
@@ -134,9 +265,35 @@ export function TeatroRoom() {
         }
       }),
       gameEvents.on('chain:failed', (payload) => events.push({ event: 'chain:failed', payload, t: Math.round(performance.now()) })),
+      gameEvents.on('gate:dual-progress', (payload) => events.push({ event: 'gate:dual-progress', payload, t: Math.round(performance.now()) })),
+      gameEvents.on('gate:dual-success', (payload) => events.push({ event: 'gate:dual-success', payload, t: Math.round(performance.now()) })),
+      gameEvents.on('gate:dual-failed', (payload) => events.push({ event: 'gate:dual-failed', payload, t: Math.round(performance.now()) })),
     ];
     bridge.__startEcho = (id: string) => startResonatorEcho(id, RESONATOR_CONFIG.echoDurationS);
     bridge.__chainEvents = () => events;
+    // Drive a gate receiver's accepted injection without aiming (same
+    // end-of-pipeline shape as InjectSystem's finishWithEffect: effect set
+    // + `frequency:injected` emitted; the effect table is empty here).
+    bridge.__gateInject = (band: 'media' | 'alta') => {
+      const receiver = GATE_RECEIVERS.find((entry) => entry.band === band);
+      if (!receiver) {
+        console.info(`[teatro] no gate receiver for band '${band}'`);
+        return;
+      }
+      setReceiverCurrentEffect(receiver.id, {});
+      gameEvents.emit('frequency:injected', {
+        nodeId: receiver.id,
+        hz: band === 'media' ? 440 : 880,
+        phase: 1,
+        band: band as Band,
+        accepted: true,
+        effect: {},
+      });
+    };
+    bridge.__gateState = () => ({
+      latched: useSaveStore.getState().puzzlesSolved.includes(GATE_ID),
+    });
+    bridge.__gateEvents = () => events.filter((entry) => entry.event.startsWith('gate:'));
     bridge.__teatro = () => ({ stageActive: stageActiveRef.current, events });
     bridge.__teleport = (x: number, z: number, y?: number) => requestTeleport(x, z, y);
     bridge.__player = () => ({ ...playerRuntime.position, yaw: playerRuntime.yaw });
@@ -144,6 +301,9 @@ export function TeatroRoom() {
       for (const off of offs) off();
       delete bridge.__startEcho;
       delete bridge.__chainEvents;
+      delete bridge.__gateInject;
+      delete bridge.__gateState;
+      delete bridge.__gateEvents;
       delete bridge.__teatro;
       delete bridge.__teleport;
       delete bridge.__player;
@@ -264,6 +424,26 @@ export function TeatroRoom() {
       <group position={[0, 0, 13]}>
         <BlenderAsset asset="prop.n6.stage-rig" />
       </group>
+
+      {/* --- Dual gate PUZ-06-C (part 4): two band receivers sharing one
+           acceptance window + the dual-band door in the west wall. ------- */}
+      {GATE_RECEIVERS.map((receiver) => (
+        <FrequencyNode
+          key={receiver.id}
+          id={receiver.id}
+          kind="receiver"
+          bands={[receiver.band]}
+          position={receiver.position}
+        />
+      ))}
+      <DualGateConductor
+        gateId={GATE_ID}
+        receivers={[
+          { id: GATE_RECEIVERS[0]!.id, band: GATE_RECEIVERS[0]!.band },
+          { id: GATE_RECEIVERS[1]!.id, band: GATE_RECEIVERS[1]!.band },
+        ]}
+      />
+      <DualAcousticGate gateId={GATE_ID} />
 
       {/* --- Player -------------------------------------------------------- */}
       <Player position={SPAWN} />

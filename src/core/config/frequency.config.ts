@@ -214,6 +214,22 @@ export const RESONANCE_CHAIN_CONFIG = {
   timerWindowFloorS: 18,
 } as const;
 
+/**
+ * Dual-window gate (E14 / issue #15 part 4, SPEC 09 §N6 `PUZ-06-C`): two
+ * receivers (media + alta) share ONE acceptance window — the skill check
+ * for slot switching (slot 3 unlocks at N5). The base window is generous
+ * (the challenge is the switch + aim, not raw reflexes); the Balanza
+ * `timer-window` matrix (SPEC 05 §4.2, ×0.9 cristal / ×1.1 hierro) scales
+ * it, NEVER below `windowFloorS` — the guaranteed minimum solvable window
+ * (same floor discipline as the chain, issue #15 risk: timer fairness).
+ */
+export const RESONANCE_DUAL_GATE_CONFIG = {
+  /** Shared acceptance window in s (base; Balanza adjusts ±10 %). */
+  windowBaseS: 5,
+  /** Floor in s for the Balanza-scaled window (SPEC 05 §4.2): 5 × 0.9. */
+  windowFloorS: 4.5,
+} as const;
+
 /** Diapasón slots (SPEC 03 §2). */
 export const SLOT_CONFIG = {
   /** Total slots: `slot 0..2`. */
@@ -262,6 +278,7 @@ export const FREQUENCY_CONFIG = {
   slots: SLOT_CONFIG,
   resonator: RESONATOR_CONFIG,
   chain: RESONANCE_CHAIN_CONFIG,
+  dualGate: RESONANCE_DUAL_GATE_CONFIG,
 } as const;
 
 /** Tuning ranges so dev overlays / tuning tools can validate against SPEC 03. */

@@ -171,6 +171,28 @@ export interface GameEventMap {
    */
   'chain:failed': { chainId: string; reason: 'wrong-order' | 'timeout' };
   /**
+   * Dual-window gate (E14 / issue #15 part 4, SPEC 09 §N6 `PUZ-06-C`): the
+   * FIRST of the two required injections (media + alta into their shared
+   * acceptance window) landed — `credited`/`total` mirror the chain's
+   * progress shape. Diegetic only (no HUD copy).
+   */
+  'gate:dual-progress': { gateId: string; band: Band; credited: number; total: number };
+  /**
+   * Dual-window gate SOLVED: both bands injected within the shared window
+   * (Δt ≤ window). Emitted ONCE — the gate latches (RF-087) via
+   * `saveStore.markPuzzleSolved(gateId)`, so it never re-emits after
+   * death/respawn or reload.
+   */
+  'gate:dual-success': { gateId: string };
+  /**
+   * Dual-window gate MISS (non-punitive — no damage, no checkpoint loss):
+   * near-miss feedback naming WHICH slot went wrong — `lateBand` when the
+   * second injection landed after its partner's window closed, or
+   * `missingBand` when the window ran out with only one injection in. The
+   * dissonant sting + the door flash ARE the feedback (diegetic).
+   */
+  'gate:dual-failed': { gateId: string; lateBand?: Band; missingBand?: Band };
+  /**
    * Resonance Pulse released (SPEC 03 §3.4 / RF-019, issue #4 part 7).
    * Generic area event: concrete effects (watcher stun E09, desync zones E05)
    * subscribe to this later. `origin` is structural xyz — `core/events`
