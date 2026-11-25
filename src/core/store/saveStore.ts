@@ -3,6 +3,7 @@ import { DEFAULT_QUALITY, FREQUENCY_CONFIG, PLAYER_CAMERA_CONFIG, QUALITY_CONFIG
 import { gameEvents } from '../events';
 import { buildSaveBalance, restoreBalanceDecisions } from '../systems/balance';
 import { useBalanceStore } from './balanceStore';
+import { useEndingStore } from './endingStore';
 import { useHarmonyStore } from './harmonyStore';
 import { useSettingsStore } from './settingsStore';
 import { useToolStore } from './toolStore';
@@ -302,6 +303,8 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
     }
     set({ lastCheckpoint: null, puzzlesSolved: [], storyBeatsFired: [] });
     useBalanceStore.getState().reset();
+    // E17 part 3: clear the ending-flow latch too (issue #18).
+    useEndingStore.getState().reset();
   },
 }));
 

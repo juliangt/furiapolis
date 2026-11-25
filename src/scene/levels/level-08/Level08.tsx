@@ -29,6 +29,7 @@ import {
   LevelToolBridge,
 } from '../levelFramework';
 import { TriggerVolume } from '@/entities';
+import { EndingDirector } from '@/scene/EndingDirector';
 import { AccessScene } from './AccessScene';
 import {
   LEVEL_08,
@@ -173,6 +174,11 @@ export function Level08() {
       <LevelDevBridge landmarks={LEVEL_08_LANDMARKS} />
       {/* Dev-only tool bridges: __fillSlot / __setMode / __toolState / __die. */}
       <LevelToolBridge />
+
+      {/* E17 part 3 — RF-043 ending engine: at `boss:defeated` resolves the
+          decision sequence and hands off to the registered ending scene
+          (registry slots land in part 4). */}
+      <EndingDirector />
 
       <Player position={spawn} yaw={spawnYaw} />
     </>

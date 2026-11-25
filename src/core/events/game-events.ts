@@ -4,6 +4,7 @@ import type { EntityKind, GamePhase } from '../config/game.config';
 import type { AudioBusId } from '../config/audio.config';
 import type { QualityLevel } from '../config/quality.config';
 import type { BossPhaseId } from '../config/boss.config';
+import type { EndingSceneId } from '../config/balance.config';
 import { TypedEventBus } from './event-bus';
 
 /**
@@ -392,6 +393,14 @@ export interface GameEventMap {
    * consumes this; arena visuals (rings parking, post-F3 override) react.
    */
   'boss:defeated': { phase: BossPhaseId };
+  /**
+   * The ending scene was selected (RF-043, E17 part 3 / issue #18): the
+   * EndingDirector resolved the decision sequence at Armonía Cero and the
+   * 1-based mapping picked one of the 3 scenes (SPEC 10 §4). The ending
+   * scene renderer (E17 part 4) subscribes to hand off playback; payload
+   * is structural (config-level scene id only).
+   */
+  'ending:started': { sceneId: EndingSceneId };
 }
 
 /** Bus singleton compartido por todos los sistemas (dentro y fuera de React). */

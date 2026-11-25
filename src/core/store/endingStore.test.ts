@@ -1,0 +1,39 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { BalanceSide } from '../config';
+import { useBalanceStore } from './balanceStore';
+import { useEndingStore } from './endingStore';
+
+const c: BalanceSide = 'cristal';
+const h: BalanceSide = 'hierro';
+const ALL: BalanceSide[] = [c, c, c, c, h, h, h, h];
+
+describe('endingStore', () => {
+  beforeEach(() => {
+    useBalanceStore.getState().reset();
+    useEndingStore.getState().reset();
+  });
+
+  it('beginEnding resolves the balance sequence into a scene id and latches', () => {
+    useBalanceStore.setState({ decisions: ALL });
+    useEndingStore.getState().beginEnding();
+    expect(useEndingStore.getState().sceneId).toBe('ending-mediador');
+    // Idempotent: re-fired boss:defeated / re-entry cannot restart the flow.
+    useBalanceStore.setState({ decisions: [c, c, c, c, c, h, h, h] });
+    useEndingStore.getState().beginEnding();
+    expect(useEndingStore.getState().sceneId).toBe('ending-mediador');
+  });
+
+  it('does not start with fewer than 8 decisions', () => {
+    useBalanceStore.setState({ decisions: ALL.slice(0, 7) });
+    useEndingStore.getState().beginEnding();
+    expect(useEndingStore.getState().sceneId).toBeNull();
+  });
+
+  it('selects the majority ending per RF-043 and reset clears the latch', () => {
+    useBalanceStore.setState({ decisions: [h, h, h, h, h, c, c, c] });
+    useEndingStore.getState().beginEnding();
+    expect(useEndingStore.getState().sceneId).toBe('ending-subsuelo-hierro');
+    useEndingStore.getState().reset();
+    expect(useEndingStore.getState().sceneId).toBeNull();
+  });
+});
