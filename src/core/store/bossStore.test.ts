@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOSS_CONFIG, type BossPhaseId } from '../config';
 import { gameEvents } from '../events';
-import { selectBossF3OverrideActive, useBossStore } from './bossStore';
+import {
+  attachBossCheckpointSync,
+  selectBossF3OverrideActive,
+  useBossStore,
+} from './bossStore';
 
 function resetBoss() {
   useBossStore.getState().reset();
@@ -224,6 +228,60 @@ describe('bossStore (E16 part 2 — SPEC 08 §5)', () => {
     expect(useBossStore.getState().phase).toBe('phase-2');
     s.registerRegulatorDestroyed('reg2-b'); // quota completes the co-condition
     expect(useBossStore.getState().phase).toBe('phase-3');
+  });
+
+  it('watcher:stun-changed bus edges feed the F2 hold and open the gate (attachBossCheckpointSync seam)', () => {
+    attachBossCheckpointSync();
+    const s = useBossStore.getState();
+    for (let i = 0; i < 4; i++) s.registerRegulatorDestroyed(`reg-${i}`); // → F2
+    for (let i = 0; i < 2; i++) s.registerRegulatorDestroyed(`reg2-${i}`);
+    // Real bus path: watcher components emit, the attach wires them in.
+    for (const deg of BOSS_CONFIG.phase2.watchers.anglesDeg) {
+      gameEvents.emit('watcher:stun-changed', { watcherId: `boss.watcher-${deg}`, stunned: true });
+    }
+    useBossStore.getState().tick(BOSS_CONFIG.phase2.watchers.neutralizeHoldS);
+    expect(useBossStore.getState().phase).toBe('phase-3');
+  });
+
+  it('defeat events (player:fell / harmony:desynced) retry at the reached phase via the bus', () => {
+    attachBossCheckpointSync();
+    const s = useBossStore.getState();
+    for (let i = 0; i < 4; i++) s.registerRegulatorDestroyed(`reg-${i}`); // reach F2
+    s.tick(3);
+    gameEvents.emit('player:fell', { sourceId: 'boss.kill-annulus' });
+    expect(useBossStore.getState().phase).toBe('phase-2');
+    expect(useBossStore.getState().phaseElapsedS).toBe(0);
+    s.tick(2);
+    gameEvents.emit('harmony:desynced', { value: 0 });
+    expect(useBossStore.getState().phase).toBe('phase-2');
+    expect(useBossStore.getState().phaseElapsedS).toBe(0);
+  });
+
+  it('markDefeated emits boss:defeated exactly once (latched)', () => {
+    const defeated: number[] = [];
+    const onDefeated = () => defeated.push(1);
+    gameEvents.on('boss:defeated', onDefeated);
+    const s = useBossStore.getState();
+    s.markDefeated();
+    s.markDefeated();
+    gameEvents.off('boss:defeated', onDefeated);
+    expect(defeated).toHaveLength(1);
+  });
+
+  it('devJumpToBossPhase re-enters a phase with fresh state and emits phase-changed', async () => {
+    const { devJumpToBossPhase } = await import('./bossStore');
+    const transitions: BossPhaseId[] = [];
+    const onPhase = ({ next }: { previous: BossPhaseId | null; next: BossPhaseId }) =>
+      transitions.push(next);
+    gameEvents.on('boss:phase-changed', onPhase);
+    devJumpToBossPhase('phase-3');
+    gameEvents.off('boss:phase-changed', onPhase);
+    const s = useBossStore.getState();
+    expect(s.phase).toBe('phase-3');
+    expect(s.checkpointPhase).toBe('phase-3');
+    expect(s.regulatorsDestroyed).toBe(0);
+    expect(s.attackElapsedS['heartbeat']).toBe(0);
+    expect(transitions).toEqual(['phase-3']);
   });
 
   it('noteWatcherStunned ignores ids outside the boss watcher family', () => {
