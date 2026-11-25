@@ -69,7 +69,11 @@ export function BoxPuzzle06() {
           {/* Deck top = origin + 0.15 = palco base (RF-131, funicular
               convention: the prop rides INSIDE the carrier). */}
           <group position={[0, 0.15, 0]}>
-            <BlenderAsset asset="prop.n6.box-seat" />
+            {/* Static merge (issue #67): the palco is fully rigid relative to
+                its clone root (it rides the carrier as one unit), so its ~15
+                sub-meshes collapse into one draw per material — halves the
+                cost in the main pass AND the vision NormalPass. */}
+            <BlenderAsset asset="prop.n6.box-seat" mergeStaticExcept={[]} />
           </group>
         </MovingPlatform>
       ))}

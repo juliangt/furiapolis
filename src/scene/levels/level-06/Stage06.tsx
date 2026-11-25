@@ -64,7 +64,11 @@ export function Stage06() {
         </RigidBody>
       ))}
       <group position={[0, 0, 12.6]}>
-        <BlenderAsset asset="prop.n6.stage-rig" />
+        {/* Static merge (issue #67): the gear train is background dressing
+            with no animated nodes — every sub-mesh is rigid relative to the
+            clone root, so they fold into one draw per material (main pass +
+            vision NormalPass). */}
+        <BlenderAsset asset="prop.n6.stage-rig" mergeStaticExcept={[]} />
       </group>
       <StageSpinProbe active={active} />
     </>
