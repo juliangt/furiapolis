@@ -181,22 +181,22 @@ export const ANIMATION_CONFIG = {
    * `scripts/blender/chr01_kael_measure_stride.py`, re-measured after the
    * review's export-fps fix — the first export compressed every clip to
    * 24/30 = 0.8x because the FBX import silently set the scene rate to
-   * 30 fps): walk 1.783 m foot path per 1.042 s loop → 1.71 m/s native;
-   * run 2.017 m per 0.708 s loop → 2.85 m/s native. At cruise (3.2 / 6.0)
-   * the playback ratios are 1.87 / 2.11 — the mocap gaits are real-human
+   * 30 fps): walk 1.727 m foot path per 1.042 s loop → 1.66 m/s native;
+   * run 2.077 m per 0.708 s loop → 2.93 m/s native (re-measured after the
+   * exact-loop fix). At cruise (3.2 / 6.0) the playback ratios are 1.93 / 2.05 — the mocap gaits are real-human
    * strides and the game's cruise speeds are deliberately heroic, so
    * playback ≈ 1.0 at cruise is NOT achievable without breaking no-slide;
    * native references keep the feet planted and the rate strictly
    * proportional.
    */
-  walkStrideReferenceMps: 1.71,
-  runStrideReferenceMps: 2.85,
+  walkStrideReferenceMps: 1.66,
+  runStrideReferenceMps: 2.93,
   /**
    * Stride-sync playback speed clamp. The spec's emergency 0.6–1.4 clamp
    * existed only because the old procedural clips needed 7.1x / 4.1x; with
-   * native mocap cadence the needed ratios at cruise are 1.87 / 2.11, so the
+   * native mocap cadence the needed ratios at cruise are 1.93 / 2.05, so the
    * max opens to 2.2 (covers run cruise + ~4% headroom) and the min stays
-   * 0.6 (channeling creep = 1.28 / 1.71 = 0.75 stays inside; below the floor
+   * 0.6 (channeling creep = 1.28 / 1.66 = 0.77 stays inside; below the floor
    * extreme slow speeds just creep the stride).
    */
   playbackSpeedClamp: { min: 0.6, max: 2.2 },

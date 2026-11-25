@@ -122,15 +122,15 @@ export interface AnimationDecision {
  * NOTE (issue #58 part 3 stride math, supersedes the E07d part 5 note): the
  * procedural clips are gone — the locomotion set is retargeted Mixamo mocap.
  * FK measurement (`scripts/blender/chr01_kael_measure_stride.py`) gives walk
- * 1.783 m foot path per 1.042 s loop (native 1.71 m/s) and run 2.017 m per
- * 0.708 s loop (native 2.85 m/s). The stride references are therefore the
+ * 1.727 m foot path per 1.042 s loop (native 1.66 m/s) and run 2.077 m per
+ * 0.708 s loop (native 2.93 m/s). The stride references are therefore the
  * measured native speeds (`ANIMATION_CONFIG.walkStrideReferenceMps` /
  * `runStrideReferenceMps`), NOT the cruise speeds: at cruise (3.2 / 6.0 m/s)
- * playback runs 1.87x / 2.11x — the mocap gaits are real strides and the
+ * playback runs 1.93x / 2.05x — the mocap gaits are real strides and the
  * game's cruise speeds are deliberately heroic, so playback 1.0 at cruise
  * would slide. The clamp max opens from the spec's emergency 1.4 to 2.2 so
  * cruise stays unclamped and no-slide holds; the 0.6 floor keeps channeling
- * creep (0.75x) inside the guard.
+ * creep (0.77x) inside the guard.
  */
 export function strideSyncSpeed(speedMps: number, referenceMps: number): number {
   const { min, max } = ANIMATION_CONFIG.playbackSpeedClamp;

@@ -73,8 +73,11 @@ is what the glTF exporter converts to the engine-facing +Z).
 Frame rate/duration: source clips are 30 fps; output frames are resampled at
 the scene rate (24 fps, same as every existing clip): n = round(duration_s *
 24). idle/walk/run are closed loops (the first pose is re-keyed on the last
-frame); jump/fall are one-shots. VisorBone carries identity rotations in all
-5 new clips so all 20 bones keep complete fcurves (same convention as the
+frame); jump is a one-shot (trimmed to the takeoff); fall is a loop
+trimmed to the airborne segment of Mixamo's "Falling to Landing" (the
+touchdown is the procedural `land` clip's job). VisorBone carries identity
+rotations in all 5 new clips so all 20 bones keep complete fcurves (same
+convention as the
 procedural clips after issue #61).
 
 Run:
@@ -138,7 +141,12 @@ CLIPS = {
     'walk': ('walk', True, None, None),
     'run': ('run', True, None, None),
     'jump': ('jump_start', False, None, 'launch'),
-    'fall': ('fall', False, None, None),
+    # fall_loop.fbx is Mixamo's "Falling to Landing" (issue #58 review
+    # round 3; supersedes the first fall.fbx, whose motion was a collapse
+    # to the floor): an airborne fall that ends with the touchdown. Only
+    # the AIRBORNE segment is baked (start-trim 'airborne', loop-closed) —
+    # the touchdown is covered by the procedural `land` clip.
+    'fall': ('fall_loop', True, None, 'airborne'),
 }
 
 # Ankle height at proper ground contact (rest ankle is 0.10 m; the sole is
@@ -146,6 +154,10 @@ CLIPS = {
 # (GROUND_CONTACT_Z - min foot z), clamped to [0, 0.15] m so contact frames
 # touch the floor without inflating the jump apex unrealistically.
 GROUND_CONTACT_Z = 0.06
+
+# Lower-foot world height below which the fall source counts as touching
+# down (the 'airborne' start trim cuts just before this).
+GROUND_PROXIMITY_M = 0.2
 
 # ------------------------------------------------------------------ rebuild
 # exec() the builder in this namespace: we inherit scene, arm_ob, FPS,
@@ -264,6 +276,29 @@ def retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q):
         f_start += launch_i
         print(f'{clip_name}: trimmed to launch (source frame {launch_i}, '
               f'hips {zs[launch_i]:.2f} -> apex {zs[apex_i]:.2f})')
+    elif start_mode == 'airborne':
+        # Trim to the AIRBORNE segment (issue #58 review round 3): cut at the
+        # last frame before the LOWER foot approaches ground contact, so the
+        # baked loop never contains the touchdown (the procedural `land`
+        # clip owns it). Detected, not hardcoded: contact threshold 0.2 m on
+        # the lower foot's world height.
+        feet = []
+        for f in range(int(f_start), int(f_end) + 1):
+            scene.frame_set(frame=f)
+            bpy.context.view_layer.update()
+            feet.append(min(
+                (src_ob.matrix_world @ src_ob.pose.bones[n].matrix
+                 ).translation.z
+                for n in ('mixamorig:LeftFoot', 'mixamorig:RightFoot')))
+        contact_i = next(
+            (i for i, z in enumerate(feet) if z < GROUND_PROXIMITY_M),
+            len(feet))
+        cut_i = max(0, contact_i - 1)
+        f_end = f_start + cut_i
+        print(f'{clip_name}: trimmed to airborne (source frames '
+              f'{int(f_start)}..{int(f_end)}, lower foot '
+              f'{feet[cut_i]:.2f} m, contact from {feet[contact_i]:.2f} m '
+              f'at frame {int(f_start) + contact_i})')
     dur_s = (f_end - f_start) / SRC_FPS
     if dur_cap:
         dur_s = min(dur_s, dur_cap)
@@ -331,6 +366,12 @@ def retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q):
                          @ Matrix.Translation(rest_head_local[t_name])
                          @ local_q.to_matrix().to_4x4())
                 pb.matrix = m
+                # Update immediately: pb.matrix decomposes into local euler
+                # against the DEPSGRAPH-evaluated parent pose. Without this
+                # update the parent is stale (previous frame's pose), so the
+                # keyed locals carry the parent's frame delta — most visible
+                # as broken loop-closure keys (issue #58 review round 3).
+                bpy.context.view_layer.update()
                 new_m[t_name] = m  # m is the new armature-space matrix
                 pb.keyframe_insert('rotation_euler', frame=i)
                 if t_name == 'Hips':
