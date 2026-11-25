@@ -82,4 +82,14 @@ describe('endingStore', () => {
     devForceEnding('ending-mediador');
     expect(useBalanceStore.getState().decisions).toEqual(ALL);
   });
+
+  // E17 part 6 QA (issue #18): a leftover 8-decision run that resolves to a
+  // DIFFERENT scene (e.g. restored from a previous dev session's save) must
+  // be reseeded — otherwise the forced sceneId and the summary rows disagree.
+  it('devForceEnding reseeds a matching 8-decision sequence when the run resolves elsewhere', () => {
+    useBalanceStore.setState({ decisions: ALL }); // 4/4 → mediador
+    devForceEnding('ending-torre-cristal');
+    expect(useBalanceStore.getState().getEnding()).toBe('torre-cristal');
+    expect(useEndingStore.getState().sceneId).toBe('ending-torre-cristal');
+  });
 });

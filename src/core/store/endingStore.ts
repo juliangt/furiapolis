@@ -89,7 +89,15 @@ const DEV_ENDING_SEEDS: Record<EndingSceneId, BalanceSide[]> = {
 export function devForceEnding(sceneId: EndingSceneId): void {
   if (!import.meta.env.DEV) return;
   const decisions = useBalanceStore.getState().decisions;
-  if (decisions.length < BALANCE_CONFIG.totalDecisions) {
+  // Seed unless the CURRENT decisions already resolve to the requested
+  // scene. Length alone is not enough (issue #18 QA): a leftover 8-decision
+  // run from a previous dev session (restored from the save) resolves to a
+  // DIFFERENT ending — forcing only the sceneId would make the summary
+  // screen disagree with the selected ending.
+  if (
+    decisions.length < BALANCE_CONFIG.totalDecisions ||
+    resolveEndingSceneId(decisions) !== sceneId
+  ) {
     useBalanceStore.getState().restore(DEV_ENDING_SEEDS[sceneId]);
   }
   useEndingStore.setState({ sceneId, titleVisible: false, sceneFinished: false });
