@@ -4,6 +4,15 @@ Builds the 0.9x0.9x5.0 m stepped column per docs/blender/kit/KIT-05-columna-artd
 and exports public/models/kit/column-artdeco.glb (Draco level 7).
 Run: Blender -b -P scripts/blender/kit05_column_artdeco.py
 """
+
+import sys as _sys, os as _os
+try:
+    _path_dir = _os.path.dirname(_os.path.abspath(__file__))
+except NameError:  # exec()ed in-process by another script (no __file__)
+    _path_dir = _os.path.dirname(_os.path.abspath(_sys.argv[-1]))
+if _path_dir not in _sys.path:
+    _sys.path.insert(0, _path_dir)
+from paths import out_path
 import math
 
 import bpy
@@ -172,7 +181,7 @@ for o in walk(root):
     o.select_set(True)
 
 bpy.ops.export_scene.gltf(
-    filepath='/Users/juliangarciatunon/proyectos/furiapolis/public/models/kit/column-artdeco.glb',
+    filepath=out_path('public/models/kit/column-artdeco.glb'),
     export_format='GLB',
     use_selection=True,
     export_apply=True,

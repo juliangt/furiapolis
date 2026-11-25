@@ -4,6 +4,15 @@ Builds the 4x0.5x4 m modular arch wall per docs/blender/kit/KIT-02-muro-arco.md
 and exports public/models/kit/wall-brick-arch.glb (Draco level 7).
 Run: Blender -b -P scripts/blender/kit02_wall_brick_arch.py
 """
+
+import sys as _sys, os as _os
+try:
+    _path_dir = _os.path.dirname(_os.path.abspath(__file__))
+except NameError:  # exec()ed in-process by another script (no __file__)
+    _path_dir = _os.path.dirname(_os.path.abspath(_sys.argv[-1]))
+if _path_dir not in _sys.path:
+    _sys.path.insert(0, _path_dir)
+from paths import out_path
 import math
 
 import bmesh
@@ -141,7 +150,7 @@ for o in walk(root):
     o.select_set(True)
 
 bpy.ops.export_scene.gltf(
-    filepath='/Users/juliangarciatunon/proyectos/furiapolis/public/models/kit/wall-brick-arch.glb',
+    filepath=out_path('public/models/kit/wall-brick-arch.glb'),
     export_format='GLB',
     use_selection=True,
     export_apply=True,

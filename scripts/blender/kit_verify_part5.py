@@ -13,10 +13,19 @@ Checks:
   total height ~4.5, amber glass emissive material present.
 Run: Blender -b -P scripts/blender/kit_verify_part5.py
 """
+
+import sys as _sys, os as _os
+try:
+    _path_dir = _os.path.dirname(_os.path.abspath(__file__))
+except NameError:  # exec()ed in-process by another script (no __file__)
+    _path_dir = _os.path.dirname(_os.path.abspath(_sys.argv[-1]))
+if _path_dir not in _sys.path:
+    _sys.path.insert(0, _path_dir)
+from paths import out_path
 import bpy
 from math import atan2, isclose, pi, sqrt
 
-DIR = '/Users/juliangarciatunon/proyectos/furiapolis/public/models/kit/'
+DIR = out_path('public/models/kit') + '/'
 FILES = {
     'KIT-08': DIR + 'railing-straight.glb',
     'KIT-09': DIR + 'railing-curve.glb',

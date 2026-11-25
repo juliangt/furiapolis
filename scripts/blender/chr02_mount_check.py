@@ -9,13 +9,22 @@ Run:
   Blender -b -P scripts/blender/chr02_mount_check.py -- \
       --active 1 --out docs/blender/personajes/CHR-02-diapason-mount.png
 """
+
+import sys as _sys, os as _os
+try:
+    _path_dir = _os.path.dirname(_os.path.abspath(__file__))
+except NameError:  # exec()ed in-process by another script (no __file__)
+    _path_dir = _os.path.dirname(_os.path.abspath(_sys.argv[-1]))
+if _path_dir not in _sys.path:
+    _sys.path.insert(0, _path_dir)
+from paths import out_path
 import math
 import sys
 
 import bpy
 from mathutils import Matrix
 
-ROOT = '/Users/juliangarciatunon/proyectos/furiapolis/public/models/chars'
+ROOT = out_path('public/models/chars')
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 ACTIVE = int(argv[argv.index('--active') + 1]) if '--active' in argv else 0

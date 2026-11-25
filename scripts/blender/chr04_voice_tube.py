@@ -24,6 +24,15 @@ Run:
   Blender -b -P scripts/blender/chr04_voice_tube.py -- --preview out.png
                                                                  # styled render
 """
+
+import sys as _sys, os as _os
+try:
+    _path_dir = _os.path.dirname(_os.path.abspath(__file__))
+except NameError:  # exec()ed in-process by another script (no __file__)
+    _path_dir = _os.path.dirname(_os.path.abspath(_sys.argv[-1]))
+if _path_dir not in _sys.path:
+    _sys.path.insert(0, _path_dir)
+from paths import out_path
 import math
 import sys
 
@@ -31,7 +40,7 @@ import bpy
 import bmesh
 from mathutils import Vector
 
-OUT_GLB = '/Users/juliangarciatunon/proyectos/furiapolis/public/models/props/voice-tube.glb'
+OUT_GLB = out_path('public/models/props/voice-tube.glb')
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 PREVIEW_OUT = None

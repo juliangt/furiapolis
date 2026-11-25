@@ -5,6 +5,15 @@ and exports public/models/kit/vault-tunnel.glb (Draco level 7).
 Origin at base-center of the segment (z=0 at springing, atop 4 m walls).
 Run: Blender -b -P scripts/blender/kit03_vault_tunnel.py
 """
+
+import sys as _sys, os as _os
+try:
+    _path_dir = _os.path.dirname(_os.path.abspath(__file__))
+except NameError:  # exec()ed in-process by another script (no __file__)
+    _path_dir = _os.path.dirname(_os.path.abspath(_sys.argv[-1]))
+if _path_dir not in _sys.path:
+    _sys.path.insert(0, _path_dir)
+from paths import out_path
 import math
 
 import bmesh
@@ -191,7 +200,7 @@ for o in walk(root):
     o.select_set(True)
 
 bpy.ops.export_scene.gltf(
-    filepath='/Users/juliangarciatunon/proyectos/furiapolis/public/models/kit/vault-tunnel.glb',
+    filepath=out_path('public/models/kit/vault-tunnel.glb'),
     export_format='GLB',
     use_selection=True,
     export_apply=True,
