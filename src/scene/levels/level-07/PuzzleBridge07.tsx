@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { gameEvents } from '@/core/events';
-import { useBalanceStore, useBalanceUiStore, useSaveStore, useToolStore } from '@/core/store';
+import { useBalanceStore, useBalanceUiStore, useGameStore, useSaveStore, useToolStore } from '@/core/store';
 import { requestTeleport } from '@/entities';
 import { playerRuntime } from '@/entities/playerRuntime';
 import { STORY_LEVEL_ID } from './level-07.data';
@@ -84,6 +84,13 @@ export function PuzzleBridge07() {
       useBalanceUiStore.getState().confirm();
       return useBalanceStore.getState().decisions;
     };
+    // The desktop window can sit unfocused while the tab is 'visible': the
+    // game clock then freezes (RF-137) and headless validation stalls. The
+    // bridge forces the phase so automated checks run deterministic.
+    bridge.__phase = (phase?: 'playing' | 'paused') => {
+      if (phase) useGameStore.getState().setPhase(phase);
+      return useGameStore.getState().phase;
+    };
     bridge.__puz07Events = () => events;
     return () => {
       for (const off of offs) off();
@@ -94,6 +101,7 @@ export function PuzzleBridge07() {
       delete bridge.__fillHigh;
       delete bridge.__discard;
       delete bridge.__valve07;
+      delete bridge.__phase;
       delete bridge.__puz07Events;
     };
   }, []);

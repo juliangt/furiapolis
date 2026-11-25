@@ -39,9 +39,11 @@ export const RENDER_BUDGET_CONFIG = {
     'level-04': 1350, // measured 1251 at spawn
     'level-05': 700, // measured 616 at spawn
     'level-06': 900, // measured 785 at spawn (E14 part 5, dev build 1280x720)
-    // E15 part 6: placeholder pending the measured value (this part measures
-    // N7 at spawn + the busiest view, swarms + zones + vision active).
-    'level-07': 1150,
+    // E15 part 6: measured across the whole ascent — 263 at the course-entry
+    // spawn view and 314 at the busiest view (PUZ-07-C corridor, 4 swarms +
+    // rods + coils active; lab with 3 setback Watchers measured 293). Budget
+    // anchors to the busiest view + ~11% headroom (issue #47 convention).
+    'level-07': 350,
   } as Record<string, number>,
 } as const;
 

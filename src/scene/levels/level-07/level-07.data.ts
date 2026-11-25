@@ -107,8 +107,17 @@ const stepTransformOf = (module: StairModulePlacement, i: number) => stepTransfo
 // is part of the top platform slab.
 // ---------------------------------------------------------------------------
 
-const A_PADS: PlatformPlacement[] = stretchAPlatforms();
-const B_PADS: PlatformPlacement[] = stretchBPads();
+// The tested math derives course-local positions (start pad at x 0); the
+// level mounts them at the course entry (COURSE_X offset — the SAME offset
+// the inverted walkway and the checkpoints consume).
+const A_PADS: PlatformPlacement[] = stretchAPlatforms().map((pad) => ({
+  ...pad,
+  position: [pad.position[0] + COURSE_X, pad.position[1], 0] as Vec3,
+}));
+const B_PADS: PlatformPlacement[] = stretchBPads().map((pad) => ({
+  ...pad,
+  position: [pad.position[0] + COURSE_X, pad.position[1], 0] as Vec3,
+}));
 
 const SLAB_T = PUZ07_HOP.platformSize[1]; // 0.4
 const SLAB_FOOT = PUZ07_HOP.platformSize[0]; // 2.4
