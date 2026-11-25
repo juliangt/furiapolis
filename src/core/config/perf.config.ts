@@ -38,7 +38,12 @@ export const RENDER_BUDGET_CONFIG = {
     'level-03': 1750, // measured 1611 at spawn
     'level-04': 1350, // measured 1251 at spawn
     'level-05': 700, // measured 616 at spawn
-    'level-06': 900, // measured 785 at spawn (E14 part 5, dev build 1280x720)
+    // Issue #67: re-measured after batching the level's rigid props
+    // (`mergeStaticExcept` on box-seat/stage-rig/resonator) and the
+    // reveal-layer ghost merge — 233 at the spawn view, 365 with Visión
+    // Esquemática ON (previously 785 / ~969, the ON state tripping the
+    // 900 budget). Dev build 1280x720, main+shadow(+Normal) pass.
+    'level-06': 900,
     // E15 part 6: measured across the whole ascent — 263 at the course-entry
     // spawn view and 314 at the busiest view (PUZ-07-C corridor, 4 swarms +
     // rods + coils active; lab with 3 setback Watchers measured 293). Budget

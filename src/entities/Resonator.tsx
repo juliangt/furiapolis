@@ -184,6 +184,7 @@ export function Resonator({ id, bands, position = [0, 1.2, 0], range, effects, h
         position={[position[0], 0, position[2]]}
         rotation-y={housingRotationY}
         onNodesReady={handlePropNodes}
+        mergeStaticExcept={['EchoRingTorus', 'EchoRing']}
       />
       {/* Decaying echo ring: floor halo under the node (gameplay layer of
           the future `prop.n6.resonator` prop). Hidden while idle. */}
