@@ -780,6 +780,27 @@ export const MODEL_ASSETS = {
     source: 'blender-export',
     collider: { kind: 'none' },
   },
+  // E17 part 1 (issue #18) — N8 access-scene landmarks (HITO-05/08), see
+  // docs/blender/hitos/. `landmark.obelisco` = the Chronometric Obelisk
+  // (70 m portal needle, origin at the base center; `CrownSpin` pivot for
+  // the armillary crown the engine rotates, `ClockFace_N/E/S/W` holders);
+  // `landmark.babel-dome` = the Babel Dome ENVELOPE (Ø100 platform ring +
+  // Ø90 shell + lantern + chains; origin at the platform-base center).
+  // No proxy: both are backdrop composition — the access scene declares its
+  // own collision (plaza slab, obelisk base box), and the dome platform
+  // sits under the arena's own level floors (RF-131).
+  'landmark.obelisco': {
+    url: '/models/landmarks/obelisco.glb',
+    draco: true,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
+  'landmark.babel-dome': {
+    url: '/models/landmarks/babel-dome.glb',
+    draco: true,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
   // E15 part 5 — N7 vertigo-art props (PROP-N7-01..04), see docs/blender/props/.
   'prop.n7.spiral-stairs': {
     url: '/models/props/n7-spiral-stairs.glb',

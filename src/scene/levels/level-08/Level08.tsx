@@ -15,20 +15,19 @@ import {
   Player,
 } from '@/entities';
 import { BOSS_CONFIG } from '@/core/config';
-import { useBossStore } from '@/core/store';
+import { useBossStore, useCheckpointStore, useSettingsStore } from '@/core/store';
 import { formatActionTokens } from '@/core/input';
 import { t } from '@/core/i18n';
-import { useSettingsStore } from '@/core/store';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   LevelAmbience,
   LevelDevBridge,
   LevelFloors,
   LevelFrequencySystems,
   LevelSign,
-  LevelSpawn,
   LevelToolBridge,
 } from '../levelFramework';
+import { AccessScene } from './AccessScene';
 import {
   LEVEL_08,
   LEVEL_08_CENTRAL,
@@ -39,7 +38,10 @@ import {
   LEVEL_08_SIGNS,
   LEVEL_08_STATIONS,
   SPAWN,
+  SPAWN_PLAZA,
+  SPAWN_PLAZA_YAW,
   SPAWN_YAW,
+  accessRideSkipped,
 } from './level-08.data';
 
 /**
@@ -57,11 +59,26 @@ import {
  * manifest) or the dev `?level=level-08` bridge (main.tsx).
  */
 export function Level08() {
-  // Same third-person player camera (campaign pattern).
+  // E17 part 1: the access ride (plaza → arena) runs once per save; a save
+  // that already rode it (or a dev boss-phase jump) boots straight at the
+  // entry platform with the elevator deck parked at the top. Spawn mirrors
+  // that (mount-time constants only — the ride latch never changes this).
+  const [skipRide] = useState(accessRideSkipped);
+  const [riding, setRiding] = useState(false);
+
+  // Same third-person player camera (campaign pattern) — the ride conductor
+  // owns the hand-over/hand-back when the ride plays, so only set it here
+  // on the skip path.
   const setCameraModeId = useSettingsStore((state) => state.setCameraModeId);
   useEffect(() => {
-    setCameraModeId('orbit-player');
-  }, [setCameraModeId]);
+    if (skipRide) setCameraModeId('orbit-player');
+  }, [setCameraModeId, skipRide]);
+
+  const spawn = skipRide ? SPAWN : SPAWN_PLAZA;
+  const spawnYaw = skipRide ? SPAWN_YAW : SPAWN_PLAZA_YAW;
+  // Baseline checkpoint y uses the GROUND convention (respawn adds the
+  // capsule-height offset): plaza floor -40 / entry platform top 0.1.
+  const groundY = skipRide ? 0.1 : -40;
 
   // Armonía Cero (RF-072): once the boss is defeated the ring dance parks
   // ("los anillos se detienen alineados", SPEC 08 §4) — reactive select.
@@ -69,9 +86,20 @@ export function Level08() {
 
   return (
     <>
-      <LevelSpawn level={LEVEL_08} position={SPAWN} />
+      {/* Baseline respawn checkpoint (LevelSpawn semantics with the access
+          scene's real ground height — the framework helper pins y: 0). */}
+      <AccessSpawnBaseline level={LEVEL_08} position={spawn} groundY={groundY} yaw={spawnYaw} />
       {/* Storm-top ambience: thin cold fog + pale key + bronze core accent. */}
       <LevelAmbience ambience={LEVEL_08.ambience} />
+
+      {/* E17 part 1 — access scene: babel-dome envelope + obelisco portal +
+          the ceremonial elevator ride into the arena. */}
+      <AccessScene
+        skip={skipRide}
+        riding={riding}
+        onDepart={() => setRiding(true)}
+        onArrived={() => setRiding(false)}
+      />
 
       {/* Entry platform + radial bridge slabs. */}
       <LevelFloors slabs={LEVEL_08_FLOORS} />
@@ -121,9 +149,37 @@ export function Level08() {
       {/* Dev-only tool bridges: __fillSlot / __setMode / __toolState / __die. */}
       <LevelToolBridge />
 
-      <Player position={SPAWN} yaw={SPAWN_YAW} />
+      <Player position={spawn} yaw={spawnYaw} />
     </>
   );
+}
+
+/** Access-scene variant of `LevelSpawn`: gameplay camera mode + session
+    baseline respawn checkpoint, with the snapshot at the REAL ground
+    height (plaza -69.9 / entry 0.1) instead of the framework's y: 0 pin. */
+function AccessSpawnBaseline({
+  level,
+  position,
+  groundY,
+  yaw,
+}: {
+  level: typeof LEVEL_08;
+  position: readonly [number, number, number];
+  groundY: number;
+  yaw: number;
+}) {
+  const setCameraModeId = useSettingsStore((state) => state.setCameraModeId);
+  useEffect(() => {
+    useCheckpointStore.getState().capture({
+      levelId: level.id,
+      stationId: null,
+      position: { x: position[0], y: groundY, z: position[2] },
+      yaw,
+    });
+    // Camera mode is owned by the ride conductor on the ride path.
+    if (accessRideSkipped()) setCameraModeId('orbit-player');
+  }, [level, position, groundY, yaw, setCameraModeId]);
+  return null;
 }
 
 /** Graybox arena solids: central platform cylinder + perimeter drum posts

@@ -306,6 +306,9 @@ export const ES_AR_DICTIONARY = {
   // Diegetic guard plate (SPEC 08 §3 apertura): the F2 co-condition taught
   // diegetically — the taught pulse is the neutralization tool, no tutorial.
   'level-08.sign.vigias': 'GUARDIA DE CRISTAL: EL PULSO DEL DIAPASÓN NEUTRALIZA A LOS VIGÍAS — CON LOS TRES ATURDIDOS A LA VEZ, EL NÚCLEO SE EXPONE',
+  // --- E17 part 1 (issue #18): access scene (obelisco + ascensor ceremonial)
+  'camera.mode.obeliscoRide': 'Ascensor del Obelisco',
+  'level-08.sign.plaza': 'PLAZA DE LA CONVERGENCIA — OBELISCO CRONOMÉTRICO. EL ASCENSOR CEREMONIAL SUBE A LA CÚPULA DE BABEL',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

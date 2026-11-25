@@ -79,6 +79,55 @@ function ScriptedCamera({ mode }: { mode: CameraModeDefinition }) {
   return null;
 }
 
+/**
+ * Player-follow scripted camera (E17 part 1, issue #18): holds a fixed
+ * offset RELATIVE to the player capsule (`followOffset` in the mode
+ * definition), damped — the N8 access elevator ride moves its rider, so a
+ * static scripted pose can't frame it. Same frame discipline as
+ * ScriptedCamera: mutate three.js objects, zero per-tick allocation.
+ */
+function FollowPlayerCamera({ mode }: { mode: CameraModeDefinition }) {
+  const camera = useThree((state) => state.camera) as PerspectiveCamera;
+  const follow = mode.followOffset!;
+  const currentTarget = useMemo(() => new Vector3(), []);
+  const desiredPosition = useMemo(() => new Vector3(), []);
+  const desiredTarget = useMemo(() => new Vector3(), []);
+
+  useEffect(() => {
+    // Snap on mount (mode change remounts via key).
+    currentTarget.set(
+      playerRuntime.position.x,
+      playerRuntime.position.y + follow.targetLift,
+      playerRuntime.position.z,
+    );
+    camera.position.set(
+      playerRuntime.position.x + follow.position[0],
+      playerRuntime.position.y + follow.position[1],
+      playerRuntime.position.z + follow.position[2],
+    );
+    camera.lookAt(currentTarget);
+  }, [camera, currentTarget, follow]);
+
+  useFrame((_, delta) => {
+    desiredPosition.set(
+      playerRuntime.position.x + follow.position[0],
+      playerRuntime.position.y + follow.position[1],
+      playerRuntime.position.z + follow.position[2],
+    );
+    desiredTarget.set(
+      playerRuntime.position.x,
+      playerRuntime.position.y + follow.targetLift,
+      playerRuntime.position.z,
+    );
+    const alpha = 1 - Math.exp(-mode.damping * delta);
+    camera.position.lerp(desiredPosition, alpha);
+    currentTarget.lerp(desiredTarget, alpha);
+    camera.lookAt(currentTarget);
+  });
+
+  return null;
+}
+
 /** Safety gap between the camera and the surface hit by the boom ray (m). */
 const ORBIT_COLLISION_MARGIN = 0.2;
 
@@ -200,7 +249,7 @@ function OrbitPlayerCamera() {
  */
 export function CameraRig() {
   const modeId = useSettingsStore((state) => state.cameraModeId);
-  const mode = CAMERA_CONFIG.modes[modeId];
+  const mode: CameraModeDefinition = CAMERA_CONFIG.modes[modeId];
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
 
   // FOV y planos por modo (el Canvas solo define el inicial).
@@ -231,6 +280,10 @@ export function CameraRig() {
         maxPolarAngle={Math.PI * 0.49}
       />
     );
+  }
+
+  if (mode.followOffset) {
+    return <FollowPlayerCamera key={modeId} mode={mode} />;
   }
 
   return <ScriptedCamera key={modeId} mode={mode} />;

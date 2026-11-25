@@ -1175,3 +1175,12 @@
 .keymap__close:hover {
   background: rgba(212, 175, 55, 0.15);
 }
+
+/* Fade overlay (E17 part 1, issue #18): scripted-camera hand-overs. */
+.fade-overlay {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+  z-index: 60;
+}
