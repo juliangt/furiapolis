@@ -30,6 +30,15 @@ Run:
   Blender -b -P scripts/blender/chr01_kael.py -- --silhouette out.png
                                                              # b/w silhouette
 """
+
+import sys as _sys, os as _os
+try:
+    _path_dir = _os.path.dirname(_os.path.abspath(__file__))
+except NameError:  # exec()ed in-process by another script (no __file__)
+    _path_dir = _os.path.dirname(_os.path.abspath(_sys.argv[-1]))
+if _path_dir not in _sys.path:
+    _sys.path.insert(0, _path_dir)
+from paths import out_path
 import math
 import os
 import sys
@@ -38,7 +47,7 @@ import bpy
 from mathutils import Vector
 
 FPS = 24
-OUT_GLB = '/Users/juliangarciatunon/proyectos/furiapolis/public/models/chars/kael.glb'
+OUT_GLB = out_path('public/models/chars/kael.glb')
 
 # 'left' side of the character sits at world -X (it faces -Y in Blender, so
 # the glTF exporter hands it over facing +Z as required by the prompt).

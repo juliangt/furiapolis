@@ -6,6 +6,15 @@ docs/blender/kit/KIT-08-barandilla-recta.md. Origin at base center (z=0).
 Module ends at x=+-1.0 so contiguous modules share a post implicitly.
 Run: Blender -b -P scripts/blender/kit08_railing_straight.py
 """
+
+import sys as _sys, os as _os
+try:
+    _path_dir = _os.path.dirname(_os.path.abspath(__file__))
+except NameError:  # exec()ed in-process by another script (no __file__)
+    _path_dir = _os.path.dirname(_os.path.abspath(_sys.argv[-1]))
+if _path_dir not in _sys.path:
+    _sys.path.insert(0, _path_dir)
+from paths import out_path
 import bpy
 from math import pi
 
@@ -126,7 +135,7 @@ for o in walk(root):
     o.select_set(True)
 
 bpy.ops.export_scene.gltf(
-    filepath='/Users/juliangarciatunon/proyectos/furiapolis/public/models/kit/railing-straight.glb',
+    filepath=out_path('public/models/kit/railing-straight.glb'),
     export_format='GLB',
     use_selection=True,
     export_apply=True,

@@ -4,6 +4,15 @@ Builds the 2x2x0.1 m seamless-tiling floor module per docs/blender/kit/KIT-17-pl
 and exports public/models/kit/plate-floor.glb (Draco level 7).
 Run: Blender -b -P scripts/blender/kit17_plate_floor.py
 """
+
+import sys as _sys, os as _os
+try:
+    _path_dir = _os.path.dirname(_os.path.abspath(__file__))
+except NameError:  # exec()ed in-process by another script (no __file__)
+    _path_dir = _os.path.dirname(_os.path.abspath(_sys.argv[-1]))
+if _path_dir not in _sys.path:
+    _sys.path.insert(0, _path_dir)
+from paths import out_path
 import math
 
 import bpy
@@ -133,7 +142,7 @@ for o in walk(root):
     o.select_set(True)
 
 bpy.ops.export_scene.gltf(
-    filepath='/Users/juliangarciatunon/proyectos/furiapolis/public/models/kit/plate-floor.glb',
+    filepath=out_path('public/models/kit/plate-floor.glb'),
     export_format='GLB',
     use_selection=True,
     export_apply=True,

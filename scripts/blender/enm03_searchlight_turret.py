@@ -17,13 +17,22 @@ Run:
   Blender -b -P scripts/blender/enm03_searchlight_turret.py                # build + export
   Blender -b -P scripts/blender/enm03_searchlight_turret.py -- --silhouette out.png
 """
+
+import sys as _sys, os as _os
+try:
+    _path_dir = _os.path.dirname(_os.path.abspath(__file__))
+except NameError:  # exec()ed in-process by another script (no __file__)
+    _path_dir = _os.path.dirname(_os.path.abspath(_sys.argv[-1]))
+if _path_dir not in _sys.path:
+    _sys.path.insert(0, _path_dir)
+from paths import out_path
 import math
 import sys
 
 import bpy
 from mathutils import Matrix
 
-OUT_GLB = '/Users/juliangarciatunon/proyectos/furiapolis/public/models/enemies/searchlight-turret.glb'
+OUT_GLB = out_path('public/models/enemies/searchlight-turret.glb')
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 SILHOUETTE_OUT = None

@@ -4,6 +4,15 @@ Builds the modular 4x0.5x4 m brick wall per docs/blender/kit/KIT-01-muro-ladrill
 and exports public/models/kit/wall-brick-straight.glb (Draco level 7).
 Run: Blender -b -P scripts/blender/kit01_wall_brick_straight.py
 """
+
+import sys as _sys, os as _os
+try:
+    _path_dir = _os.path.dirname(_os.path.abspath(__file__))
+except NameError:  # exec()ed in-process by another script (no __file__)
+    _path_dir = _os.path.dirname(_os.path.abspath(_sys.argv[-1]))
+if _path_dir not in _sys.path:
+    _sys.path.insert(0, _path_dir)
+from paths import out_path
 import bpy
 
 # ---------------------------------------------------------------- clean scene
@@ -114,7 +123,7 @@ for o in walk(root):
     o.select_set(True)
 
 bpy.ops.export_scene.gltf(
-    filepath='/Users/juliangarciatunon/proyectos/furiapolis/public/models/kit/wall-brick-straight.glb',
+    filepath=out_path('public/models/kit/wall-brick-straight.glb'),
     export_format='GLB',
     use_selection=True,
     export_apply=True,

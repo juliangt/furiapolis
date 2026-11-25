@@ -5,6 +5,15 @@ and exports public/models/kit/facade-artdeco.glb (Draco level 7).
 The 4 m (X) module matches KIT-20 mansard footprint so panels stack/abut.
 Run: Blender -b -P scripts/blender/kit19_facade_artdeco.py
 """
+
+import sys as _sys, os as _os
+try:
+    _path_dir = _os.path.dirname(_os.path.abspath(__file__))
+except NameError:  # exec()ed in-process by another script (no __file__)
+    _path_dir = _os.path.dirname(_os.path.abspath(_sys.argv[-1]))
+if _path_dir not in _sys.path:
+    _sys.path.insert(0, _path_dir)
+from paths import out_path
 import bpy
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -148,7 +157,7 @@ for o in walk(root):
     o.select_set(True)
 
 bpy.ops.export_scene.gltf(
-    filepath='/Users/juliangarciatunon/proyectos/furiapolis/public/models/kit/facade-artdeco.glb',
+    filepath=out_path('public/models/kit/facade-artdeco.glb'),
     export_format='GLB',
     use_selection=True,
     export_apply=True,
