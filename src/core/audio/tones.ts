@@ -46,7 +46,7 @@ export interface ToneVoice {
 /** Declarative one-shot sound: voices + envelope + optional lowpass. */
 export interface ToneSpec {
   voices: readonly ToneVoice[];
-  /** Total duration in seconds. */
+  /** Total duration in seconds (from the end of `delayS`). */
   durationS: number;
   attackS: number;
   releaseS: number;
@@ -54,6 +54,12 @@ export interface ToneSpec {
   filterHz?: number;
   /** Overall gain 0..1 before the bus volume. */
   gain: number;
+  /**
+   * Leading silence in seconds before any voice starts (Armonía Cero's
+   * literal 1 s of nothing, SPEC 12 §5). Schedules every node's start at
+   * `now + delayS`; costs nothing while silent.
+   */
+  delayS?: number;
 }
 
 /**
@@ -500,6 +506,116 @@ export function dualGateOpenSpec(): ToneSpec {
     durationS,
     attackS: 0.01,
     releaseS: durationS - 0.02,
+    gain,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Remaining §5 stings (E18 task 3, issue #19)
+// ---------------------------------------------------------------------------
+
+/**
+ * Turret stop ("detención de torreta", SPEC 12 §5): the ENM-03 motor
+ * winding down at the freeze edge (RF-063) — a saw carrier gliding DOWN
+ * (decay read) over a low sine sub, dark lowpass. Once per `turret:frozen`.
+ */
+export function turretStopSpec(): ToneSpec {
+  const { durationS, startHz, endHz, subHz, filterHz, gain } = STING_CONFIG.turretStop;
+  return {
+    voices: [
+      { type: 'sawtooth', freqHz: startHz, gain: 1, glideToHz: endHz },
+      { type: 'sine', freqHz: subHz, gain: 0.6 },
+    ],
+    durationS,
+    attackS: 0.01,
+    releaseS: durationS - 0.05,
+    filterHz,
+    gain,
+  };
+}
+
+/**
+ * Balanza confirmed ("Balanza confirmada", SPEC 12 §5): a pressure-air burst
+ * (looping engine noise voice, RF-115 — no sample) with the metallic double
+ * clack as two close inharmonic sine pairs — their interleaved beating reads
+ * as two clacks without a second scheduled voice. Once per
+ * `balance:decision-confirmed`.
+ */
+export function balanceConfirmedSpec(): ToneSpec {
+  const { durationS, clackRatios, clackBaseHz, noiseGain, filterHz, gain } =
+    STING_CONFIG.balanceConfirmed;
+  const clackGains = [0.8, 0.5, 0.65, 0.35];
+  return {
+    voices: [
+      { type: 'noise', freqHz: 0, gain: noiseGain },
+      ...clackRatios.map((ratio, index) => ({
+        type: 'sine' as const,
+        freqHz: clackBaseHz * ratio,
+        gain: clackGains[index] ?? 0.3,
+      })),
+    ],
+    durationS,
+    attackS: 0.005,
+    releaseS: durationS - 0.02,
+    filterHz,
+    gain,
+  };
+}
+
+/**
+ * Armonía Cero (SPEC 12 §5): literally 1 s of silence (engine `delayS`) and
+ * then a pure just-intonation major chord in 220 Hz — the game's first fully
+ * consonant sonority, struck once on `boss:defeated`.
+ */
+export function harmonyZeroSpec(): ToneSpec {
+  const { delayS, durationS, baseHz, ratios, gain } = STING_CONFIG.harmonyZero;
+  const voiceGains = [1, 0.75, 0.6, 0.5];
+  return {
+    voices: ratios.map((ratio, index) => ({
+      type: 'sine' as const,
+      freqHz: baseHz * ratio,
+      gain: voiceGains[index] ?? 0.3,
+    })),
+    durationS,
+    attackS: 0.02,
+    releaseS: 0.8,
+    delayS,
+    gain,
+  };
+}
+
+/**
+ * Diapasón lock ("bloqueo del Diapasón", SPEC 12 §5): the tuning fork
+ * seizing — a short metallic noise burst with one inharmonic partial under
+ * a mid lowpass. Once per `tool:locked`.
+ */
+export function diapasonLockSpec(): ToneSpec {
+  const { durationS, partialHz, filterHz, gain } = STING_CONFIG.diapasonLock;
+  return {
+    voices: [
+      { type: 'noise', freqHz: 0, gain: 0.8 },
+      { type: 'sine', freqHz: partialHz, gain: 0.4 },
+    ],
+    durationS,
+    attackS: 0.004,
+    releaseS: durationS - 0.006,
+    filterHz,
+    gain,
+  };
+}
+
+/**
+ * Diapasón unlock ("desbloqueo del Diapasón", SPEC 12 §5): a tiny release
+ * click — a short sine tick gliding slightly down, a fraction of the lock's
+ * length so lock/unlock read as engage/release. Once per `tool:unlocked`.
+ */
+export function diapasonUnlockSpec(): ToneSpec {
+  const { durationS, startHz, endHz, gain } = STING_CONFIG.diapasonUnlock;
+  return {
+    voices: [{ type: 'sine', freqHz: startHz, gain: 1, glideToHz: endHz }],
+    durationS,
+    attackS: 0.003,
+    releaseS: durationS - 0.004,
     gain,
   };
 }

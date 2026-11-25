@@ -225,7 +225,10 @@ export class AudioEngine {
     const busInput = this.buses[bus]?.input;
     if (!ctx || !busInput) return;
 
-    const t0 = ctx.currentTime;
+    // `delayS` (Armonía Cero's leading silence, SPEC 12 §5) shifts the whole
+    // one-shot later — envelope AND node starts — so the delay is true
+    // silence, not a fade-in.
+    const t0 = ctx.currentTime + (spec.delayS ?? 0);
     const toneGain = ctx.createGain();
     const v0 = t0;
     const vEnd = t0 + spec.durationS;

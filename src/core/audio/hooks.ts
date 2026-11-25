@@ -39,7 +39,10 @@ import { audioEngine, type AudioEventTarget } from './engine';
 import { HeartbeatScheduler, heartbeatIntensity } from './heartbeat';
 import { MurmurScheduler } from './murmur';
 import {
+  balanceConfirmedSpec,
   calibrationBellSpec,
+  diapasonLockSpec,
+  diapasonUnlockSpec,
   dualGateOpenSpec,
   dualGateProgressSpec,
   dualGateResetStingSpec,
@@ -49,10 +52,12 @@ import {
   chainResetStingSpec,
   channelTickSpec,
   harmonicDisarmStingSpec,
+  harmonyZeroSpec,
   injectRejectedSpec,
   injectSuccessSpec,
   invertBlipSpec,
   pulseBoomSpec,
+  turretStopSpec,
   watcherShriekSpec,
 } from './tones';
 
@@ -245,6 +250,30 @@ export function attachAudio(
     }),
     gameEvents.on('gate:dual-success', () => {
       engine.playTone(dualGateOpenSpec(), 'mechanics');
+    }),
+    // Remaining SPEC 12 §5 stings (E18 task 3, issue #19). All strictly once
+    // per event: each source emits on a state EDGE only.
+    // Turret stop: the ENM-03 motor winding down at the freeze edge (RF-063).
+    gameEvents.on('turret:frozen', () => {
+      engine.playTone(turretStopSpec(), 'mechanics');
+    }),
+    // Balanza confirmed: pressure air + metallic double clack at the level-end
+    // valve decision (world signal → mechanics bus).
+    gameEvents.on('balance:decision-confirmed', () => {
+      engine.playTone(balanceConfirmedSpec(), 'mechanics');
+    }),
+    // Armonía Cero: 1 s of true silence, then a pure major chord in 220 Hz —
+    // the resolution after the boss falls.
+    gameEvents.on('boss:defeated', () => {
+      engine.playTone(harmonyZeroSpec(), 'mechanics');
+    }),
+    // Diapasón lock/unlock (SPEC 03 §3.2): metallic seize / release click —
+    // tool-state feedback → ui bus.
+    gameEvents.on('tool:locked', () => {
+      engine.playTone(diapasonLockSpec(), 'ui');
+    }),
+    gameEvents.on('tool:unlocked', () => {
+      engine.playTone(diapasonUnlockSpec(), 'ui');
     }),
     // Voice murmur (SPEC 10 §1.1 rule D-12, issue #41 part 4): the
     // subtitle layer announces each displayed line (`story:line-started`,

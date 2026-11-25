@@ -261,6 +261,73 @@ export const STING_CONFIG = {
     baseHz: 260,
     gain: 0.55,
   } as const,
+  /**
+   * Turret stop ("detención de torreta", SPEC 12 §5, E18 task 3): the ENM-03
+   * motor winding down when an absorb freezes it (RF-063) — a saw carrier at
+   * the motor's media carrier (~48 Hz × 4) gliding DOWN with a dark lowpass,
+   * plus a low sine sub. Plays once on the `turret:frozen` edge.
+   */
+  turretStop: {
+    durationS: 1.2,
+    startHz: 192,
+    endHz: 52,
+    subHz: 48,
+    filterHz: 800,
+    gain: 0.65,
+  } as const,
+  /**
+   * Balanza confirmed ("Balanza confirmada", SPEC 12 §5, E18 task 3): a
+   * pressure-air burst (engine noise voice, no sample) with a metallic
+   * double-clack read — two close inharmonic sine pairs whose beating
+   * interleaves like two clacks. Once per `balance:decision-confirmed`.
+   */
+  balanceConfirmed: {
+    durationS: 0.5,
+    /** Inharmonic clack partial ratios over the clack base. */
+    clackRatios: [1, 2.71, 1.13, 3.07],
+    clackBaseHz: 420,
+    noiseGain: 0.5,
+    filterHz: 3200,
+    gain: 0.6,
+  } as const,
+  /**
+   * Armonía Cero (SPEC 12 §5, E18 task 3): 1 s of TRUE silence (engine-level
+   * `delayS` — no nodes sound) and then a pure major chord in 220 Hz, struck
+   * once on `boss:defeated`. The resolution after the whole game's detuning.
+   */
+  harmonyZero: {
+    /** Silence before the chord (SPEC §5: "silencio de 1 s"). */
+    delayS: 1.0,
+    durationS: 2.5,
+    baseHz: 220,
+    /** Pure major triad + octave (just intonation — "puro"). */
+    ratios: [1, 1.25, 1.5, 2],
+    gain: 0.6,
+  } as const,
+  /**
+   * Diapasón lock ("Bloqueo del Diapasón", SPEC 12 §5, E18 task 3): a short
+   * metallic noise burst with one inharmonic partial — the tuning fork
+   * seizing. Once per `tool:locked`.
+   */
+  diapasonLock: {
+    durationS: 0.18,
+    /** Inharmonic partial above the burst (metallic color, near the 2.71 bell ratio). */
+    partialHz: 1180,
+    filterHz: 1600,
+    gain: 0.55,
+  } as const,
+  /**
+   * Diapasón unlock ("Desbloqueo del Diapasón", SPEC 12 §5, E18 task 3): a
+   * tiny release click — a short sine tick gliding slightly down, a fraction
+   * of the lock's length so lock/unlock read as engage/release. Once per
+   * `tool:unlocked`.
+   */
+  diapasonUnlock: {
+    durationS: 0.08,
+    startHz: 700,
+    endHz: 620,
+    gain: 0.45,
+  } as const,
 } as const;
 
 /**

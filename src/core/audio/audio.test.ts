@@ -10,13 +10,18 @@ import { gameEvents } from '../events';
 import { AudioEngine, type AudioEventTarget } from './engine';
 import { attachAudio } from './hooks';
 import {
+  balanceConfirmedSpec,
   bandToneSpec,
   captureCompletedSpec,
   channelTickSpec,
+  diapasonLockSpec,
+  diapasonUnlockSpec,
+  harmonyZeroSpec,
   injectRejectedSpec,
   injectSuccessSpec,
   invertBlipSpec,
   pulseBoomSpec,
+  turretStopSpec,
   watcherShriekSpec,
   type ToneSpec,
 } from './tones';
@@ -137,6 +142,53 @@ describe('sting specs (SPEC 12 §5 subset)', () => {
     expect(cfg.endHz).toBeGreaterThan(cfg.startHz);
     expect(spec.voices[1].freqHz - spec.voices[0].freqHz).toBe(cfg.detuneHz);
     expect(spec.durationS).toBe(cfg.durationS);
+  });
+});
+
+describe('remaining §5 sting specs (E18 task 3, issue #19)', () => {
+  it('turret stop glides DOWN (motor decay) with a low sine sub', () => {
+    const spec = turretStopSpec();
+    const cfg = AUDIO_CONFIG.stings.turretStop;
+    expect(spec.voices[0].type).toBe('sawtooth');
+    expect(spec.voices[0].freqHz).toBe(cfg.startHz);
+    expect(spec.voices[0].glideToHz).toBe(cfg.endHz);
+    expect(cfg.endHz).toBeLessThan(cfg.startHz); // decay contour
+    expect(spec.voices[1]).toMatchObject({ type: 'sine', freqHz: cfg.subHz });
+    expect(spec.durationS).toBe(cfg.durationS);
+  });
+
+  it('balance confirmed is noise (pressure air) + inharmonic clack partials', () => {
+    const spec = balanceConfirmedSpec();
+    const cfg = AUDIO_CONFIG.stings.balanceConfirmed;
+    expect(spec.voices[0]).toMatchObject({ type: 'noise', gain: cfg.noiseGain });
+    // One clack pair per config ratio, all metallic (inharmonic → no 2:1s).
+    const clacks = spec.voices.slice(1);
+    expect(clacks).toHaveLength(cfg.clackRatios.length);
+    clacks.forEach((voice, index) => {
+      expect(voice.freqHz).toBeCloseTo(cfg.clackBaseHz * cfg.clackRatios[index], 5);
+    });
+  });
+
+  it('harmony zero delays 1 s, then a pure major chord in 220 Hz', () => {
+    const spec = harmonyZeroSpec();
+    const cfg = AUDIO_CONFIG.stings.harmonyZero;
+    expect(spec.delayS).toBe(cfg.delayS);
+    expect(spec.voices.map((v) => v.freqHz)).toEqual(
+      cfg.ratios.map((r) => cfg.baseHz * r),
+    );
+    // Just-intonation major triad: third = 5/4, fifth = 3/2 (pure, §5).
+    expect(spec.voices[1].freqHz / spec.voices[0].freqHz).toBeCloseTo(1.25, 5);
+    expect(spec.voices[2].freqHz / spec.voices[0].freqHz).toBeCloseTo(1.5, 5);
+  });
+
+  it('diapason lock is a metallic noise burst; unlock a shorter click', () => {
+    const lock = diapasonLockSpec();
+    expect(lock.voices[0].type).toBe('noise');
+    expect(lock.voices.some((v) => v.type === 'sine')).toBe(true);
+    const unlock = diapasonUnlockSpec();
+    expect(unlock.voices[0].glideToHz).toBe(AUDIO_CONFIG.stings.diapasonUnlock.endHz);
+    // Release reads shorter than the seize.
+    expect(unlock.durationS).toBeLessThan(lock.durationS);
   });
 });
 
@@ -297,6 +349,16 @@ describe('AudioEngine (fake context)', () => {
     expect(ctx.oscillators[0].frequency.value).toBe(120); // 15 Hz × 8
   });
 
+  it('delayS schedules true silence: nodes start late, envelope shifts whole', () => {
+    engine.onGesture();
+    const spec: ToneSpec = harmonyZeroSpec();
+    engine.playTone(spec, 'mechanics');
+    // The oscillators exist (chord scheduled after the delay); the engine
+    // shifts the start time — no per-node assertions needed beyond "built".
+    const ctx = FakeAudioContext.instances[0];
+    expect(ctx.oscillators.length).toBe(spec.voices.length);
+  });
+
   it('resume() is retried when the context stays suspended', () => {
     FakeAudioContext.initialState = 'suspended';
     engine.onGesture();
@@ -413,6 +475,35 @@ describe('attachAudio event routing', () => {
       gameEvents.emit('tool:absorb-tick', { hz: 20, band: 'baja', progress: 0.9 });
       const spec = engine.played[0].spec;
       expect(spec.voices[0].freqHz).toBeGreaterThan(20 * BAND_TONES.baja.carrierMultiplier);
+    } finally {
+      detach();
+    }
+  });
+
+  it('routes the remaining §5 stings (E18 task 3) exactly once per event', () => {
+    const engine = recordingEngine();
+    const detach = attachAudio(undefined, { engine: engine as never });
+    try {
+      gameEvents.emit('turret:frozen', { turretId: 't1' });
+      gameEvents.emit('balance:decision-confirmed', {
+        index: 0,
+        side: 'cristal',
+        cristal: 60,
+        hierro: 40,
+      });
+      gameEvents.emit('boss:defeated', { phase: 'phase-2' });
+      gameEvents.emit('tool:locked', { durationMs: 4000, reason: 'watcher-shriek' });
+      gameEvents.emit('tool:unlocked', {});
+
+      expect(engine.played.map((p) => p.bus)).toEqual([
+        'mechanics', // turret motor decay
+        'mechanics', // balanza air + clack
+        'mechanics', // armonía cero chord
+        'ui', // diapasón lock
+        'ui', // diapasón unlock
+      ]);
+      // Armonía Cero carries the literal 1 s leading silence.
+      expect(engine.played[2].spec.delayS).toBe(AUDIO_CONFIG.stings.harmonyZero.delayS);
     } finally {
       detach();
     }

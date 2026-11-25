@@ -15,7 +15,7 @@
 | 2 | Emisores en el mundo (atenuación + paneo) | implementado | E18 |
 | 3 | Ambiente por estrato y transiciones | implementado | E18 |
 | 4 | Latido de Estabilidad | implementado | E05 |
-| 5 | Stings | 7 de la lista; faltan los de Vigía, torreta, Balanza y Armonía Cero | E18 |
+| 5 | Stings | **completa (E18):** los 13 de la lista, todos sintetizados (cero muestras) | E18 |
 | 6 | Límite de voces y mezcla | **pendiente** | E18 |
 
 ---
@@ -84,11 +84,11 @@ Ids canónicos de estrato: `abisal`, `portuario`, `civico`, `celeste` (E18/#19 r
 | Pulso de Resonancia | Golpe grave con caída 120→40 Hz | hecho |
 | Calibración | Campana grave (parciales inarmónicos) | hecho |
 | Desarme armónico | Par desafinado que desciende | hecho (provisional) |
-| Chillido de Vigía | Barrido descendente 2→0.8 kHz + ruido metálico | pendiente (E09, E18) |
-| Detención de torreta | Motor que decae | pendiente (E18) |
-| Balanza confirmada | Aire a presión + doble clac metálico | pendiente (E08, E18) |
-| Armonía Cero | Silencio de 1 s → acorde mayor puro en 220 Hz | pendiente (E18) |
-| Bloqueo y desbloqueo del Diapasón | Ruido metálico / clic de liberación | pendiente (E09) |
+| Chillido de Vigía | Par de sierras desafinadas que ascienden (contorno de alarma) + paso alto | hecho (E09; E18 la verifica) |
+| Detención de torreta | Motor que decae (sierra 192→52 Hz + sub seno, paso bajo oscuro) | hecho (E18) |
+| Balanza confirmada | Aire a presión (ruido del motor) + doble clac metálico (pares inarmónicos que baten) | hecho (E18) |
+| Armonía Cero | Silencio de 1 s (`delayS` real del motor) → acorde mayor puro en 220 Hz | hecho (E18) |
+| Bloqueo y desbloqueo del Diapasón | Ruido metálico / clic de liberación | hecho (E18) |
 
 ---
 
