@@ -16,7 +16,7 @@
 | 3 | Ambiente por estrato y transiciones | implementado | E18 |
 | 4 | Latido de Estabilidad | implementado | E05 |
 | 5 | Stings | **completa (E18):** los 13 de la lista, todos sintetizados (cero muestras) | E18 |
-| 6 | Límite de voces y mezcla | **pendiente** | E18 |
+| 6 | Límite de voces y mezcla | **implementado (E18):** presupuesto de 24 voces con expulsión por prioridad; pausa/reloj de juego y volúmenes en vivo sin clics | E18 |
 
 ---
 
