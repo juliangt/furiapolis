@@ -643,6 +643,39 @@ export const MODEL_ASSETS = {
       ],
     },
   },
+  // E14 part 3 — N6 hero props (PROP-N6-01..03), see docs/blender/props/.
+  'prop.n6.box-seat': {
+    url: '/models/props/n6-box-seat.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N6-01: PUZ-06-B mobile box — mounted INSIDE the KinematicCarrier
+    // (prop.n1.funicular convention): the carrier's deck CuboidCollider is
+    // the only collision; the balcony, dome and trolley are visual (RF-131).
+    // `RailAnchor` marks the rail anchor (top trolley axle).
+    collider: { kind: 'none' },
+  },
+  'prop.n6.resonator': {
+    url: '/models/props/n6-resonator.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N6-02: the Resonator entity's housing (replaces the part-1
+    // placeholder visuals). The inner FrequencyNode runtime owns targeting
+    // and injection, the entity mounts the echo halo — the mesh itself never
+    // collides (RF-131, same rule as game.node-coil). `EchoRing` is the node
+    // the entity drives for the decaying echo glow; `InjectionNode` marks
+    // the injection point in front of the strings.
+    collider: { kind: 'none' },
+  },
+  'prop.n6.stage-rig': {
+    url: '/models/props/n6-stage-rig.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N6-03: rotating-stage MECHANISM dressing (gear train Ø4.5/3.0/2.0,
+    // module 0.125 — documented deviation, see the Blender script). The
+    // rideable stage disc is the KinematicCarrier above it; the rig is
+    // background dressing below the deck, so no proxy (RF-131).
+    collider: { kind: 'none' },
+  },
 } satisfies Record<string, ModelAssetDefinition>;
 
 export type ModelAssetId = keyof typeof MODEL_ASSETS;

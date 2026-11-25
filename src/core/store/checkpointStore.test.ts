@@ -178,9 +178,9 @@ describe('attachCheckpointCapture', () => {
   it('skips requests with no sane target level (past the manifest end)', () => {
     // Past the manifest end: the balance checkpoint cannot resolve any
     // target (`stationId: null`) → the capture must not produce a snapshot
-    // from an unsane request. Decisions 1..4 resolve against manifest
-    // levels 2..5 (E13: decision 4 now legitimately targets level-05); the
-    // FIFTH decision is past the end.
+    // from an unsane request. Decisions 1..5 resolve against manifest
+    // levels 2..6 (E14: decision 5 now legitimately targets level-06); the
+    // SIXTH decision is past the end.
     const requested = vi.fn();
     gameEvents.on('checkpoint:requested', requested);
     try {
@@ -190,6 +190,8 @@ describe('attachCheckpointCapture', () => {
       expect((requested.mock.calls.at(-1)?.[0] as { stationId: string }).stationId).toBe('st-n4-01');
       useBalanceStore.getState().confirmDecision('hierro', 'level-04');
       expect((requested.mock.calls.at(-1)?.[0] as { stationId: string }).stationId).toBe('st-n5-01');
+      useBalanceStore.getState().confirmDecision('hierro', 'level-05');
+      expect((requested.mock.calls.at(-1)?.[0] as { stationId: string }).stationId).toBe('st-n6-01');
       // Past the end AND an unknown current level: no sane target at all
       // (the fallback resolves against the valve's own level id).
       useBalanceStore.getState().confirmDecision('hierro', 'unknown-level');

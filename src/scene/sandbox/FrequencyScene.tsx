@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { Group, InstancedMesh, Mesh, MeshStandardMaterial, Texture } from 'three';
 import { Matrix4 } from 'three';
-import { CuboidCollider, RigidBody } from '@react-three/rapier';
-import { SPAWN_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
+import { CuboidCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
+import { RESONATOR_CONFIG, SPAWN_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
 import { audioEngine } from '@/core/audio';
 import { gameEvents } from '@/core/events';
 import { bandColor, bandColorAlt, type Band } from '@/core/config';
@@ -30,6 +30,7 @@ import { DiscardSystem } from '@/scene/DiscardSystem';
 import { PulseSystem } from '@/scene/PulseSystem';
 import { RevealLayers } from '@/scene/vision/RevealLayers';
 import { RevealCone } from '@/scene/vision/RevealCone';
+import { ResonanceChainConductor } from '@/scene/ResonanceChainConductor';
 import { VISION_CONFIG } from '@/core/config';
 import {
   CalibrationStation,
@@ -41,6 +42,11 @@ import {
   getCalibrationStations,
   getFrequencyNode,
   getDamageVolumes,
+  getResonators,
+  cancelResonatorEcho,
+  startResonatorEcho,
+  Resonator,
+  type ResonatorProps,
   setEmitterActive,
   setReceiverBusy,
   setReceiverCurrentEffect,
@@ -292,6 +298,109 @@ const TEST_NODES: FrequencyNodeProps[] = [
 ];
 
 // ---------------------------------------------------------------------------
+// E14 part 1 (issue #15) — Resonator echo validation: two resonators that
+// accept the standard injections and echo for 20 s (decaying ring + sustained
+// band tone). Dev bridge `__resonatorState()` dumps the echo runtimes; the
+// echo lifecycle events (`resonator:echo-*`) land in `__toolEvents()` too.
+// ---------------------------------------------------------------------------
+const TEST_RESONATORS: ResonatorProps[] = [
+  // Placed behind the emitter row (-z) so the spawn aim direction frames a
+  // resonator for the inject validation path.
+  { id: 'res.baja.1', bands: ['baja'], position: [-4, 1.2, -8] },
+  { id: 'res.media.1', bands: ['media'], position: [0, 1.2, -9.5] },
+  // E14 part 2: the third resonator completes the chain puzzle fixture.
+  { id: 'res.alta.1', bands: ['alta'], position: [4, 1.2, -11] },
+];
+
+/**
+ * E14 part 2 (issue #15) — the chain fixture: baja → media → alta opens the
+ * placeholder acoustic door; wrong order or an echo expiring mid-chain soft
+ * resets (echoes cancel + dissonant sting, no damage). Solved state latches
+ * via `saveStore.markPuzzleSolved('PUZ-06-A')` (RF-087: survives death /
+ * respawn / reload — the door restores open). Dev bridges: `__chainState()`
+ * dumps the chain latch + resonator echoes; chain events land in
+ * `__toolEvents()`.
+ */
+const CHAIN_ID = 'PUZ-06-A';
+const CHAIN_ORDER = ['res.baja.1', 'res.media.1', 'res.alta.1'] as const;
+
+/**
+ * Placeholder acoustic door (part 2 stand-in — parts 3/4 refine the real
+ * `PUZ-06` gate): a kinematic slab blocking the alcove behind the resonators
+ * that RISES on `chain:success` and flashes on `chain:failed` (diegetic
+ * visual reset feedback alongside the cancelled echo rings). Latched open
+ * from the save on mount (RF-087); no per-frame React state (rule 1).
+ */
+function AcousticDoorPlaceholder({ chainId }: { chainId: string }) {
+  const bodyRef = useRef<RapierRigidBody>(null);
+  const materialRef = useRef<MeshStandardMaterial>(null);
+  const openRef = useRef(false);
+  const flashRemainingRef = useRef(0);
+
+  useEffect(() => {
+    // RF-087 restore: a solved chain starts with the door already open.
+    if (useSaveStore.getState().puzzlesSolved.includes(chainId)) openRef.current = true;
+    return gameEvents.on('chain:success', ({ chainId: solvedId }) => {
+      if (solvedId === chainId) openRef.current = true;
+    });
+  }, [chainId]);
+
+  // One subscription shared by every mounted door copy would be wasteful —
+  // the sandbox mounts exactly one; the flash listens per instance (dev-only).
+  useEffect(() => {
+    return gameEvents.on('chain:failed', ({ chainId: failedId }) => {
+      if (failedId === chainId && !openRef.current) flashRemainingRef.current = 0.9;
+    });
+  }, [chainId]);
+
+  const baseY = 1.4;
+  useFrame((_, delta) => {
+    const body = bodyRef.current;
+    if (body) {
+      const targetY = openRef.current ? baseY + 2.6 : baseY;
+      const y = body.translation().y + (targetY - body.translation().y) * Math.min(1, delta * 3);
+      body.setNextKinematicTranslation({ x: 0, y, z: -11.8 });
+    }
+    const material = materialRef.current;
+    if (material) {
+      if (flashRemainingRef.current > 0) {
+        flashRemainingRef.current = Math.max(0, flashRemainingRef.current - delta);
+        material.emissive.set('#C84B5A');
+        material.emissiveIntensity = 2.2 * (flashRemainingRef.current / 0.9);
+      } else if (!openRef.current) {
+        material.emissive.set('#45C8D8');
+        material.emissiveIntensity = 0.35;
+      } else {
+        material.emissive.set('#45C8D8');
+        material.emissiveIntensity = 0.8;
+      }
+    }
+  });
+
+  return (
+    <RigidBody
+      ref={bodyRef}
+      type="kinematicPosition"
+      colliders={false}
+      position={[0, baseY, -11.8]}
+    >
+      <CuboidCollider args={[1.6, 1.4, 0.15]} />
+      <mesh castShadow>
+        <boxGeometry args={[3.2, 2.8, 0.3]} />
+        <meshStandardMaterial
+          ref={materialRef}
+          color="#3d4a70"
+          emissive="#45C8D8"
+          emissiveIntensity={0.35}
+          roughness={0.5}
+          metalness={0.3}
+        />
+      </mesh>
+    </RigidBody>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // E05 part 2 examples (damage volumes / SPEC 05 §1.1) — declared as plain
 // level data like TEST_NODES. Placed along the SOUTH wall (z ≈ 9) and the
 // east side, well clear of the E03 emitter/receiver puzzle path (z -5…5),
@@ -526,6 +635,12 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       'tool:unlocked',
       'pulse:released',
       'pulse:rejected',
+      'resonator:echo-started',
+      'resonator:echo-expired',
+      'resonator:echo-cancelled',
+      'chain:progress',
+      'chain:success',
+      'chain:failed',
     ] as const;
     const offEvents = watchedEvents.map((event) =>
       gameEvents.on(event, (payload) => {
@@ -655,6 +770,44 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
       useSaveStore.getState().loadSave();
       console.info('[frequency-sandbox] save loaded from localStorage (see __saveState)');
     };
+    bridge.__resonatorState = () => {
+      const out = getResonators().map((r) => ({
+        id: r.id,
+        phase: r.echo.phase,
+        remainingS: Number(r.echo.remainingS.toFixed(2)),
+        durationS: r.echo.durationS,
+      }));
+      console.info('[frequency-sandbox] resonators:', JSON.stringify(out));
+      return out;
+    };
+    // E14 part 1: drive the echo lifecycle directly (same runtime entry the
+    // accepted-injection listener calls) — verification without aiming, and
+    // Part 2's chain-controller test hook.
+    bridge.__startEcho = (id: string, durationS?: number) => {
+      const ok = startResonatorEcho(id, durationS ?? RESONATOR_CONFIG.echoDurationS);
+      console.info(`[frequency-sandbox] echo ${ok ? 'started' : 'NOT FOUND'}: ${id}`);
+      return ok;
+    };
+    bridge.__cancelEcho = (id: string) => {
+      const ok = cancelResonatorEcho(id);
+      console.info(`[frequency-sandbox] echo ${ok ? 'cancelled' : 'was not active'}: ${id}`);
+      return ok;
+    };
+    // E14 part 2: chain observability — required order, latch state and the
+    // live echo windows of the chain resonators (verification aid).
+    bridge.__chainState = () => {
+      const solved = useSaveStore.getState().puzzlesSolved.includes(CHAIN_ID);
+      const resonators = getResonators()
+        .filter((r) => (CHAIN_ORDER as readonly string[]).includes(r.id))
+        .map((r) => ({
+          id: r.id,
+          phase: r.echo.phase,
+          remainingS: Number(r.echo.remainingS.toFixed(2)),
+        }));
+      const out = { chainId: CHAIN_ID, order: CHAIN_ORDER, solved, resonators };
+      console.info('[frequency-sandbox] chain:', JSON.stringify(out));
+      return out;
+    };
     bridge.__toolState = () => {
       const { slots, activeSlotIndex, capture } = tool();
       console.info(
@@ -680,6 +833,10 @@ function useSandboxDevBridges(nodes: readonly FrequencyNodeProps[]) {
     return () => {
       for (const off of offEvents) off();
       delete bridge.__toolEvents;
+      delete bridge.__resonatorState;
+      delete bridge.__startEcho;
+      delete bridge.__cancelEcho;
+      delete bridge.__chainState;
       delete bridge.__audioState;
       delete bridge.__harmonyState;
       delete bridge.__setStability;
@@ -773,6 +930,20 @@ export function FrequencyScene() {
           </group>
         );
       })}
+
+      {/* --- E14 part 1: resonator echo validation (injection → 20 s echo).
+           Part 2: the three resonators form the `PUZ-06-A` chain — baja →
+           media → alta opens the placeholder acoustic door; wrong order or
+           echo expiry mid-chain soft resets (echoes cancel + sting, no
+           damage). Sandbox is levelless → neutral Balanza (no levelIndex). */}
+      {TEST_RESONATORS.map((resonator) => (
+        <group key={resonator.id}>
+          <Pedestal position={[resonator.position?.[0] ?? 0, 0.5, resonator.position?.[2] ?? 0]} />
+          <Resonator {...resonator} />
+        </group>
+      ))}
+      <ResonanceChainConductor chainId={CHAIN_ID} order={CHAIN_ORDER} />
+      <AcousticDoorPlaceholder chainId={CHAIN_ID} />
 
       {/* --- E04 phase-1 validation: InstancedMesh under the vision swap. -- */}
       <InstancedPillars />

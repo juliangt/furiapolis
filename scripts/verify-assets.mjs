@@ -145,6 +145,10 @@ const ASSET_OVERRIDES = {
   'prop.n5-searchlight': { tris: 9000 }, // PROP-N5-01 prompt: 9k
   'prop.n5-tram': { tris: 9000 }, // PROP-N5-03 prompt: 9k
   'prop.n5-tram-station': { tris: 12000 }, // PROP-N5-04 prompt: 12k (= class)
+  // E14 assets task — N6 prop prompts (docs/blender/props/)
+  'prop.n6-box-seat': { tris: 7000 }, // PROP-N6-01 prompt: 7k
+  'prop.n6-resonator': { tris: 6000 }, // PROP-N6-02 prompt: 6k
+  'prop.n6-stage-rig': { tris: 12000 }, // PROP-N6-03 prompt: 12k (= class)
 };
 
 // Registry id -> budget class key (from docs/blender/ASSET-IDS.md).

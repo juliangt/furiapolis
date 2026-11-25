@@ -88,7 +88,10 @@ export type PuzzleId =
   | 'PUZ-04-C'
   | 'PUZ-05-A'
   | 'PUZ-05-B'
-  | 'PUZ-05-C';
+  | 'PUZ-05-C'
+  | 'PUZ-06-A'
+  | 'PUZ-06-B'
+  | 'PUZ-06-C';
 
 /** Un nivel de la campaña: orden + ambiente + ids declarativos. */
 export interface LevelDefinition {
@@ -386,8 +389,68 @@ export const LEVEL_05: LevelDefinition = {
   puzzleIds: ['PUZ-05-A', 'PUZ-05-B', 'PUZ-05-C'],
 };
 
+// ---------------------------------------------------------------------------
+// LEVEL 6 — El Teatro Colón Mecánico (cota +95 m) · SPEC 09 N6
+// Colosal-stratum INTERIOR: the colossal mechanical auditorium. E14 (issue
+// #15): playable in graybox — the resonance-chain mechanic (PUZ-06-A chain
+// with 20 s echoes + conduits as Vision order hints), the desynced mobile
+// boxes up to the rotating stage (PUZ-06-B, angular carry) and the dual-band
+// double gate (PUZ-06-C, slot-3 skill check) closing toward the
+// Kavanagh-Moloch air bridge. Gentle garrison (Vigía ×2 + Torreta ×1) and
+// Válvula #6 as the level exit.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_06: LevelDefinition = {
+  id: 'level-06',
+  name: t('level-06.name'),
+  cota: t('level-06.sign.cota'),
+  // SPEC 09 §N6 says "Estrato Cívico"; the manifest stratum union does not
+  // have it yet — Colosal (N5's family) is the closest documented stand-in
+  // until the Cívico stratum lands (same treatment as N5's open air).
+  stratum: 'colosal',
+  ambience: {
+    // Colosal INTERIOR (the auditorium): a touch thicker than the N5 avenue
+    // fog (sealed hall), warm brass/gold accent base — the acoustic machinery
+    // reads through the fog as glowing rims on the resonators and conduits.
+    fog: { color: '#2a2438', density: 0.03 },
+    accents: [
+      { color: '#e8a94f', intensity: 22, distance: 30, decay: 2, position: [-12, 8, -10] },
+      { color: '#e8a94f', intensity: 22, distance: 30, decay: 2, position: [0, 9, 10] },
+      { color: '#e8a94f', intensity: 20, distance: 30, decay: 2, position: [24, 8, 0] },
+      { color: '#45C8D8', intensity: 16, distance: 24, decay: 2, position: [-26, 5, -3] },
+    ],
+    // Interior light rig: one warm shadowed key over the auditorium core,
+    // cold rim from the west exit alcove, warm spot pools per puzzle area.
+    lighting: {
+      ambient: { color: '#241f30', intensity: 0.5 },
+      hemisphere: { sky: '#4c4460', ground: '#12101a', intensity: 0.4 },
+      key: {
+        color: '#ffd9a0',
+        intensity: 1.9,
+        position: [4, 32, 8],
+        shadow: { bias: -0.0004, normalBias: 0.02, cameraExtent: 55 },
+      },
+      rim: { color: '#4a6a96', intensity: 1.2, position: [-40, 16, -20] },
+      fill: { color: '#3a3050', intensity: 0.45, position: [44, 14, 24] },
+      spots: [
+        { color: '#ffc98f', intensity: 190, position: [-2, 10, -10], target: [-2, 1.6, -10], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
+        { color: '#ffc98f', intensity: 200, position: [0, 11, 8], target: [0, 0.6, 8], angle: 0.55, penumbra: 0.6, distance: 24, decay: 1.6 },
+        { color: '#ffb877', intensity: 170, position: [24, 9, 0], target: [24, 0, 0], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
+      ],
+    },
+    postPreset: 'portuario',
+  },
+  // Spawn at the hall's west-south corner (the entry foyer), facing east into
+  // the auditorium.
+  spawn: { position: [-22, 10], yaw: Math.PI / 2 },
+  stationIds: ['st-n6-01', 'st-n6-02'],
+  // E14/#15: PUZ-06-A (resonance chain), PUZ-06-B (mobile boxes → rotating
+  // stage) and PUZ-06-C (dual-band double gate — the level's exit latch).
+  puzzleIds: ['PUZ-06-A', 'PUZ-06-B', 'PUZ-06-C'],
+};
+
 /** Campaña en orden (SPEC 02 §2.5). Append level-03+ following the shape. */
-export const LEVELS: readonly LevelDefinition[] = [LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04, LEVEL_05];
+export const LEVELS: readonly LevelDefinition[] = [LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04, LEVEL_05, LEVEL_06];
 
 /** Look up a level by id (throws on unknown id — config is compile-checked). */
 export function getLevelConfig(id: string): LevelDefinition {

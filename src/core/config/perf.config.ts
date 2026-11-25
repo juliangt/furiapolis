@@ -38,6 +38,7 @@ export const RENDER_BUDGET_CONFIG = {
     'level-03': 1750, // measured 1611 at spawn
     'level-04': 1350, // measured 1251 at spawn
     'level-05': 700, // measured 616 at spawn
+    'level-06': 900, // measured 785 at spawn (E14 part 5, dev build 1280x720)
   } as Record<string, number>,
 } as const;
 

@@ -178,6 +178,58 @@ export const LOCK_CONFIG = {
   duration: 5,
 } as const;
 
+/**
+ * Resonator (E14 / issue #15 part 1, SPEC 09 §N6): special receiver that
+ * keeps a visible/audible ECHO after an accepted injection — the temporal
+ * chain puzzle's diegetic timer. Duration is the 20 s base fixed by the
+ * stage plan; Part 2's chain logic applies the Balanza ±10 % matrix on top
+ * of this base (the floor from SPEC 05 §4.2 is never crossed below).
+ */
+export const RESONATOR_CONFIG = {
+  /** Echo duration in s (stage plan base: 20; Balanza adjusts ±10 %). */
+  echoDurationS: 20,
+  /** Echo ring visual: outer scale the decaying ring grows to. */
+  ringMaxScale: 2.4,
+  /** Echo ring visual: emissive intensity at echo start. */
+  ringStartIntensity: 1.4,
+  /** Echo ring visual: emissive intensity just before expiry. */
+  ringEndIntensity: 0.12,
+  /** Echo sustained tone overall gain (quieter than stings: it lasts 20 s). */
+  echoToneGain: 0.35,
+  /** Echo sustained tone attack (fade-in) in s. */
+  echoToneAttackS: 0.15,
+  /** Echo sustained tone release (fade-out tail) in s. */
+  echoToneReleaseS: 1.5,
+} as const;
+
+/**
+ * Resonance chain (E14 / issue #15 part 2, SPEC 09 §N6): the acoustic chain
+ * puzzle tunables. The echo window itself lives in `RESONATOR_CONFIG`
+ * (20 s base); the Balanza `timer-window` matrix (SPEC 05 §4.2, ×0.9
+ * cristal / ×1.1 hierro) scales it, NEVER below `timerWindowFloorS` — the
+ * spec's guaranteed minimum solvable window (issue #15 risk: timer fairness).
+ */
+export const RESONANCE_CHAIN_CONFIG = {
+  /** Floor in s for the Balanza-scaled chain window (SPEC 05 §4.2): 20 × 0.9. */
+  timerWindowFloorS: 18,
+} as const;
+
+/**
+ * Dual-window gate (E14 / issue #15 part 4, SPEC 09 §N6 `PUZ-06-C`): two
+ * receivers (media + alta) share ONE acceptance window — the skill check
+ * for slot switching (slot 3 unlocks at N5). The base window is generous
+ * (the challenge is the switch + aim, not raw reflexes); the Balanza
+ * `timer-window` matrix (SPEC 05 §4.2, ×0.9 cristal / ×1.1 hierro) scales
+ * it, NEVER below `windowFloorS` — the guaranteed minimum solvable window
+ * (same floor discipline as the chain, issue #15 risk: timer fairness).
+ */
+export const RESONANCE_DUAL_GATE_CONFIG = {
+  /** Shared acceptance window in s (base; Balanza adjusts ±10 %). */
+  windowBaseS: 5,
+  /** Floor in s for the Balanza-scaled window (SPEC 05 §4.2): 5 × 0.9. */
+  windowFloorS: 4.5,
+} as const;
+
 /** Diapasón slots (SPEC 03 §2). */
 export const SLOT_CONFIG = {
   /** Total slots: `slot 0..2`. */
@@ -224,6 +276,9 @@ export const FREQUENCY_CONFIG = {
   pulse: PULSE_CONFIG,
   lock: LOCK_CONFIG,
   slots: SLOT_CONFIG,
+  resonator: RESONATOR_CONFIG,
+  chain: RESONANCE_CHAIN_CONFIG,
+  dualGate: RESONANCE_DUAL_GATE_CONFIG,
 } as const;
 
 /** Tuning ranges so dev overlays / tuning tools can validate against SPEC 03. */

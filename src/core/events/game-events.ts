@@ -134,6 +134,65 @@ export interface GameEventMap {
    */
   'tool:sample-discarded': { slotIndex: number };
   /**
+   * Resonator (E14 / issue #15 part 1, SPEC 09 §N6) echo STARTED: the node
+   * accepted an injection and now echoes for `durationS` (20 s base,
+   * RESONATOR_CONFIG). Part 2's pure chain controller subscribes to the
+   * echo lifecycle events instead of polling. Payload is structural
+   * (config-level types only).
+   */
+  'resonator:echo-started': { id: string; band: Band; durationS: number };
+  /** Resonator echo expired naturally after `durationS`. */
+  'resonator:echo-expired': { id: string };
+  /**
+   * Resonator echo CANCELLED before expiry (Part 2's wrong-order reset —
+   * the chain controller calls `cancelResonatorEcho`).
+   */
+  'resonator:echo-cancelled': { id: string };
+  /**
+   * Resonance chain (E14 / issue #15 part 2, SPEC 09 §N6): a correct-order
+   * echo was credited — `orderIndex` is its 0-based position in the required
+   * sequence, `total` the chain length. Drives the "chord grows with each
+   * correct resonator" feedback; diegetic only (no HUD copy).
+   */
+  'chain:progress': { chainId: string; resonatorId: string; orderIndex: number; total: number };
+  /**
+   * Resonance chain SOLVED: every resonator echoed in order (all alive
+   * simultaneously) → the acoustic door opens. Emitted ONCE — the door
+   * latches (RF-087) via `saveStore.markPuzzleSolved(chainId)`, so a solved
+   * chain never re-emits after death/respawn or reload.
+   */
+  'chain:success': { chainId: string };
+  /**
+   * Resonance chain SOFT RESET (non-punitive — no damage, no checkpoint
+   * loss): `reason` is 'wrong-order' (an echo started out of sequence) or
+   * 'timeout' (an echo expired before the order completed). The conductor
+   * cancels all chain echoes on this event; the dissonant sting + the
+   * visually cancelled echoes ARE the feedback (diegetic).
+   */
+  'chain:failed': { chainId: string; reason: 'wrong-order' | 'timeout' };
+  /**
+   * Dual-window gate (E14 / issue #15 part 4, SPEC 09 §N6 `PUZ-06-C`): the
+   * FIRST of the two required injections (media + alta into their shared
+   * acceptance window) landed — `credited`/`total` mirror the chain's
+   * progress shape. Diegetic only (no HUD copy).
+   */
+  'gate:dual-progress': { gateId: string; band: Band; credited: number; total: number };
+  /**
+   * Dual-window gate SOLVED: both bands injected within the shared window
+   * (Δt ≤ window). Emitted ONCE — the gate latches (RF-087) via
+   * `saveStore.markPuzzleSolved(gateId)`, so it never re-emits after
+   * death/respawn or reload.
+   */
+  'gate:dual-success': { gateId: string };
+  /**
+   * Dual-window gate MISS (non-punitive — no damage, no checkpoint loss):
+   * near-miss feedback naming WHICH slot went wrong — `lateBand` when the
+   * second injection landed after its partner's window closed, or
+   * `missingBand` when the window ran out with only one injection in. The
+   * dissonant sting + the door flash ARE the feedback (diegetic).
+   */
+  'gate:dual-failed': { gateId: string; lateBand?: Band; missingBand?: Band };
+  /**
    * Resonance Pulse released (SPEC 03 §3.4 / RF-019, issue #4 part 7).
    * Generic area event: concrete effects (watcher stun E09, desync zones E05)
    * subscribe to this later. `origin` is structural xyz — `core/events`

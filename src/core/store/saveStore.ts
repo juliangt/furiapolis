@@ -275,10 +275,12 @@ export const useSaveStore = create<SaveStoreState>()((set, get) => ({
     if (balance !== null) {
       useBalanceStore.getState().restore(balance);
     }
-    if (data.checkpointId !== null) {
-      set({ lastCheckpoint: { levelId: data.levelId, checkpointId: data.checkpointId } });
-      applyCheckpoint(data);
-    }
+    // The checkpoint reference is restored EVEN when `checkpointId` is null:
+    // a level-entry save written by `advanceTo` (SPEC 05 §4.1 — the valve
+    // checkpoint points at the NEXT level's entry, spawn baseline) must boot
+    // into that level on reload, not fall back to N1 (issue #15 integration).
+    set({ lastCheckpoint: { levelId: data.levelId, checkpointId: data.checkpointId } });
+    applyCheckpoint(data);
     applySettings(data.settings);
   },
 

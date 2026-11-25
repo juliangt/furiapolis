@@ -128,6 +128,26 @@ describe('saveStore round-trip', () => {
     expect(useSettingsStore.getState().colorblindMode).toBe(true);
   });
 
+  it('restores a level-entry save (checkpointId null, issue #15 integration): boots that level, not N1', () => {
+    // advanceTo writes the NEXT level's entry (SPEC 05 §4.1): a valid level
+    // reference with a null station — the spawn baseline. loadSave must keep
+    // the reference so bootFromSave resolves that level on reload.
+    useSaveStore.getState().requestCheckpoint('level-06', null);
+
+    const stored = JSON.parse(storage.get(SAVE_STORAGE_KEY)!) as SaveData;
+    expect(stored.levelId).toBe('level-06');
+    expect(stored.checkpointId).toBeNull();
+
+    useSaveStore.setState({ lastCheckpoint: null, puzzlesSolved: [] });
+    useSaveStore.getState().loadSave();
+
+    expect(useSaveStore.getState().discardedReason).toBeNull();
+    expect(useSaveStore.getState().lastCheckpoint).toEqual({
+      levelId: 'level-06',
+      checkpointId: null,
+    });
+  });
+
   it('round-trips a SPECIAL 0 Hz slot (band null) through the save (RF-017)', () => {
     useToolStore.setState((state) => {
       const slots = [...state.slots];

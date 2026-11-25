@@ -250,6 +250,35 @@ export function calibrationBellSpec(): ToneSpec {
 }
 
 // ---------------------------------------------------------------------------
+// Resonator echo (E14 / issue #15 part 1, SPEC 09 §N6)
+// ---------------------------------------------------------------------------
+
+/**
+ * Resonator sustained echo tone: the node's band tone held for the whole
+ * echo window (20 s base) with a slow attack and a gentle release tail, so
+ * the temporal chain reads BY EAR (RF-110). This is the documented band-tone
+ * fallback — stage E18's audio motor will replace it with a real sustain
+ * voice; the spec shape (voices + envelope) stays the contract.
+ */
+export function resonatorEchoSpec(
+  band: ToneBand,
+  hz: number,
+  durationS: number,
+  gain: number,
+  attackS: number,
+  releaseS: number,
+): ToneSpec {
+  const base = bandToneSpec(band, hz);
+  return {
+    ...base,
+    durationS,
+    attackS,
+    releaseS,
+    gain,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Watcher shriek (SPEC 07 §1, E09 part 4)
 // ---------------------------------------------------------------------------
 
@@ -270,6 +299,134 @@ export function watcherShriekSpec(): ToneSpec {
     attackS: 0.01,
     releaseS: durationS - 0.05,
     filterHz,
+    gain,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Resonance chain (E14 / issue #15 part 2, SPEC 09 §N6)
+// ---------------------------------------------------------------------------
+
+/**
+ * Correct-order echo mark: a soft short blip that stacks with each
+ * resonator's own sustained echo tone — the "chord builds" read by ear
+ * (RF-110), diegetic only. Pitched per step so the sequence is audible:
+ * `stepIndex` raises the blip through the triad.
+ */
+export function chainProgressSpec(stepIndex: number): ToneSpec {
+  const { durationS, baseHz, gain } = STING_CONFIG.chainProgress;
+  const stepRatios = [1, 1.25, 1.5, 2];
+  const ratio = stepRatios[Math.min(stepIndex, stepRatios.length - 1)] ?? 1;
+  return {
+    voices: [{ type: 'sine', freqHz: baseHz * ratio, gain: 1 }],
+    durationS,
+    attackS: 0.005,
+    releaseS: durationS - 0.01,
+    gain,
+  };
+}
+
+/**
+ * Chain soft reset (wrong order / timeout): a dissonant detuned pair sliding
+ * down — informs without punishing (no damage, no checkpoint loss). Same
+ * detune family as the rejection blip, longer and darker so a chain reset
+ * reads as "the whole chord collapsed", not a single rejected injection.
+ */
+export function chainResetStingSpec(): ToneSpec {
+  const { durationS, startHz, endHz, detuneHz, gain } = STING_CONFIG.chainReset;
+  return {
+    voices: [
+      { type: 'sine', freqHz: startHz, gain: 1, glideToHz: endHz },
+      { type: 'sine', freqHz: startHz + detuneHz, gain: 1, glideToHz: endHz + detuneHz },
+    ],
+    durationS,
+    attackS: 0.01,
+    releaseS: durationS - 0.05,
+    filterHz: 1200,
+    gain,
+  };
+}
+
+/**
+ * Chain solved — the acoustic door resolving open: a rising consonant triad
+ * (the echoes "agree"), struck once on `chain:success`. The latch makes this
+ * strictly once per session/campaign state.
+ */
+export function chainOpenChordSpec(): ToneSpec {
+  const { durationS, ratios, baseHz, gain } = STING_CONFIG.chainOpen;
+  const voiceGains = [1, 0.7, 0.55, 0.4];
+  return {
+    voices: ratios.map((ratio, index) => ({
+      type: 'sine' as const,
+      freqHz: baseHz * ratio,
+      gain: voiceGains[index] ?? 0.3,
+    })),
+    durationS,
+    attackS: 0.01,
+    releaseS: durationS - 0.02,
+    gain,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Dual-window gate (E14 / issue #15 part 4, SPEC 09 §N6 PUZ-06-C)
+// ---------------------------------------------------------------------------
+
+/**
+ * Dual-gate first-injection mark: a soft short blip when the shared window
+ * OPENS — "the interval started, bring the other band" — read by ear
+ * (RF-110), diegetic only. Same family as the chain's progress blip but a
+ * fixed pitch (the gate has no steps: one credit is one credit).
+ */
+export function dualGateProgressSpec(): ToneSpec {
+  const { durationS, baseHz, gain } = STING_CONFIG.dualGateProgress;
+  return {
+    voices: [{ type: 'sine', freqHz: baseHz, gain: 1 }],
+    durationS,
+    attackS: 0.005,
+    releaseS: durationS - 0.01,
+    gain,
+  };
+}
+
+/**
+ * Dual-gate near-miss sting: a WIDER dissonance than the chain reset (a
+ * tritone-flavored detune) sliding down — "you were close but the pair
+ * clashed". Non-punitive by contract: it informs, it never damages.
+ */
+export function dualGateResetStingSpec(): ToneSpec {
+  const { durationS, startHz, endHz, detuneHz, gain } = STING_CONFIG.dualGateReset;
+  return {
+    voices: [
+      { type: 'sine', freqHz: startHz, gain: 1, glideToHz: endHz },
+      { type: 'sine', freqHz: startHz + detuneHz, gain: 1, glideToHz: endHz + detuneHz },
+    ],
+    durationS,
+    attackS: 0.01,
+    releaseS: durationS - 0.05,
+    filterHz: 1200,
+    gain,
+  };
+}
+
+/**
+ * Dual-gate solved — the two bands agreeing: a consonant DYAD (fifth +
+ * octave over the base, i.e. media + alta resolving together), struck once
+ * on `gate:dual-success`. The RF-087 latch makes this strictly once per
+ * campaign state.
+ */
+export function dualGateOpenSpec(): ToneSpec {
+  const { durationS, ratios, baseHz, gain } = STING_CONFIG.dualGateOpen;
+  const voiceGains = [1, 0.75, 0.5];
+  return {
+    voices: ratios.map((ratio, index) => ({
+      type: 'sine' as const,
+      freqHz: baseHz * ratio,
+      gain: voiceGains[index] ?? 0.3,
+    })),
+    durationS,
+    attackS: 0.01,
+    releaseS: durationS - 0.02,
     gain,
   };
 }

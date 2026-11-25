@@ -38,7 +38,13 @@ import { HeartbeatScheduler, heartbeatIntensity } from './heartbeat';
 import { MurmurScheduler } from './murmur';
 import {
   calibrationBellSpec,
+  dualGateOpenSpec,
+  dualGateProgressSpec,
+  dualGateResetStingSpec,
   captureCompletedSpec,
+  chainOpenChordSpec,
+  chainProgressSpec,
+  chainResetStingSpec,
   channelTickSpec,
   harmonicDisarmStingSpec,
   injectRejectedSpec,
@@ -172,6 +178,33 @@ export function attachAudio(
     // (world signal, not UI).
     gameEvents.on('calibration:completed', () => {
       engine.playTone(calibrationBellSpec(), 'mechanics');
+    }),
+    // Resonance chain (E14 part 2, SPEC 09 §N6): diegetic feedback — a soft
+    // step blip per correct-order echo (stacks with the sustained echo
+    // tones), a dissonant downward sting on the NON-punitive soft reset and
+    // a rising triad when the acoustic door latches open. All on the
+    // mechanics bus: world signals, not UI.
+    gameEvents.on('chain:progress', ({ orderIndex }) => {
+      engine.playTone(chainProgressSpec(orderIndex), 'mechanics');
+    }),
+    gameEvents.on('chain:failed', () => {
+      engine.playTone(chainResetStingSpec(), 'mechanics');
+    }),
+    gameEvents.on('chain:success', () => {
+      engine.playTone(chainOpenChordSpec(), 'mechanics');
+    }),
+    // Dual-window gate (E14 part 4, SPEC 09 §N6 PUZ-06-C): diegetic
+    // feedback on the mechanics bus — a blip when the shared window opens,
+    // the wider near-miss dissonance on the non-punitive miss, and the
+    // two-band consonant dyad when the gate latches open.
+    gameEvents.on('gate:dual-progress', () => {
+      engine.playTone(dualGateProgressSpec(), 'mechanics');
+    }),
+    gameEvents.on('gate:dual-failed', () => {
+      engine.playTone(dualGateResetStingSpec(), 'mechanics');
+    }),
+    gameEvents.on('gate:dual-success', () => {
+      engine.playTone(dualGateOpenSpec(), 'mechanics');
     }),
     // Voice murmur (SPEC 10 §1.1 rule D-12, issue #41 part 4): the
     // subtitle layer announces each displayed line (`story:line-started`,
