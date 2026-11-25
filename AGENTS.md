@@ -18,7 +18,7 @@
 
 ## Feature workflow (PRs)
 
-1. **Plan first**: every feature starts with a plan broken into small, deliverable phases. No code before the plan is defined.
+1. **Plan first**: every feature starts with a plan broken into small, deliverable phases. No code before the plan is defined. Issues must be written in **English**.
 2. **Execute phases sequentially, one subagent per phase** — a phase starts only when the previous one is done. Each completed phase is committed with **Conventional Commits** (`feat:`, `fix:`, `chore:`, …) and pushed to the remote immediately after committing (`git push`). The same applies when working on an issue split into small deliverables: **commit and push at the end of each deliverable**.
 3. **Review subagent**: after all phases, a subagent verifies the delivered work matches the plan and applies the necessary corrections.
 4. **Integration-test subagent**: next, a subagent runs the integration tests and fixes any failures.
