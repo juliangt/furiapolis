@@ -144,6 +144,10 @@ export function RevealLayers() {
    * instanced, dynamic layers) keep the per-mesh ghost material instead.
    */
   const scan = () => {
+    // Fresh world matrices: the mount-time scan runs BEFORE the first render
+    // (unvisited `matrixWorld` = identity), which would bake every ghost at
+    // the origin. Activation-time rescans re-run this cheaply.
+    scene.updateMatrixWorld(true);
     scene.traverse((object) => {
       const mesh = object as Mesh;
       if (!mesh.isMesh || savedRef.current.has(mesh)) return;
@@ -196,12 +200,24 @@ export function RevealLayers() {
       }
     }
     for (const [layer, specs] of specsByLayer) {
-      const { groups } = mergeStaticByMaterial(specs);
+      const { groups, unmergeable } = mergeStaticByMaterial(specs);
       const oldMeshes = mergedRef.current.get(layer);
       if (oldMeshes) {
         for (const mesh of oldMeshes) {
           mesh.removeFromParent();
           mesh.geometry.dispose();
+        }
+      }
+      // Unmergeable specs (single-mesh buckets, attribute-layout stragglers,
+      // failed merges): keep the ORIGINAL mesh as its own individual ghost —
+      // otherwise it would stay hidden with NO merged representative and
+      // vanish from the vision reveal entirely.
+      for (const spec of unmergeable) {
+        const state = savedRef.current.get(spec.mesh);
+        if (!state || !state.individual) {
+          if (state) state.individual = true;
+          spec.mesh.material = ghostMaterialFor(layer);
+          spec.mesh.visible = activeRef.current;
         }
       }
       if (groups.length === 0) {
