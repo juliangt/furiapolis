@@ -162,16 +162,51 @@ export const RESPAWN_CONFIG = {
  * pure resolver in `core/systems/animation.ts`; the runtime mixer (part 4)
  * consumes its decisions without hardcoding values.
  */
+/** Measured apex time of the retargeted `jump` clip (frame 19/24; see note). */
+const JUMP_CLIP_APEX_S = 19 / 24;
+/** Controller rise time from JUMP_CONFIG (s): t = sqrt(2h/g). */
+const CONTROLLER_RISE_S = Math.sqrt((2 * JUMP_CONFIG.jumpHeight) / JUMP_CONFIG.gravity);
+
 export const ANIMATION_CONFIG = {
   /** Crossfade range fixed by the spec: 0.15–0.25 s. */
   crossfadeRange: { min: 0.15, max: 0.25 },
   /** Default crossfade used for every clip switch (within spec range). */
   crossfadeS: 0.2,
-  /** Stride sync: walk/run playback speed = real speed / reference speed. */
+  /** Locomotion references: cruise speeds (run threshold + clip semantics). */
   walkReferenceSpeedMps: MOVEMENT_CONFIG.walkSpeed,
   runReferenceSpeedMps: MOVEMENT_CONFIG.runSpeed,
-  /** Stride-sync playback speed clamp (SPEC 06 §1.3: 0.6–1.4). */
-  playbackSpeedClamp: { min: 0.6, max: 1.4 },
+  /**
+   * Stride sync: walk/run playback speed = real speed / NATIVE stride speed.
+   * FK measurement of the retargeted Mixamo clips (issue #58 part 3,
+   * `scripts/blender/chr01_kael_measure_stride.py`): walk 1.705 m foot path
+   * per 0.833 s loop → 2.05 m/s native; run 1.919 m per 0.567 s loop →
+   * 3.29 m/s native. At cruise (3.2 / 6.0) the playback ratios are 1.56 /
+   * 1.82 — the mocap gaits are real-humaan strides and the game's cruise
+   * speeds are deliberately heroic, so playback ≈ 1.0 at cruise is NOT
+   * achievable without breaking no-slide; native references keep the feet
+   * planted and the rate strictly proportional.
+   */
+  walkStrideReferenceMps: 2.05,
+  runStrideReferenceMps: 3.29,
+  /**
+   * Stride-sync playback speed clamp. The spec's emergency 0.6–1.4 clamp
+   * existed only because the old procedural clips needed 7.1x / 4.1x; with
+   * native mocap cadence the needed ratios at cruise are 1.56 / 1.82, so the
+   * max opens to 1.9 (covers cruise + ~4% headroom) and the min stays 0.6
+   * (channeling creep = 1.28 / 2.05 = 0.62 stays inside; below the floor
+   * extreme slow speeds just creep the stride).
+   */
+  playbackSpeedClamp: { min: 0.6, max: 1.9 },
+  /**
+   * `jump` one-shot tuning (issue #58 part 3): the retargeted Mixamo jump is
+   * 2.03 s long with apex at 0.79 s (frame 19/24, hips-height FK measurement)
+   * — far longer than the controller's rise window (0.49 s at 1.2 m / 20
+   * m/s²). At 1x the resolver would crossfade out mid-crouch. This speed
+   * compresses the clip so its apex lands on the controller's apex:
+   * timeToApex / riseTime.
+   */
+  jumpTimeToApexS: JUMP_CLIP_APEX_S,
+  jumpPlaybackSpeed: JUMP_CLIP_APEX_S / CONTROLLER_RISE_S,
   /**
    * `hurt` overlay duration in s (SPEC 06 §1.3: 0.5 s above priorities
    * 8–12; damage never alters locomotion, RF-066).

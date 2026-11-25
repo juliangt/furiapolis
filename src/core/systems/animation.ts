@@ -116,19 +116,21 @@ export interface AnimationDecision {
 
 /**
  * Playback speed that keeps the feet under the body: real speed divided by
- * the clip's reference speed, clamped to 0.6–1.4 so extreme speeds only
- * squash the stride instead of breaking it (SPEC 06 §1.3).
+ * the clip's NATIVE stride speed, clamped (0.6–1.9) so extreme speeds only
+ * squash the stride instead of breaking it.
  *
- * Reference speeds equal the MOVEMENT_CONFIG cruise speeds (3.2 / 6.0 m/s)
- * so playback is 1.0 at cruise and strictly proportional everywhere else.
- * NOTE (E07d part 5 stride math): the authored clips are much slower gaits —
- * FK measurement of `chr01_kael.py` gives walk 0.542 m per 1.2 s cycle
- * (native 0.45 m/s) and run 1.013 m per 0.7 s cycle (native 1.45 m/s).
- * Matching those natively would need playback of 7.1x / 4.1x at cruise,
- * far outside the spec clamp, so absolute no-slide is unreachable with
- * these clips; the sync still keeps the rate proportional (no sliding
- * changes with speed) and playback 1.0 at cruise. Fixing it fully means
- * re-authoring clip cadence (part 1), not tuning this config.
+ * NOTE (issue #58 part 3 stride math, supersedes the E07d part 5 note): the
+ * procedural clips are gone — the locomotion set is retargeted Mixamo mocap.
+ * FK measurement (`scripts/blender/chr01_kael_measure_stride.py`) gives walk
+ * 1.705 m foot path per 0.833 s loop (native 2.05 m/s) and run 1.919 m per
+ * 0.567 s loop (native 3.29 m/s). The stride references are therefore the
+ * measured native speeds (`ANIMATION_CONFIG.walkStrideReferenceMps` /
+ * `runStrideReferenceMps`), NOT the cruise speeds: at cruise (3.2 / 6.0 m/s)
+ * playback runs 1.56x / 1.82x — the mocap gaits are real strides and the
+ * game's cruise speeds are deliberately heroic, so playback 1.0 at cruise
+ * would slide. The clamp max opens from the spec's emergency 1.4 to 1.9 so
+ * cruise stays unclamped and no-slide holds; the 0.6 floor keeps channeling
+ * creep (0.62x) inside the guard.
  */
 export function strideSyncSpeed(speedMps: number, referenceMps: number): number {
   const { min, max } = ANIMATION_CONFIG.playbackSpeedClamp;
@@ -181,13 +183,13 @@ export function resolveAnimation(input: AnimationInput): AnimationDecision {
     if (horizontalSpeedMps >= RUN_THRESHOLD_MPS) {
       return {
         ...decision('run', 'loop', 6, crossfade, input),
-        speed: strideSyncSpeed(horizontalSpeedMps, ANIMATION_CONFIG.runReferenceSpeedMps),
+        speed: strideSyncSpeed(horizontalSpeedMps, ANIMATION_CONFIG.runStrideReferenceMps),
       };
     }
     if (horizontalSpeedMps > 0) {
       return {
         ...decision('walk', 'loop', 6, crossfade, input),
-        speed: strideSyncSpeed(horizontalSpeedMps, ANIMATION_CONFIG.walkReferenceSpeedMps),
+        speed: strideSyncSpeed(horizontalSpeedMps, ANIMATION_CONFIG.walkStrideReferenceMps),
       };
     }
     return decision('absorb', 'loop', 6, crossfade, input);
@@ -196,7 +198,17 @@ export function resolveAnimation(input: AnimationInput): AnimationDecision {
   // Priorities 7–12: locomotion. The controller state is the source of
   // truth; the events only modulate it (land edge) within it.
   if (controllerState === 'airborne') {
-    if (rising) return decision('jump', 'once', 8, crossfade, input);
+    if (rising) {
+      // The retargeted jump clip is 2.03 s with apex at 0.79 s, while the
+      // controller's rise window is only ~0.49 s (issue #58 part 3): speed up
+      // the one-shot so the clip's apex coincides with the controller's.
+      // The resolver transitions to the `fall` loop at apex regardless of
+      // the clip's remaining length, so no stop-at-frame is needed.
+      return {
+        ...decision('jump', 'once', 8, crossfade, input),
+        speed: ANIMATION_CONFIG.jumpPlaybackSpeed,
+      };
+    }
     return decision('fall', 'loop', 9, crossfade, input);
   }
 
@@ -208,13 +220,13 @@ export function resolveAnimation(input: AnimationInput): AnimationDecision {
     if (horizontalSpeedMps >= RUN_THRESHOLD_MPS) {
       return {
         ...decision('run', 'loop', 10, crossfade, input),
-        speed: strideSyncSpeed(horizontalSpeedMps, ANIMATION_CONFIG.runReferenceSpeedMps),
+        speed: strideSyncSpeed(horizontalSpeedMps, ANIMATION_CONFIG.runStrideReferenceMps),
       };
     }
     if (horizontalSpeedMps > 0) {
       return {
         ...decision('walk', 'loop', 11, crossfade, input),
-        speed: strideSyncSpeed(horizontalSpeedMps, ANIMATION_CONFIG.walkReferenceSpeedMps),
+        speed: strideSyncSpeed(horizontalSpeedMps, ANIMATION_CONFIG.walkStrideReferenceMps),
       };
     }
     return decision('idle', 'loop', 12, crossfade, input);

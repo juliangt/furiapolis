@@ -39,7 +39,10 @@ describe('resolveAnimation — exhaustive state mapping', () => {
     expect(d.clip).toBe('walk');
     expect(d.mode).toBe('loop');
     expect(d.priority).toBe(11);
-    expect(d.speed).toBeCloseTo(1, 10);
+    // Stride sync against the MEASURED native cadence (issue #58 part 3):
+    // walk cruise runs 1.56x, unclamped.
+    expect(d.speed).toBeCloseTo(3.2 / ANIMATION_CONFIG.walkStrideReferenceMps, 10);
+    expect(d.speed).toBeLessThanOrEqual(ANIMATION_CONFIG.playbackSpeedClamp.max);
   });
 
   it('grounded + at/above run speed → run (priority 10, loop, stride-synced)', () => {
@@ -47,7 +50,9 @@ describe('resolveAnimation — exhaustive state mapping', () => {
     expect(d.clip).toBe('run');
     expect(d.mode).toBe('loop');
     expect(d.priority).toBe(10);
-    expect(d.speed).toBeCloseTo(1, 10);
+    // Run cruise runs 1.82x against native cadence, still within the clamp.
+    expect(d.speed).toBeCloseTo(6.0 / ANIMATION_CONFIG.runStrideReferenceMps, 10);
+    expect(d.speed).toBeLessThanOrEqual(ANIMATION_CONFIG.playbackSpeedClamp.max);
   });
 
   it('grounded + landing edge → land (priority 7, once)', () => {
@@ -59,11 +64,15 @@ describe('resolveAnimation — exhaustive state mapping', () => {
     expect(d.priority).toBe(7);
   });
 
-  it('airborne rising → jump (priority 8, once)', () => {
+  it('airborne rising → jump (priority 8, once, apex-matched speed)', () => {
     const d = resolveAnimation(baseInput({ controllerState: 'airborne', rising: true }));
     expect(d.clip).toBe('jump');
     expect(d.mode).toBe('once');
     expect(d.priority).toBe(8);
+    // Issue #58 part 3: the 2.03 s mocap jump is time-scaled so its apex
+    // (0.79 s in-clip) lands on the controller's ~0.49 s rise window.
+    expect(d.speed).toBeCloseTo(ANIMATION_CONFIG.jumpPlaybackSpeed, 10);
+    expect(d.speed).toBeGreaterThan(1);
   });
 
   it('airborne falling → fall (priority 9, loop)', () => {
@@ -89,7 +98,7 @@ describe('resolveAnimation — exhaustive state mapping', () => {
     );
     expect(d.clip).toBe('walk');
     expect(d.priority).toBe(6);
-    expect(d.speed).toBeCloseTo(2.5 / ANIMATION_CONFIG.walkReferenceSpeedMps, 10);
+    expect(d.speed).toBeCloseTo(2.5 / ANIMATION_CONFIG.walkStrideReferenceMps, 10);
   });
 
   it('channeling + at/above run speed → run (priority 6, stride-synced)', () => {
@@ -98,7 +107,7 @@ describe('resolveAnimation — exhaustive state mapping', () => {
     );
     expect(d.clip).toBe('run');
     expect(d.priority).toBe(6);
-    expect(d.speed).toBeCloseTo(1, 10);
+    expect(d.speed).toBeCloseTo(6.0 / ANIMATION_CONFIG.runStrideReferenceMps, 10);
   });
 
   it('interacting → calibrate (priority 3, once)', () => {
@@ -276,18 +285,24 @@ describe('resolveAnimation — unknown state handling', () => {
 });
 
 describe('strideSyncSpeed', () => {
-  it('is 1 at the clip reference speed', () => {
-    expect(strideSyncSpeed(ANIMATION_CONFIG.walkReferenceSpeedMps, ANIMATION_CONFIG.walkReferenceSpeedMps)).toBe(1);
-    expect(strideSyncSpeed(ANIMATION_CONFIG.runReferenceSpeedMps, ANIMATION_CONFIG.runReferenceSpeedMps)).toBe(1);
+  it('is 1 at the clip NATIVE stride speed (issue #58 part 3)', () => {
+    expect(strideSyncSpeed(ANIMATION_CONFIG.walkStrideReferenceMps, ANIMATION_CONFIG.walkStrideReferenceMps)).toBe(1);
+    expect(strideSyncSpeed(ANIMATION_CONFIG.runStrideReferenceMps, ANIMATION_CONFIG.runStrideReferenceMps)).toBe(1);
   });
 
   it('scales proportionally below the clamp', () => {
-    expect(strideSyncSpeed(2.24, ANIMATION_CONFIG.walkReferenceSpeedMps)).toBeCloseTo(0.7, 10);
+    expect(strideSyncSpeed(0.7 * ANIMATION_CONFIG.walkStrideReferenceMps, ANIMATION_CONFIG.walkStrideReferenceMps)).toBeCloseTo(0.7, 10);
   });
 
-  it('clamps to 0.6–1.4 (no foot sliding at extreme speeds)', () => {
-    expect(strideSyncSpeed(0.1, ANIMATION_CONFIG.walkReferenceSpeedMps)).toBe(0.6);
-    expect(strideSyncSpeed(12, ANIMATION_CONFIG.runReferenceSpeedMps)).toBe(1.4);
+  it('keeps cruise unclamped', () => {
+    expect(strideSyncSpeed(3.2, ANIMATION_CONFIG.walkStrideReferenceMps)).toBeCloseTo(3.2 / ANIMATION_CONFIG.walkStrideReferenceMps, 10);
+    expect(strideSyncSpeed(6.0, ANIMATION_CONFIG.runStrideReferenceMps)).toBeCloseTo(6.0 / ANIMATION_CONFIG.runStrideReferenceMps, 10);
+    expect(strideSyncSpeed(6.0, ANIMATION_CONFIG.runStrideReferenceMps)).toBeLessThan(ANIMATION_CONFIG.playbackSpeedClamp.max);
+  });
+
+  it('clamps to 0.6–1.9 (no foot sliding at extreme speeds)', () => {
+    expect(strideSyncSpeed(0.1, ANIMATION_CONFIG.walkStrideReferenceMps)).toBe(0.6);
+    expect(strideSyncSpeed(12, ANIMATION_CONFIG.runStrideReferenceMps)).toBe(1.9);
   });
 });
 
