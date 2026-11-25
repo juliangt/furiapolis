@@ -25,8 +25,9 @@ import {
  */
 export function Garrison06() {
   const decisions = useBalanceStore((state) => state.decisions);
-  // N6 is levelIndex 6 (0-based manifest slot 5): decision slot 5 (Válvula
-  // #5, taken at the end of N5) shapes it.
+  // N6 is levelIndex 6 (0-based manifest slot 5): the decision taken at the
+  // end of N5 — Válvula #5, `decisionIndex: 4` (1-based decision 5) — shapes
+  // it (`balanceEffectsForLevel` slot = levelIndex − 2).
   const effects = useMemo(() => balanceEffectsForLevel(decisions, 6), [decisions]);
   const watcherCount = useMemo(
     () => garrisonWatcherCount(LEVEL_06_WATCHER_ROUTES.length, effects['watcher-patrols']),
