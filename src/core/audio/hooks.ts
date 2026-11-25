@@ -59,6 +59,7 @@ import {
   injectSuccessSpec,
   invertBlipSpec,
   pulseBoomSpec,
+  sustainedBandVoiceSpec,
   turretStopSpec,
   watcherShriekSpec,
 } from './tones';
@@ -170,12 +171,21 @@ export function attachAudio(
   });
   // Dev-only audio probe (RenderPerfProbe precedent): lets browser smoke
   // checks and ear tests read the ambience state / drive a preset change
-  // without touching game state. Stripped from production builds.
+  // without touching game state. `stress(n)` / `releaseStress()` drive the
+  // 24-voice stress test (E18 task 6): spawn sustained probe voices at the
+  // lowest priority and read the budget + context. Stripped from prod builds.
   if (import.meta.env.DEV) {
+    const stressIds: string[] = [];
     (globalThis as {
       __audioProbe?: {
         info(): { stratum: string | null; ambienceVoices: number; contextState: string };
         setStratum(stratum: Parameters<typeof ambience.setStratum>[0]): void;
+        budget(): { used: number; capacity: number; spatialVoices: number; contextState: string };
+        /** Spawn `n` sustained probe voices (spatial priority, 1 voice each). */
+        stress(n: number): { requested: number; spawned: number; used: number; capacity: number };
+        releaseStress(): void;
+        /** Fire one test one-shot (default priority `spatial`). */
+        shot(priority?: 'heartbeat' | 'sting' | 'murmur' | 'ambience' | 'spatial'): void;
       };
     }).__audioProbe = {
       info: () => ({
@@ -184,6 +194,34 @@ export function attachAudio(
         contextState: engine.contextState,
       }),
       setStratum: (stratum) => ambience.setStratum(stratum),
+      budget: () => ({
+        ...engine.voiceBudgetUsage,
+        spatialVoices: engine.spatialVoiceCount,
+        contextState: engine.contextState,
+      }),
+      stress: (n) => {
+        let spawned = 0;
+        for (let i = stressIds.length; i < n; i++) {
+          const id = `probe.stress.${i}`;
+          const before = engine.voiceBudgetUsage.used;
+          // Audible but quiet sustained tone, lowest priority tier.
+          engine.updateSpatialEmitter(id, sustainedBandVoiceSpec('media', 110), 0.1, 0);
+          if (engine.voiceBudgetUsage.used > before) {
+            stressIds.push(id);
+            spawned++;
+          } else {
+            break; // budget full: the engine refused, stop asking
+          }
+        }
+        return { requested: n, spawned, ...engine.voiceBudgetUsage };
+      },
+      releaseStress: () => {
+        for (const id of stressIds) engine.releaseSpatialEmitter(id);
+        stressIds.length = 0;
+      },
+      shot: (priority = 'spatial') => {
+        engine.playTone(channelTickSpec('media', 45, 0.5), 'ui', priority);
+      },
     };
   }
   const offPhaseChanged = gameEvents.on('game:phase-changed', ({ next }) => {
@@ -212,11 +250,25 @@ export function attachAudio(
     gameEvents.on('tool:absorb-tick', ({ hz, band, progress }) => {
       engine.playTone(channelTickSpec(audioBand(band), hz, progress), 'mechanics');
     }),
-    gameEvents.on('frequency:injected', ({ band }) => {
-      engine.playTone(injectSuccessSpec(audioBand(band), bandBaseHz(audioBand(band))), 'mechanics');
+    // RF-110 (E18 task 6): the resolve is pitched at the injected sample's
+    // EXACT Hz (payload), not the band midpoint — two samples of the same
+    // band sound as different notes, so the puzzle resolves by ear alone.
+    // The 0 Hz brake sample (band null, hz 0) has no pitch: band midpoint.
+    gameEvents.on('frequency:injected', ({ band, hz }) => {
+      const resolved = audioBand(band);
+      engine.playTone(injectSuccessSpec(resolved, hz > 0 ? hz : bandBaseHz(resolved)), 'mechanics');
     }),
+    // RF-110: the dissonance is pitched at the ATTEMPTED sample's carrier
+    // (read from the still-filled slot), so a wrong pick is audibly distinct
+    // from the emitter's sustained reference tone. Empty-slot rejections
+    // keep the config base pitch.
     gameEvents.on('frequency:rejected', () => {
-      engine.playTone(injectRejectedSpec(), 'ui');
+      const slot = useToolStore.getState().slots[useToolStore.getState().activeSlotIndex];
+      const sample = slot && slot.kind === 'filled' ? slot.sample : null;
+      engine.playTone(
+        injectRejectedSpec(sample ? sample.hz : 0, sample ? audioBand(sample.band) : 'media'),
+        'ui',
+      );
     }),
     gameEvents.on('tool:invert-toggled', ({ slotIndex }) => {
       // Pitch the blip at the toggled slot's sample when it exists.

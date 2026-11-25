@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUDIO_CONFIG, BAND_TONES } from '../config';
 import { gameEvents } from '../events';
+import { useToolStore } from '../store';
 import { AudioEngine, type AudioEventTarget } from './engine';
 import { attachAudio } from './hooks';
 import {
@@ -104,6 +105,15 @@ describe('sting specs (SPEC 12 §5 subset)', () => {
       AUDIO_CONFIG.stings.injectRejected.detuneHz,
     );
     expect(spec.durationS).toBeCloseTo(0.3, 5);
+  });
+
+  it('rejection pitches the dissonance at the attempted sample (RF-110)', () => {
+    const multiplier = BAND_TONES.media.carrierMultiplier;
+    const pitched = injectRejectedSpec(48, 'media');
+    expect(pitched.voices[0].freqHz).toBeCloseTo(48 * multiplier, 5);
+    // No usable Hz (empty slot / 0 Hz brake): config base pitch fallback.
+    const fallback = injectRejectedSpec(0);
+    expect(fallback.voices[0].freqHz).toBe(AUDIO_CONFIG.stings.injectRejected.baseHz);
   });
 
   it('inject success resolves upward (root → fifth)', () => {
@@ -549,7 +559,39 @@ describe('attachAudio event routing', () => {
       // Capture chord uses the exact sample Hz (RF-110).
       const chord = engine.played[0].spec;
       expect(chord.voices[0].freqHz).toBe(15 * BAND_TONES.baja.carrierMultiplier);
+      // Inject resolve is pitched at the injected sample's EXACT Hz, not the
+      // band midpoint (RF-110, E18 task 6): two same-band samples differ.
+      const success = engine.played[1].spec;
+      expect(success.voices[0].freqHz).toBe(45 * BAND_TONES.media.carrierMultiplier);
     } finally {
+      detach();
+    }
+  });
+
+  it('rejection feedback is pitched at the attempted sample (RF-110)', () => {
+    const engine = recordingEngine();
+    const detach = attachAudio(undefined, { engine: engine as never });
+    try {
+      // Filled active slot: the dissonant pair sits on the attempted Hz's
+      // audible carrier, so a wrong pick is audibly distinct from the
+      // emitter's sustained reference tone.
+      useToolStore.setState({
+        slots: [{ kind: 'filled', sample: { hz: 48, phase: 1, band: 'media', sourceId: 'em-1' } }],
+        activeSlotIndex: 0,
+      });
+      gameEvents.emit('frequency:rejected', { nodeId: 'r1', reason: 'band-mismatch' });
+      const pitched = engine.played[0].spec;
+      expect(pitched.voices[0].freqHz).toBeCloseTo(48 * BAND_TONES.media.carrierMultiplier, 5);
+      expect(Math.abs(pitched.voices[1].freqHz - pitched.voices[0].freqHz)).toBe(
+        AUDIO_CONFIG.stings.injectRejected.detuneHz,
+      );
+      // Empty slot: config base pitch fallback.
+      useToolStore.setState({ slots: [{ kind: 'empty' }], activeSlotIndex: 0 });
+      gameEvents.emit('frequency:rejected', { nodeId: 'r1', reason: 'empty-slot' });
+      const fallback = engine.played[1].spec;
+      expect(fallback.voices[0].freqHz).toBe(AUDIO_CONFIG.stings.injectRejected.baseHz);
+    } finally {
+      useToolStore.setState({ slots: [{ kind: 'empty' }], activeSlotIndex: 0 });
       detach();
     }
   });

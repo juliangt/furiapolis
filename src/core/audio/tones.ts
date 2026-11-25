@@ -155,13 +155,21 @@ export function injectSuccessSpec(band: ToneBand, hz: number): ToneSpec {
   };
 }
 
-/** Rejection: two detuned dissonant sines, 0.3 s (§5 "Rechazo"). */
-export function injectRejectedSpec(): ToneSpec {
+/**
+ * Rejection: two detuned dissonant sines, 0.3 s (§5 "Rechazo"). Optional
+ * `attemptedHz` (RF-110, E18 task 6) pitches the dissonance at the rejected
+ * sample's own audible carrier — the player hears WHAT they tried, so a
+ * wrong sample can be told from the emitter's sustained tone by ear alone.
+ * Falls back to the config base pitch when the attempt carried no usable
+ * Hz (empty slot / 0 Hz special samples).
+ */
+export function injectRejectedSpec(attemptedHz = 0, band: ToneBand = 'media'): ToneSpec {
   const { durationS, detuneHz, baseHz, gain } = STING_CONFIG.injectRejected;
+  const carrier = attemptedHz > 0 ? attemptedHz * BAND_TONES[band].carrierMultiplier : baseHz;
   return {
     voices: [
-      { type: 'sine', freqHz: baseHz, gain: 1 },
-      { type: 'sine', freqHz: baseHz + detuneHz, gain: 1 },
+      { type: 'sine', freqHz: carrier, gain: 1 },
+      { type: 'sine', freqHz: carrier + detuneHz, gain: 1 },
     ],
     durationS,
     attackS: 0.01,
