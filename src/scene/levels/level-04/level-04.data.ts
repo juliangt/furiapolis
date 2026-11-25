@@ -1,6 +1,7 @@
 import type { FrequencyNodeProps } from '@/entities';
 import type { DetectionOccluderDef, LightFocusParams, RailHoundDef, TurretDef, WatcherRouteDef } from '@/core/config';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
+import { solidDiscCollider } from '../kitColliders';
 import type { DecorRun } from '../decorationInstances';
 import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
 
@@ -96,7 +97,7 @@ export const LEVEL_04_KIT: KitPiecePlacement[] = [
   { asset: 'kit.column-foundry', position: [4, 0, 2] },
   { asset: 'kit.column-foundry', position: [4, 0, 14] },
   { asset: 'kit.column-foundry', position: [4, 0, -10] },
-  { asset: 'kit.gear-large', position: [4, 1.8, 2.8] }, // atrium rose window hint
+  { asset: 'kit.gear-large', position: [4, 1.8, 2.8], collider: solidDiscCollider(2.5, 0.625, 0.255) }, // atrium rose window hint
   { asset: 'kit.lamp-monumental', position: [9, 0, 13] },
   { asset: 'kit.lamp-monumental', position: [9, 0, -13] },
 
@@ -133,7 +134,7 @@ export const LEVEL_04_KIT: KitPiecePlacement[] = [
   { asset: 'kit.pipe-straight', position: [42, 2.6, 14.4] },
   { asset: 'kit.pipe-elbow', position: [46, 2.6, 14.4] },
   { asset: 'kit.pipe-straight', position: [47.4, 2.6, 8], rotationY: Math.PI / 2 },
-  { asset: 'kit.gear-medium', position: [33, 1.2, -12] },
+  { asset: 'kit.gear-medium', position: [33, 1.2, -12], collider: solidDiscCollider(1, 0.23) },
   { asset: 'kit.column-foundry', position: [44, 0, -12] },
   { asset: 'kit.lamp-monumental', position: [37, 0, -13] },
 ];

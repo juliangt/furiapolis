@@ -1,6 +1,7 @@
 import type { FrequencyNodeProps } from '@/entities';
 import type { RailHoundDef } from '@/core/config';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
+import { solidDiscCollider } from '../kitColliders';
 import type { DecorRun } from '../decorationInstances';
 import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
 
@@ -110,14 +111,14 @@ export const LEVEL_03_KIT: KitPiecePlacement[] = [
   { asset: 'kit.column-foundry', position: [-41.5, 0, -38] },
   { asset: 'kit.beam-riveted', position: [-44, 4.2, -30] },
   { asset: 'kit.beam-riveted', position: [-44, 4.2, -38] },
-  { asset: 'kit.gear-large', position: [-41, 1.5, -34] }, // buffer stop, main rail end
-  { asset: 'kit.gear-medium', position: [38, 1.2, -34] }, // buffer stop, main rail east end
+  { asset: 'kit.gear-large', position: [-41, 1.5, -34], collider: solidDiscCollider(2.5, 0.625, 0.255) }, // buffer stop, main rail end
+  { asset: 'kit.gear-medium', position: [38, 1.2, -34], collider: solidDiscCollider(1, 0.23) }, // buffer stop, main rail east end
 
   // ── Island (muelle B) dressing ──
   { asset: 'kit.column-foundry', position: [-8, 0, -8] },
   { asset: 'kit.column-foundry', position: [8, 0, -8] },
   { asset: 'kit.column-foundry', position: [8, 0, 8] },
-  { asset: 'kit.gear-large', position: [-8, 1.8, -7.2] },
+  { asset: 'kit.gear-large', position: [-8, 1.8, -7.2], collider: solidDiscCollider(2.5, 0.625, 0.255) },
   { asset: 'kit.lamp-monumental', position: [-6, 0, 6] },
   { asset: 'kit.lamp-monumental', position: [7, 0, -2] },
   ...plateRunX(-8, 8, 2, 0.02), // embark apron dressing (slab below carries collision)

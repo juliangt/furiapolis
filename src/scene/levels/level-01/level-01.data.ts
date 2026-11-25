@@ -1,6 +1,7 @@
 import type { FrequencyNodeProps, DamageVolumeKind } from '@/entities';
 import type { StoryBeat } from '@/core/systems/story';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
+import { solidDiscCollider } from '../kitColliders';
 import type { DecorRun } from '../decorationInstances';
 import { LEVELS, SPAWN_CONFIG, type Band, type Vec3 } from '@/core/config';
 
@@ -123,6 +124,10 @@ export const LEVEL_01_KIT: KitPiecePlacement[] = [
   // Riveted track segments lying on the floor beside the pit approach.
   { asset: 'kit.beam-riveted', position: [13, 0.35, -6] },
   { asset: 'kit.beam-riveted', position: [13, 0.35, 6] },
+  // Pit dressing gears sunk into the north pit wall BELOW the ride band of
+  // the PUZ-01-B platforms (deck y ~0) and above the kill volume — the player
+  // never occupies their band (kv.n1.foso below, platforms above), so they
+  // stay walk-through on purpose (issue #84 coverage-test placement allowlist).
   { asset: 'kit.gear-large', position: [7.5, -2.5, -9.8] },
   { asset: 'kit.gear-medium', position: [9.5, -1.5, -9.8] },
   { asset: 'kit.lamp-monumental', position: [2, 0, 5] },
@@ -149,7 +154,8 @@ export const LEVEL_01_KIT: KitPiecePlacement[] = [
   { asset: 'kit.pipe-straight', position: [50, 3.5, -7.9], rotationY: 0 },
   { asset: 'kit.pipe-elbow', position: [52, 3.5, -7.9] },
   { asset: 'kit.valve-giant', position: [57, 0, 7] },
-  { asset: 'kit.gear-medium', position: [45, 1, 6] },
+  // Static dressing gear inside the player band (issue #84): disc proxy.
+  { asset: 'kit.gear-medium', position: [45, 1, 6], collider: solidDiscCollider(1, 0.23) },
   { asset: 'kit.lamp-monumental', position: [44, 0, -5] },
   { asset: 'kit.lamp-monumental', position: [56, 0, 5] },
   // ── ⑥ Andén del funicular (x 60..76, z ±6): dock + track stub exit. ──
@@ -170,8 +176,9 @@ export const LEVEL_01_KIT: KitPiecePlacement[] = [
   { asset: 'kit.lamp-monumental', position: [62, 0, 5] },
   { asset: 'kit.lamp-monumental', position: [70, 0, -5] },
   // Inactive Sabueso seed (SPEC 09 N1 "siembra decorativa"): gears + valve.
-  { asset: 'kit.gear-medium', position: [-31, 1, -5] },
-  { asset: 'kit.gear-large', position: [-31, 2.5, -5] },
+  // Static dressing gear pair inside the player band (issue #84).
+  { asset: 'kit.gear-medium', position: [-31, 1, -5], collider: solidDiscCollider(1, 0.23) },
+  { asset: 'kit.gear-large', position: [-31, 2.5, -5], collider: solidDiscCollider(2.5, 0.625, 0.255) },
   // ── E09b part 6 — narrative channel props (CHR-04/05) ───────────────────
   // Clara's voice tube, wall-mounted on the andén south wall (inner face
   // z 7.0): the model's horn protrudes toward −z by default (registry

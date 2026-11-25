@@ -226,8 +226,12 @@ export const MODEL_ASSETS = {
     url: '/models/kit/gear-small.glb',
     draco: true,
     source: 'blender-export',
-    // KIT-10..12: no proxy; a puzzle that uses a gear as a platform overrides
-    // this per placement with a cylinder (SPEC 13 §2.1).
+    // KIT-10..12: no DEFAULT proxy — the gears also play as ANIMATED dressing
+    // (ending cutscene rotates them), so a registry preset would freeze a
+    // static collider onto a moving visual. Contract: every STATIC placement
+    // within player reach (band 0-2.2 m) must override `collider` with a
+    // disc cylinder in the level data; `kitColliderCoverage.test.ts` fails
+    // any low-mounted placement that does not (issue #84).
     collider: { kind: 'none' },
   },
   'kit.gear-medium': {
@@ -248,8 +252,10 @@ export const MODEL_ASSETS = {
     url: '/models/kit/pipe-straight.glb',
     draco: true,
     source: 'blender-export',
-    // KIT-13: no proxy when mounted above 2.2 m (N1 dressing); a placement at
-    // floor level overrides with a cylinder per SPEC 13 §2.1.
+    // KIT-13: no DEFAULT proxy when mounted above the 2.2 m player band (N1
+    // overhead dressing). A STATIC placement inside the band must override
+    // `collider` with a cylinder in the level data — enforced by
+    // `kitColliderCoverage.test.ts` (issue #84).
     collider: { kind: 'none' },
   },
   'kit.pipe-elbow': {

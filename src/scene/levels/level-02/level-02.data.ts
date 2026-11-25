@@ -2,6 +2,7 @@ import type { DamageVolumeKind, FrequencyNodeProps } from '@/entities';
 import type { HazardCycleConfig } from '@/core/systems/hazardCycle';
 import type { StoryBeat } from '@/core/systems/story';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
+import { solidDiscCollider } from '../kitColliders';
 import type { DecorRun } from '../decorationInstances';
 import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
 
@@ -156,9 +157,10 @@ export const LEVEL_02_KIT: KitPiecePlacement[] = [
   { asset: 'kit.column-foundry', position: [234, 0, 10] },
   { asset: 'kit.column-foundry', position: [218, 0, 10] },
   { asset: 'kit.column-foundry', position: [218, 0, -10] },
-  { asset: 'kit.gear-large', position: [206, 1.5, -10.5] },
-  { asset: 'kit.gear-medium', position: [207.5, 1, -10.5] },
-  { asset: 'kit.gear-medium', position: [232, 1, 10.5] },
+  // Static dressing gears inside the player band (issue #84): disc proxies.
+  { asset: 'kit.gear-large', position: [206, 1.5, -10.5], collider: solidDiscCollider(2.5, 0.625, 0.255) },
+  { asset: 'kit.gear-medium', position: [207.5, 1, -10.5], collider: solidDiscCollider(1, 0.23) },
+  { asset: 'kit.gear-medium', position: [232, 1, 10.5], collider: solidDiscCollider(1, 0.23) },
   { asset: 'kit.valve-giant', position: [233, 0, -10] },
   { asset: 'kit.valve-giant', position: [204, 0, 10.5] },
   // Overhead pipe runs (≥ 2.2 m: registry 'none' preset allowed, SPEC 13 §2.1).
@@ -180,9 +182,12 @@ export const LEVEL_02_KIT: KitPiecePlacement[] = [
   //    sunk z −12.5, registry proxy 'none'; the turbine's support pillars
   //    carry a solid proxy, its wheel disc stays collider-free). The
   //    functional PUZ-02-B boilers stay the procedural gauges (part 3).
-  { asset: 'prop.n2.boiler', position: [203.5, 0.1, -12.5] },
-  { asset: 'prop.n2.boiler', position: [209, 0.1, -12.5] },
-  { asset: 'prop.n2.boiler', position: [214.5, 0.1, -12.5] },
+  // Monumental calderas protrude ~3.4 m into the hall past the north wall
+  // (z -12.25) — well inside the player band (issue #84): fitted cylinder
+  // proxies over the drum (glb bbox r ~3.3, y -4.5..4.5 sunk into the wall).
+  { asset: 'prop.n2.boiler', position: [203.5, 0.1, -12.5], collider: solidDiscCollider(3.2, 4.4, 4.5) },
+  { asset: 'prop.n2.boiler', position: [209, 0.1, -12.5], collider: solidDiscCollider(3.2, 4.4, 4.5) },
+  { asset: 'prop.n2.boiler', position: [214.5, 0.1, -12.5], collider: solidDiscCollider(3.2, 4.4, 4.5) },
   { asset: 'prop.n2.turbine', position: [227.5, 10.6, -12.5] },
 ];
 
