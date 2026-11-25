@@ -71,9 +71,9 @@ describe('bossStore (E16 part 2 — SPEC 08 §5)', () => {
     const s = useBossStore.getState();
     s.noteCheckpointStation('st-n1-entry'); // not a boss station → ignored
     expect(s.checkpointPhase).toBe('phase-1');
-    s.noteCheckpointStation('st-arena-entry'); // → phase-1 anchor
+    s.noteCheckpointStation('st-n8-01'); // → phase-1 anchor
     expect(s.checkpointPhase).toBe('phase-1');
-    s.noteCheckpointStation('st-arena-central'); // → phase-3 anchor
+    s.noteCheckpointStation('st-n8-02'); // → phase-3 anchor
     expect(useBossStore.getState().checkpointPhase).toBe('phase-3');
   });
 
@@ -105,7 +105,7 @@ describe('bossStore (E16 part 2 — SPEC 08 §5)', () => {
 
   it('the session checkpoint anchor wins over the live phase on retry', () => {
     const s = useBossStore.getState();
-    s.noteCheckpointStation('st-arena-central'); // reached F3 earlier this session
+    s.noteCheckpointStation('st-n8-02'); // reached F3 earlier this session
     // Simulate a fresh arena entry (store reset to phase 1 on level load).
     useBossStore.setState({ phase: 'phase-1', phaseElapsedS: 4 });
     s.resetForAttempt();
@@ -143,7 +143,7 @@ describe('bossStore (E16 part 2 — SPEC 08 §5)', () => {
     attachBossCheckpointSync();
     gameEvents.emit('checkpoint:requested', {
       levelId: 'level-08',
-      stationId: 'st-arena-central',
+      stationId: 'st-n8-02',
       origin: { x: 0, y: 0, z: 0 },
     });
     expect(spy).toHaveBeenCalledTimes(1);

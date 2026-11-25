@@ -14,6 +14,7 @@ import {
   type CarrierCycleState,
   type CarrierDeck,
   type CarrierOrbitConfig,
+  isRidingAnnulus,
 } from './carrier';
 
 const LINEAR: CarrierCycleConfig = {
@@ -522,5 +523,39 @@ describe('carrier orbit — speedScale slowdown', () => {
     tickCarrierOrbit(state, ORBIT, 1 / 60, -1);
     expect(state.angle).toBe(0);
     expect(state.angularVelocity).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// isRidingAnnulus (boss ring-walkways, SPEC 08 §6 — E16 part 3)
+// ---------------------------------------------------------------------------
+
+describe('isRidingAnnulus', () => {
+  const deck = { centerX: 0, centerZ: 0, topY: 0.3, innerRadiusM: 6, outerRadiusM: 9 };
+
+  it('accepts a rider standing on the band at any angle', () => {
+    expect(isRidingAnnulus({ x: 7.5, y: 0.3, z: 0 }, deck, 1.2)).toBe(true);
+    expect(isRidingAnnulus({ x: 0, y: 0.3, z: -8.9 }, deck, 1.2)).toBe(true);
+  });
+
+  it('accepts the boarding margin just past the edges', () => {
+    expect(isRidingAnnulus({ x: 9.3, y: 0.3, z: 0 }, deck, 1.2)).toBe(true);
+    expect(isRidingAnnulus({ x: 5.7, y: 0.3, z: 0 }, deck, 1.2)).toBe(true);
+  });
+
+  it('rejects a rider beyond the outer margin (the fall gap)', () => {
+    expect(isRidingAnnulus({ x: 9.8, y: 0.3, z: 0 }, deck, 1.2)).toBe(false);
+    expect(isRidingAnnulus({ x: 5.0, y: 0.3, z: 0 }, deck, 1.2)).toBe(false);
+  });
+
+  it('rejects a rider inside the annulus hole', () => {
+    expect(isRidingAnnulus({ x: 2, y: 0.3, z: 0 }, deck, 1.2)).toBe(false);
+  });
+
+  it('applies the same vertical band contract as isRidingCarrier', () => {
+    expect(isRidingAnnulus({ x: 7.5, y: 0.05, z: 0 }, deck, 1.2)).toBe(true); // topY - 0.25
+    expect(isRidingAnnulus({ x: 7.5, y: 1.5, z: 0 }, deck, 1.2)).toBe(true); // topY + 1.2
+    expect(isRidingAnnulus({ x: 7.5, y: 0.0, z: 0 }, deck, 1.2)).toBe(false); // below band
+    expect(isRidingAnnulus({ x: 7.5, y: 2.0, z: 0 }, deck, 1.2)).toBe(false); // jumped out
   });
 });

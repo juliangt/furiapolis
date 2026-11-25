@@ -207,3 +207,28 @@ describe('monotonicity and reversibility (RF-035)', () => {
     expect(result.feedback).toEqual(deriveFeedback(result.stability));
   });
 });
+
+// ---------------------------------------------------------------------------
+// Heat-wave one-shot contact (boss F1, SPEC 08 §2 — E16 part 3)
+// ---------------------------------------------------------------------------
+
+describe('tickHarmony — heat-wave contact', () => {
+  const BASE = { deltaS: 0.1, sources: ['heat-wave'] as const, pulseImmunityRemainingS: 0 };
+
+  it('applies HARMONY_CONFIG.heatWave.damage (30) once when ready', () => {
+    const r = tickHarmony(100, { ...BASE, electricContactElapsedS: 99, heatWaveContactElapsedS: 99 });
+    expect(r.stability).toBe(70);
+    expect(r.heatWaveContactApplied).toBe(true);
+  });
+
+  it('does NOT reapply within the cooldown (caller resets the clock to 0)', () => {
+    const r = tickHarmony(70, { ...BASE, electricContactElapsedS: 99, heatWaveContactElapsedS: 0.2 });
+    expect(r.stability).toBe(70);
+    expect(r.heatWaveContactApplied).toBe(false);
+  });
+
+  it('ready defaults when the caller omits the clock (arena-less callers unaffected)', () => {
+    const r = tickHarmony(100, { ...BASE, electricContactElapsedS: 99 });
+    expect(r.stability).toBe(70);
+  });
+});

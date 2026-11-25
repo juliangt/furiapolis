@@ -35,6 +35,8 @@ export interface HarmonyState {
    * cooldown so the first contact in a life applies immediately.
    */
   electricContactElapsedS: number;
+  /** Seconds since the last boss heat-wave contact was APPLIED (≥ cooldown ⇒ ready). */
+  heatWaveContactElapsedS: number;
   /** True while `harmony:desynced` has fired and not been reset (death flow). */
   desynced: boolean;
 
@@ -70,6 +72,7 @@ export const useHarmonyStore = create<HarmonyState>()((set, get) => ({
   feedback: deriveFeedback(100),
   pulseImmunityRemainingS: 0,
   electricContactElapsedS: HARMONY_CONFIG.electric.reapplicationCooldownS,
+  heatWaveContactElapsedS: HARMONY_CONFIG.heatWave.reapplicationCooldownS,
   desynced: false,
 
   setStability: (value, source) => {
@@ -95,6 +98,7 @@ export const useHarmonyStore = create<HarmonyState>()((set, get) => ({
       sources,
       pulseImmunityRemainingS: state.pulseImmunityRemainingS,
       electricContactElapsedS: state.electricContactElapsedS,
+      heatWaveContactElapsedS: state.heatWaveContactElapsedS,
     });
 
     // Advance caller-owned clocks (pure helpers, clamped at 0).
@@ -102,10 +106,14 @@ export const useHarmonyStore = create<HarmonyState>()((set, get) => ({
     const nextContact = result.electricContactApplied
       ? 0
       : state.electricContactElapsedS + deltaS;
+    const nextHeatContact = result.heatWaveContactApplied
+      ? 0
+      : state.heatWaveContactElapsedS + deltaS;
 
     const patch: Partial<HarmonyState> = {
       pulseImmunityRemainingS: nextImmunity,
       electricContactElapsedS: nextContact,
+      heatWaveContactElapsedS: nextHeatContact,
     };
     if (result.stability !== state.stability) {
       patch.stability = result.stability;
@@ -145,6 +153,7 @@ export const useHarmonyStore = create<HarmonyState>()((set, get) => ({
       feedback: deriveFeedback(HARMONY_CONFIG.maxStability),
       pulseImmunityRemainingS: 0,
       electricContactElapsedS: HARMONY_CONFIG.electric.reapplicationCooldownS,
+      heatWaveContactElapsedS: HARMONY_CONFIG.heatWave.reapplicationCooldownS,
       desynced: false,
     });
   },

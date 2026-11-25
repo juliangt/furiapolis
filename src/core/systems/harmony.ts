@@ -52,6 +52,12 @@ export interface HarmonyTickInput {
   pulseImmunityRemainingS: number;
   /** Seconds since the last electric contact was APPLIED (≥ cooldown ⇒ ready). */
   electricContactElapsedS: number;
+  /**
+   * Seconds since the last HEAT-WAVE contact was APPLIED (boss F1, SPEC 08
+   * §2; ≥ cooldown ⇒ ready). Optional — absent means "ready" so existing
+   * callers and tests without the arena keep their exact behavior.
+   */
+  heatWaveContactElapsedS?: number;
 }
 
 /** Per-frame outcome of `tickHarmony`. */
@@ -62,6 +68,8 @@ export interface HarmonyTickResult {
   damageApplied: number;
   /** True when the electric one-shot was applied this frame (caller resets its clock). */
   electricContactApplied: boolean;
+  /** True when the heat-wave one-shot was applied this frame (caller resets its clock). */
+  heatWaveContactApplied: boolean;
   /** Damage actually applied per source this frame (after immunity/clamping). */
   appliedBySource: Partial<Record<DamageSourceId, number>>;
   /** Feedback snapshot derived from the NEW stability. */
@@ -88,6 +96,11 @@ export function advanceHarmonyTimer(remainingS: number, dt: number): number {
 /** True when the electric one-shot may be re-applied (cooldown elapsed). */
 export function isElectricContactReady(elapsedSinceContactS: number): boolean {
   return elapsedSinceContactS >= HARMONY_CONFIG.electric.reapplicationCooldownS;
+}
+
+/** True when the heat-wave one-shot may be re-applied (cooldown elapsed). */
+export function isHeatWaveContactReady(elapsedSinceContactS: number): boolean {
+  return elapsedSinceContactS >= HARMONY_CONFIG.heatWave.reapplicationCooldownS;
 }
 
 /** True while a Resonance Pulse still annuls the desync zone (8 s window). */
@@ -118,6 +131,7 @@ export function tickHarmony(
 ): HarmonyTickResult {
   let damage = 0;
   let electricContactApplied = false;
+  let heatWaveContactApplied = false;
   const appliedBySource: Partial<Record<DamageSourceId, number>> = {};
 
   for (const source of input.sources) {
@@ -126,6 +140,16 @@ export function tickHarmony(
         damage += HARMONY_CONFIG.electric.damage;
         appliedBySource[source] = HARMONY_CONFIG.electric.damage;
         electricContactApplied = true;
+      }
+      continue;
+    }
+    if (source === 'heat-wave') {
+      // Same one-shot model as electric (own cooldown clock, caller-owned).
+      const elapsed = input.heatWaveContactElapsedS ?? Number.POSITIVE_INFINITY;
+      if (isHeatWaveContactReady(elapsed)) {
+        damage += HARMONY_CONFIG.heatWave.damage;
+        appliedBySource[source] = HARMONY_CONFIG.heatWave.damage;
+        heatWaveContactApplied = true;
       }
       continue;
     }
@@ -145,6 +169,7 @@ export function tickHarmony(
     stability: next,
     damageApplied: applied,
     electricContactApplied: electricContactApplied && applied > 0,
+    heatWaveContactApplied: heatWaveContactApplied && applied > 0,
     appliedBySource,
     feedback: deriveFeedback(next),
   };
