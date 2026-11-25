@@ -3,7 +3,7 @@ import type { Vec3 } from '@/core/config';
 import type { LevelFloorSlab, LevelLandmark, LevelSignPlacement } from '../levelFramework';
 
 /**
- * LEVEL-08 DATA — "La Arena del Corazón" (cota +260 m, SPEC 08). E16 part 1
+ * LEVEL-08 DATA — "La Arena del Corazón" (cota +350 m, SPEC 08 §1). E16 part 1
  * (issue #17): GRAYBOX ONLY (cylinders + slabs per the plan's prototyping
  * rule) around the composed boss asset — the MOLOCH core hangs over the
  * central platform and the 4 ring-walkways rotate around it (visual-only

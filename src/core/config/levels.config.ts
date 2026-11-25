@@ -518,7 +518,7 @@ export const LEVEL_07: LevelDefinition = {
 };
 
 // ---------------------------------------------------------------------------
-// LEVEL 8 — La Arena del Corazón (cota +260 m) · SPEC 08
+// LEVEL 8 — La Arena del Corazón (cota +350 m) · SPEC 08 §1 / SPEC 09 N8
 // Altisferico-stratum BOSS ARENA (E16, issue #17): the cloud-top platform
 // under Babel's dome — the central armillary MOLOCH core (Ø12, suspended)
 // ringed by 4 concentric rotating ring-walkways. E16 part 1: GRAYBOX ONLY
