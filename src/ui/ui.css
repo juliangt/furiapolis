@@ -829,64 +829,71 @@
   pointer-events: none;
 }
 
-/* Balance decision screen (E08 part 4, RF-104): 2-step diegetic overlay.
-   Keyboard-driven while the pointer stays locked (buttons kept for mouse
-   fallback); the definitive composition is E19. */
+/* Balance decision screen — DEFINITIVE (E19 part 3, issue #20 / RF-104,
+   SPEC 11 §3): the E08 v1 flow (choose → confirm, irreversible on confirm)
+   restyled with the Art Déco tokens + DecoFrame. Keyboard-driven while the
+   pointer stays locked (buttons kept for mouse fallback). Consequences use
+   the double-channel principle: each effect row carries a DISTINCT glyph
+   (shape channel) plus the side accent (color channel), so colorblind
+   players still tell the effects and the chosen side apart. */
 .balance-overlay {
   position: fixed;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 30;
+  z-index: var(--z-overlay);
   pointer-events: none;
 }
 
 .balance-overlay__panel {
-  min-width: 420px;
-  max-width: 560px;
-  padding: 28px 36px;
-  background: rgba(10, 12, 16, 0.9);
-  border: 1px solid var(--color-gold);
+  min-width: 440px;
+  max-width: 580px;
   font-family: var(--font-mono);
-  color: var(--color-gold);
   text-align: center;
 }
 
 .balance-overlay__title {
   margin: 0;
-  font-size: 22px;
-  letter-spacing: 0.3em;
+  font-family: var(--font-display);
+  font-size: var(--font-size-xl);
+  letter-spacing: var(--tracking-display);
+  color: var(--deco-gold);
 }
 
 .balance-overlay__subtitle {
-  margin: 6px 0 0;
-  font-size: 10px;
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-xs);
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: rgba(220, 224, 235, 0.55);
+  color: var(--deco-ivory-dim);
 }
 
 .balance-overlay__tally {
-  margin: 14px 0 0;
-  font-size: 14px;
+  margin: var(--space-4) 0 0;
+  font-size: var(--font-size-sm);
   letter-spacing: 0.12em;
+  color: var(--deco-ivory);
 }
 
 .balance-overlay__count {
-  color: rgba(220, 224, 235, 0.45);
-  font-size: 10px;
+  color: var(--deco-ivory-dim);
+  font-size: var(--font-size-xs);
 }
 
 .balance-overlay__prompt {
-  margin: 18px 0 14px;
-  font-size: 12px;
-  color: rgba(220, 224, 235, 0.85);
+  margin: var(--space-4) 0 var(--space-3);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.08em;
+  color: var(--deco-ivory);
 }
 
+/* Levers: twin Déco plates. Side identity is double-channeled — gold edge
+   on the LEFT for Cristal, steel edge on the RIGHT for Hierro (color +
+   geometry), plus the summary text. */
 .balance-overlay__levers {
   display: flex;
-  gap: 16px;
+  gap: var(--space-4);
   justify-content: center;
 }
 
@@ -894,110 +901,269 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 16px 14px;
-  background: rgba(16, 12, 8, 0.6);
-  border: 1px solid rgba(232, 169, 79, 0.45);
-  color: #e8e4dc;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3);
+  background: rgba(20, 20, 20, 0.6);
+  border: var(--line-hair) solid var(--deco-brass-dim);
+  color: var(--deco-ivory);
   font-family: var(--font-mono);
   cursor: pointer;
   pointer-events: auto;
+  transition: border-color var(--transition-fast) var(--ease-deco),
+    background var(--transition-fast) var(--ease-deco);
 }
 
 .balance-overlay__lever:hover,
 .balance-overlay__lever:focus-visible {
-  border-color: var(--color-gold);
+  border-color: var(--deco-gold);
   background: rgba(40, 30, 14, 0.7);
+  outline: none;
 }
 
 .balance-overlay__lever--cristal {
-  border-left: 3px solid #e8a33d;
+  border-left: var(--line-bold) solid var(--deco-gold);
 }
 
 .balance-overlay__lever--hierro {
-  border-right: 3px solid #9aa0a6;
+  border-right: var(--line-bold) solid var(--deco-ivory-dim);
 }
 
 .balance-overlay__lever-side {
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   letter-spacing: 0.16em;
-  color: var(--color-gold);
   text-transform: uppercase;
+  color: var(--deco-gold);
 }
 
 .balance-overlay__lever-summary {
-  font-size: 10px;
+  font-size: var(--font-size-xs);
   line-height: 1.5;
-  color: rgba(220, 224, 235, 0.7);
+  color: var(--deco-ivory-dim);
 }
 
 .balance-overlay__chosen {
-  margin: 4px 0 12px;
-  font-size: 15px;
+  margin: var(--space-1) 0 var(--space-3);
+  font-size: var(--font-size-md);
   letter-spacing: 0.2em;
   text-transform: uppercase;
 }
 
 .balance-overlay__chosen--cristal {
-  color: #e8a33d;
+  color: var(--deco-gold);
 }
 
 .balance-overlay__chosen--hierro {
-  color: #c8ccd0;
+  color: var(--deco-ivory);
 }
 
+/* Consequence rows (double channel): distinct glyph per effect parameter
+   (shape channel) + side accent bar (color channel). */
 .balance-overlay__consequences {
-  margin: 0 0 16px;
+  margin: 0 0 var(--space-4);
   padding: 0;
   list-style: none;
   text-align: left;
 }
 
 .balance-overlay__consequence {
-  margin: 6px 0;
-  font-size: 11px;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+  padding-left: var(--space-3);
+  font-size: var(--font-size-xs);
   line-height: 1.5;
-  color: rgba(220, 224, 235, 0.85);
+  color: var(--deco-ivory);
 }
 
-.balance-overlay__consequence::before {
-  content: '· ';
-  color: var(--color-gold);
+.balance-overlay__consequence--cristal {
+  border-left: var(--line-bold) solid var(--deco-gold);
+}
+
+.balance-overlay__consequence--hierro {
+  border-left: var(--line-bold) solid var(--deco-ivory-dim);
+}
+
+.balance-overlay__consequence-icon {
+  color: var(--deco-brass);
+  flex: none;
 }
 
 .balance-overlay__actions {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   justify-content: center;
 }
 
 .balance-overlay__button {
-  padding: 8px 22px;
-  background: rgba(16, 12, 8, 0.6);
-  border: 1px solid rgba(232, 169, 79, 0.45);
-  color: #e8e4dc;
+  padding: var(--space-2) var(--space-5);
+  background: rgba(20, 20, 20, 0.6);
+  border: var(--line-hair) solid var(--deco-brass-dim);
+  color: var(--deco-ivory);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   letter-spacing: 0.12em;
   cursor: pointer;
   pointer-events: auto;
+  transition: border-color var(--transition-fast) var(--ease-deco);
 }
 
 .balance-overlay__button:hover,
 .balance-overlay__button:focus-visible {
-  border-color: var(--color-gold);
+  border-color: var(--deco-gold);
+  outline: none;
 }
 
 .balance-overlay__button--confirm {
-  color: var(--color-gold);
+  color: var(--deco-gold);
   font-weight: 700;
 }
 
 .balance-overlay__hint {
-  margin: 16px 0 0;
-  font-size: 9px;
+  margin: var(--space-4) 0 0;
+  font-size: var(--font-size-xs);
   letter-spacing: 0.2em;
-  color: rgba(220, 224, 235, 0.45);
+  color: var(--deco-ivory-dim);
+}
+
+/* --- Main menu (E19 part 3, issue #20): boot plate over the scripted city
+   drift. DecoFrame + sunburst; options highlight with a Déco diamond. ---- */
+.main-menu {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--z-overlay);
+}
+
+.main-menu__panel {
+  width: 400px;
+  max-width: calc(100vw - var(--space-8));
+}
+
+.main-menu__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+  font-family: var(--font-mono);
+}
+
+.main-menu__kicker {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--deco-ivory-dim);
+}
+
+.main-menu__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-2xl);
+  letter-spacing: var(--tracking-display);
+  color: var(--deco-gold);
+}
+
+.main-menu__tagline {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.08em;
+  color: var(--deco-ivory-dim);
+}
+
+.main-menu__notice {
+  margin: 0;
+  max-width: 34ch;
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-hair) solid var(--deco-crimson);
+  color: var(--deco-crimson);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+
+.main-menu__options {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  width: 100%;
+}
+
+.main-menu__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  border: var(--line-hair) solid transparent;
+  color: var(--deco-ivory-dim);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--transition-fast) var(--ease-deco),
+    border-color var(--transition-fast) var(--ease-deco);
+}
+
+.main-menu__option--active,
+.main-menu__option:hover,
+.main-menu__option:focus-visible {
+  color: var(--deco-gold);
+  border-color: var(--deco-brass-dim);
+  outline: none;
+}
+
+.main-menu__option-mark {
+  flex: none;
+  width: var(--space-4);
+  text-align: center;
+}
+
+.main-menu__hint {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.2em;
+  color: var(--deco-ivory-dim);
+}
+
+/* Settings placeholder plate (real screen lands in part 4). */
+.main-menu__settings {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: calc(var(--z-overlay) + 1);
+}
+
+.main-menu__settings-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 36ch;
+  text-align: center;
+  font-family: var(--font-mono);
+}
+
+.main-menu__settings-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  letter-spacing: var(--tracking-display);
+  color: var(--deco-gold);
+}
+
+.main-menu__settings-text {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+  color: var(--deco-ivory);
 }
 
 /* --- Story subtitles (RF-093, SPEC 10 §6; issue #41 part 3). Bottom box

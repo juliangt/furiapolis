@@ -16,3 +16,4 @@ export * from './bossStore';
 export * from './fadeStore';
 export * from './endingStore';
 export * from './endingFlowStore';
+export * from './menuStore';

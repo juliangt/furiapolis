@@ -5,6 +5,7 @@ import { PLAYER_CAMERA_CONFIG } from './player.config';
 export type CameraModeId =
   | 'orbit'
   | 'orbit-player'
+  | 'menu'
   | 'cinematic'
   | 'surveillance'
   | 'confiteria'
@@ -109,6 +110,25 @@ export const CAMERA_CONFIG = {
       position: [-24, 19, -26],
       target: [0, 4, 0],
       damping: 5,
+    },
+    // Main menu (E19 part 3, issue #20): slow cinematic drift over the city
+    // landmark behind the menu plate. The rig picks it while
+    // `gameStore.phase === 'menu'` — the player's saved camera mode is never
+    // touched, and it is NOT offered in the HUD mode buttons.
+    menu: {
+      id: 'menu',
+      label: t('camera.mode.menu'),
+      fov: 44,
+      position: [17, 9, 17],
+      target: [0, 7, 0],
+      damping: 1.4,
+      drift: {
+        radius: 21,
+        angularSpeed: 0.03,
+        baseHeight: 9,
+        bobSpeed: 0.18,
+        bobAmplitude: 1.1,
+      },
     },
     // Slot-upgrade interlude (RF-088, issue #41 part 5): slow scripted drift
     // over the city while the Confitería card shows. NOT offered in the HUD

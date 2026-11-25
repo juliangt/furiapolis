@@ -378,6 +378,24 @@ export const ES_AR_DICTIONARY = {
   'ending.postcredits.newGame': 'Nueva partida',
   'ending.postcredits.continue': 'Continuar',
   'ending.postcredits.hint': 'Elegí con 1 o 2, confirmá con {action:interact}',
+
+  // --- Menú principal (RF-100, SPEC 11 §3 / issue #20 parte 3): opciones
+  // --- Continuar / Nueva partida / Ajustes / Salir sobre la cámara scripted
+  // --- de la ciudad. Continuar solo existe con partida válida; si el save
+  // --- estaba dañado se avisa y se parte de cero --------------------------
+  'camera.mode.menu': 'Menú',
+  'menu.kicker': 'Archivo urbano Nº 7',
+  'menu.continue': 'Continuar',
+  'menu.newGame': 'Nueva partida',
+  'menu.settings': 'Ajustes',
+  'menu.quit': 'Salir',
+  'menu.back': 'Volver',
+  'menu.hint.nav': 'Elegí con ↑ ↓ y confirmá con {action:interact}',
+  'menu.notice.corrupt':
+    'El archivo de partida estaba dañado y no pudo recuperarse. La ciudad empieza de cero.',
+  'menu.notice.versionMismatch':
+    'La partida guardada pertenece a otra versión y no puede continuarse. La ciudad empieza de cero.',
+  'menu.settings.placeholder': 'Los ajustes llegarán con la próxima actualización de la Torre.',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

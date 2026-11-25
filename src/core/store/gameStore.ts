@@ -20,7 +20,10 @@ export interface GameState {
  * capa reaccione sin acoplarse a este store.
  */
 export const useGameStore = create<GameState>()((set, get) => ({
-  phase: 'loading',
+  // E19 part 3 (issue #20): the app BOOTS at the main menu — the save is
+  // loaded and the boot level composed by the app entry before React mounts,
+  // but the game only enters through the menu (Continue / New game).
+  phase: 'menu',
   entities: {},
 
   setPhase: (phase) => {

@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { CAMERA_CONFIG, QUALITY_CONFIG } from '@/core/config';
-import { useCampaignStore, useSettingsStore } from '@/core/store';
+import { useCampaignStore, useGameStore, useSettingsStore } from '@/core/store';
 import { Experience } from '@/scene/Experience';
 import { StatsSampler } from '@/scene/StatsSampler';
 import { DebugPanel } from '@/ui/DebugPanel';
@@ -11,6 +11,7 @@ import { EndingTitleCard } from '@/ui/EndingTitleCard';
 import { EndingFlowOverlay } from '@/ui/EndingFlowOverlay';
 import { HUD } from '@/ui/HUD';
 import { LoadingScreen } from '@/ui/LoadingScreen';
+import { MainMenu } from '@/ui/MainMenu';
 
 /**
  * Punto de entrada: une el lienzo 3D (Canvas + Suspense) con la capa UI
@@ -21,6 +22,10 @@ import { LoadingScreen } from '@/ui/LoadingScreen';
 export default function App() {
   const quality = useSettingsStore((state) => state.quality);
   const campaignLevelId = useCampaignStore((state) => state.levelId);
+  // E19 part 3 (issue #20): the app boots at the main menu; HUD and loading
+  // screen join only once the menu hands over (Continue / New game).
+  const phase = useGameStore((state) => state.phase);
+  const menuActive = phase === 'menu';
   const preset = QUALITY_CONFIG[quality];
   const initialMode = CAMERA_CONFIG.modes[CAMERA_CONFIG.defaultModeId];
 
@@ -43,11 +48,15 @@ export default function App() {
         <StatsSampler />
       </Canvas>
 
+      {/* Main menu (E19 part 3): boot phase. Sits over the composed level
+          and the scripted `menu` camera (CameraRig owns the mode swap). */}
+      {menuActive && <MainMenu />}
       {/* Keyed per campaign level (E07e part 3): `advanceTo` rewinds the
           phase to `loading` and the levelId change remounts the screen, so
-          the existing loading flow also covers level transitions. */}
-      <LoadingScreen key={campaignLevelId} />
-      <HUD />
+          the existing loading flow also covers level transitions. The menu
+          phase hides both — the boot save/preload already ran in main.tsx. */}
+      {!menuActive && <LoadingScreen key={campaignLevelId} />}
+      {!menuActive && <HUD />}
       {/* Screen fade (E17 part 1): scripted-camera hand-overs (N8 access
           elevator ride). Presentation-only, pointer-events off. */}
       <FadeOverlay />

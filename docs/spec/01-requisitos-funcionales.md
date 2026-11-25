@@ -138,7 +138,7 @@
 | RF-101 | Retícula con estados: neutra / emisor apuntado / receptor apuntado / fuera de rango | El estado se percibe sin leer texto | P0 | hecho (E03) |
 | RF-102 | Prompts de interacción contextuales (`E`) con nombre y acción | Aparecen/desaparecen sin parpadeo (histéresis 0.2 s) | P0 | hecho (E07b) |
 | RF-103 | Medidor de Estabilidad no numérico (viñeta + patrón de borde) | Gradiente continuo perceptible en cambios de 10 puntos | P0 | hecho (E05 viñeta y aberración; borde `StabilityEdge` en E19 parte 2) |
-| RF-104 | Pantalla de Balanza: palanca con dos opciones y consecuencias resumidas | Confirmación en dos pasos; muestra cómputo actual | P0 | pendiente (E08) |
+| RF-104 | Pantalla de Balanza: palanca con dos opciones y consecuencias resumidas | Confirmación en dos pasos; muestra cómputo actual | P0 | hecho (E08 v1; definitiva E19 parte 3, issue #20) |
 | RF-105 | Pausa (`Esc`) con: reanudar, ajustes, volver al menú; **toda** la simulación se congela | Ningún sistema avanza en pausa | P0 | parcial (E07b). Reloj de juego único y pausa total: `Esc` pausa/reanuda y toda la simulación se congela; ajustes y volver al menú en el menú de pausa quedan para E19 |
 | RF-106 | Ajustes: calidad gráfica, sensibilidad cámara, volúmenes (maestra/ambiente/mecánica/UI), subtítulos ON/OFF, modo daltónico, reducir aberración | Cada ajuste persiste en localStorage y aplica sin recargar | P1 | pendiente (E19). `reduceAberration` existe pero no se persiste |
 | RF-107 | Pantalla de carga Art Déco alimentada por `useProgress` | Muestra progreso real, no fake | P1 | parcial (E07e). Progreso real y scope de precarga = assets del nivel actual (parte 4); sin rótulo de nivel (E19) |

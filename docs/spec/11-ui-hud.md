@@ -19,8 +19,9 @@
 | `LevelCompletedOverlay` | provisional (E07): panel de fin de nivel, una vez por sesión | E08 |
 | Prompts de interacción | hecho (E07b) | E07b |
 | Subtítulos | **pendiente** | E09b |
-| Pantalla de Balanza | **pendiente** | E08 (v1), E19 (definitiva) |
-| Pausa con `Esc`, menú principal, ajustes, Desincronización, pantalla de final | **pendiente** | E19 |
+| Pantalla de Balanza | hecho (E08 v1, **arte definitiva E19 parte 3, issue #20**): placa Art Déco con `DecoFrame` + separador de rayos, vista previa de consecuencias antes de confirmar, doble canal por efecto (glifo propio + barra lateral de color) | hecho |
+| Pausa con `Esc`, ajustes, Desincronización, pantalla de final | **pendiente** | E19 |
+| Menú principal con Continuar | hecho (E19 parte 3, issue #20): la app arranca en `phase: 'menu'` con cámara scripted `menu` sobre la ciudad; Continuar (solo con partida válida; save dañado → aviso + partida limpia), Nueva partida, Ajustes (punto de navegación ya cableado, pantalla en E19 parte 4), Salir; navegación básica ↑ ↓ + Enter | hecho |
 | Capa de textos | **pendiente**: las cadenas están repartidas (§6) | E07e |
 | Tokens de identidad Art Déco | hecho (E19 parte 1): `src/ui/tokens.css` como fuente única (§1: paleta `#141414/#EDEAE2/#B08D3C/#E8A33D/#45C8D8/#C84B5A`, escala tipográfica display/cuerpo, escala de espaciado, primitivas de marco escalonado, duraciones de transición, capas z); alias de compatibilidad para los nombres legacy que consume `ui.css`; componentes `DecoFrame` y `SunburstDivider` + muestra dev (`?deco=1`) | E19 |
 
@@ -58,7 +59,7 @@
 | **Carga** | Progreso real de `useProgress` sobre los assets del nivel actual (E07e parte 4) + rótulo del nivel y su cota | RF-107 | parcial |
 | **Pausa** | Reanudar / Ajustes / Volver al menú | Congela física **y** toda la simulación (RF-105) | pendiente |
 | **Ajustes** | Calidad, sensibilidad, 4 volúmenes, subtítulos y tamaño, modo daltónico, reducir aberración | Persiste al instante (RF-106) | pendiente |
-| **Balanza** | Válvula en primer plano + dos palancas con consecuencias + cómputo; confirmación en dos pasos | RF-104 | v1 hecho (E08: placa a dos pasos abierta por la Válvula; composición de cámara definitiva en E19) |
+| **Balanza** | Válvula en primer plano + dos palancas con consecuencias + cómputo; confirmación en dos pasos | RF-104 | hecho (E08 v1; **placa definitiva E19 parte 3, issue #20**: tokens Art Déco, doble canal glifo+color) |
 | **Desincronización** | Desarme armónico + recarga breve (< 2 s) → respawn automático | RF-108 | efecto hecho; pantalla pendiente |
 | **Final** | Escena + rótulo + resumen de la Balanza + créditos | 3 variantes | pendiente |
 | **Fin de nivel (provisional)** | Panel que confirma `level:completed` | Sustituido por la Válvula en E08: solo aparece tras confirmar la decisión | provisional |
