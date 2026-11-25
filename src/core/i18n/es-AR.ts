@@ -23,6 +23,7 @@ export const ES_AR_DICTIONARY = {
   'loading.ready': 'Sistemas listos',
   'loading.progress': 'Montando la maquinaria… {percent}%',
   'loading.enter': 'Entrar a la ciudad',
+  'loading.hint.enter': 'Entrá con {ui:activate}',
 
   // --- HUD -----------------------------------------------------------------
   'hud.pause': 'Pausa',
@@ -30,6 +31,7 @@ export const ES_AR_DICTIONARY = {
   'hud.quality': 'Calidad: {label}',
   'hud.debugToggle': 'Debug',
   'hud.controls': 'Controles',
+  'hud.hint.pause': 'Pausá con {ui:start}',
 
   // --- Keymap overlay (issue #70, SPEC 06 §3 / SPEC 11 §4): full controls
   // --- ayuda-memoria, toggled with H and reachable from the pause controls.
@@ -215,8 +217,8 @@ export const ES_AR_DICTIONARY = {
   'balance.side.hierro.summary': 'El subsuelo tomará la corriente: las torres menguarán su brillo.',
   'balance.confirm': 'Confirmar',
   'balance.back': 'Volver',
-  'balance.hint.choose': 'Elegí con ← → o 1 / 2',
-  'balance.hint.confirm': 'Confirmá con {action:interact} · Volvé con Esc',
+  'balance.hint.choose': 'Elegí con {ui:adjust} o 1 / 2',
+  'balance.hint.confirm': 'Confirmá con {ui:activate} · Volvé con {ui:back}',
   'balance.recorded': 'Reparto registrado',
   // Dev-only A/B demo room (?scene=balance, E08 part 5): the plate names the
   // decision that shapes the room. Player-facing strings — catalog rule.
@@ -349,6 +351,7 @@ export const ES_AR_DICTIONARY = {
   'ending.summary.subtitle': 'Las ocho vueltas de la válvula maestra, en orden.',
   'ending.summary.decision': 'Decisión {index}',
   'ending.summary.continue': 'Continuar',
+  'ending.hint.advance': 'Seguí con {ui:activate}',
   // Credits: ALL lines are production copy pending — every value carries the
   // [PLACEHOLDER] mark like the title cards (SPEC 10 §5). Keys are declared
   // in `core/config/credits.config.ts` (data-driven scroll).
@@ -372,12 +375,13 @@ export const ES_AR_DICTIONARY = {
   'credits.line.thanks.1': '[PLACEHOLDER] A la ciudad que nunca duerme',
   'credits.line.thanks.2': '[PLACEHOLDER] Y a quien afinó hasta el final',
   'credits.skip': 'Saltar',
+  'credits.hint.skip': 'Saltá con {ui:activate}',
   'ending.postcredits.kicker': 'FURIAPOLIS — LA BALANZA',
   'ending.postcredits.title': 'Fin de la campaña',
   'ending.postcredits.subtitle': '[PLACEHOLDER] La ciudad queda afinada… por ahora.',
   'ending.postcredits.newGame': 'Nueva partida',
   'ending.postcredits.continue': 'Continuar',
-  'ending.postcredits.hint': 'Elegí con 1 o 2, confirmá con {action:interact}',
+  'ending.postcredits.hint': 'Elegí con {ui:nav} y confirmá con {ui:activate}',
 
   // --- Pantalla de error de nivel (RNF-008, SPEC 11 §3 / issue #20 parte 6):
   // --- se muestra cuando la composición o el arranque del nivel falla
@@ -389,6 +393,7 @@ export const ES_AR_DICTIONARY = {
     'Algo se desafinó en la composición del nivel y no pudimos continuar. Tu partida guardada está a salvo.',
   'levelError.retry': 'Reintentar',
   'levelError.menu': 'Volver al menú',
+  'levelError.hint.nav': 'Elegí con {ui:nav} y confirmá con {ui:activate}',
 
   // --- Menú principal (RF-100, SPEC 11 §3 / issue #20 parte 3): opciones
   // --- Continuar / Nueva partida / Ajustes / Salir sobre la cámara scripted
@@ -401,7 +406,7 @@ export const ES_AR_DICTIONARY = {
   'menu.settings': 'Ajustes',
   'menu.quit': 'Salir',
   'menu.back': 'Volver',
-  'menu.hint.nav': 'Elegí con ↑ ↓ y confirmá con {action:interact}',
+  'menu.hint.nav': 'Elegí con {ui:nav} y confirmá con {ui:activate}',
   'menu.notice.corrupt':
     'El archivo de partida estaba dañado y no pudo recuperarse. La ciudad empieza de cero.',
   'menu.notice.versionMismatch':
@@ -412,7 +417,8 @@ export const ES_AR_DICTIONARY = {
   // --- persiste al instante ----------------------------------------------
   'settings.title': 'Ajustes',
   'settings.back': 'Volver',
-  'settings.hint.back': 'Volvés con Esc o {action:interact}',
+  'settings.hint.back': 'Volvés con {ui:back}',
+  'settings.hint.nav': 'Movete con {ui:nav} · Ajustá con {ui:adjust} · Confirmá con {ui:activate}',
   'settings.section.quality': 'Calidad gráfica',
   'settings.section.camera': 'Cámara',
   'settings.section.audio': 'Audio',

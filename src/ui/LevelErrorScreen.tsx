@@ -1,16 +1,25 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { t } from '@/core/i18n';
+import {
+  formatUiTokens,
+  moveVerticalFocus,
+  type UiIntent,
+} from './focus/uiFocus';
+import { useUiGamepadIntents } from './focus/useUiGamepadIntents';
+import { useLastInputDevice } from './useLastInputDevice';
 import { DecoFrame } from './DecoFrame';
 import { SunburstDivider } from './SunburstDivider';
 import './ui.css';
 
 /**
- * Level error screen (RNF-008, SPEC 11 §3, issue #20 part 6): a friendly
+ * Level error screen (RNF-008, SPEC 11 §3, issue #20 parts 6+7): a friendly
  * full-screen plate shown when the level composition/boot throws (missing
  * or corrupt .glb, scene wiring bug, …). The app does NOT go down: the
  * player can retry the level (remounts the scene subtree through the
  * loading phase) or go back to the main menu.
  *
+ * Full focus navigation (issue #20 part 7): roving focus over the two
+ * buttons with ↑↓/D-pad, A/Enter activates, B/Esc goes back to the menu.
  * UI-only: actions write to `gameStore` phase — the scene remount and the
  * menu hand-over are driven by the same reactive seams every other screen
  * uses. No store or scene imports beyond core (dependency invariant).
@@ -23,6 +32,59 @@ export function LevelErrorScreen({
   onRetry: () => void;
   onBackToMenu: () => void;
 }) {
+  // Roving focus over [retry, menu]; retry first (it is the primary action).
+  const [index, setIndex] = useState(0);
+  const device = useLastInputDevice();
+
+  const handleIntent = (intent: UiIntent) => {
+    switch (intent) {
+      case 'up':
+      case 'down':
+        setIndex((i) => moveVerticalFocus(i, 2, intent));
+        break;
+      case 'activate':
+        if (index === 1) onBackToMenu();
+        else onRetry();
+        break;
+      case 'back':
+      case 'start':
+        onBackToMenu();
+        break;
+      default:
+        break;
+    }
+  };
+
+  useUiGamepadIntents({ onIntent: handleIntent }, true);
+
+  // Keyboard parity (arrows / Enter / Esc).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      switch (event.code) {
+        case 'ArrowUp':
+        case 'ArrowDown':
+          event.preventDefault();
+          handleIntent(event.code === 'ArrowUp' ? 'up' : 'down');
+          break;
+        case 'Enter':
+        case 'NumpadEnter':
+        case 'Space':
+          event.preventDefault();
+          handleIntent('activate');
+          break;
+        case 'Escape':
+          event.preventDefault();
+          handleIntent('back');
+          break;
+        default:
+          break;
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- handlers stable per render
+  }, [index, onRetry, onBackToMenu]);
+
   return (
     <div className="level-error" role="alert">
       <DecoFrame variant="gold" className="level-error__panel">
@@ -34,14 +96,25 @@ export function LevelErrorScreen({
           <button
             type="button"
             className="level-error__button level-error__button--primary"
+            data-ui-focus={index === 0}
+            onMouseEnter={() => setIndex(0)}
             onClick={onRetry}
           >
             {t('levelError.retry')}
           </button>
-          <button type="button" className="level-error__button" onClick={onBackToMenu}>
+          <button
+            type="button"
+            className="level-error__button"
+            data-ui-focus={index === 1}
+            onMouseEnter={() => setIndex(1)}
+            onClick={onBackToMenu}
+          >
             {t('levelError.menu')}
           </button>
         </div>
+        <p className="level-error__line level-error__hint">
+          {formatUiTokens(t('levelError.hint.nav'), device)}
+        </p>
       </DecoFrame>
     </div>
   );

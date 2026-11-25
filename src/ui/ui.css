@@ -2126,3 +2126,45 @@
   border-color: var(--deco-gold);
   color: var(--deco-gold);
 }
+
+/* --- UI focus navigation (issue #20 part 7, RF-105 / SPEC 11 §4): the
+   roving gamepad/keyboard focus ring. Double channel per SPEC 04: the gold
+   outline is the COLOR channel; the thicker border weight + glow is the
+   non-color channel, so focus is legible regardless of hue perception. */
+[data-ui-focus='true'] {
+  outline: var(--line-bold) solid var(--deco-gold);
+  outline-offset: 3px;
+  /* Glow channel: a soft brass halo that never carries meaning alone. */
+  box-shadow: 0 0 0 var(--line-hair) rgba(176, 141, 60, 0.55),
+    0 0 14px rgba(232, 163, 61, 0.4);
+}
+
+.settings-screen__segment[data-ui-focus='true'] {
+  background: rgba(216, 169, 78, 0.08);
+}
+
+.settings-screen__row[data-ui-focus='true'] .settings-screen__label {
+  color: var(--deco-gold);
+}
+
+.hud__chip--hint {
+  text-transform: none;
+  letter-spacing: 0.14em;
+  color: var(--deco-ivory-dim);
+}
+
+.loading-screen__hint {
+  margin: 8px 0 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: var(--color-text-dim);
+}
+
+.ending-flow__hint--skip {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+}

@@ -1,10 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { BalanceEffectParamId } from '@/core/config';
 import { BALANCE_CONFIG } from '@/core/config';
 import { t } from '@/core/i18n';
-import { formatActionTokens } from '@/core/input/glyphs';
 import { useBalanceStore, useBalanceUiStore } from '@/core/store';
 import { balanceTally } from '@/core/systems/balance';
+import { formatUiTokens, nextIndex, type UiIntent } from './focus/uiFocus';
+import { useUiGamepadIntents } from './focus/useUiGamepadIntents';
+import { useLastInputDevice } from './useLastInputDevice';
 import { DecoFrame } from './DecoFrame';
 import { SunburstDivider } from './SunburstDivider';
 import './ui.css';
@@ -38,9 +40,12 @@ const CONSEQUENCE_ICONS: Record<BalanceEffectParamId, string> = {
  * 2 steps and the confirmed decision is irreversible (RF-044 —
  * `balanceStore.confirmDecision` checkpoint behavior unchanged).
  *
- * Keyboard-driven plate (pointer stays LOCKED while playing): ← → / 1 2
- * (choose), E / Enter (confirm), Esc (back / close). All strings come from
- * the i18n catalog (`balance.*`, RF-109).
+ * Gamepad + keyboard driven plate (pointer stays LOCKED while playing).
+ * Choose step: ← → / 1 2 pick a lever directly (keyboard) or move the
+ * roving lever focus (gamepad) with A confirming; B / Esc cancels. Confirm
+ * step: ← → moves between Confirmar / Volver (gamepad roving focus), A /
+ * Enter confirms the focused button, B / Esc goes back a step. All strings
+ * come from the i18n catalog (`balance.*`, RF-109).
  */
 export function BalanceOverlay() {
   const step = useBalanceUiStore((state) => state.step);
@@ -51,6 +56,7 @@ export function BalanceOverlay() {
   const back = useBalanceUiStore((state) => state.back);
   const confirm = useBalanceUiStore((state) => state.confirm);
   const cancel = useBalanceUiStore((state) => state.cancel);
+  const device = useLastInputDevice();
 
   // Array-ref subscription (a fresh-object selector would loop
   // useSyncExternalStore); the tally is derived outside the store.
@@ -58,7 +64,25 @@ export function BalanceOverlay() {
   const tally = balanceTally(decisions);
   const decisionCount = decisions.length;
 
-  // Keyboard driver (pointer stays locked while playing — see docstring).
+  // Roving focus for the gamepad-driven steps (issue #20 part 7): choose
+  // step focuses one of the two levers (cristal first); confirm step
+  // focuses one of the two action buttons (Confirmar first, the safe
+  // default). Resets happen at the explicit step transitions (see callers)
+  // instead of an effect — no cascading renders.
+  const [leverIndex, setLeverIndex] = useState(0);
+  const [actionIndex, setActionIndex] = useState(0);
+  /** choose() + focus reset for the step hand-over. */
+  const pickLever = (side: 'cristal' | 'hierro') => {
+    setActionIndex(0);
+    choose(side);
+  };
+  /** back() + focus reset for the return to the choose step. */
+  const backToChoose = () => {
+    setLeverIndex(0);
+    back();
+  };
+
+  // Gamepad + keyboard intent driver (pointer stays locked while playing).
   useEffect(() => {
     if (step === 'closed') return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -66,12 +90,12 @@ export function BalanceOverlay() {
         case 'ArrowLeft':
         case 'KeyA':
         case 'Digit1':
-          if (step === 'choose') choose('cristal');
+          if (step === 'choose') pickLever('cristal');
           break;
         case 'ArrowRight':
         case 'KeyD':
         case 'Digit2':
-          if (step === 'choose') choose('hierro');
+          if (step === 'choose') pickLever('hierro');
           break;
         case 'Enter':
         case 'KeyE':
@@ -81,7 +105,7 @@ export function BalanceOverlay() {
         case 'Escape':
         case 'Backspace':
           event.preventDefault();
-          if (step === 'confirm') back();
+          if (step === 'confirm') backToChoose();
           else cancel();
           break;
         default:
@@ -90,7 +114,55 @@ export function BalanceOverlay() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- wrappers are stable per render
   }, [step, choose, back, confirm, cancel]);
+
+  // Gamepad focus navigation (issue #20 part 7): B = back/cancel (same
+  // contract as Esc), A activates the focused lever/button, ←→ moves the
+  // roving focus, Start is inert here (the valve screen owns the game).
+  useUiGamepadIntents(
+    {
+      onIntent: (intent: UiIntent) => {
+        if (step === 'choose') {
+          switch (intent) {
+            case 'left':
+              setLeverIndex((i) => nextIndex(i, 2, -1));
+              break;
+            case 'right':
+              setLeverIndex((i) => nextIndex(i, 2, 1));
+              break;
+            case 'activate':
+              pickLever(leverIndex === 1 ? 'hierro' : 'cristal');
+              break;
+            case 'back':
+              cancel();
+              break;
+            default:
+              break;
+          }
+        } else if (step === 'confirm') {
+          switch (intent) {
+            case 'left':
+              setActionIndex((i) => nextIndex(i, 2, -1));
+              break;
+            case 'right':
+              setActionIndex((i) => nextIndex(i, 2, 1));
+              break;
+            case 'activate':
+              if (actionIndex === 1) backToChoose();
+              else confirm();
+              break;
+            case 'back':
+              backToChoose();
+              break;
+            default:
+              break;
+          }
+        }
+      },
+    },
+    step !== 'closed',
+  );
 
   if (step === 'closed' || !levelId || decisionIndex === null) return null;
 
@@ -131,7 +203,9 @@ export function BalanceOverlay() {
                 <button
                   type="button"
                   className="balance-overlay__lever balance-overlay__lever--cristal"
-                  onClick={() => choose('cristal')}
+                  data-ui-focus={leverIndex === 0}
+                  onMouseEnter={() => setLeverIndex(0)}
+                  onClick={() => pickLever('cristal')}
                 >
                   <span className="balance-overlay__lever-side">{t('balance.side.cristal')}</span>
                   <span className="balance-overlay__lever-summary">
@@ -141,7 +215,9 @@ export function BalanceOverlay() {
                 <button
                   type="button"
                   className="balance-overlay__lever balance-overlay__lever--hierro"
-                  onClick={() => choose('hierro')}
+                  data-ui-focus={leverIndex === 1}
+                  onMouseEnter={() => setLeverIndex(1)}
+                  onClick={() => pickLever('hierro')}
                 >
                   <span className="balance-overlay__lever-side">{t('balance.side.hierro')}</span>
                   <span className="balance-overlay__lever-summary">
@@ -176,6 +252,8 @@ export function BalanceOverlay() {
                 <button
                   type="button"
                   className="balance-overlay__button balance-overlay__button--confirm"
+                  data-ui-focus={actionIndex === 0}
+                  onMouseEnter={() => setActionIndex(0)}
                   onClick={confirm}
                 >
                   {t('balance.confirm')}
@@ -183,12 +261,14 @@ export function BalanceOverlay() {
                 <button
                   type="button"
                   className="balance-overlay__button"
-                  onClick={back}
+                  data-ui-focus={actionIndex === 1}
+                  onMouseEnter={() => setActionIndex(1)}
+                  onClick={backToChoose}
                 >
                   {t('balance.back')}
                 </button>
               </div>
-              <p className="balance-overlay__hint">{formatActionTokens(t('balance.hint.confirm'))}</p>
+              <p className="balance-overlay__hint">{formatUiTokens(t('balance.hint.confirm'), device)}</p>
             </div>
           )}
         </DecoFrame>

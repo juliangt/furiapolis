@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { GAME_CONFIG } from '@/core/config';
 import { t } from '@/core/i18n';
-import { formatActionTokens } from '@/core/input/glyphs';
 import {
   selectCanContinue,
   useGameStore,
   useMenuStore,
   useSaveStore,
 } from '@/core/store';
+import { formatUiTokens, moveVerticalFocus, type UiIntent } from './focus/uiFocus';
+import { useUiGamepadIntents } from './focus/useUiGamepadIntents';
+import { useLastInputDevice } from './useLastInputDevice';
 import { DecoFrame } from './DecoFrame';
 import { SettingsScreen } from './SettingsScreen';
 import { SunburstDivider } from './SunburstDivider';
@@ -24,9 +26,9 @@ import './ui.css';
  * notice instead), Nueva partida (full save wipe via `menuStore`),
  * Ajustes (the phase-agnostic `SettingsScreen` overlay) and Salir (`window.close()` best effort in browser).
  *
- * Keyboard/gamepad nav is deliberately basic (↑ ↓ + Enter, part 7 brings
- * the full focus system). All strings come from the i18n catalog
- * (`menu.*`, RF-109).
+ * Full gamepad + keyboard focus navigation (issue #20 part 7): D-pad/left
+ * stick ↑↓ move the roving option index, A/Enter activates, Start acts as
+ * confirm. All strings come from the i18n catalog (`menu.*`, RF-109).
  */
 export function MainMenu() {
   const discardedReason = useSaveStore((state) => state.discardedReason);
@@ -59,6 +61,7 @@ export function MainMenu() {
   const [index, setIndex] = useState(0);
   const [showSettings, setShowSettings] = useState(false);
   const safeIndex = Math.min(index, options.length - 1);
+  const device = useLastInputDevice();
 
   const activate = (id: (typeof options)[number]['id']) => {
     if (discardedReason) clearDiscarded();
@@ -84,27 +87,46 @@ export function MainMenu() {
     }
   };
 
-  // Keyboard driver (basic nav — the full focus system lands in part 7).
+  // Focus intents (keyboard + gamepad share this handler; issue #20 part 7):
+  // up/down move the roving index, A/Enter activates, Start activates too.
+  const handleIntent = (intent: UiIntent) => {
+    if (showSettings) return; // The settings screen owns its navigation.
+    switch (intent) {
+      case 'up':
+      case 'down':
+        setIndex((i) => moveVerticalFocus(i, options.length, intent));
+        break;
+      case 'activate':
+      case 'start':
+        activate(options[safeIndex]?.id ?? 'new');
+        break;
+      default:
+        break;
+    }
+  };
+
+  useUiGamepadIntents({ onIntent: handleIntent }, phase === 'menu' && !showSettings);
+
+  // Keyboard driver (parity with the gamepad intents).
   useEffect(() => {
+    if (showSettings) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      // The settings screen owns its keyboard (native controls + Esc).
-      if (showSettings) return;
       switch (event.code) {
         case 'ArrowUp':
         case 'KeyW':
           event.preventDefault();
-          setIndex((i) => (i <= 0 ? options.length - 1 : i - 1));
+          handleIntent('up');
           break;
         case 'ArrowDown':
         case 'KeyS':
           event.preventDefault();
-          setIndex((i) => (i + 1) % options.length);
+          handleIntent('down');
           break;
         case 'Enter':
         case 'NumpadEnter':
         case 'Space':
           event.preventDefault();
-          activate(options[Math.min(index, options.length - 1)].id);
+          handleIntent('activate');
           break;
         default:
           break;
@@ -112,8 +134,8 @@ export function MainMenu() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- options/index are stable per render; driver re-arms on changes
-  }, [options, index, showSettings, discardedReason, clearDiscarded]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- options/safeIndex are stable per render; driver re-arms on changes
+  }, [options, safeIndex, showSettings, discardedReason, clearDiscarded]);
 
   // App-level gate: this component only mounts while the menu phase holds;
   // the check guards stray StrictMode double-render edges.
@@ -155,7 +177,7 @@ export function MainMenu() {
               ))}
             </ul>
 
-            <p className="main-menu__hint">{formatActionTokens(t('menu.hint.nav'))}</p>
+            <p className="main-menu__hint">{formatUiTokens(t('menu.hint.nav'), device)}</p>
           </div>
         </DecoFrame>
       </div>

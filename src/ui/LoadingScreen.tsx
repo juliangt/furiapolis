@@ -3,6 +3,9 @@ import { useProgress } from '@react-three/drei';
 import { GAME_CONFIG } from '@/core/config';
 import { t } from '@/core/i18n';
 import { useGameStore } from '@/core/store';
+import { formatUiTokens } from './focus/uiFocus';
+import { useUiGamepadIntents } from './focus/useUiGamepadIntents';
+import { useLastInputDevice } from './useLastInputDevice';
 import './ui.css';
 
 const FADE_MS = 700;
@@ -21,6 +24,7 @@ export function LoadingScreen() {
   // Sin assets en el manifiesto (total === 0), el progreso nunca llega a 100:
   // tratamos esa situación como "listo" para no bloquear la entrada.
   const ready = !active && (progress >= 100 || total === 0);
+  const device = useLastInputDevice();
 
   const enter = useCallback(() => {
     if (fading) return;
@@ -28,6 +32,17 @@ export function LoadingScreen() {
     enterGame();
     window.setTimeout(() => setDismissed(true), FADE_MS);
   }, [enterGame, fading]);
+
+  // Gamepad entry (issue #20 part 7): A / Start enter once loading is done.
+  useUiGamepadIntents(
+    {
+      onIntent: (intent) => {
+        if (!ready) return;
+        if (intent === 'activate' || intent === 'start') enter();
+      },
+    },
+    ready,
+  );
 
   useEffect(() => {
     if (!ready) return;
@@ -62,9 +77,14 @@ export function LoadingScreen() {
           {ready ? t('loading.ready') : t('loading.progress', { percent })}
         </p>
         {ready && (
-          <button type="button" className="loading-screen__enter" onClick={enter}>
-            {t('loading.enter')}
-          </button>
+          <>
+            <button type="button" className="loading-screen__enter" onClick={enter}>
+              {t('loading.enter')}
+            </button>
+            <p className="loading-screen__hint">
+              {formatUiTokens(t('loading.hint.enter'), device)}
+            </p>
+          </>
         )}
       </div>
     </div>

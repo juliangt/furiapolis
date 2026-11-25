@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { CAMERA_CONFIG, GAME_CONFIG, QUALITY_CONFIG, type CameraModeId } from '@/core/config';
 import {
+  useBalanceUiStore,
   useDebugStore,
+  useEndingFlowStore,
   useGameStore,
   useSettingsStore,
   useKeymapStore,
@@ -15,6 +17,9 @@ import {
   getTargetingSnapshot,
   subscribeTargeting,
 } from '@/core/systems/targeting';
+import { formatUiTokens } from './focus/uiFocus';
+import { useUiGamepadIntents } from './focus/useUiGamepadIntents';
+import { useLastInputDevice } from './useLastInputDevice';
 import { Reticle } from './Reticle';
 import { FrequencySlots } from './FrequencySlots';
 import { StabilityEdge } from './StabilityEdge';
@@ -58,8 +63,28 @@ export function HUD() {
   const setCameraModeId = useSettingsStore((state) => state.setCameraModeId);
   const togglePanel = useDebugStore((state) => state.togglePanel);
   const toggleKeymap = useKeymapStore((state) => state.toggle);
+  const device = useLastInputDevice();
 
   const rootRef = useRef<HTMLDivElement>(null);
+
+  // Gamepad Start = pause toggle (issue #20 part 7, RF-105): works while
+  // playing AND paused, but never while a modal screen owns the pad (keymap
+  // overlay, Balanza valve, ending flow). B is deliberately NOT a pause
+  // control: B/circle is the Run hold in gameplay (SPEC 06 §3).
+  useUiGamepadIntents(
+    {
+      onIntent: (intent) => {
+        if (intent !== 'start') return;
+        const currentPhase = useGameStore.getState().phase;
+        if (currentPhase !== 'playing' && currentPhase !== 'paused') return;
+        if (useKeymapStore.getState().open) return;
+        if (useBalanceUiStore.getState().step !== 'closed') return;
+        if (useEndingFlowStore.getState().stage !== 'idle') return;
+        setPhase(currentPhase === 'paused' ? 'playing' : 'paused');
+      },
+    },
+    phase === 'playing' || phase === 'paused',
+  );
 
   // HUD idle fade (SPEC 11 §2): track "relevant input" — real pointer/
   // keyboard activity plus HUD-relevant state changes (targeting and
@@ -140,6 +165,11 @@ export function HUD() {
       <footer className="hud__controls">
         <div className="hud__cluster">
           <span className="hud__chip">{phase.toUpperCase()}</span>
+          {(phase === 'playing' || phase === 'paused') && (
+            <span className="hud__chip hud__chip--hint">
+              {formatUiTokens(t('hud.hint.pause'), device)}
+            </span>
+          )}
           {(phase === 'playing' || phase === 'paused') && (
             <button
               type="button"

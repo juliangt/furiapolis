@@ -1,6 +1,5 @@
-import { useEffect, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { t, type TranslationKey } from '@/core/i18n';
-import { formatActionTokens } from '@/core/input/glyphs';
 import { FREQUENCY_BANDS } from '@/core/config/frequency.config';
 import { QUALITY_CONFIG, type QualityLevel } from '@/core/config/quality.config';
 import { PLAYER_CAMERA_CONFIG } from '@/core/config/player.config';
@@ -10,12 +9,21 @@ import {
   useSettingsStore,
   type SubtitleSize,
 } from '@/core/store';
+import {
+  adjustScalarValue,
+  adjacentOption,
+  formatUiTokens,
+  moveVerticalFocus,
+  type UiIntent,
+} from './focus/uiFocus';
+import { useUiGamepadIntents } from './focus/useUiGamepadIntents';
+import { useLastInputDevice } from './useLastInputDevice';
 import { DecoFrame } from './DecoFrame';
 import { SunburstDivider } from './SunburstDivider';
 import './ui.css';
 
 /**
- * Settings screen (RF-106, SPEC 11 §3, issue #20 part 4). Phase-agnostic:
+ * Settings screen (RF-106, SPEC 11 §3, issue #20 parts 4+7). Phase-agnostic:
  * mounted as an overlay by the main menu today and by the pause flow later;
  * it never touches `gameStore` or `scene/` (dependency invariant) — it only
  * reads/writes `settingsStore`, whose changes the save system persists
@@ -25,6 +33,12 @@ import './ui.css';
  * settings (colorblind mode) show a double-channel preview (color swatch +
  * text label, SPEC 04 §6). All strings live in the i18n catalog
  * (`settings.*`, RF-109).
+ *
+ * Full focus navigation (issue #20 part 7): the screen keeps a roving row
+ * index over every control. ↑↓ / D-pad vertical moves the focus, ←→ /
+ * D-pad horizontal ADJUSTS the focused control (slider step, segment
+ * cycle, toggle flip), A / Enter activates, B / Esc closes. Mouse hover
+ * and native clicks keep working — focus follows hover.
  */
 
 /** Audio buses shown as sliders, in display order. */
@@ -40,6 +54,25 @@ const SUBTITLE_SIZE_LABEL_KEYS: Record<SubtitleSize, TranslationKey> = {
   normal: 'settings.subtitleSize.normal',
   large: 'settings.subtitleSize.large',
 };
+
+const QUALITY_LEVELS = Object.keys(QUALITY_CONFIG) as QualityLevel[];
+
+/** Stable focus order of every focusable control on the screen. */
+const ROW_IDS = [
+  'quality',
+  'sensitivity',
+  'vol-master',
+  'vol-ambient',
+  'vol-mechanics',
+  'vol-ui',
+  'subtitles',
+  'subtitleSize',
+  'colorblind',
+  'reduceAberration',
+  'back',
+] as const;
+
+type RowId = (typeof ROW_IDS)[number];
 
 export interface SettingsScreenProps {
   /** Close the overlay (menu returns to its option list). */
@@ -62,20 +95,177 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
   const reduceAberration = useSettingsStore((state) => state.reduceAberration);
   const setReduceAberration = useSettingsStore((state) => state.setReduceAberration);
 
-  // Esc closes; the focus stays on the native controls (full focus/gamepad
-  // navigation is part 7's focus system).
+  const device = useLastInputDevice();
+
+  const { min: sensitivityMin, max: sensitivityMax } = PLAYER_CAMERA_CONFIG.sensitivityRange;
+
+  // --- Focus navigation (issue #20 part 7) --------------------------------
+  const [row, setRow] = useState<RowId>('quality');
+
+  /** One focusable control: what ←→ does and what A/Enter does. */
+  const rowHandlers = useMemo(
+    () =>
+      new Map<RowId, { adjust: (delta: 1 | -1) => void; activate: () => void }>([
+        [
+          'quality',
+          {
+            adjust: (delta) => setQuality(adjacentOption(QUALITY_LEVELS, quality, delta)),
+            activate: () => setQuality(adjacentOption(QUALITY_LEVELS, quality, 1)),
+          },
+        ],
+        [
+          'sensitivity',
+          {
+            adjust: (delta) =>
+              setCameraSensitivity(
+                adjustScalarValue(cameraSensitivity, delta, sensitivityMin, sensitivityMax, 0.01),
+              ),
+            activate: () => {},
+          },
+        ],
+        ...VOLUME_BUSES.map(
+          (bus): [RowId, { adjust: (delta: 1 | -1) => void; activate: () => void }] => {
+            const id: RowId = `vol-${bus.id}`;
+            return [
+              id,
+              {
+                adjust: (delta) =>
+                  setAudioVolume(
+                    bus.id as AudioBusId,
+                    adjustScalarValue(
+                      audioVolumes[bus.id as AudioBusId],
+                      delta,
+                      AUDIO_CONFIG.volumeClamp.min,
+                      AUDIO_CONFIG.volumeClamp.max,
+                      0.05,
+                    ),
+                  ),
+                activate: () => {},
+              },
+            ];
+          },
+        ),
+        [
+          'subtitles',
+          {
+            adjust: () => setSubtitles(!subtitles),
+            activate: () => setSubtitles(!subtitles),
+          },
+        ],
+        [
+          'subtitleSize',
+          {
+            adjust: (delta) => setSubtitleSize(adjacentOption(SUBTITLE_SIZES, subtitleSize, delta)),
+            activate: () => setSubtitleSize(adjacentOption(SUBTITLE_SIZES, subtitleSize, 1)),
+          },
+        ],
+        [
+          'colorblind',
+          {
+            adjust: () => setColorblindMode(!colorblindMode),
+            activate: () => setColorblindMode(!colorblindMode),
+          },
+        ],
+        [
+          'reduceAberration',
+          {
+            adjust: () => setReduceAberration(!reduceAberration),
+            activate: () => setReduceAberration(!reduceAberration),
+          },
+        ],
+        ['back', { adjust: () => {}, activate: onClose }],
+      ]),
+    [
+      quality, setQuality,
+      cameraSensitivity, setCameraSensitivity, sensitivityMin, sensitivityMax,
+      audioVolumes, setAudioVolume,
+      subtitles, setSubtitles,
+      subtitleSize, setSubtitleSize,
+      colorblindMode, setColorblindMode,
+      reduceAberration, setReduceAberration,
+      onClose,
+    ],
+  );
+
+  const handleIntent = (intent: UiIntent) => {
+    switch (intent) {
+      case 'up':
+      case 'down': {
+        const next = moveVerticalFocus(ROW_IDS.indexOf(row), ROW_IDS.length, intent);
+        setRow(ROW_IDS[next]);
+        break;
+      }
+      case 'left':
+        rowHandlers.get(row)?.adjust(-1);
+        break;
+      case 'right':
+        rowHandlers.get(row)?.adjust(1);
+        break;
+      case 'activate':
+        rowHandlers.get(row)?.activate();
+        break;
+      case 'back':
+        onClose();
+        break;
+      default:
+        break;
+    }
+  };
+
+  useUiGamepadIntents({ onIntent: handleIntent }, true);
+
+  // Keyboard parity with the gamepad intents (arrows adjust/move, Enter
+  // activates, Esc closes). Native Tab/click navigation keeps working.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.code === 'Escape') {
-        event.preventDefault();
-        onClose();
+      const target = event.target as HTMLElement | null;
+      // Never hijack free typing (text inputs); range sliders are fair game.
+      const typing =
+        (target instanceof HTMLInputElement && target.type !== 'range') ||
+        target instanceof HTMLTextAreaElement ||
+        target?.isContentEditable;
+      if (typing) return;
+      switch (event.code) {
+        case 'ArrowUp':
+          event.preventDefault();
+          handleIntent('up');
+          break;
+        case 'ArrowDown':
+          event.preventDefault();
+          handleIntent('down');
+          break;
+        case 'ArrowLeft':
+          event.preventDefault();
+          handleIntent('left');
+          break;
+        case 'ArrowRight':
+          event.preventDefault();
+          handleIntent('right');
+          break;
+        case 'Enter':
+        case 'NumpadEnter':
+        case 'Space':
+          event.preventDefault();
+          handleIntent('activate');
+          break;
+        case 'Escape':
+          event.preventDefault();
+          handleIntent('back');
+          break;
+        default:
+          break;
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- handlers are stable per render
+  }, [rowHandlers, row]);
 
-  const { min: sensitivityMin, max: sensitivityMax } = PLAYER_CAMERA_CONFIG.sensitivityRange;
+  /** Shared props for a focusable row element. */
+  const focusProps = (id: RowId) => ({
+    'data-ui-focus': row === id,
+    onMouseEnter: () => setRow(id),
+  });
 
   return (
     <div className="settings-screen" role="dialog" aria-modal="true" aria-label={t('settings.title')}>
@@ -88,8 +278,8 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
             {/* Quality preset: swaps through quality.config via the store. */}
             <fieldset className="settings-screen__section">
               <legend className="settings-screen__legend">{t('settings.section.quality')}</legend>
-              <div className="settings-screen__segment" role="group">
-                {(Object.keys(QUALITY_CONFIG) as QualityLevel[]).map((level) => (
+              <div className="settings-screen__segment" role="group" {...focusProps('quality')}>
+                {QUALITY_LEVELS.map((level) => (
                   <button
                     key={level}
                     type="button"
@@ -106,7 +296,7 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
             {/* Camera sensitivity: rad/px, SPEC 06 §2 range. */}
             <fieldset className="settings-screen__section">
               <legend className="settings-screen__legend">{t('settings.section.camera')}</legend>
-              <label className="settings-screen__row">
+              <label className="settings-screen__row" {...focusProps('sensitivity')}>
                 <span className="settings-screen__label">{t('settings.camera.sensitivity')}</span>
                 <input
                   type="range"
@@ -125,7 +315,7 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
             <fieldset className="settings-screen__section">
               <legend className="settings-screen__legend">{t('settings.section.audio')}</legend>
               {VOLUME_BUSES.map(({ id, labelKey }) => (
-                <label key={id} className="settings-screen__row">
+                <label key={id} className="settings-screen__row" {...focusProps(`vol-${id}` as RowId)}>
                   <span className="settings-screen__label">{t(labelKey)}</span>
                   <input
                     type="range"
@@ -146,7 +336,7 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
             {/* Subtitles: on/off + text size (RF-093). */}
             <fieldset className="settings-screen__section">
               <legend className="settings-screen__legend">{t('settings.section.subtitles')}</legend>
-              <div className="settings-screen__row">
+              <div className="settings-screen__row" {...focusProps('subtitles')}>
                 <span className="settings-screen__label">{t('settings.subtitles.toggle')}</span>
                 <button
                   type="button"
@@ -157,7 +347,7 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
                   {subtitles ? t('settings.toggle.on') : t('settings.toggle.off')}
                 </button>
               </div>
-              <div className="settings-screen__row">
+              <div className="settings-screen__row" {...focusProps('subtitleSize')}>
                 <span className="settings-screen__label">{t('settings.subtitleSize')}</span>
                 <div className="settings-screen__segment" role="group">
                   {SUBTITLE_SIZES.map((size) => (
@@ -179,7 +369,7 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
                 reduced chromatic aberration — both already feed E04/E05. */}
             <fieldset className="settings-screen__section">
               <legend className="settings-screen__legend">{t('settings.section.accessibility')}</legend>
-              <div className="settings-screen__row">
+              <div className="settings-screen__row" {...focusProps('colorblind')}>
                 <span className="settings-screen__label">{t('settings.accessibility.colorblind')}</span>
                 <button
                   type="button"
@@ -206,7 +396,7 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
                   </span>
                 ))}
               </div>
-              <div className="settings-screen__row">
+              <div className="settings-screen__row" {...focusProps('reduceAberration')}>
                 <span className="settings-screen__label">{t('settings.accessibility.reduceAberration')}</span>
                 <button
                   type="button"
@@ -219,10 +409,17 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
               </div>
             </fieldset>
 
-            <button type="button" className="settings-screen__back" onClick={onClose}>
+            <button
+              type="button"
+              className="settings-screen__back"
+              data-ui-focus={row === 'back'}
+              onMouseEnter={() => setRow('back')}
+              onClick={onClose}
+            >
               {t('settings.back')}
             </button>
-            <p className="settings-screen__hint">{formatActionTokens(t('settings.hint.back'))}</p>
+            <p className="settings-screen__hint">{formatUiTokens(t('settings.hint.nav'), device)}</p>
+            <p className="settings-screen__hint">{formatUiTokens(t('settings.hint.back'), device)}</p>
           </div>
         </DecoFrame>
       </div>

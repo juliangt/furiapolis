@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BALANCE_CONFIG,
   CREDITS_CONFIG,
@@ -7,10 +7,12 @@ import {
   type EndingSceneId,
 } from '@/core/config';
 import { t } from '@/core/i18n';
-import { formatActionTokens } from '@/core/input/glyphs';
 import { useBalanceStore, useEndingFlowStore, useEndingStore } from '@/core/store';
 import { balanceTally } from '@/core/systems/balance';
 import { buildEndingSummary } from '@/core/systems/endings';
+import { formatUiTokens, nextIndex, type UiIntent } from './focus/uiFocus';
+import { useUiGamepadIntents } from './focus/useUiGamepadIntents';
+import { useLastInputDevice } from './useLastInputDevice';
 import { DecoFrame } from './DecoFrame';
 import { SunburstDivider } from './SunburstDivider';
 import './ui.css';
@@ -33,8 +35,10 @@ import './ui.css';
  * work). The pointer is released on mount so the buttons are clickable even
  * if the ending cinematic left the pointer locked; everything is also
  * keyboard-driven (E / Enter advance, 1 / 2 choose on the final screen), the
- * same contract as `BalanceOverlay`. No Spanish literals: every string is a
- * catalog key (RF-109).
+ * same contract as `BalanceOverlay`, and fully gamepad-navigable (issue #20
+ * part 7): A / Start advances or activates the focused option, B skips the
+ * credits, ↑↓ moves the post-credits choice. No Spanish literals: every
+ * string is a catalog key (RF-109).
  */
 export function EndingFlowOverlay() {
   const stage = useEndingFlowStore((s) => s.stage);
@@ -45,6 +49,18 @@ export function EndingFlowOverlay() {
 
   const sceneId = useEndingStore((s) => s.sceneId);
   const decisions = useBalanceStore((s) => s.decisions);
+  const device = useLastInputDevice();
+
+  // Roving focus on the post-credits choice (defaults to Continuar — the
+  // save-keeping option is the safe default). The reset happens at the
+  // explicit stage transition (see `goPostCredits`) — no effect, no
+  // cascading renders.
+  const [postCreditsIndex, setPostCreditsIndex] = useState(1);
+  /** Enter the post-credits stage with the focus reset to Continuar. */
+  const goPostCredits = () => {
+    setPostCreditsIndex(1);
+    showPostCredits();
+  };
 
   // Release the pointer while any flow screen is up (the cinematic camera
   // hand-over does not unlock it) — buttons need real clicks.
@@ -56,6 +72,40 @@ export function EndingFlowOverlay() {
       // Unavailable lock API: keyboard still drives the whole flow.
     }
   }, [stage]);
+
+  // Gamepad intents (issue #20 part 7): A/Start advances on the linear
+  // stages and activates the focused choice on post-credits; B skips the
+  // credits; ↑↓ moves the post-credits focus.
+  useUiGamepadIntents(
+    {
+      onIntent: (intent: UiIntent) => {
+        if (stage === 'idle') return;
+        switch (intent) {
+          case 'up':
+            if (stage === 'postCredits') setPostCreditsIndex((i) => nextIndex(i, 2, -1));
+            break;
+          case 'down':
+            if (stage === 'postCredits') setPostCreditsIndex((i) => nextIndex(i, 2, 1));
+            break;
+          case 'activate':
+          case 'start':
+            if (stage === 'summary') showCredits();
+            else if (stage === 'credits') goPostCredits();
+            else if (stage === 'postCredits') {
+              if (postCreditsIndex === 0) startNewGame();
+              else continuePostGame();
+            }
+            break;
+          case 'back':
+            if (stage === 'credits') goPostCredits();
+            break;
+          default:
+            break;
+        }
+      },
+    },
+    stage !== 'idle',
+  );
 
   // Keyboard driver (same contract as BalanceOverlay).
   useEffect(() => {
@@ -76,7 +126,7 @@ export function EndingFlowOverlay() {
           if (stage === 'postCredits') continuePostGame();
           break;
         case 'Escape':
-          if (stage === 'credits') showPostCredits();
+          if (stage === 'credits') goPostCredits();
           break;
         default:
           break;
@@ -84,6 +134,7 @@ export function EndingFlowOverlay() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- wrappers are stable per render
   }, [stage, showCredits, showPostCredits, continuePostGame, startNewGame]);
 
   if (stage === 'idle' || sceneId === null) return null;
@@ -98,7 +149,7 @@ export function EndingFlowOverlay() {
     );
   }
   if (stage === 'credits') {
-    return <CreditsScreen onEnd={showPostCredits} />;
+    return <CreditsScreen onEnd={goPostCredits} />;
   }
   return (
     <div className="ending-flow ending-flow--postcredits" role="dialog" aria-modal="true">
@@ -111,15 +162,23 @@ export function EndingFlowOverlay() {
           <button
             type="button"
             className="ending-flow__button ending-flow__button--primary"
+            data-ui-focus={postCreditsIndex === 0}
+            onMouseEnter={() => setPostCreditsIndex(0)}
             onClick={startNewGame}
           >
             {t('ending.postcredits.newGame')}
           </button>
-          <button type="button" className="ending-flow__button" onClick={continuePostGame}>
+          <button
+            type="button"
+            className="ending-flow__button"
+            data-ui-focus={postCreditsIndex === 1}
+            onMouseEnter={() => setPostCreditsIndex(1)}
+            onClick={continuePostGame}
+          >
             {t('ending.postcredits.continue')}
           </button>
         </div>
-        <p className="ending-flow__hint">{formatActionTokens(t('ending.postcredits.hint'))}</p>
+        <p className="ending-flow__hint">{formatUiTokens(t('ending.postcredits.hint'), device)}</p>
       </DecoFrame>
     </div>
   );
@@ -151,6 +210,7 @@ function EndingSummaryScreen({
   const config = ENDING_SCENES_CONFIG[sceneId];
   const summary = buildEndingSummary(decisions);
   const tally = balanceTally(decisions);
+  const device = useLastInputDevice();
   if (summary === null) return null; // Fewer than 8 decisions — caller bug.
 
   return (
@@ -185,17 +245,22 @@ function EndingSummaryScreen({
           <button
             type="button"
             className="ending-flow__button ending-flow__button--primary"
+            data-ui-focus="true"
             onClick={onContinue}
           >
             {t('ending.summary.continue')}
           </button>
         </div>
+        <p className="ending-flow__hint">
+          {formatUiTokens(t('ending.hint.advance'), device)}
+        </p>
       </DecoFrame>
     </div>
   );
 }
 
 function CreditsScreen({ onEnd }: { onEnd: () => void }) {
+  const device = useLastInputDevice();
   // Auto-advance when the scroll finishes (+ hold); the skip button and the
   // keyboard reach the same store transition earlier.
   useEffect(() => {
@@ -228,10 +293,14 @@ function CreditsScreen({ onEnd }: { onEnd: () => void }) {
       <button
         type="button"
         className="ending-flow__skip"
+        data-ui-focus="true"
         onClick={onEnd}
       >
         {t('credits.skip')}
       </button>
+      <p className="ending-flow__hint ending-flow__hint--skip">
+        {formatUiTokens(t('credits.hint.skip'), device)}
+      </p>
     </div>
   );
 }

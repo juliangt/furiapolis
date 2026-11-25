@@ -8,6 +8,7 @@ import {
   type InputDeviceId,
 } from '@/core/input';
 import { useGameStore, useKeymapStore } from '@/core/store';
+import { useUiGamepadIntents } from './focus/useUiGamepadIntents';
 import { useLastInputDevice } from './useLastInputDevice';
 import './ui.css';
 
@@ -76,6 +77,16 @@ export function KeymapOverlay() {
   useEffect(() => {
     if (!visible) close();
   }, [visible, close]);
+
+  // Gamepad: B closes the overlay (issue #20 part 7); H stays keyboard-only.
+  useUiGamepadIntents(
+    {
+      onIntent: (intent) => {
+        if (intent === 'back') close();
+      },
+    },
+    visible,
+  );
 
   if (!visible) return null;
 
@@ -146,7 +157,7 @@ export function KeymapOverlay() {
             </div>
           ))}
         </div>
-        <button type="button" className="keymap__close" onClick={close}>
+        <button type="button" className="keymap__close" data-ui-focus="true" onClick={close}>
           {t('keymap.close')}
         </button>
       </div>
