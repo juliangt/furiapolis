@@ -40,7 +40,7 @@ describe('resolveAnimation — exhaustive state mapping', () => {
     expect(d.mode).toBe('loop');
     expect(d.priority).toBe(11);
     // Stride sync against the MEASURED native cadence (issue #58 part 3):
-    // walk cruise runs 1.53x, unclamped.
+    // walk cruise runs 1.87x, unclamped.
     expect(d.speed).toBeCloseTo(3.2 / ANIMATION_CONFIG.walkStrideReferenceMps, 10);
     expect(d.speed).toBeLessThanOrEqual(ANIMATION_CONFIG.playbackSpeedClamp.max);
   });
@@ -50,7 +50,7 @@ describe('resolveAnimation — exhaustive state mapping', () => {
     expect(d.clip).toBe('run');
     expect(d.mode).toBe('loop');
     expect(d.priority).toBe(10);
-    // Run cruise runs 1.81x against native cadence, still within the clamp.
+    // Run cruise runs 2.11x against native cadence, still within the clamp.
     expect(d.speed).toBeCloseTo(6.0 / ANIMATION_CONFIG.runStrideReferenceMps, 10);
     expect(d.speed).toBeLessThanOrEqual(ANIMATION_CONFIG.playbackSpeedClamp.max);
   });
@@ -69,10 +69,12 @@ describe('resolveAnimation — exhaustive state mapping', () => {
     expect(d.clip).toBe('jump');
     expect(d.mode).toBe('once');
     expect(d.priority).toBe(8);
-    // Issue #58 part 3: the 2.03 s mocap jump is time-scaled so its apex
-    // (0.79 s in-clip) lands on the controller's ~0.35 s rise window.
+    // Issue #58 review round 2: the takeoff-trimmed mocap jump is time-scaled
+    // so its apex (0.50 s in-clip) lands on the controller's ~0.35 s rise
+    // window at a near-natural ~1.44x rate.
     expect(d.speed).toBeCloseTo(ANIMATION_CONFIG.jumpPlaybackSpeed, 10);
     expect(d.speed).toBeGreaterThan(1);
+    expect(d.speed).toBeLessThan(2);
   });
 
   it('airborne falling → fall (priority 9, loop)', () => {
@@ -300,9 +302,10 @@ describe('strideSyncSpeed', () => {
     expect(strideSyncSpeed(6.0, ANIMATION_CONFIG.runStrideReferenceMps)).toBeLessThan(ANIMATION_CONFIG.playbackSpeedClamp.max);
   });
 
-  it('clamps to 0.6–1.9 (no foot sliding at extreme speeds)', () => {
+  it('clamps to the configured floor/ceiling (no sliding at extreme speeds)', () => {
     expect(strideSyncSpeed(0.1, ANIMATION_CONFIG.walkStrideReferenceMps)).toBe(0.6);
-    expect(strideSyncSpeed(12, ANIMATION_CONFIG.runStrideReferenceMps)).toBe(1.9);
+    expect(strideSyncSpeed(12, ANIMATION_CONFIG.runStrideReferenceMps))
+      .toBe(ANIMATION_CONFIG.playbackSpeedClamp.max);
   });
 });
 

@@ -123,16 +123,22 @@ BONE_MAP = [
 ]
 
 # Clip name -> (fbx stem, close loop by re-keying frame 0 on the last frame,
-# max duration cap in seconds). idle's Mixamo source is ~10 s; the canonical
-# idle cadence (chr01_kael.py / SPEC 06 §1.3) is 4 s, so it is trimmed and
-# loop-closed. Feet that sink below the floor are corrected per clip by a
-# vertical hips offset (see GROUND_CONTACT_Z).
+# max duration cap in seconds, start-trim mode). idle's Mixamo source is
+# ~10 s; the canonical idle cadence (chr01_kael.py / SPEC 06 §1.3) is 4 s, so
+# it is trimmed and loop-closed. Feet that sink below the floor are corrected
+# per clip by a vertical hips offset (see GROUND_CONTACT_Z). The jump's start
+# trim ('launch') cuts the crouch anticipation: the Mixamo jump spends 0.4 s
+# sinking into a crouch before leaving the ground, and playing that at the
+# speed needed to fit the controller's 0.35 s rise window was frantic
+# (issue #58 review round 2). Starting the baked clip at the crouch bottom
+# lets the rise play at ~natural speed and still reach its apex inside the
+# controller's rise window.
 CLIPS = {
-    'idle': ('idle', True, 4.0),
-    'walk': ('walk', True, None),
-    'run': ('run', True, None),
-    'jump': ('jump_start', False, None),
-    'fall': ('fall', False, None),
+    'idle': ('idle', True, 4.0, None),
+    'walk': ('walk', True, None, None),
+    'run': ('run', True, None, None),
+    'jump': ('jump_start', False, None, 'launch'),
+    'fall': ('fall', False, None, None),
 }
 
 # Ankle height at proper ground contact (rest ankle is 0.10 m; the sole is
@@ -240,6 +246,24 @@ def retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q):
     # Output frame count from the source action range (30 fps -> scene 24 fps,
     # capped per clip).
     f_start, f_end = src_ob.animation_data.action.frame_range
+    start_mode = CLIPS[clip_name][3]
+    if start_mode == 'launch':
+        # Trim the crouch anticipation: start the baked clip at the hips
+        # minimum (crouch bottom / takeoff) before the apex, so the rise can
+        # play near natural speed and still reach its apex inside the
+        # controller's rise window (issue #58 review round 2).
+        zs = []
+        for f in range(int(f_start), int(f_end) + 1):
+            scene.frame_set(frame=f)
+            bpy.context.view_layer.update()
+            zs.append((src_ob.matrix_world
+                       @ src_ob.pose.bones['mixamorig:Hips'].matrix
+                       ).translation.z)
+        apex_i = max(range(len(zs)), key=zs.__getitem__)
+        launch_i = min(range(apex_i + 1), key=zs.__getitem__)
+        f_start += launch_i
+        print(f'{clip_name}: trimmed to launch (source frame {launch_i}, '
+              f'hips {zs[launch_i]:.2f} -> apex {zs[apex_i]:.2f})')
     dur_s = (f_end - f_start) / SRC_FPS
     if dur_cap:
         dur_s = min(dur_s, dur_cap)
@@ -358,7 +382,7 @@ for name in ('idle', 'walk', 'run', 'jump', 'fall'):
 
 stance_q = capture_stance(CLIPS['idle'][0])
 
-for clip_name, (fbx_name, close_loop, dur_cap) in CLIPS.items():
+for clip_name, (fbx_name, close_loop, dur_cap, _start_mode) in CLIPS.items():
     retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q)
 
 kael.animation_data.action = None
@@ -397,6 +421,15 @@ for pb in kael.pose.bones:
     pb.rotation_euler = (0.0, 0.0, 0.0)
     pb.location = (0.0, 0.0, 0.0)
 bpy.context.view_layer.update()
+
+# Restore the scene frame rate before exporting: importing a Mixamo FBX
+# silently switches scene.render.fps to the FBX's 30 fps, and the glTF
+# exporter converts keyframe frames to seconds using the SCENE rate — with
+# 30 fps every clip (the 5 new ones AND the 7 kept procedural ones) was
+# exported time-compressed to 24/30 = 0.8x, making the whole animation set
+# play 1.25x too fast in the engine (review round 2 of issue #58).
+scene.render.fps = FPS
+scene.render.fps_base = 1.0
 
 # ------------------------------------------------------------------- export
 bpy.ops.object.select_all(action='DESELECT')

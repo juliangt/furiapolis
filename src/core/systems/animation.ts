@@ -116,21 +116,21 @@ export interface AnimationDecision {
 
 /**
  * Playback speed that keeps the feet under the body: real speed divided by
- * the clip's NATIVE stride speed, clamped (0.6–1.9) so extreme speeds only
+ * the clip's NATIVE stride speed, clamped (0.6–2.2) so extreme speeds only
  * squash the stride instead of breaking it.
  *
  * NOTE (issue #58 part 3 stride math, supersedes the E07d part 5 note): the
  * procedural clips are gone — the locomotion set is retargeted Mixamo mocap.
  * FK measurement (`scripts/blender/chr01_kael_measure_stride.py`) gives walk
- * 1.741 m foot path per 0.833 s loop (native 2.09 m/s) and run 1.939 m per
- * 0.583 s loop (native 3.32 m/s). The stride references are therefore the
+ * 1.783 m foot path per 1.042 s loop (native 1.71 m/s) and run 2.017 m per
+ * 0.708 s loop (native 2.85 m/s). The stride references are therefore the
  * measured native speeds (`ANIMATION_CONFIG.walkStrideReferenceMps` /
  * `runStrideReferenceMps`), NOT the cruise speeds: at cruise (3.2 / 6.0 m/s)
- * playback runs 1.53x / 1.81x — the mocap gaits are real strides and the
+ * playback runs 1.87x / 2.11x — the mocap gaits are real strides and the
  * game's cruise speeds are deliberately heroic, so playback 1.0 at cruise
- * would slide. The clamp max opens from the spec's emergency 1.4 to 1.9 so
+ * would slide. The clamp max opens from the spec's emergency 1.4 to 2.2 so
  * cruise stays unclamped and no-slide holds; the 0.6 floor keeps channeling
- * creep (0.61x) inside the guard.
+ * creep (0.75x) inside the guard.
  */
 export function strideSyncSpeed(speedMps: number, referenceMps: number): number {
   const { min, max } = ANIMATION_CONFIG.playbackSpeedClamp;
@@ -199,9 +199,10 @@ export function resolveAnimation(input: AnimationInput): AnimationDecision {
   // truth; the events only modulate it (land edge) within it.
   if (controllerState === 'airborne') {
     if (rising) {
-      // The retargeted jump clip is 2.03 s with apex at 0.79 s, while the
-      // controller's rise window is only ~0.35 s (issue #58 part 3): speed up
-      // the one-shot so the clip's apex coincides with the controller's.
+      // The retargeted jump clip (trimmed to the takeoff) has its apex at
+      // 0.50 s in-clip, while the controller's rise window is only ~0.35 s
+      // (issue #58 review round 2): speed up the one-shot (≈ 1.44x, near
+      // natural) so the clip's apex coincides with the controller's.
       // The resolver transitions to the `fall` loop at apex regardless of
       // the clip's remaining length, so no stop-at-frame is needed.
       return {
