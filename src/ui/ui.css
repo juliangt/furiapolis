@@ -1097,6 +1097,10 @@
 }
 
 .keymap__panel {
+  /* The wrapper kills pointer events so the overlay never blocks the game
+     canvas; the panel re-enables them so Cerrar is mouse-clickable when the
+     overlay is opened from the HUD button (no pointer lock, e.g. paused). */
+  pointer-events: auto;
   min-width: 460px;
   max-width: 620px;
   padding: 24px 32px;
