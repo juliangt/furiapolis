@@ -255,6 +255,16 @@ export const ES_AR_DICTIONARY = {
   'level-06.sign.palcos': 'PALCOS MÓVILES: INYECTA MEDIA EN LA RECEPTORA DE CADA PALCO PARA APARCARLO AL ALCANCE — LOS TRES CICLOS ESTÁN DESFAZADOS: MIRÁ EL RITMO',
   'level-06.sign.compuerta': 'COMPUERTA DOBLE: DOS RANURAS, DOS BANDAS (MEDIA + ALTA) EN LA MISMA VENTANA. CAMBIÁ DE RANURA RÁPIDO',
   'level-06.sign.coloso': 'PUENTE AÉREO — COLOSO KAVANAGH-MOLOCH. LA COMPUERTA DOBLE ABRE EL PASO: LA CIUDAD SIGUE ARRIBA',
+
+  // --- Level 07 — Torre Barolo-Rotwang (SPEC 09 N7, E15 part 5) ------------
+  // Cota plates: diegetic tower altitude readable while ascending — the
+  // vertigo legibility contract (no camera effects, environment carries it).
+  'level-07.sign.cota.base': 'COTA +140 m — BASE BAROLO-ROTWANG',
+  'level-07.sign.cota.low': 'COTA +160 m — ESCALERA HELICOIDAL',
+  'level-07.sign.cota.mid': 'COTA +180 m — PASARELAS DE CRISTAL',
+  'level-07.sign.cota.high': 'COTA +200 m — CAMPO DE BOBINAS',
+  'level-07.sign.cota.upper': 'COTA +220 m — ASCENSO FINAL',
+  'level-07.sign.cota.lab': 'COTA +240 m — LABORATORIO VARGA',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

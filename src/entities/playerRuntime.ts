@@ -42,6 +42,14 @@ export const playerRuntime = {
    * Frame telemetry for camera/debug; written by the controller per tick.
    */
   gravityScale: 1,
+  /**
+   * Dev-only camera-yaw request (E15 part 5 verification harness): when
+   * non-null, the orbital camera rig SNAPS `yawRef` to this angle next frame
+   * and clears it — deterministic aiming for automated fall-cost runs (the
+   * drag-to-steer path cannot hit a heading precisely). Production never
+   * writes it (same lifecycle convention as `requestTeleport`).
+   */
+  devCameraYaw: null as number | null,
 };
 
 /** Module-level forced state (single player instance per session). */

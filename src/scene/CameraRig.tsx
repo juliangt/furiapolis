@@ -132,6 +132,13 @@ function OrbitPlayerCamera() {
     // Sensitivity is a persisted setting (issue #34): read via getState()
     // inside the frame — no React re-render per frame.
     const sensitivity = useSettingsStore.getState().cameraSensitivity;
+    // Dev verification hook (playerRuntime.devCameraYaw): snap the orbit yaw
+    // to a requested heading before integrating input (fall-cost harness).
+    if (playerRuntime.devCameraYaw != null) {
+      yawRef.current = playerRuntime.devCameraYaw;
+      pitchRef.current = 0;
+      playerRuntime.devCameraYaw = null;
+    }
     const orbit = readOrbitInput();
     yawRef.current = integrateAngle(yawRef.current, orbit.pointerDX * sensitivity);
     pitchRef.current = integrateAngle(pitchRef.current, -orbit.pointerDY * sensitivity);

@@ -24,6 +24,7 @@ import { GravityRoom } from './sandbox/GravityRoom';
 import { Puz07Room } from './sandbox/Puz07Room';
 import { SwarmRoom } from './sandbox/SwarmRoom';
 import { LabRoom } from './sandbox/LabRoom';
+import { BaroloRoom } from './sandbox/BaroloRoom';
 import { CampaignScene } from './CampaignScene';
 import { SchematicVision } from './vision/SchematicVision';
 import { RenderPerfProbe } from './RenderPerfProbe';
@@ -146,6 +147,16 @@ const SWARM_SCENE_ACTIVE =
  */
 const LAB_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'lab';
+
+/**
+ * BAROLO-ROTWANG VERTIGO ROOM (E15 part 5, issue #16): `?scene=barolo` — the
+ * tower's verticality art as reusable level-07 blocks: stacked helical
+ * stairs + chained crystal walkways + fog below + cota signage, with ONE
+ * kill volume and module-split checkpoints (fall cost ≤ 60 s, measured).
+ * Statically dev-gated like the others.
+ */
+const BAROLO_SCENE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'barolo';
 
 /**
  * Draw-call attribution probe (issue #47 phase 1): `?perf=1` mounts the
@@ -309,6 +320,11 @@ export function Experience() {
              swarm-management corridor + PUZ-07-D 3-step disconnection with
              per-step Watcher setbacks + the Varga confrontation. */
           <LabRoom />
+        ) : BAROLO_SCENE_ACTIVE ? (
+          /* Barolo-Rotwang vertigo room (E15 part 5 / issue #16): stacked
+             helical stairs + crystal walkways + fog below + cota signage;
+             falls → kill volume → nearest checkpoint (≤ 60 s). */
+          <BaroloRoom />
         ) : DEMO_ACTIVE ? (
           /* Scaffold demo (dev-only since E07e part 3): WorldBounds' solid
              floor + minimal physics fixtures demonstrating the physics →
