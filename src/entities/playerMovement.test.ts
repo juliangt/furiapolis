@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { JUMP_CONFIG, MOVEMENT_CONFIG } from '../core/config';
+import { CONTROLLER_CONFIG, JUMP_CONFIG, MOVEMENT_CONFIG } from '../core/config';
 import {
   angleDelta,
+  clampCarryDelta,
   clampFallVelocity,
   computeDesiredVelocity,
   consumeJumpIfReady,
@@ -9,6 +10,7 @@ import {
   jumpVelocity,
   resetJumpTimers,
   stepYawToward,
+  substepDisplacement,
   updateJumpTimers,
   type HorizontalTuning,
 } from './playerMovement';
@@ -228,5 +230,97 @@ describe('yaw stepping', () => {
   it('steps in the correct direction across the wrap', () => {
     const stepped = stepYawToward(3.0, -3.0, 0.1);
     expect(stepped).toBeCloseTo(3.1, 6); // short way across PI, not the long way around
+  });
+});
+
+describe('substepDisplacement (issue #84)', () => {
+  const maxStep = CONTROLLER_CONFIG.maxControllerStepM; // 0.2 m
+
+  it('returns a single substep below the threshold', () => {
+    const steps = substepDisplacement({ x: 0.15, y: 0, z: -0.1 }, maxStep);
+    expect(steps).toHaveLength(1);
+    expect(steps[0]).toEqual({ x: 0.15, y: 0, z: -0.1 });
+  });
+
+  it('returns exactly the threshold-length displacement as one substep', () => {
+    const steps = substepDisplacement({ x: 0.2, y: 0, z: 0 }, maxStep);
+    expect(steps).toHaveLength(1);
+  });
+
+  it('splits evenly when above the threshold', () => {
+    // 1.1 m total -> ceil(1.1 / 0.2) = 6 substeps of ~0.1833 m each.
+    const steps = substepDisplacement({ x: 1.1, y: 0, z: 0 }, maxStep);
+    expect(steps).toHaveLength(6);
+    for (const s of steps) {
+      expect(Math.hypot(s.x, s.y, s.z)).toBeLessThanOrEqual(maxStep + 1e-9);
+    }
+    const sum = steps.reduce((acc, s) => acc + s.x, 0);
+    expect(sum).toBeCloseTo(1.1, 10);
+  });
+
+  it('carries dx/dy/dz proportionally in every substep', () => {
+    const total = { x: 0.6, y: -0.9, z: 0.3 }; // length sqrt(0.36+0.81+0.09) ≈ 1.142
+    const steps = substepDisplacement(total, maxStep);
+    const n = steps.length;
+    expect(n).toBe(Math.ceil(Math.hypot(0.6, 0.9, 0.3) / maxStep));
+    for (const s of steps) {
+      expect(s.x).toBeCloseTo(total.x / n, 12);
+      expect(s.y).toBeCloseTo(total.y / n, 12);
+      expect(s.z).toBeCloseTo(total.z / n, 12);
+    }
+    // Substeps reassemble the original displacement exactly.
+    const reassembled = steps.reduce(
+      (acc, s) => ({ x: acc.x + s.x, y: acc.y + s.y, z: acc.z + s.z }),
+      { x: 0, y: 0, z: 0 },
+    );
+    expect(reassembled.x).toBeCloseTo(total.x, 12);
+    expect(reassembled.y).toBeCloseTo(total.y, 12);
+    expect(reassembled.z).toBeCloseTo(total.z, 12);
+  });
+
+  it('splits a large diagonal into equal-length segments', () => {
+    const total = { x: 1, y: 1, z: 1 }; // length sqrt(3) ≈ 1.732 -> 9 substeps
+    const steps = substepDisplacement(total, maxStep);
+    expect(steps).toHaveLength(Math.ceil(Math.sqrt(3) / maxStep));
+    const lengths = steps.map((s) => Math.hypot(s.x, s.y, s.z));
+    for (const len of lengths) expect(len).toBeCloseTo(lengths[0], 12);
+    expect(lengths[0]).toBeLessThanOrEqual(maxStep + 1e-9);
+  });
+
+  it('returns one zero substep for a zero-length displacement', () => {
+    const steps = substepDisplacement({ x: 0, y: 0, z: 0 }, maxStep);
+    expect(steps).toHaveLength(1);
+    expect(steps[0]).toEqual({ x: 0, y: 0, z: 0 });
+  });
+});
+
+describe('clampCarryDelta (issue #84)', () => {
+  const maxCarry = CONTROLLER_CONFIG.maxCarryDeltaM; // 0.6 m
+
+  it('passes null through (no carry this tick)', () => {
+    expect(clampCarryDelta(null, maxCarry)).toBeNull();
+    expect(clampCarryDelta(undefined, maxCarry)).toBeNull();
+  });
+
+  it('keeps deltas at or below the cap untouched', () => {
+    const delta = { x: 0.5, y: 0, z: 0 }; // N5 tram at 0.1 s dt
+    expect(clampCarryDelta(delta, maxCarry)).toBe(delta);
+    expect(clampCarryDelta({ x: 0, y: 0, z: 0 }, maxCarry)).toEqual({ x: 0, y: 0, z: 0 });
+  });
+
+  it('scales oversized deltas down to the cap', () => {
+    const clamped = clampCarryDelta({ x: 3, y: 0, z: -4 }, maxCarry); // length 5
+    expect(clamped).not.toBeNull();
+    expect(Math.hypot(clamped!.x, clamped!.y, clamped!.z)).toBeCloseTo(maxCarry, 12);
+    expect(clamped!.x).toBeCloseTo(3 * (maxCarry / 5), 12);
+    expect(clamped!.z).toBeCloseTo(-4 * (maxCarry / 5), 12);
+  });
+
+  it('clamps diagonal ride deltas direction-preserving', () => {
+    const clamped = clampCarryDelta({ x: 0.4, y: -0.4, z: 0.4 }, maxCarry);
+    expect(clamped).not.toBeNull();
+    // Direction preserved: components stay proportional (x == z, y == -x).
+    expect(clamped!.x).toBeCloseTo(clamped!.z, 12);
+    expect(clamped!.y).toBeCloseTo(-clamped!.x, 12);
   });
 });

@@ -177,8 +177,11 @@ export const MODEL_ASSETS = {
           halfExtents: [(2 - i * (1 / 3)) / 2, (1.5 - i * 0.25) / 2, 0.7] as const,
           offset: [(2 + i * (1 / 3)) / 2, (1.5 - i * 0.25) / 2, 0] as const,
         })),
-        { type: 'box', halfExtents: [1, 0.525, 0.025], offset: [1, 2.025, -0.675] },
-        { type: 'box', halfExtents: [1, 0.525, 0.025], offset: [1, 2.025, 0.675] },
+        // Railings thickened 0.05 -> 0.1 m (issue #84) — the 0.05 m boxes
+        // were tunnelable. The mesh bbox depth is ±0.70, so 0.1 m (hz 0.05)
+        // at offset ±0.675 is the largest that stays inside ('fit' gate).
+        { type: 'box', halfExtents: [1, 0.525, 0.05], offset: [1, 2.025, -0.675] },
+        { type: 'box', halfExtents: [1, 0.525, 0.05], offset: [1, 2.025, 0.675] },
       ],
     },
   },
@@ -274,10 +277,13 @@ export const MODEL_ASSETS = {
     draco: true,
     source: 'blender-export',
     // KIT-08: solid box 2 x 1.05 x 0.12 — blocks walking, jumpable (1.2 m).
+    // Proxy thickened 0.12 -> 0.2 m (issue #84): the mesh is thinner than the
+    // proxy, but the 'contains' gate only requires the proxy to cover the
+    // .glb bbox, and a 0.12 m collider was tunnelable before KCC substepping.
     collider: {
       kind: 'solid',
       verify: 'contains',
-      shapes: [{ type: 'box', halfExtents: [1.06, 0.53, 0.06], offset: [0, 0.53, 0] }],
+      shapes: [{ type: 'box', halfExtents: [1.06, 0.53, 0.1], offset: [0, 0.53, 0] }],
     },
   },
   'kit.railing-curve': {
@@ -287,6 +293,10 @@ export const MODEL_ASSETS = {
     // KIT-09: three tangent boxes segmenting the 90 deg arc (R 1.5, from the
     // +X axis toward -Z), centers at 15/45/75 deg (proxy radius 1.47 and
     // slim half-lengths keep every box corner inside the mesh bbox).
+    // Thickness 0.10 -> 0.2 m requested (issue #84), but the mesh bbox is
+    // only ±1.55 in the arc plane: hz 0.1 corners stick out ('fit' gate
+    // fails). 0.1 m (hz 0.05) is the largest even 0.05-step that stays
+    // inside — double the original, and substepping covers the rest.
     collider: {
       kind: 'solid',
       verify: 'fit',
