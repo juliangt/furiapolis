@@ -426,16 +426,17 @@ export const MODEL_ASSETS = {
     url: '/models/game/node-turbine.glb',
     draco: true,
     source: 'blender-export',
-    // GAME-03: emitter housing mounted by FrequencyNode at the node spot —
-    // the previous placeholder disc had no collision and the puzzle paths
-    // must stay identical, so the housing stays walk-through decoration.
+    // GAME-03: emitter housing mounted by FrequencyNode at the node spot.
+    // The ENTITY mounts a fixed box proxy over the housing body (issue #84:
+    // it is a solid-looking machine inside the player band), topped ~0.2 m
+    // below the node anchor so targeting LOS never hits its own collider.
     collider: { kind: 'none' },
   },
   'game.node-coil': {
     url: '/models/game/node-coil.glb',
     draco: true,
     source: 'blender-export',
-    // GAME-04: receiver housing, same rule as node-turbine.
+    // GAME-04: receiver housing, same rule as node-turbine (entity proxy).
     collider: { kind: 'none' },
   },
   'game.floodgate': {
@@ -558,9 +559,12 @@ export const MODEL_ASSETS = {
   // `prop.n8.ring-regulator` = Phase-1 frequency RECEIVER (origin at the
   // base; `InjectionNode` marks the injection point); `prop.n8.ring-walkway`
   // = perimeter SERVICE ring (origin at ring center). No proxy: the pendulum
-  // and regulator are frequency-node dressing (walk-through, RF-131) and the
-  // service ring is visual-only level geometry — walkable boss-ring
-  // collision is the RingWalkway carrier entity (SPEC 08 §6).
+  // and regulator get their collision from the BOSS ENTITIES (issue #84):
+  // the pendulum is a kinematicPosition body driven by the swing loop
+  // (MolochPhase1), the regulator a fixed stator box on the boss ring
+  // walkway (MolochPhase1/2). The service ring is visual-only level
+  // geometry — walkable boss-ring collision is the RingWalkway carrier
+  // entity (SPEC 08 §6).
   'prop.n8.pendulum': {
     url: '/models/props/n8-pendulum.glb',
     draco: true,
@@ -585,9 +589,11 @@ export const MODEL_ASSETS = {
     draco: true,
     source: 'blender-export',
     // PROP-N2-01: monumental boiler (Ø6 × 9 m) placed as hall BACKDROP sunk
-    // into the north wall (x 203.5/209/214.5, z −12.5) — the same documented
-    // walk-through-sliver convention as the HITO-03 silhouette card it
-    // replaces; the functional PUZ-02-B boilers stay procedural gauges.
+    // into the north wall (x 203.5/209/214.5, z −12.5). The drum protrudes
+    // ~3.4 m past the wall — INSIDE the player band — so each placement
+    // carries a fitted disc proxy override in level-02 data (issue #84); the
+    // functional PUZ-02-B boilers stay procedural gauges. Registry keeps
+    // 'none' because the drum is sunk relative to a per-level wall.
     collider: { kind: 'none' },
   },
   'prop.n2.turbine': {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { BlenderAsset } from '@/assets-pipeline';
 import type { NamedNodeMap } from '@/assets-pipeline/loaders/types';
 import {
@@ -214,23 +215,37 @@ export function FrequencyNode({
       userData={{ excludeVision: true }}
     >
       {/* Housing (E08 part 3): registered GAME-03/04 prop standing on the
-          floor under the node; walk-through (no collision) so every puzzle
-          path stays identical to the placeholder-disc layout. excludeVision
-          keeps the band colors readable under the schematic swap. */}
+          floor under the node, with a FIXED box proxy over its body (issue
+          #84: the housings are solid-looking machines inside the player band;
+          BalanceValve convention). Proxy tops stay ~0.2-0.3 m below the node
+          anchor (y 1.2 in levels, 0.9 for the boss side coils) so the
+          targeting line-of-sight raycast is never blocked by the housing's
+          own collider. excludeVision keeps the band colors readable under the
+          schematic swap. */}
       {housing ? (
-        <BlenderAsset
-          asset={housing === 'turbine' ? 'game.node-turbine' : 'game.node-coil'}
-          // The anchor group already carries the node position; drop the
-          // housing by the node height so its base lands on the floor (y 0).
-          position={[0, -position[1], 0]}
-          rotation-y={housingRotationY}
-          onNodesReady={handleHousingNodes}
-          userData={{ excludeVision: true }}
-          // Static merge (issue #47 phase 3): only the turbine's `WheelSpin`
-          // animates; the coil has no animated nodes — every other sub-mesh
-          // folds into per-material merged draws.
-          mergeStaticExcept={housing === 'turbine' ? ['WheelSpin'] : []}
-        />
+        <group rotation-y={housingRotationY}>
+          <BlenderAsset
+            asset={housing === 'turbine' ? 'game.node-turbine' : 'game.node-coil'}
+            // The anchor group already carries the node position; drop the
+            // housing by the node height so its base lands on the floor (y 0).
+            position={[0, -position[1], 0]}
+            onNodesReady={handleHousingNodes}
+            userData={{ excludeVision: true }}
+            // Static merge (issue #47 phase 3): only the turbine's `WheelSpin`
+            // animates; the coil has no animated nodes — every other sub-mesh
+            // folds into per-material merged draws.
+            mergeStaticExcept={housing === 'turbine' ? ['WheelSpin'] : []}
+          />
+          {/* Body proxy from the real .glb bbox (turbine 1.4×1.16×1.8 rear
+              drum; coil 0.52×0.9×1.29), inside the shared housing yaw. */}
+          <RigidBody type="fixed" colliders={false}>
+            {housing === 'turbine' ? (
+              <CuboidCollider args={[0.7, 0.5, 0.9]} position={[0.1, 0.5, -0.9]} />
+            ) : (
+              <CuboidCollider args={[0.26, 0.35, 0.65]} position={[0, 0.35, -0.62]} />
+            )}
+          </RigidBody>
+        </group>
       ) : null}
       {/* Band indicator: emissive disc + thin ring inside the camera-facing
           tilt group (see tiltRef above). Emitters dim when inactive; receivers

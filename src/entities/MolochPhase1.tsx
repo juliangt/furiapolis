@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { CuboidCollider, RigidBody } from '@react-three/rapier';
-import type { Group } from 'three';
+import { CuboidCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
+import { Quaternion, Vector3, type Group } from 'three';
 import { BlenderAsset } from '@/assets-pipeline';
 import { BOSS_CONFIG, bossPhaseIndex, type Vec3 } from '@/core/config';
 import { gameEvents } from '@/core/events';
@@ -57,8 +57,15 @@ function BossPendulum({ id, angleDeg }: { id: string; angleDeg: number }) {
   // Event-driven visual flag ONLY (never per frame — AGENTS.md #1).
   const [neutralized, setNeutralized] = useState(false);
   const swingRef = useRef<Group>(null);
+  const bodyRef = useRef<RapierRigidBody>(null);
   // Game-clock accumulator for the swing phase (RF-137: freezes paused).
   const swingTimeRef = useRef(0);
+  // Scratch quats for the kinematic body world rotation (no per-frame allocs).
+  const qYaw = useMemo(() => new Quaternion(), []);
+  const qSwing = useMemo(() => new Quaternion(), []);
+  const qWorld = useMemo(() => new Quaternion(), []);
+  const Z_AXIS = useMemo(() => new Vector3(0, 0, 1), []);
+  const Y_AXIS = useMemo(() => new Vector3(0, 1, 0), []);
 
   useEffect(() => {
     return gameEvents.on('frequency:absorbed', ({ sourceId }) => {
@@ -75,8 +82,15 @@ function BossPendulum({ id, angleDeg }: { id: string; angleDeg: number }) {
     // emitter NODE never swings (stable targeting anchor); the ASSET does.
     const { swingAmplitudeRad, swingPeriodS } = PHASE1.pendulums;
     swingTimeRef.current += getGameDelta();
-    swing.rotation.z =
-      swingAmplitudeRad * Math.sin((2 * Math.PI * swingTimeRef.current) / swingPeriodS);
+    const angle = swingAmplitudeRad * Math.sin((2 * Math.PI * swingTimeRef.current) / swingPeriodS);
+    swing.rotation.z = angle;
+    // Kinematic collider follows the swing (issue #84: the arm/bob must not
+    // sweep through Kael). setNextKinematicRotation takes the WORLD quat =
+    // mount yaw ∘ swing (rapier bodies do not inherit the scene graph).
+    qSwing.setFromAxisAngle(Z_AXIS, angle);
+    qYaw.setFromAxisAngle(Y_AXIS, -((angleDeg * Math.PI) / 180));
+    qWorld.multiplyQuaternions(qYaw, qSwing);
+    bodyRef.current?.setNextKinematicRotation(qWorld);
   });
 
   const [px, pz] = polar(PHASE1.pendulums.pivotRadiusM, angleDeg);
@@ -90,6 +104,13 @@ function BossPendulum({ id, angleDeg }: { id: string; angleDeg: number }) {
       <group ref={swingRef}>
         <BlenderAsset asset="prop.n8.pendulum" />
       </group>
+      {/* Kinematic swing body over the arm + bob (issue #84), driven by the
+          frame loop above. Boxes from the real .glb bbox (arm/bob to x ±0.64,
+          y -6.6..0.32; socket bracket out to x 2.5). */}
+      <RigidBody ref={bodyRef} type="kinematicPosition" colliders={false}>
+        <CuboidCollider args={[0.64, 3.3, 0.64]} position={[0, -3.15, 0]} />
+        <CuboidCollider args={[0.95, 0.45, 0.64]} position={[1.55, -0.1, 0]} />
+      </RigidBody>
       {/* Frequency emitter at the bob (camera-facing disc, SPEC 03). */}
       <FrequencyNode id={id} kind="emitter" hz={20} bands={['baja']} position={[0, bobPos[1] - pivotY, 0]} />
     </group>
@@ -121,6 +142,12 @@ function BossRegulator({ id, angleDeg }: { id: string; angleDeg: number }) {
       visible={!destroyed}
     >
       <BlenderAsset asset="prop.n8.ring-regulator" />
+      {/* Fixed stator proxy over the regulator body (issue #84): static
+          brake stator standing ON ring A's walkway, inside the player band;
+          box from the real .glb bbox (1.26 x 3.2 x 1.1, y -0.33..2.85). */}
+      <RigidBody type="fixed" colliders={false}>
+        <CuboidCollider args={[0.6, 1.5, 0.55]} position={[0.08, 1.2, 0]} />
+      </RigidBody>
       {/* Receiver node floating at the dial (injection point). */}
       <FrequencyNode id={id} kind="receiver" bands={['baja']} position={[0.55, 2.4, 0]} />
     </group>
