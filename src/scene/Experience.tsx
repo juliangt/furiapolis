@@ -21,6 +21,7 @@ import { TurretTestRoom } from './sandbox/TurretTestRoom';
 import { ShadowRoom } from './sandbox/ShadowRoom';
 import { CampaignScene } from './CampaignScene';
 import { SchematicVision } from './vision/SchematicVision';
+import { RenderPerfProbe } from './RenderPerfProbe';
 import { forceInputDevice } from '@/core/input';
 
 /**
@@ -95,6 +96,14 @@ const SHADOW_SCENE_ACTIVE =
   import.meta.env.DEV && new URLSearchParams(window.location.search).get('scene') === 'shadow';
 
 /**
+ * Draw-call attribution probe (issue #47 phase 1): `?perf=1` mounts the
+ * dev-only `RenderPerfProbe` (`window.__renderBreakdown()`). Statically
+ * dev-gated like the scene flags.
+ */
+const PERF_PROBE_ACTIVE =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).get('perf') === '1';
+
+/**
  * Dev-only glyph preview bridge (SPEC 11 §6, issue #40 E07e part 2):
  * `?device=gamepad` forces the last-device state so pad glyphs (LB, X…)
  * render without hardware; `?device=keyboard` forces key names. Production
@@ -157,6 +166,7 @@ export function Experience() {
         meshes into the shared B/W schematic material (see file docstring).
       */}
       <SchematicVision />
+      {PERF_PROBE_ACTIVE && <RenderPerfProbe />}
 
       {/*
         Desynchronization death flow placeholder (E05 part 3): on

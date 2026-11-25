@@ -46,10 +46,13 @@ export function BlenderAsset({
       if ((child as { isMesh?: boolean }).isMesh) {
         child.castShadow = castShadow;
         child.receiveShadow = receiveShadow;
+        // Provenance tag: lets render-perf tooling attribute every mesh to its
+        // registry asset id (issue #47 phase 1); harmless to gameplay.
+        child.userData.assetId = asset;
       }
     });
     return cloned;
-  }, [model, castShadow, receiveShadow]);
+  }, [model, asset, castShadow, receiveShadow]);
 
   const nodes = useMemo(() => collectNamedNodes(instance), [instance]);
 
