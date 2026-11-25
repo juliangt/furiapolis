@@ -38,9 +38,9 @@ describe('actionGlyph', () => {
   });
 });
 
-describe('slotGlyphs (issue #70)', () => {
-  it('returns the keyboard letter picks Z / C / B', () => {
-    expect(slotGlyphs('keyboard')).toEqual(['Z', 'C', 'B']);
+describe('slotGlyphs (issue #74)', () => {
+  it('returns the keyboard digit picks 1 / 2 / 3', () => {
+    expect(slotGlyphs('keyboard')).toEqual(['1', '2', '3']);
   });
 
   it('returns the gamepad D-pad / Y cycle labels', () => {
@@ -58,10 +58,10 @@ describe('browser-hostile binding guard (issue #70)', () => {
     }
   });
 
-  it('slot keys are conflict-free letter-row keys (X = discard stays free)', () => {
+  it('slot keys are conflict-free digit keys (X = discard stays free)', () => {
     const taken = new Set<string>(Object.values(KEYBOARD_MAP).flat());
     for (const code of KEYBOARD_SLOT_KEYS) {
-      expect(code.startsWith('Key'), `${code}`).toBe(true);
+      expect(code.startsWith('Digit'), `${code}`).toBe(true);
       expect(taken.has(code), `${code} collides with an action binding`).toBe(false);
     }
   });

@@ -266,23 +266,23 @@ describe('keyboard slot picks (issue #70: Z / C / B, was 1/2/3)', () => {
     setGamepadSource(null);
   });
 
-  it('KeyZ / KeyC / KeyB select slots 0 / 1 / 2 with edge semantics', () => {
-    dispatchKey(target, 'keydown', 'KeyZ');
+  it('Digit1 / Digit2 / Digit3 select slots 0 / 1 / 2 with edge semantics', () => {
+    dispatchKey(target, 'keydown', 'Digit1');
     expect(readInput().slot).toEqual({ pressed: true, index: 0 });
-    dispatchKey(target, 'keyup', 'KeyZ');
+    dispatchKey(target, 'keyup', 'Digit1');
     expect(readInput().slot).toEqual({ pressed: false, index: null });
 
-    dispatchKey(target, 'keydown', 'KeyC');
+    dispatchKey(target, 'keydown', 'Digit2');
     expect(readInput().slot).toEqual({ pressed: true, index: 1 });
-    dispatchKey(target, 'keyup', 'KeyC');
+    dispatchKey(target, 'keyup', 'Digit2');
 
-    dispatchKey(target, 'keydown', 'KeyB');
+    dispatchKey(target, 'keydown', 'Digit3');
     expect(readInput().slot).toEqual({ pressed: true, index: 2 });
-    dispatchKey(target, 'keyup', 'KeyB');
+    dispatchKey(target, 'keyup', 'Digit3');
   });
 
   it('holding a slot key does not re-fire after the first poll', () => {
-    dispatchKey(target, 'keydown', 'KeyZ');
+    dispatchKey(target, 'keydown', 'Digit1');
     expect(readInput().slot.pressed).toBe(true);
     expect(readInput().slot.pressed).toBe(false);
   });
