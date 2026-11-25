@@ -117,4 +117,5 @@ export type { RingWalkwayProps } from './RingWalkway';
 export { HeatWave } from './HeatWave';
 export { MolochPhase1, BossServiceRing, BossPhaseBridges } from './MolochPhase1';
 export { MolochPhase2 } from './MolochPhase2';
+export { MolochPhase3 } from './MolochPhase3';
 export { BossMolochRings } from './BossMoloch';

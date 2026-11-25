@@ -43,6 +43,12 @@ export interface FrequencyNodeProps {
    * the special-sample WHITE.
    */
   acceptsZeroHz?: boolean;
+  /**
+   * Receiver: accepts SPECIAL out-of-band samples (band `null`, SPEC 03
+   * §1.2 — the boss Heart's chaotic frequency, RF-072). Band-less nodes
+   * already render in the special-sample WHITE.
+   */
+  acceptsSpecial?: boolean;
   /** Emitter: frequency in Hz. */
   hz?: number;
   /** Receiver: per-band effect table. */
@@ -73,6 +79,7 @@ export function FrequencyNode({
   kind,
   bands,
   acceptsZeroHz = false,
+  acceptsSpecial = false,
   hz = 0,
   effects = {},
   range,
@@ -173,6 +180,7 @@ export function FrequencyNode({
       kind,
       bands,
       acceptsZeroHz,
+      acceptsSpecial,
       hz,
       effects,
       range,
@@ -191,7 +199,7 @@ export function FrequencyNode({
     };
     // Definition is declarative: re-register if any of it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, kind, hz, range, acceptsZeroHz, registerEntity, unregisterEntity]);
+  }, [id, kind, hz, range, acceptsZeroHz, acceptsSpecial, registerEntity, unregisterEntity]);
 
   // Stable anchor name so future Blender props slot in via `useNamedNode`.
   const anchorName = `FUR_${id}_anchor`;

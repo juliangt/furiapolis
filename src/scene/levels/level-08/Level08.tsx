@@ -11,6 +11,7 @@ import {
   KillVolume,
   MolochPhase1,
   MolochPhase2,
+  MolochPhase3,
   Player,
 } from '@/entities';
 import { BOSS_CONFIG } from '@/core/config';
@@ -62,6 +63,10 @@ export function Level08() {
     setCameraModeId('orbit-player');
   }, [setCameraModeId]);
 
+  // Armonía Cero (RF-072): once the boss is defeated the ring dance parks
+  // ("los anillos se detienen alineados", SPEC 08 §4) — reactive select.
+  const bossDefeated = useBossStore((s) => s.defeated);
+
   return (
     <>
       <LevelSpawn level={LEVEL_08} position={SPAWN} />
@@ -77,13 +82,17 @@ export function Level08() {
           kinematic carriers — carry + collision) + the Phase-1 beat:
           pendulum emitters, ring regulators, service ring, phase bridges. */}
       <BossMoloch position={[0, 0, 0]} />
-      <BossMolochRings />
+      <BossMolochRings spinning={!bossDefeated} />
       <BossServiceRing />
       <MolochPhase1 />
       {/* F2 beat (RF-071): ring-tilt conductor + core lasers (real
           occlusion) + ring-riding watchers + secondary regulators/coils.
           Self-gated on `bossStore.phase === 'phase-2'`. */}
       <MolochPhase2 />
+      {/* F3 beat (RF-072/RF-073): heartbeat inverted-gravity pulses, the 2 s
+          chaotic absorb window, the marked absorb→invert→project sequence at
+          st-n8-02 and the Armonía Cero victory. Self-gated on phase-3. */}
+      <MolochPhase3 />
       <BossPhaseBridges />
       {/* F1 attacks: jumpable heat-wave rings + perimeter steam vents. */}
       <HeatWave />
