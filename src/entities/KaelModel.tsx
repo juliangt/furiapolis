@@ -8,7 +8,11 @@ import {
   type Object3D,
 } from 'three';
 import { BlenderAsset, useBlenderModel, type NamedNodeMap } from '@/assets-pipeline';
-import { ANIMATION_CONFIG, VISION_CONFIG } from '@/core/config';
+import {
+  ANIMATION_CONFIG,
+  VISION_CONFIG,
+  type PlayerControllerState,
+} from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { resolveAnimation, type KaelClipName } from '@/core/systems/animation';
 import { getGameDelta } from '@/core/time';
@@ -43,8 +47,9 @@ const FALLBACK_CLIP_S: Partial<Record<KaelClipName, number>> = { pulse: 0.8, inj
  * (RF-066: damage never alters locomotion) as a second action on the mixer;
  * both weights blend during its fade — the resolved clip is never replaced.
  * Landing is detected from the grounded snapshot (airborne → grounded while
- * falling) and the `death` clip flows from the existing dead pin, so the
- * respawn flow is untouched.
+ * falling) and the `death` clip flows from the existing dead pin. The
+ * dead→alive transition (checkpoint respawn, issue #54) forces a fresh clip
+ * restart, and the mixer rebinds itself if the skeleton clone is recreated.
  */
 export function KaelModel() {
   // Shared cached GLTF (registry route); provides the clip list — the scene
@@ -67,16 +72,49 @@ export function KaelModel() {
   const pulsePendingRef = useRef(false);
   const injectPendingRef = useRef(false);
 
+  /**
+   * Forces the next resolved clip to `reset().play()` even if the resolver
+   * picks the same clip as `currentClipRef` (issue #54: without this, the
+   * first frame after the dead→alive transition can be swallowed when the
+   * clip is unchanged across the death window, leaving bind pose until the
+   * next clip switch).
+   */
+  const forceRestartRef = useRef(false);
+  /** Previous controller state, to detect the dead→alive respawn edge. */
+  const prevStateRef = useRef<PlayerControllerState | null>(null);
+
+  /**
+   * Binds the mixer to the CURRENT clone's root. `<BlenderAsset>` may deliver
+   * a new node map when its skeleton clone is recreated (issue #54): the old
+   * mixer would keep animating the detached clone while the rendered skeleton
+   * sits in bind pose. Detect a root change, rebuild the mixer and invalidate
+   * every cached artifact bound to it (issue #54).
+   */
   const handleNodes = (nodes: NamedNodeMap) => {
     setForkMount(nodes[FORK_MOUNT_NODE] ?? null);
-    if (mixerRef.current || !nodes[KAEL_ROOT_NODE]) return;
-    mixerRef.current = new AnimationMixer(nodes[KAEL_ROOT_NODE]);
+    const root = nodes[KAEL_ROOT_NODE];
+    if (!root) return;
+    if (mixerRef.current && mixerRef.current.getRoot() === root) return;
+    // First bind, or rebind onto a fresh clone: drop the previous mixer and
+    // every action/cache tied to it so `ensureAction` rebuilds on the live one.
+    mixerRef.current?.stopAllAction();
+    mixerRef.current = new AnimationMixer(root);
+    actionsRef.current = {};
+    currentClipRef.current = null;
+    overlayRef.current = null;
+    forceRestartRef.current = false;
   };
 
   useEffect(
     () => () => {
       mixerRef.current?.stopAllAction();
       mixerRef.current = null;
+      // Refs survive simulated remounts (React StrictMode): clear the caches
+      // too so the next bind rebuilds actions on the NEW mixer (issue #54).
+      actionsRef.current = {};
+      currentClipRef.current = null;
+      overlayRef.current = null;
+      forceRestartRef.current = false;
     },
     [],
   );
@@ -158,6 +196,15 @@ export function KaelModel() {
     const hurtEdge = hurtEdgeRef.current;
     hurtEdgeRef.current = false;
 
+    // Respawn edge (issue #54): leaving the dead pin must guarantee a fresh
+    // `reset().play()` on the next decision, even when the clip is unchanged
+    // across the death window (e.g. falling → fall-death → idle is fine, but
+    // any cache/mixer discontinuity would otherwise swallow the restart and
+    // leave bind pose until the next clip switch).
+    const respawnEdge = prevStateRef.current === 'dead' && rt.state !== 'dead';
+    prevStateRef.current = rt.state;
+    if (respawnEdge) forceRestartRef.current = true;
+
     const decision = resolveAnimation({
       controllerState: rt.state,
       deadCause: rt.deadCause,
@@ -173,11 +220,16 @@ export function KaelModel() {
     if (action) {
       const needsRestart =
         decision.clip !== currentClipRef.current ||
+        forceRestartRef.current ||
         // A finished one-shot re-triggered under the same clip (e.g. two
         // pulses back to back): replay it instead of staying clamped.
         (decision.mode === 'once' && !action.isRunning());
       if (needsRestart) {
-        const prev = currentClipRef.current ? actionsRef.current[currentClipRef.current] : null;
+        forceRestartRef.current = false;
+        // Same-clip forced restart (respawn edge): `prev` IS `action`, so a
+        // fadeOut would cancel the fresh fadeIn — only fade a real switch.
+        const prevClip = currentClipRef.current;
+        const prev = prevClip && prevClip !== decision.clip ? actionsRef.current[prevClip] : null;
         action.reset();
         action.setLoop(decision.mode === 'loop' ? LoopRepeat : LoopOnce, Infinity);
         if (decision.mode === 'once') action.clampWhenFinished = true;
