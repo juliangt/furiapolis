@@ -11,12 +11,15 @@ import { useCampaignStore } from '@/core/store/campaignStore';
 import { LEVELS } from '@/core/config';
 import { preloadLevelAssets } from '@/scene/levels';
 import App from '@/App';
+import { attachQaBridge } from '@/qa/qaBridge';
 import '@/index.css';
 
 
 // Audio (SPEC 12 §1): the AudioContext is created lazily on the first user
 // gesture; attaching here only registers listeners and event-bus hooks.
 attachAudio(window);
+// Scripted-QA bridge (issue #21, part 5): dev-only `window.__furiapolisQA`.
+attachQaBridge();
 
 // Save system (SPEC 02 §4): load the versioned save BEFORE React mounts so
 // stores (tool slots, settings, puzzles) start from the checkpoint. Corrupt
