@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { forceInputDevice, getLastInputDevice, subscribeLastInputDevice } from './input';
 import { actionGlyph, formatActionTokens, keyboardKeyLabel, slotGlyphs } from './glyphs';
-import { KEYBOARD_MAP, KEYBOARD_SLOT_KEYS } from '../config';
+import { KEYBOARD_KEYMAP_TOGGLE, KEYBOARD_MAP, KEYBOARD_SLOT_KEYS } from '../config';
 
 describe('keyboardKeyLabel', () => {
   it('strips the Key/Digit prefix', () => {
@@ -62,6 +62,16 @@ describe('browser-hostile binding guard (issue #70)', () => {
     const taken = new Set<string>(Object.values(KEYBOARD_MAP).flat());
     for (const code of KEYBOARD_SLOT_KEYS) {
       expect(code.startsWith('Key'), `${code}`).toBe(true);
+      expect(taken.has(code), `${code} collides with an action binding`).toBe(false);
+    }
+  });
+
+  it('the keymap toggle (H) is a letter key free of Tab/digits and collisions', () => {
+    const taken = new Set<string>(Object.values(KEYBOARD_MAP).flat());
+    for (const code of KEYBOARD_KEYMAP_TOGGLE) {
+      expect(code.startsWith('Key'), `${code}`).toBe(true);
+      expect(code.startsWith('Digit'), `${code}`).toBe(false);
+      expect(code, `${code}`).not.toBe('Tab');
       expect(taken.has(code), `${code} collides with an action binding`).toBe(false);
     }
   });

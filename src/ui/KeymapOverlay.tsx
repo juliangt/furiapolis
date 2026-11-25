@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { KEYBOARD_KEYMAP_TOGGLE, KEYBOARD_MOVE_MAP } from '@/core/config';
+import { KEYBOARD_KEYMAP_TOGGLE, KEYBOARD_MOVE_MAP, MOUSE_MAP } from '@/core/config';
 import { t } from '@/core/i18n';
 import {
   actionGlyph,
@@ -11,8 +11,8 @@ import { useGameStore, useKeymapStore } from '@/core/store';
 import { useLastInputDevice } from './useLastInputDevice';
 import './ui.css';
 
-/** Mouse glyph labels (glyph names, not player sentences). */
-const MOUSE_GLYPHS: Record<number, string> = { 0: 'LMB', 2: 'RMB' };
+/** Mouse button index → glyph label (glyph names, not player sentences). */
+const MOUSE_BUTTON_GLYPHS: Record<number, string> = { 0: 'LMB', 2: 'RMB' };
 
 /** Row ids order (SPEC 06 §3 table order). */
 const ACTION_ROWS = [
@@ -55,6 +55,15 @@ export function KeymapOverlay() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!KEYBOARD_KEYMAP_TOGGLE.includes(event.code)) return;
+      // Never hijack typing (e.g. the dev-only DebugPanel text input).
+      const target = event.target as HTMLElement | null;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
       const currentPhase = useGameStore.getState().phase;
       if (currentPhase !== 'playing' && currentPhase !== 'paused') return;
       event.preventDefault();
@@ -77,16 +86,21 @@ export function KeymapOverlay() {
           KEYBOARD_MOVE_MAP.left[0],
         )}${keyboardKeyLabel(KEYBOARD_MOVE_MAP.back[0])}${keyboardKeyLabel(
           KEYBOARD_MOVE_MAP.right[0],
-        )} · ${keyboardKeyLabel(KEYBOARD_MOVE_MAP.forward[1])}↑↓←→`;
+        )} · ${keyboardKeyLabel(KEYBOARD_MOVE_MAP.forward[1])}${keyboardKeyLabel(
+          KEYBOARD_MOVE_MAP.left[1],
+        )}${keyboardKeyLabel(KEYBOARD_MOVE_MAP.back[1])}${keyboardKeyLabel(
+          KEYBOARD_MOVE_MAP.right[1],
+        )}`;
       case 'slots':
         return `${slotGlyphs('keyboard').join(' / ')} · ${t('keymap.slot.wheel')}`;
       case 'keymap':
         return KEYBOARD_KEYMAP_TOGGLE.map((code) => keyboardKeyLabel(code)).join(' / ');
       case 'absorb':
-      case 'inject':
-        return MOUSE_GLYPHS[
-          row === 'absorb' ? 0 : 2
-        ] as string;
+      case 'inject': {
+        // Derive from MOUSE_MAP (single source in core/config), never hardcode.
+        const button = MOUSE_MAP[row];
+        return (button !== undefined && MOUSE_BUTTON_GLYPHS[button]) || '—';
+      }
       default:
         return actionGlyph(row, 'keyboard') ?? '—';
     }
