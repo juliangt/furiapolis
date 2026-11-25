@@ -711,6 +711,54 @@ export const MODEL_ASSETS = {
     // background dressing below the deck, so no proxy (RF-131).
     collider: { kind: 'none' },
   },
+  // E15 part 5 — N7 vertigo-art props (PROP-N7-01..04), see docs/blender/props/.
+  'prop.n7.spiral-stairs': {
+    url: '/models/props/n7-spiral-stairs.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N7-01: ONE helical module = 3/4 turn (270 deg) rising 8 m around
+    // the Ø2.4 m core (origin at the core-axis base, Z = rotation axis at
+    // export). Modules STACK: each stack level adds exactly (8 m, 270 deg),
+    // so a stair run is N copies at position + rotation-y = level*270 deg.
+    // 26 treads at 0.3 m rise (walkable, no jump). No proxy: level data
+    // declares the walkable volumes (stairs collide via ramp/slab colliders,
+    // SPEC 13 §2 — mesh never collides, RF-131).
+    collider: { kind: 'none' },
+  },
+  'prop.n7.glass-walkway': {
+    url: '/models/props/n7-glass-walkway.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N7-02: see-through glass walkway module 8.0 × 2.4 m, deck top at
+    // +0.25 m over the origin (center of the base). Real transparency
+    // (glTF alphaMode BLEND, alpha 0.35) — the void below must read. Ends
+    // standardized (splice plates at x ±4) for chaining modules in line.
+    // No proxy: walkability is a declared slab collider in level data.
+    collider: { kind: 'none' },
+  },
+  'prop.n7.tesla-coil': {
+    url: '/models/props/n7-tesla-coil.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N7-03: monumental Tesla coil, 6 m tall, origin at the base
+    // center. `FieldNode` empty sits in the torus terminal center (z 5.6
+    // local) — the GravityZone/arc anchor; `InjectionNode` floats in front
+    // of the capacitor bank (absorb/inject point). No proxy: dressing; the
+    // functional gravity zones are declared separately.
+    collider: { kind: 'none' },
+  },
+  'prop.n7.pulse-emitter': {
+    url: '/models/props/n7-pulse-emitter.glb',
+    draco: true,
+    source: 'blender-export',
+    // PROP-N7-04: Varga's pulse emitter (PUZ-07-D objective), 4 × 3 × 2.5 m,
+    // origin at the base center. `Regulator_01..03` empties pivot at each
+    // handwheel (the 3 disconnection steps) with `InjectionNode_01..03` in
+    // front; `CoreGlobe` sits in the glass-sphere center (the engine rotates
+    // + lights the mechanical heart). No proxy: the lab floor/walls are
+    // level-data colliders.
+    collider: { kind: 'none' },
+  },
 } satisfies Record<string, ModelAssetDefinition>;
 
 export type ModelAssetId = keyof typeof MODEL_ASSETS;
