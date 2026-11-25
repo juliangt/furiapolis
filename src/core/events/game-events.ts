@@ -130,6 +130,16 @@ export interface GameEventMap {
    */
   'tool:invert-toggled': { slotIndex: number; phase: 1 | -1 };
   /**
+   * Debug mirror (RNF-012, issue #20 part 6): an enemy FSM entered a NEW
+   * state. Edges only — one emit per transition, never per frame. Emitted
+   * by the enemy entities (Watcher, RailHound, Turret, SparkSwarm); the
+   * debug store mirrors the latest state per entity id so the extended
+   * DebugPanel shows live FSM phases without importing from `entities/`
+   * (dependency invariant: ui/ reads the store read-only).
+   * `state` is a plain string so `core/events` stays structural.
+   */
+  'enemy:fsm-changed': { id: string; kind: string; state: string };
+  /**
    * Active slot's sample DISCARDED (SPEC 03 §2.1 / RF-058). Emitted by
    * `toolStore.discardActiveSlot` only when a filled slot actually emptied.
    * The HUD slot flashes and shows empty; the reticle blinks as in inversion.

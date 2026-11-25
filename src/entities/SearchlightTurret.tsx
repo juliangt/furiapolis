@@ -282,6 +282,11 @@ export function SearchlightTurret({ id, def }: SearchlightTurretProps) {
     );
     const fsm = fsmRef.current;
 
+    // Debug mirror (RNF-012, issue #20 part 6): FSM state EDGES only.
+    if (fsm.state !== previousFsm.state) {
+      gameEvents.emit('enemy:fsm-changed', { id, kind: 'turret', state: fsm.state });
+    }
+
     // FROZEN edge (RF-063): kill the beam, deactivate the emitter, latch the
     // save flag (permanent — "hasta nueva inyección"; injection restoring a
     // frozen turret is a later episode's mechanic, the freeze holds now).

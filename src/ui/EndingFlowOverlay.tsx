@@ -11,6 +11,8 @@ import { formatActionTokens } from '@/core/input/glyphs';
 import { useBalanceStore, useEndingFlowStore, useEndingStore } from '@/core/store';
 import { balanceTally } from '@/core/systems/balance';
 import { buildEndingSummary } from '@/core/systems/endings';
+import { DecoFrame } from './DecoFrame';
+import { SunburstDivider } from './SunburstDivider';
 import './ui.css';
 
 /**
@@ -100,9 +102,10 @@ export function EndingFlowOverlay() {
   }
   return (
     <div className="ending-flow ending-flow--postcredits" role="dialog" aria-modal="true">
-      <div className="ending-flow__panel">
+      <DecoFrame variant="gold" className="ending-flow__panel">
         <span className="ending-flow__kicker">{t('ending.postcredits.kicker')}</span>
         <h2 className="ending-flow__title">{t('ending.postcredits.title')}</h2>
+        <SunburstDivider variant="gold" className="ending-flow__divider" />
         <p className="ending-flow__subtitle">{t('ending.postcredits.subtitle')}</p>
         <div className="ending-flow__actions">
           <button
@@ -117,9 +120,19 @@ export function EndingFlowOverlay() {
           </button>
         </div>
         <p className="ending-flow__hint">{formatActionTokens(t('ending.postcredits.hint'))}</p>
-      </div>
+      </DecoFrame>
     </div>
   );
+}
+
+/**
+ * Déco variant per computed ending (issue #20 part 6): the scene id minus
+ * its `ending-` prefix names the modifier class — `mediador` (brass/gold),
+ * `torre-cristal` (cyan) and `subsuelo-hierro` (crimson) — so each of the
+ * three endings gets its own accent (SPEC 11 §3 definitive EndScreen).
+ */
+function endingVariantClass(sceneId: EndingSceneId): string {
+  return `ending-flow--${sceneId.replace('ending-', '')}`;
 }
 
 /**
@@ -141,11 +154,16 @@ function EndingSummaryScreen({
   if (summary === null) return null; // Fewer than 8 decisions — caller bug.
 
   return (
-    <div className="ending-flow ending-flow--summary" role="dialog" aria-modal="true">
-      <div className="ending-flow__panel">
+    <div
+      className={`ending-flow ending-flow--summary ${endingVariantClass(sceneId)}`}
+      role="dialog"
+      aria-modal="true"
+    >
+      <DecoFrame className="ending-flow__panel">
         <span className="ending-flow__kicker">{t('ending.kicker')}</span>
         <h2 className="ending-flow__title">{t(config.titleKey)}</h2>
         <p className="ending-flow__subtitle">{t(config.subtitleKey)}</p>
+        <SunburstDivider className="ending-flow__divider" />
         <p className="ending-flow__tally">
           {t('balance.tally', { cristal: tally.cristal, hierro: tally.hierro })}
           <span className="ending-flow__count"> ({summary.length}/{BALANCE_CONFIG.totalDecisions})</span>
@@ -172,7 +190,7 @@ function EndingSummaryScreen({
             {t('ending.summary.continue')}
           </button>
         </div>
-      </div>
+      </DecoFrame>
     </div>
   );
 }

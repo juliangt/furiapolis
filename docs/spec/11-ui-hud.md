@@ -15,12 +15,13 @@
 | Feedback de Estabilidad | hecho (E05) como viñeta y aberración. **Borde de pantalla hecho (E19 parte 2):** `StabilityEdge.tsx`, marco de borde por niveles (sin números, RF-103), escrituras DOM a ~10 Hz | hecho |
 | `HUD` (marco del scaffold) | marca, fase, botón de pausa, calidad, modos de cámara, botón de Depuración | se sustituye en E19 |
 | `LoadingScreen` | progreso real de `useProgress` sobre la precarga del nivel actual (no todo el registry, E07e parte 4); entrada con `Enter` o botón | E19 |
-| `DebugPanel` | FPS, ms de frame, draw calls, coste de la Visión, entidades, assets, física wireframe, modo daltónico | E19 |
+| `DebugPanel` | hecho (E19 parte 6, issue #20 — RNF-012): 5 secciones en vivo — FPS/draw calls con presupuesto, Diapasón, Estabilidad y FSM de enemigos (espejo bus-only `enemy:fsm-changed` → `debugStore`, sin imports de `entities/`) | hecho |
 | `LevelCompletedOverlay` | provisional (E07): panel de fin de nivel, una vez por sesión | E08 |
 | Prompts de interacción | hecho (E07b) | E07b |
 | Subtítulos | hecho (E09b, issue #41): capa bus-only, RF-093. **Definitiva (E19 parte 5, issue #20):** placa Déco con tokens, estilos por canal reescritos (los selectores de tamaño anidados de la parte 4 no aplicaban), duración mínima verificada por línea | hecho |
 | Pantalla de Balanza | hecho (E08 v1, **arte definitiva E19 parte 3, issue #20**): placa Art Déco con `DecoFrame` + separador de rayos, vista previa de consecuencias antes de confirmar, doble canal por efecto (glifo propio + barra lateral de color) | hecho |
-| Pausa con `Esc`, ajustes, Desincronización, pantalla de final | **parcial**: Desincronización hecha (E19 parte 5, `ui/DesyncScreen.tsx`); pausa y pantalla de final pendientes | E19 |
+| Pausa con `Esc`, ajustes, Desincronización, pantalla de final | **parcial**: Desincronización hecha (E19 parte 5, `ui/DesyncScreen.tsx`); **pantalla de final hecha (E19 parte 6, issue #20):** `EndingFlowOverlay` definitiva — placa `DecoFrame` + `SunburstDivider` con tokens, acento de variante por final calculado (Mediador latón/oro, Torre de Cristal cian, Subsuelo de Hierro carmesí), resumen de las 8 decisiones + créditos desplazables + post-créditos; pausa pendiente | E19 |
+| Pantalla de error de nivel (RNF-008) | hecho (E19 parte 6, issue #20): `SceneErrorBoundary` a nivel de App + `ui/LevelErrorScreen.tsx` (placa Déco, cadenas es-AR por catálogo); Reintentar remezcla la escena vía `loading`, Volver al menú reingresa por el menú principal; log claro por consola | hecho |
 | Menú principal con Continuar | hecho (E19 parte 3, issue #20): la app arranca en `phase: 'menu'` con cámara scripted `menu` sobre la ciudad; Continuar (solo con partida válida; save dañado → aviso + partida limpia), Nueva partida, Ajustes (abre `ui/SettingsScreen.tsx` — E19 parte 4), Salir; navegación básica ↑ ↓ + Enter | hecho |
 | Capa de textos | **pendiente**: las cadenas están repartidas (§6) | E07e |
 | Tokens de identidad Art Déco | hecho (E19 parte 1): `src/ui/tokens.css` como fuente única (§1: paleta `#141414/#EDEAE2/#B08D3C/#E8A33D/#45C8D8/#C84B5A`, escala tipográfica display/cuerpo, escala de espaciado, primitivas de marco escalonado, duraciones de transición, capas z); alias de compatibilidad para los nombres legacy que consume `ui.css`; componentes `DecoFrame` y `SunburstDivider` + muestra dev (`?deco=1`) | E19 |
@@ -82,7 +83,7 @@
 - `ui/` solo lee stores y runtimes de `core` y emite acciones a stores o eventos. No importa `scene/` ni `entities/` (única excepción: `DebugPanel` lee el caché de assets).
 - Nada de estado React por frame: suscripciones atómicas por selector y escritura directa al DOM para los progresos.
 - Existentes: `HUD.tsx` (compone), `Reticle.tsx`, `FrequencySlots.tsx` (antes `SlotHUD.tsx`, eliminado), `StabilityEdge.tsx`, `BalanceMarker.tsx`, `LoadingScreen.tsx`, `DebugPanel.tsx`, `LevelCompletedOverlay.tsx`, `InteractionPrompt.tsx`, `BalanceOverlay.tsx`, `BalanceMarker.tsx`, `Subtitles.tsx` (E09b, issue #41: caja inferior bus-only por canal, RF-093 — ver SPEC 10 §6).
-- Previstos: `PauseMenu.tsx`, `EndScreen.tsx`. (Ya existentes fuera de esta lista: `SettingsScreen.tsx`, `MainMenu.tsx`, `DesyncScreen.tsx` — E19 partes 3–5.)
+- Previstos: `PauseMenu.tsx`. (Ya existentes fuera de esta lista: `SettingsScreen.tsx`, `MainMenu.tsx`, `DesyncScreen.tsx` — E19 partes 3–5; `LevelErrorScreen.tsx` + `SceneErrorBoundary` — E19 parte 6. La pantalla de final vive en `EndingFlowOverlay.tsx` / `EndingTitleCard.tsx`, E17.)
 - CSS propio por componente (`ui.css`); sin frameworks CSS nuevos.
 
 ---

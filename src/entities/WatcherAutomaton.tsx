@@ -341,6 +341,12 @@ export function WatcherAutomaton({ id, route, foci = [], orbit, groundYAt }: Wat
     );
     const fsm = fsmRef.current;
 
+    // Debug mirror (RNF-012, issue #20 part 6): publish FSM state EDGES to
+    // the bus — the debug store mirrors them for the extended DebugPanel.
+    if (fsm.state !== previousFsm.state) {
+      gameEvents.emit('enemy:fsm-changed', { id, kind: 'watcher', state: fsm.state });
+    }
+
     // Stun-state edge broadcast (E16 #17, SPEC 08 §3): the boss F2 opening
     // co-condition tracks continuous neutralization off these flips. Edges
     // only — one event per transition, never per frame.

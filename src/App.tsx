@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { CAMERA_CONFIG, QUALITY_CONFIG } from '@/core/config';
 import { useCampaignStore, useGameStore, useSettingsStore } from '@/core/store';
@@ -11,6 +11,7 @@ import { FadeOverlay } from '@/ui/FadeOverlay';
 import { EndingTitleCard } from '@/ui/EndingTitleCard';
 import { EndingFlowOverlay } from '@/ui/EndingFlowOverlay';
 import { HUD } from '@/ui/HUD';
+import { SceneErrorBoundary } from '@/ui/LevelErrorScreen';
 import { LoadingScreen } from '@/ui/LoadingScreen';
 import { MainMenu } from '@/ui/MainMenu';
 
@@ -29,25 +30,41 @@ export default function App() {
   const menuActive = phase === 'menu';
   const preset = QUALITY_CONFIG[quality];
   const initialMode = CAMERA_CONFIG.modes[CAMERA_CONFIG.defaultModeId];
+  // RNF-008 (issue #20 part 6): scene remount epoch. Bumping it remounts the
+  // error boundary + Canvas subtree (a clean boundary replaces the errored
+  // one). Retry and back-to-menu both remount so the menu never sits over a
+  // dead canvas.
+  const [sceneEpoch, setSceneEpoch] = useState(0);
+  const retryLevel = () => {
+    setSceneEpoch((epoch) => epoch + 1);
+    // Back through the loading phase: the standard LoadingScreen flow re-runs.
+    useGameStore.getState().setPhase('loading');
+  };
+  const backToMenu = () => {
+    setSceneEpoch((epoch) => epoch + 1);
+    useGameStore.getState().setPhase('menu');
+  };
 
   return (
     <main className="app-root">
-      <Canvas
-        shadows={preset.shadows ? 'soft' : false}
-        dpr={preset.dpr}
-        gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
-        camera={{
-          fov: initialMode.fov,
-          near: CAMERA_CONFIG.near,
-          far: CAMERA_CONFIG.far,
-          position: initialMode.position,
-        }}
-      >
-        <Suspense fallback={null}>
-          <Experience />
-        </Suspense>
-        <StatsSampler />
-      </Canvas>
+      <SceneErrorBoundary epoch={sceneEpoch} onRetry={retryLevel} onBackToMenu={backToMenu}>
+        <Canvas
+          shadows={preset.shadows ? 'soft' : false}
+          dpr={preset.dpr}
+          gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
+          camera={{
+            fov: initialMode.fov,
+            near: CAMERA_CONFIG.near,
+            far: CAMERA_CONFIG.far,
+            position: initialMode.position,
+          }}
+        >
+          <Suspense fallback={null}>
+            <Experience />
+          </Suspense>
+          <StatsSampler />
+        </Canvas>
+      </SceneErrorBoundary>
 
       {/* Main menu (E19 part 3): boot phase. Sits over the composed level
           and the scripted `menu` camera (CameraRig owns the mode swap). */}

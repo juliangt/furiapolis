@@ -54,6 +54,14 @@ function physicsStatsEqual(a: PhysicsRuntimeStats, b: PhysicsRuntimeStats): bool
   );
 }
 
+/** Latest FSM state seen per enemy id (RNF-012 mirror, issue #20 part 6). */
+export interface EnemyFsmEntry {
+  /** Enemy kind label (e.g. 'watcher', 'railhound'). */
+  kind: string;
+  /** Current FSM state id (structural string from the bus payload). */
+  state: string;
+}
+
 export interface DebugState {
   panelVisible: boolean;
   /** Wireframes de colisionadores de Rapier. */
@@ -64,6 +72,14 @@ export interface DebugState {
   stats: RuntimeStats;
   /** Muestreado ~2 Hz desde dentro de <Physics> (E07c parte 7). */
   physicsStats: PhysicsRuntimeStats;
+  /**
+   * Enemy FSM mirror (RNF-012, issue #20 part 6): fed ONLY by the
+   * `enemy:fsm-changed` bus event emitted on state edges by the enemy
+   * entities (never polled, never imported from entities/ — the panel
+   * reads this map read-only). Entries drop when the owning entity is
+   * removed (`entity:removed` cleanup below).
+   */
+  enemyFsmStates: Record<string, EnemyFsmEntry>;
   togglePanel: () => void;
   setPanelVisible: (visible: boolean) => void;
   setPhysicsDebugVisible: (visible: boolean) => void;
@@ -87,6 +103,7 @@ export const useDebugStore = create<DebugState>()((set, get) => ({
     drawCallsVisionOff: 0,
   },
   physicsStats: { ...EMPTY_PHYSICS_STATS },
+  enemyFsmStates: {},
 
   togglePanel: () => {
     const enabled = !get().panelVisible;
@@ -121,3 +138,23 @@ export const useDebugStore = create<DebugState>()((set, get) => ({
     set({ physicsStats: stats });
   },
 }));
+
+// --- Enemy FSM mirror (RNF-012, issue #20 part 6) ---------------------------
+// The store subscribes to the bus ONCE at module load: entities emit
+// `enemy:fsm-changed` on state edges; removed entities drop their entry so
+// the panel never shows stale ids after a level change. Panel-visible work
+// only — this mirror is inert while nothing reads it.
+gameEvents.on('enemy:fsm-changed', ({ id, kind, state }) => {
+  const current = useDebugStore.getState().enemyFsmStates;
+  const existing = current[id];
+  if (existing && existing.kind === kind && existing.state === state) return;
+  useDebugStore.setState({ enemyFsmStates: { ...current, [id]: { kind, state } } });
+});
+
+gameEvents.on('entity:removed', ({ id }) => {
+  const current = useDebugStore.getState().enemyFsmStates;
+  if (!(id in current)) return;
+  const next = { ...current };
+  delete next[id];
+  useDebugStore.setState({ enemyFsmStates: next });
+});

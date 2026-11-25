@@ -7,6 +7,7 @@ import type { ToneSpec } from '@/core/audio/tones';
 import type { Vec3 } from '@/core/config';
 import { SPARK_SWARM_CONFIG } from '@/core/config';
 import { useToolStore } from '@/core/store';
+import { gameEvents } from '@/core/events';
 import {
   createSparkSwarmFsmState,
   selectSwarmTarget,
@@ -194,6 +195,11 @@ export function SparkSwarm({ id, position }: SparkSwarmProps) {
 
     const prev = fsmRef.current;
     const fsm = (fsmRef.current = stepSparkSwarmFsm(prev, { target, contactEdge, rodDissipateEdge }, delta));
+
+    // Debug mirror (RNF-012, issue #20 part 6): FSM state EDGES only.
+    if (fsm.state !== prev.state) {
+      gameEvents.emit('enemy:fsm-changed', { id, kind: 'sparkswarm', state: fsm.state });
+    }
 
     // --- Edges: rod flash, audio cues, damage registry. ------------------
     if (fsm.state === 'die' && prev.state !== 'die') {

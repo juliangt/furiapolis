@@ -191,6 +191,20 @@
   color: var(--color-gold);
 }
 
+/* RNF-012 (issue #20 part 6): section headings for the extended panel —
+   Diapasón / Estabilidad / Enemigos (FSM) below the main runtime grid. */
+.debug-panel__section {
+  margin: 12px 0 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--deco-brass-dim);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+}
+
 .debug-panel__grid {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -1716,32 +1730,34 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--space-2);
   max-width: 640px;
-  padding: 1.4rem 2.2rem;
+  padding: var(--space-5) var(--space-7);
   text-align: center;
-  background: rgba(10, 13, 22, 0.55);
-  border: 1px solid rgba(212, 175, 55, 0.4);
+  background: var(--deco-ink-soft);
+  border: var(--line-hair) solid var(--deco-brass);
 }
 
 .ending-card__kicker {
-  font-size: 11px;
-  letter-spacing: 0.35em;
-  color: #d8a94e;
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--tracking-display);
+  text-transform: uppercase;
+  color: var(--deco-gold);
 }
 
 .ending-card__title {
   margin: 0;
-  font-size: 2rem;
-  letter-spacing: 0.12em;
-  color: #f0e6d2;
+  font-family: var(--font-display);
+  font-size: var(--font-size-2xl);
+  letter-spacing: var(--tracking-display);
+  color: var(--deco-ivory);
 }
 
 .ending-card__subtitle {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--font-size-md);
   line-height: 1.5;
-  color: #b9c2d4;
+  color: var(--deco-ivory-dim);
 }
 
 @keyframes ending-card-in {
@@ -1768,83 +1784,131 @@
   align-items: center;
   justify-content: center;
   background: rgba(8, 10, 16, 0.72);
-  z-index: 50;
+  z-index: var(--z-fade);
 }
 
 .ending-flow--credits {
-  background: #060810;
+  background: var(--deco-ink);
   display: block;
   overflow: hidden;
 }
 
+/* Definitive Déco panel (issue #20 part 6): DecoFrame supplies the stepped
+   brass rule; this class only does layout over it. */
 .ending-flow__panel {
   width: min(640px, 92vw);
   max-height: 88vh;
   overflow-y: auto;
-  padding: 30px 44px;
-  border: 1px solid rgba(200, 214, 240, 0.22);
-  border-radius: 10px;
-  background: linear-gradient(180deg, rgba(16, 21, 33, 0.94), rgba(10, 13, 21, 0.94));
-  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+  padding: var(--space-6) var(--space-7);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   text-align: center;
 }
 
+/* Ending variant accents (issue #20 part 6): one Déco accent per computed
+   ending — Mediador keeps the brass/gold frame, Torre de Cristal shifts the
+   frame + kicker to the cyan band, Subsuelo de Hierro to crimson. */
+.ending-flow--torre-cristal .deco-frame,
+.ending-flow--torre-cristal.deco-frame {
+  border-color: var(--deco-cyan);
+}
+
+.ending-flow--subsuelo-hierro .deco-frame,
+.ending-flow--subsuelo-hierro.deco-frame {
+  border-color: var(--deco-crimson);
+}
+
+.ending-flow--torre-cristal .ending-flow__kicker {
+  color: var(--deco-cyan);
+}
+
+.ending-flow--subsuelo-hierro .ending-flow__kicker {
+  color: var(--deco-crimson);
+}
+
+.ending-flow--torre-cristal .ending-flow__divider {
+  --ending-divider-color: var(--deco-cyan);
+}
+
+.ending-flow--subsuelo-hierro .ending-flow__divider {
+  --ending-divider-color: var(--deco-crimson);
+}
+
+.ending-flow__divider {
+  --ending-divider-color: var(--deco-brass);
+}
+
+.ending-flow__divider .sunburst-divider__rule,
+.level-error__divider .sunburst-divider__rule {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--ending-divider-color, var(--deco-brass)) 20%,
+    var(--ending-divider-color, var(--deco-brass)) 80%,
+    transparent
+  );
+}
+
+.ending-flow__divider .sunburst-divider__chevron,
+.level-error__divider .sunburst-divider__chevron {
+  border-color: var(--ending-divider-color, var(--deco-brass));
+}
+
 .ending-flow__kicker {
-  font-size: 0.72rem;
-  letter-spacing: 0.28em;
-  color: #8fa2c4;
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--tracking-display);
   text-transform: uppercase;
+  color: var(--deco-gold);
 }
 
 .ending-flow__title {
   margin: 0;
-  font-size: 1.9rem;
-  letter-spacing: 0.08em;
-  color: #f0e6d2;
+  font-family: var(--font-display);
+  font-size: var(--font-size-2xl);
+  letter-spacing: var(--tracking-display);
+  color: var(--deco-ivory);
 }
 
 .ending-flow__subtitle {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--font-size-md);
   line-height: 1.5;
-  color: #b9c2d4;
+  color: var(--deco-ivory-dim);
   max-width: 46ch;
 }
 
 .ending-flow__tally {
-  margin: 4px 0 0;
-  font-size: 1rem;
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-md);
   letter-spacing: 0.12em;
-  color: #e8d9b0;
+  color: var(--deco-gold);
 }
 
 .ending-flow__count {
-  color: #8fa2c4;
-  font-size: 0.85rem;
+  color: var(--deco-ivory-dim);
+  font-size: var(--font-size-sm);
 }
 
 .ending-flow__summary {
   list-style: none;
-  margin: 6px 0 0;
+  margin: var(--space-2) 0 0;
   padding: 0;
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .ending-flow__row {
   display: grid;
   grid-template-columns: 1fr auto auto;
-  gap: 14px;
+  gap: var(--space-4);
   align-items: baseline;
-  padding: 6px 12px;
-  border-bottom: 1px solid rgba(200, 214, 240, 0.08);
-  font-size: 0.9rem;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--line-hair) solid var(--deco-brass-dim);
+  font-size: var(--font-size-sm);
 }
 
 .ending-flow__row:last-child {
@@ -1852,12 +1916,12 @@
 }
 
 .ending-flow__row-index {
-  color: #8fa2c4;
+  color: var(--deco-ivory-dim);
   text-align: left;
 }
 
 .ending-flow__row-level {
-  color: #dfe6f2;
+  color: var(--deco-ivory);
   text-align: left;
   flex: 1;
 }
@@ -1865,47 +1929,50 @@
 .ending-flow__row-side {
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  font-size: 0.78rem;
+  font-size: var(--font-size-xs);
 }
 
 .ending-flow__row-side--cristal {
-  color: #9fd0ff;
+  color: var(--deco-cyan);
 }
 
 .ending-flow__row-side--hierro {
-  color: #e8a94f;
+  color: var(--deco-gold);
 }
 
 .ending-flow__actions {
   display: flex;
-  gap: 12px;
-  margin-top: 10px;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
 }
 
 .ending-flow__button {
-  padding: 10px 26px;
-  border: 1px solid rgba(200, 214, 240, 0.3);
-  border-radius: 6px;
-  background: rgba(22, 29, 45, 0.85);
-  color: #dfe6f2;
-  font-size: 0.95rem;
+  padding: var(--space-3) var(--space-6);
+  border: var(--line-hair) solid var(--deco-brass-dim);
+  border-radius: var(--radius-sm);
+  background: var(--deco-ink-soft);
+  color: var(--deco-ivory);
+  font-size: var(--font-size-md);
   letter-spacing: 0.08em;
   cursor: pointer;
+  transition: border-color var(--transition-fast) var(--ease-deco),
+    background var(--transition-fast) var(--ease-deco);
 }
 
 .ending-flow__button:hover {
-  background: rgba(40, 52, 78, 0.9);
+  border-color: var(--deco-brass);
+  background: rgba(237, 234, 226, 0.06);
 }
 
 .ending-flow__button--primary {
-  border-color: rgba(232, 217, 176, 0.55);
-  color: #f0e6d2;
+  border-color: var(--deco-gold);
+  color: var(--deco-gold);
 }
 
 .ending-flow__hint {
-  margin: 4px 0 0;
-  font-size: 0.78rem;
-  color: #8fa2c4;
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--deco-ivory-dim);
 }
 
 /* Credits scroll: content starts below the fold and rises to above it. */
@@ -1937,38 +2004,125 @@
   }
 }
 
+.ending-flow__credits-scroll .ending-flow__title {
+  margin-bottom: var(--space-3);
+}
+
 .ending-flow__credits-section {
-  margin: 34px 0;
+  margin: var(--space-6) 0;
 }
 
 .ending-flow__credits-heading {
-  margin: 0 0 8px;
-  font-size: 0.8rem;
-  letter-spacing: 0.3em;
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  letter-spacing: var(--tracking-display);
   text-transform: uppercase;
-  color: #8fa2c4;
+  color: var(--deco-gold);
 }
 
 .ending-flow__credits-line {
-  margin: 4px 0;
-  font-size: 1rem;
-  color: #e6ddc6;
+  margin: var(--space-1) 0;
+  font-size: var(--font-size-md);
+  color: var(--deco-ivory);
 }
 
 .ending-flow__skip {
   position: absolute;
-  right: 24px;
-  bottom: 20px;
-  padding: 8px 18px;
-  border: 1px solid rgba(200, 214, 240, 0.3);
-  border-radius: 6px;
-  background: rgba(22, 29, 45, 0.85);
-  color: #b9c2d4;
-  font-size: 0.85rem;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  padding: var(--space-2) var(--space-5);
+  border: var(--line-hair) solid var(--deco-brass-dim);
+  border-radius: var(--radius-sm);
+  background: var(--deco-ink-soft);
+  color: var(--deco-ivory-dim);
+  font-size: var(--font-size-sm);
   letter-spacing: 0.08em;
   cursor: pointer;
+  transition: border-color var(--transition-fast) var(--ease-deco),
+    color var(--transition-fast) var(--ease-deco);
 }
 
 .ending-flow__skip:hover {
-  background: rgba(40, 52, 78, 0.9);
+  border-color: var(--deco-brass);
+  color: var(--deco-ivory);
+}
+
+/* ==========================================================================
+   Level error screen (RNF-008, issue #20 part 6): friendly full-screen
+   plate when the level composition/boot throws. Same Déco plate language
+   as the ending flow (DecoFrame + sunburst, tokens only).
+   ========================================================================== */
+.level-error {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--deco-ink);
+  z-index: var(--z-fade);
+}
+
+.level-error__panel {
+  width: min(520px, 90vw);
+  padding: var(--space-7) var(--space-7);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.level-error__kicker {
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--tracking-display);
+  text-transform: uppercase;
+  color: var(--deco-gold);
+}
+
+.level-error__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-2xl);
+  letter-spacing: var(--tracking-display);
+  color: var(--deco-ivory);
+}
+
+.level-error__divider {
+  --ending-divider-color: var(--deco-gold);
+}
+
+.level-error__line {
+  margin: 0;
+  font-size: var(--font-size-md);
+  line-height: 1.5;
+  color: var(--deco-ivory-dim);
+  max-width: 40ch;
+}
+
+.level-error__actions {
+  display: flex;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.level-error__button {
+  padding: var(--space-3) var(--space-6);
+  border: var(--line-hair) solid var(--deco-brass-dim);
+  border-radius: var(--radius-sm);
+  background: var(--deco-ink-soft);
+  color: var(--deco-ivory);
+  font-size: var(--font-size-md);
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: border-color var(--transition-fast) var(--ease-deco),
+    color var(--transition-fast) var(--ease-deco);
+}
+
+.level-error__button:hover {
+  border-color: var(--deco-brass);
+}
+
+.level-error__button--primary {
+  border-color: var(--deco-gold);
+  color: var(--deco-gold);
 }

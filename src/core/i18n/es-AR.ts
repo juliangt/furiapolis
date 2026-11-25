@@ -379,6 +379,17 @@ export const ES_AR_DICTIONARY = {
   'ending.postcredits.continue': 'Continuar',
   'ending.postcredits.hint': 'Elegí con 1 o 2, confirmá con {action:interact}',
 
+  // --- Pantalla de error de nivel (RNF-008, SPEC 11 §3 / issue #20 parte 6):
+  // --- se muestra cuando la composición o el arranque del nivel falla
+  // --- (por ejemplo, un .glb faltante o corrupto). Reintentar vuelve por la
+  // --- pantalla de carga; Volver al menú reingresa por el menú principal --
+  'levelError.kicker': 'FURIAPOLIS — FALLA DE AFINACIÓN',
+  'levelError.title': 'El nivel no pudo cargarse',
+  'levelError.subtitle':
+    'Algo se desafinó en la composición del nivel y no pudimos continuar. Tu partida guardada está a salvo.',
+  'levelError.retry': 'Reintentar',
+  'levelError.menu': 'Volver al menú',
+
   // --- Menú principal (RF-100, SPEC 11 §3 / issue #20 parte 3): opciones
   // --- Continuar / Nueva partida / Ajustes / Salir sobre la cámara scripted
   // --- de la ciudad. Continuar solo existe con partida válida; si el save
