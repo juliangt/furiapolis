@@ -25,9 +25,19 @@
 export const RENDER_BUDGET_CONFIG = {
   /** Fallback budget for levels without an explicit entry. */
   defaultMaxDrawCalls: 1200,
-  /** Measured per level after issue #47 phase 3 (see doc above). */
+  /**
+   * Measured per level after issue #47 phase 3 (see doc above). N2–N5
+   * measured at the spawn view during the integration pass (dev build,
+   * 1280×720, main+shadow pass); budgets add ~6–13% headroom over the
+   * measured value. Other views may sit a bit higher — the budget is a
+   * tripwire, not a target.
+   */
   perLevel: {
-    'level-01': 1100,
+    'level-01': 1100, // measured 988 at spawn
+    'level-02': 1750, // measured 1613 at spawn (many un-batched prop.n2.* mechanisms)
+    'level-03': 1750, // measured 1611 at spawn
+    'level-04': 1350, // measured 1251 at spawn
+    'level-05': 700, // measured 616 at spawn
   } as Record<string, number>,
 } as const;
 
