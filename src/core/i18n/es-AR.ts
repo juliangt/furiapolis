@@ -344,6 +344,40 @@ export const ES_AR_DICTIONARY = {
   'ending.subtitle.torre-cristal': '[PLACEHOLDER] Las torres brillan y se elevan; la utopía flota en silencio y el subsuelo queda en penumbra de vapor frío.',
   'ending.title.subsuelo-hierro': '[PLACEHOLDER] El Subsuelo de Hierro',
   'ending.subtitle.subsuelo-hierro': '[PLACEHOLDER] La energía va a las fábricas y al puerto; las torres se apagan una a una y las chimeneas rugen bajo un cielo de humo.',
+  // --- E17 part 5 (issue #18): summary / credits / post-credits -------------
+  'ending.summary.title': 'Resumen de la Balanza',
+  'ending.summary.subtitle': 'Las ocho vueltas de la válvula maestra, en orden.',
+  'ending.summary.decision': 'Decisión {index}',
+  'ending.summary.continue': 'Continuar',
+  // Credits: ALL lines are production copy pending — every value carries the
+  // [PLACEHOLDER] mark like the title cards (SPEC 10 §5). Keys are declared
+  // in `core/config/credits.config.ts` (data-driven scroll).
+  'credits.heading.game': '[PLACEHOLDER] FURIAPOLIS',
+  'credits.line.game.1': '[PLACEHOLDER] Una historia de máquinas y frecuencias',
+  'credits.line.game.2': '[PLACEHOLDER] La Balanza ha hablado',
+  'credits.heading.direction': '[PLACEHOLDER] DIRECCIÓN',
+  'credits.line.direction.1': '[PLACEHOLDER] Nombre del director',
+  'credits.heading.design': '[PLACEHOLDER] DISEÑO DE JUEGO',
+  'credits.line.design.1': '[PLACEHOLDER] Nombre del diseñador',
+  'credits.line.design.2': '[PLACEHOLDER] Nombre del diseñador de niveles',
+  'credits.heading.programming': '[PLACEHOLDER] PROGRAMACIÓN',
+  'credits.line.programming.1': '[PLACEHOLDER] Nombre del programador',
+  'credits.line.programming.2': '[PLACEHOLDER] Nombre del programador de herramientas',
+  'credits.heading.art': '[PLACEHOLDER] ARTE',
+  'credits.line.art.1': '[PLACEHOLDER] Nombre del artista',
+  'credits.line.art.2': '[PLACEHOLDER] Nombre del artista de entornos',
+  'credits.heading.audio': '[PLACEHOLDER] AUDIO',
+  'credits.line.audio.1': '[PLACEHOLDER] Nombre del compositor',
+  'credits.heading.thanks': '[PLACEHOLDER] AGRADECIMIENTOS',
+  'credits.line.thanks.1': '[PLACEHOLDER] A la ciudad que nunca duerme',
+  'credits.line.thanks.2': '[PLACEHOLDER] Y a quien afinó hasta el final',
+  'credits.skip': 'Saltar',
+  'ending.postcredits.kicker': 'FURIAPOLIS — LA BALANZA',
+  'ending.postcredits.title': 'Fin de la campaña',
+  'ending.postcredits.subtitle': '[PLACEHOLDER] La ciudad queda afinada… por ahora.',
+  'ending.postcredits.newGame': 'Nueva partida',
+  'ending.postcredits.continue': 'Continuar',
+  'ending.postcredits.hint': 'Elegí con 1 o 2, confirmá con {action:interact}',
 } as const;
 
 /** Catalog key union — `t` only accepts keys present in the dictionary. */

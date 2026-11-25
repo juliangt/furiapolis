@@ -7,6 +7,7 @@ import { StatsSampler } from '@/scene/StatsSampler';
 import { DebugPanel } from '@/ui/DebugPanel';
 import { FadeOverlay } from '@/ui/FadeOverlay';
 import { EndingTitleCard } from '@/ui/EndingTitleCard';
+import { EndingFlowOverlay } from '@/ui/EndingFlowOverlay';
 import { HUD } from '@/ui/HUD';
 import { LoadingScreen } from '@/ui/LoadingScreen';
 
@@ -52,6 +53,9 @@ export default function App() {
       {/* Ending title card (E17 part 4): catalog text over the ending-scene
           camera, driven by the ending store's title window. */}
       <EndingTitleCard />
+      {/* Post-ending flow (E17 part 5): summary of the 8 decisions → credits
+          → "Nueva partida / Continuar". Driven by endingFlowStore.stage. */}
+      <EndingFlowOverlay />
       <DebugPanel />
     </main>
   );

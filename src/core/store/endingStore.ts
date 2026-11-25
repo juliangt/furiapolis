@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { EndingSceneId } from '../config';
+import { BALANCE_CONFIG, type BalanceSide, type EndingSceneId } from '../config';
 import { gameEvents } from '../events';
 import { resolveEndingSceneId } from '../systems/endings';
 import { useBalanceStore } from './balanceStore';
@@ -72,10 +72,26 @@ export const selectEndingSceneId = (state: EndingState): EndingSceneId | null =>
  * DEV-only shortcut (`?level=level-08&ending=mediador`, E17 part 4, following
  * the `?bossPhase=` pattern): force the ending selection without playing the
  * campaign — emits the same `ending:started` event the real flow uses, so
- * the director + scene pipeline is exercised end to end. No-op in production.
+ * the director + scene pipeline is exercised end to end. E17 part 5: also
+ * seeds a deterministic 8-decision sequence that RESOLVES to the requested
+ * scene, so the summary screen shows the 8 rows a real run would have (an
+ * empty Balanza would legitimately render nothing). No-op in production.
  */
+const DEV_ENDING_SEEDS: Record<EndingSceneId, BalanceSide[]> = {
+  // 4/4 split → Mediador (SPEC 05 §4.3).
+  'ending-mediador': ['cristal', 'hierro', 'cristal', 'hierro', 'cristal', 'hierro', 'cristal', 'hierro'],
+  // 5 cristal → Torre de Cristal.
+  'ending-torre-cristal': ['cristal', 'cristal', 'cristal', 'cristal', 'cristal', 'hierro', 'hierro', 'hierro'],
+  // 5 hierro → Subsuelo de Hierro.
+  'ending-subsuelo-hierro': ['hierro', 'hierro', 'hierro', 'hierro', 'hierro', 'cristal', 'cristal', 'cristal'],
+};
+
 export function devForceEnding(sceneId: EndingSceneId): void {
   if (!import.meta.env.DEV) return;
+  const decisions = useBalanceStore.getState().decisions;
+  if (decisions.length < BALANCE_CONFIG.totalDecisions) {
+    useBalanceStore.getState().restore(DEV_ENDING_SEEDS[sceneId]);
+  }
   useEndingStore.setState({ sceneId, titleVisible: false, sceneFinished: false });
   gameEvents.emit('ending:started', { sceneId });
 }

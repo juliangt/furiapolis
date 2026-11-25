@@ -23,3 +23,4 @@ export * from './gravity.config';
 export * from './perf.config';
 export * from './boss.config';
 export * from './endings.config';
+export * from './credits.config';

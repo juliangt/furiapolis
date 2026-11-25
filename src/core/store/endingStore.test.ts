@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { BalanceSide } from '../config';
 import { gameEvents } from '../events';
 import { useBalanceStore } from './balanceStore';
-import { useEndingStore } from './endingStore';
+import { devForceEnding, useEndingStore } from './endingStore';
 
 const c: BalanceSide = 'cristal';
 const h: BalanceSide = 'hierro';
@@ -64,5 +64,22 @@ describe('endingStore', () => {
     useEndingStore.getState().reset();
     expect(useEndingStore.getState().titleVisible).toBe(false);
     expect(useEndingStore.getState().sceneFinished).toBe(false);
+  });
+
+  // E17 part 5 (issue #18): the dev shortcut seeds a sequence that RESOLVES
+  // to the requested scene so the summary screen has its 8 rows. In vitest
+  // `import.meta.env.DEV` is true, so the helper is active here.
+  it('devForceEnding seeds 8 decisions resolving to the requested scene', () => {
+    devForceEnding('ending-subsuelo-hierro');
+    expect(useBalanceStore.getState().decisions).toHaveLength(8);
+    // The seeded sequence re-resolves to the same scene through RF-043.
+    expect(useBalanceStore.getState().getEnding()).toBe('subsuelo-hierro');
+    expect(useEndingStore.getState().sceneId).toBe('ending-subsuelo-hierro');
+  });
+
+  it('devForceEnding keeps an existing 8-decision run untouched', () => {
+    useBalanceStore.setState({ decisions: ALL });
+    devForceEnding('ending-mediador');
+    expect(useBalanceStore.getState().decisions).toEqual(ALL);
   });
 });

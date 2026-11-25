@@ -5,6 +5,7 @@ import { attachInterlude } from '@/core/store/interludeStore';
 import { attachCheckpointCapture } from '@/core/store/checkpointStore';
 import { attachBossCheckpointSync, devJumpToBossPhase } from '@/core/store/bossStore';
 import { attachSavePersistence, useSaveStore } from '@/core/store/saveStore';
+import { attachEndingFlow } from '@/core/store/endingFlowStore';
 import { devForceEnding } from '@/core/store/endingStore';
 import { useCampaignStore } from '@/core/store/campaignStore';
 import { LEVELS } from '@/core/config';
@@ -28,6 +29,9 @@ attachCheckpointCapture();
 // Boss retry-at-phase sync (E16 / RF-074): arena station captures re-anchor
 // the boss phase and defeat events restart the current phase.
 attachBossCheckpointSync();
+// Post-ending flow (E17 part 5, issue #18): bus `ending:scene-finished`
+// (fired once by the Part-4 scene conductor) opens the summary screen.
+attachEndingFlow();
 // Slot-upgrade interlude (RF-088, issue #41 part 5): bus conductor for the
 // Confitería beat (scripted camera, slot grant, persistence).
 attachInterlude();
