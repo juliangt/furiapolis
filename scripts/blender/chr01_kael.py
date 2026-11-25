@@ -298,11 +298,18 @@ def key_pose(action_name, tables, frames):
     return act
 
 def loop(name, poses, dur_s):
-    """poses: list of keyframe poses evenly spread over the loop; last frame
-    duplicates the first for a seamless wrap."""
+    """poses: list of keyframe poses evenly spread over the loop; the final
+    frame repeats the first pose for a seamless wrap.
+    Issue #54 defect note: the original implementation keyed pose `i` at
+    frame `i`, collapsing every loop clip to a handful of frames (fall came
+    out as a 0.04 s static T-pose that played for the whole dead window)."""
     n = max(2, round(dur_s * FPS))
     frames = list(range(n + 1))
-    tables = [{frames[i]: p} for i, p in enumerate(poses)]
+    # Pose `i` lands at frame i·n/|poses|; the last pose slot wraps to the
+    # first pose so frame n closes the cycle (the caller's pose list does not
+    # need to end with a duplicate).
+    tables = [{round(i * n / len(poses)): p} for i, p in enumerate(poses)]
+    tables.append({n: poses[0]})
     return key_pose(name, tables, frames)
 
 zero = {}
