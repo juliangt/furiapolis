@@ -72,6 +72,24 @@ useCampaignStore.getState().bootFromSave();
   } as const;
   if (devEnding && devEnding in DEV_ENDING_IDS) {
     devForceEnding(DEV_ENDING_IDS[devEnding as keyof typeof DEV_ENDING_IDS]);
+    // Issue #76: seed a level-entry checkpoint (same pattern as `advanceTo`)
+    // so the story-beat latch persists a save pointing at the dev level
+    // instead of `levelId: ''` — without it, reloading without dev shortcuts
+    // boots N1 instead of the arena. The guard keys on `lastCheckpoint`
+    // (non-null exactly when `loadSave` restored a VALID save above) rather
+    // than `hasSave()`: a corrupt/discarded save stays in localStorage, so a
+    // `hasSave()` guard would skip the seed and the next story-beat write
+    // would resurrect the `levelId: ''` bug from the discarded payload.
+    if (useSaveStore.getState().lastCheckpoint === null) {
+      // `devLevel` is `string | null | false` (`null` when the `?level=`
+      // param is absent, `false` when DEV is off — both unreachable in
+      // practice here, but strict TS demands the narrowing; `level-08` is
+      // the ending's documented arena level).
+      useSaveStore.getState().requestCheckpoint(
+        typeof devLevel === 'string' ? devLevel : 'level-08',
+        null,
+      );
+    }
   }
 }
 // Per-level preloading (E07e part 4, RF-084): fetch ONLY the boot level's
