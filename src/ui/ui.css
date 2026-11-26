@@ -2168,6 +2168,27 @@
   color: var(--deco-ivory-dim);
 }
 
+/* Schematic Vision state label (issue #123, SPEC 11 §2 "Etiquetas de
+   estado"): small low-emphasis chip near the reticle baseline. Fixed and
+   pointer-transparent (the HUD root already is), it inherits the `hud--dim`
+   idle fade and adds no interaction surface of its own. */
+.hud__vision-label {
+  position: fixed;
+  left: 50%;
+  top: 64%;
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  color: var(--deco-gold);
+  border: 1px solid var(--color-gold-dim);
+  padding: 5px 10px;
+  background: var(--color-panel);
+  opacity: 0.85;
+}
+
 .loading-screen__hint {
   margin: 8px 0 0;
   font-family: var(--font-mono);
