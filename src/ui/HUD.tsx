@@ -25,6 +25,7 @@ import { Reticle } from './Reticle';
 import { FrequencySlots } from './FrequencySlots';
 import { StabilityEdge } from './StabilityEdge';
 import { InteractionPrompt } from './InteractionPrompt';
+import { InteractionMarkers } from './InteractionMarkers';
 import { BalanceMarker } from './BalanceMarker';
 import { LevelCompletedOverlay } from './LevelCompletedOverlay';
 import { BalanceOverlay } from './BalanceOverlay';
@@ -141,6 +142,8 @@ export function HUD() {
       {phase === 'playing' && <StabilityEdge />}
       {/* Interaction prompt (RF-007/RF-102): gameplay only. */}
       {phase === 'playing' && <InteractionPrompt />}
+      {/* Persistent interactable markers (issue #91 AC1): gameplay only. */}
+      {phase === 'playing' && <InteractionMarkers />}
       {/* Balance tally marker (RF-042): gameplay only. */}
       {phase === 'playing' && <BalanceMarker />}
       {/* Story subtitles (RF-093, issue #41 part 3): gameplay only. */}

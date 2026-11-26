@@ -32,6 +32,9 @@ export const ES_AR_DICTIONARY = {
   'hud.debugToggle': 'Debug',
   'hud.controls': 'Controles',
   'hud.hint.pause': 'Pausá con {ui:start}',
+  /** Persistent interactable markers (issue #91 phase 1, AC1). */
+  'hud.interactionMarkers.aria': 'Marcadores de puntos de interés',
+  'hud.interactionMarkers.distance': '{distance} m',
 
   // --- Menú de pausa (RF-105, SPEC 11 §3): Reanudar / Ajustes / Volver al
   // --- menú; la simulación ya queda congelada por la fase `paused` (RF-137).
@@ -64,6 +67,39 @@ export const ES_AR_DICTIONARY = {
   'keymap.action.vision': 'Visión Esquemática',
   'keymap.action.pause': 'Pausa',
   'keymap.action.keymap': 'Esta ayuda',
+  // --- Per-row descriptions (issue #91 phase 3, AC3): one short line per
+  // --- action explaining what it does and when it matters. es-AR voseo,
+  // --- same voice as the story/signs copy above.
+  'keymap.action.move.desc':
+    'Caminá por el nivel: el movimiento sigue la dirección de la cámara.',
+  'keymap.action.run.desc': 'Mantenélo apretado para correr.',
+  'keymap.action.jump.desc': 'Saltá obstáculos, plataformas y vacíos.',
+  'keymap.action.interact.desc':
+    'Activá estaciones, válvulas y los puntos marcados cuando aparezca la indicación.',
+  'keymap.action.absorb.desc':
+    'Mantené apretado mirando un emisor activo: canaliza un segundo y guarda su frecuencia en la ranura activa.',
+  'keymap.action.inject.desc':
+    'Inyectá la frecuencia de la ranura activa en un receptor. No consume la muestra.',
+  'keymap.action.invertPhase.desc':
+    'Invertí la fase de la muestra de la ranura activa: misma frecuencia, efecto contrario. Sin costo.',
+  'keymap.action.pulse.desc':
+    'Cargalo y soltalo para un pulso de área: aturde Vigías y agita la mecánica cercana. Cuesta Estabilidad.',
+  'keymap.action.discardSample.desc': 'Vacía la ranura activa, descartando su muestra.',
+  'keymap.action.vision.desc':
+    'Alterná la Visión Esquemática para ver emisores, receptores y mecanismos resaltados.',
+  'keymap.action.pause.desc': 'Abrí el menú de pausa.',
+  'keymap.action.keymap.desc': 'Abrí o cerrá esta ayuda.',
+  'keymap.action.slots.desc': 'Elegí qué muestra del Diapasón está activa.',
+  // --- Camera section (issue #91 phase 3, AC3): only real controls —
+  // --- pointer-lock drag, middle-button fallback drag, right stick, and the
+  // --- orbit-player auto-follow. There is no wheel zoom: none documented.
+  'keymap.section.camera': 'Cámara',
+  'keymap.action.camera': 'Orbitar',
+  'keymap.action.camera.desc':
+    'Mirá alrededor sin mover a Kael: la cámara orbita alrededor de él.',
+  'keymap.camera.kb': 'Clic + arrastrar',
+  'keymap.camera.note':
+    'Con un clic bloqueás el cursor y mirás moviendo el ratón (salís con Esc o pausando); también vale arrastrar con el botón del medio. En Órbita jugador, mientras caminás la cámara se acomoda sola detrás de Kael salvo que la controles vos.',
 
   // --- Subtítulos (RF-093, SPEC 10 §6 / issue #41 parte 3): nombre del
   // --- canal por línea y pista de salto --------------------------------------

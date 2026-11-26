@@ -16,11 +16,13 @@ import { attachOrbitInput, attachPointerLock, detachOrbitInput, readOrbitInput }
 import { useGameStore, useSettingsStore } from '@/core/store';
 import { playerRuntime } from '@/entities/playerRuntime';
 import {
+  approachYaw,
   boomDistance,
   boomOffset,
   cameraRightXZ,
   clampPitch,
   integrateAngle,
+  movementYaw,
   smoothingAlpha,
   smoothDistance,
 } from './orbitalCameraMath';
@@ -165,6 +167,9 @@ function OrbitPlayerCamera() {
 
   const yawRef = useRef(0);
   const pitchRef = useRef(0);
+  // Soft auto-follow (issue #91 AC2): seconds since the last manual orbit
+  // input; only frame-mutable refs here (no useState in useFrame).
+  const manualIdleRef = useRef(0);
   const distanceRef = useRef<number>(cam.distance);
   const pivotRef = useRef(
     new Vector3(
@@ -213,6 +218,26 @@ function OrbitPlayerCamera() {
     yawRef.current = integrateAngle(yawRef.current, orbit.stickX * ORBIT_STICK_SPEED * delta);
     pitchRef.current = integrateAngle(pitchRef.current, -orbit.stickY * ORBIT_STICK_SPEED * delta);
     pitchRef.current = clampPitch(pitchRef.current, cam.pitch.min, cam.pitch.max);
+
+    // --- Soft auto-follow (issue #91 AC2) ---------------------------------
+    // Any manual orbit input resets the idle timer and instantly suspends the
+    // follow; while idle AND moving with meaningful speed, ease the yaw toward
+    // "behind the movement direction" (shortest arc, gentle rate). Pitch is
+    // never auto-followed; when not moving the camera holds still (no drift).
+    const af = cam.autoFollow;
+    const manualInput =
+      orbit.pointerDX !== 0 || orbit.pointerDY !== 0 || orbit.stickX !== 0 || orbit.stickY !== 0;
+    manualIdleRef.current = manualInput ? 0 : manualIdleRef.current + delta;
+    if (af.enabled && manualIdleRef.current >= af.idleDelayS) {
+      const { x: vx, z: vz } = playerRuntime.velocity;
+      if (Math.hypot(vx, vz) >= af.minSpeedMps) {
+        yawRef.current = approachYaw(
+          yawRef.current,
+          movementYaw(vx, vz),
+          smoothingAlpha(af.strength, delta),
+        );
+      }
+    }
 
     // --- Follow pivot (smoothed, framerate-independent α) ----------------
     const pivotLift = cam.targetHeight - SPAWN_CONFIG.capsuleHeight / 2;

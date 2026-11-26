@@ -1628,8 +1628,8 @@
      canvas; the panel re-enables them so Cerrar is mouse-clickable when the
      overlay is opened from the HUD button (no pointer lock, e.g. paused). */
   pointer-events: auto;
-  min-width: 460px;
-  max-width: 620px;
+  min-width: 520px;
+  max-width: 700px;
   padding: 24px 32px;
   background: rgba(10, 12, 16, 0.92);
   border: 1px solid var(--color-gold);
@@ -1674,6 +1674,40 @@
 
 .keymap__action {
   color: rgba(220, 224, 235, 0.85);
+}
+
+/* Action label + its short description line (issue #91 phase 3, AC3):
+   the description sits under the label inside the same action cell. */
+.keymap__label {
+  display: block;
+}
+
+.keymap__desc {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  color: rgba(220, 224, 235, 0.45);
+}
+
+/* Camera section divider (issue #91 phase 3, AC3). */
+.keymap__section {
+  margin: 12px 0 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.35);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+}
+
+/* Auto-follow / pointer-lock note under the camera row. */
+.keymap__note {
+  margin: 4px 0 6px;
+  font-size: 10px;
+  line-height: 1.4;
+  color: rgba(220, 224, 235, 0.45);
 }
 
 .keymap__col {
@@ -2255,4 +2289,67 @@
   font-size: var(--font-size-xs);
   letter-spacing: 0.2em;
   color: var(--deco-ivory-dim);
+}
+
+/* --- Persistent interaction markers (issue #91 phase 1, AC1): small Déco
+   diamonds + distance readouts keeping interactables findable after the
+   player walks away from the proximity prompt. Positioned in pixels by
+   scene/InteractionMarkers; edge markers clamp to the viewport border. */
+.interaction-markers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  overflow: hidden;
+}
+
+.interaction-marker {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* Center the diamond on the projected point. */
+  transform: translate(-50%, -50%);
+  color: var(--deco-ivory);
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 2px var(--deco-ink);
+  white-space: nowrap;
+}
+
+.interaction-marker__diamond {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border: var(--line-hair) solid var(--deco-brass);
+  background: var(--deco-ink-soft);
+  transform: rotate(45deg);
+  transition: transform var(--transition-fast) var(--ease-deco);
+}
+
+/* NOTE: the edge variant's outward rotation is set inline by the component
+   (per-marker angle); the base 45 deg here only shapes on-screen diamonds. */
+.interaction-marker--edge .interaction-marker__diamond {
+  border-color: var(--deco-gold);
+}
+
+.interaction-marker__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.interaction-marker__name {
+  color: var(--deco-gold);
+  font-weight: 600;
+}
+
+.interaction-marker--edge .interaction-marker__name {
+  color: var(--deco-ivory-dim);
+}
+
+.interaction-marker__distance {
+  color: var(--deco-ivory-dim);
+  font-family: var(--font-mono);
 }

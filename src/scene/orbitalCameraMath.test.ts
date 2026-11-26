@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYER_CAMERA_CONFIG } from '../core/config';
 import {
+  approachYaw,
   boomDistance,
   boomOffset,
   cameraRightXZ,
   clamp,
   clampPitch,
   integrateAngle,
+  movementYaw,
   smoothingAlpha,
   smoothDistance,
+  wrapAnglePi,
 } from './orbitalCameraMath';
 
 const CAM = PLAYER_CAMERA_CONFIG;
@@ -129,5 +132,87 @@ describe('clamp', () => {
     expect(clamp(5, 0, 1)).toBe(1);
     expect(clamp(-5, 0, 1)).toBe(0);
     expect(clamp(0.5, 0, 1)).toBe(0.5);
+  });
+});
+
+describe('wrapAnglePi', () => {
+  it('leaves in-range angles untouched', () => {
+    expect(wrapAnglePi(0.7)).toBeCloseTo(0.7, 10);
+    expect(wrapAnglePi(-2.5)).toBeCloseTo(-2.5, 10);
+  });
+
+  it('wraps angles beyond ±π into [-π, π)', () => {
+    expect(wrapAnglePi(Math.PI + 0.1)).toBeCloseTo(-Math.PI + 0.1, 10);
+    expect(wrapAnglePi(-Math.PI - 0.1)).toBeCloseTo(Math.PI - 0.1, 10);
+    // Odd multiples of π land on the wrapped -π representation (same angle).
+    expect(wrapAnglePi(3 * Math.PI)).toBeCloseTo(-Math.PI, 10);
+    expect(wrapAnglePi(-3 * Math.PI)).toBeCloseTo(-Math.PI, 10);
+  });
+});
+
+describe('approachYaw', () => {
+  it('approaches the target by the alpha proportion (shortest arc)', () => {
+    // 0 → π/2 with α 0.5 lands at π/4.
+    expect(approachYaw(0, Math.PI / 2, 0.5)).toBeCloseTo(Math.PI / 4, 10);
+  });
+
+  it('takes the shortest arc across the ±π seam', () => {
+    // From +3 to −3: shortest arc is +0.28 through π, not −6 around.
+    const next = approachYaw(3, -3, 0.5);
+    const delta = wrapAnglePi(next - 3);
+    expect(delta).toBeGreaterThan(0);
+    expect(Math.abs(delta)).toBeLessThan(Math.PI);
+  });
+
+  it('never overshoots the target', () => {
+    let yaw = 2.9;
+    const target = -2.9;
+    for (let i = 0; i < 200; i++) {
+      const prev = yaw;
+      yaw = approachYaw(yaw, target, 0.2);
+      // Signed remaining distance shrinks monotonically and stays on-side.
+      const before = wrapAnglePi(target - prev);
+      const after = wrapAnglePi(target - yaw);
+      expect(Math.abs(after)).toBeLessThanOrEqual(Math.abs(before) + 1e-12);
+      if (before !== 0) expect(Math.sign(after)).toBe(Math.sign(before));
+    }
+    expect(Math.abs(wrapAnglePi(target - yaw))).toBeLessThan(1e-6);
+  });
+
+  it('is stable at zero delta (already at target)', () => {
+    expect(approachYaw(1.234, 1.234, 0.5)).toBeCloseTo(1.234, 10);
+    // π and −π are the same angle; the result stays put (as −π, the wrapped
+    // representation in (-π, π] used by integrateAngle).
+    expect(Math.abs(wrapAnglePi(approachYaw(Math.PI, -Math.PI, 0.5)))).toBeCloseTo(Math.PI, 10);
+  });
+
+  it('does nothing for alpha 0 and snaps for alpha 1', () => {
+    expect(approachYaw(0.5, 2, 0)).toBeCloseTo(0.5, 10);
+    expect(approachYaw(0.5, 2, 1)).toBeCloseTo(2, 10);
+  });
+});
+
+describe('movementYaw', () => {
+  it('yaw 0 for movement toward -Z (camera default behind)', () => {
+    expect(movementYaw(0, -3)).toBeCloseTo(0, 10);
+  });
+
+  it('camera boom opposes the movement direction', () => {
+    const vx = 1.5;
+    const vz = -2;
+    const yaw = movementYaw(vx, vz);
+    const off = boomOffset(yaw, 0, 1);
+    // Boom direction (pivot → camera) must be opposite to the move direction.
+    const dot = off.x * vx + off.z * vz;
+    expect(dot).toBeLessThan(0);
+    expect(Math.hypot(off.x, off.z)).toBeCloseTo(1, 10);
+  });
+
+  it('returns a wrapped angle for any direction', () => {
+    const yaw = movementYaw(-0.3, 0.9);
+    expect(yaw).toBeGreaterThan(-Math.PI);
+    expect(yaw).toBeLessThanOrEqual(Math.PI);
+    const off = boomOffset(yaw, 0, 1);
+    expect(off.x * -0.3 + off.z * 0.9).toBeLessThan(0);
   });
 });

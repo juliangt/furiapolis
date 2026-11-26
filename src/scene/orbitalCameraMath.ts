@@ -95,3 +95,34 @@ export function boomOffset(yaw: number, pitch: number, distance: number): Vec3Li
 export function cameraRightXZ(yaw: number): Vec3Like {
   return { x: Math.cos(yaw), y: 0, z: -Math.sin(yaw) };
 }
+
+/**
+ * Wraps any angle to the shortest representation in (-π, π]. Used to take
+ * the shortest arc between two yaws before easing (issue #91 AC2).
+ */
+export function wrapAnglePi(angle: number): number {
+  return (((angle + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+}
+
+/**
+ * Shortest-arc exponential approach of `current` yaw toward `target` yaw.
+ * The delta is wrapped to [−π, π] so the camera always turns the short way
+ * (never the long way around), then eased by `alpha` (a `smoothingAlpha`
+ * factor): step = delta · alpha — monotonic, no overshoot, and stable at
+ * zero delta (issue #91 AC2 soft auto-follow).
+ */
+export function approachYaw(current: number, target: number, alpha: number): number {
+  const delta = wrapAnglePi(target - current);
+  return integrateAngle(current, delta * alpha);
+}
+
+/**
+ * Orbit yaw that places the camera BEHIND a player moving along the
+ * normalized horizontal direction (`vx`, `vz`). Convention: yaw 0 keeps the
+ * camera at +Z looking toward −Z, so the view forward is (−sin yaw, −cos yaw);
+ * solving forward = move direction gives yaw = atan2(−vx, −vz). Result is
+ * wrapped to (−π, π].
+ */
+export function movementYaw(vx: number, vz: number): number {
+  return wrapAnglePi(Math.atan2(-vx, -vz));
+}

@@ -28,6 +28,7 @@ import { countPhysicsWorld, physicsBudgetSample } from '../physicsBudget';
 import { playerRuntime, requestTeleport } from '@/entities/playerRuntime';
 import { TargetingSystem } from '../TargetingSystem';
 import { InteractionSystem } from '../InteractionSystem';
+import { InteractionMarkers } from '../InteractionMarkers';
 import { AbsorbSystem } from '../AbsorbSystem';
 import { InjectSystem } from '../InjectSystem';
 import { InvertSystem } from '../InvertSystem';
@@ -735,6 +736,7 @@ export function LevelFrequencySystems() {
       <TargetingSystem />
       <SpatialAudioSystem />
       <InteractionSystem />
+      <InteractionMarkers />
       <AbsorbSystem />
       <InjectSystem />
       <InvertSystem />
