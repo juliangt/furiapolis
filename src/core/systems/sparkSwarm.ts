@@ -55,8 +55,11 @@ export const SPARK_SWARM_FSM_TARGET_PLAYER = 'player';
 // Types
 // ---------------------------------------------------------------------------
 
-/** FSM states (SPEC 07 §4: wander → seek → discharge → die). */
-export type SparkSwarmFsmStateId = 'wander' | 'seek' | 'discharge' | 'die';
+/**
+ * FSM states (SPEC 07 §4: wander → seek → discharge → die + the §5 pulse
+ * stun, issue #115: "Aturdible por Pulso: sí (5 s)").
+ */
+export type SparkSwarmFsmStateId = 'wander' | 'seek' | 'discharge' | 'die' | 'stunned';
 
 /** Full FSM state: the id, its timer and the recoil clock. */
 export interface SparkSwarmFsmState {
@@ -104,6 +107,12 @@ export interface SparkSwarmFsmInputs {
   contactEdge: boolean;
   /** EDGE: an ARMED rod is inside the dissipation radius this frame. */
   rodDissipateEdge: boolean;
+  /**
+   * EDGE: a resonance pulse landed within its radius this frame (one-frame
+   * edge from the bus; the entity resolves the radius). Stuns the swarm
+   * for `SPARK_SWARM_CONFIG.pulseStunDurationS` (issue #115).
+   */
+  pulseStunEdge: boolean;
 }
 
 /** Initial FSM state (mount): aimless wander. */
@@ -183,7 +192,11 @@ export function selectSwarmTarget(
  * it in a ref — the entity never copies fields back).
  *
  * The rod dissipation edge outranks everything (SPEC 07 §4: contact with an
- * armed rod within 2 m → "se descarga y desaparece" — terminal). In
+ * armed rod within 2 m → "se descarga y desaparece" — terminal). The
+ * resonance-pulse stun ranks just below it (SPEC 07 §5, issue #115):
+ * `stunned` holds the swarm in place — no seeking, no discharge, no contact
+ * damage — for `pulseStunDurationS`, then it falls back to `wander` (the
+ * stun resets the hunt: a re-armed pulse re-stuns from there). In
  * `wander` there is no contact tracking (nothing to contact without a
  * target) — the armed rod is still checked there: it is a contact TRAP on
  * the swarm's path, not a chased source, so drifting into it dissipates.
@@ -197,8 +210,27 @@ export function stepSparkSwarmFsm(
   if (inputs.rodDissipateEdge) {
     return { state: 'die', stateTimeS: 0, recoilRemainingS: 0 };
   }
+  // Pulse stun: from any live state, terminal-free (issue #115). An edge
+  // DURING stun re-arms the window (the pulse is an area effect).
+  if (inputs.pulseStunEdge) {
+    return {
+      state: 'stunned',
+      stateTimeS: 0,
+      recoilRemainingS: SPARK_SWARM_CONFIG.pulseStunDurationS,
+    };
+  }
 
   switch (current.state) {
+    case 'stunned': {
+      // The stun clock lives in `recoilRemainingS` (same hold-still
+      // semantics as the discharge recoil). Expired → aimless wander.
+      const remainingS = Math.max(0, current.recoilRemainingS - deltaS);
+      if (remainingS <= 0) {
+        return { state: 'wander', stateTimeS: 0, recoilRemainingS: 0 };
+      }
+      return { ...current, stateTimeS: current.stateTimeS + deltaS, recoilRemainingS: remainingS };
+    }
+
     case 'wander': {
       if (inputs.target) {
         return { state: 'seek', stateTimeS: 0, recoilRemainingS: 0 };
@@ -242,8 +274,8 @@ export function stepSparkSwarmFsm(
 
 /**
  * Steering speed for the current state (m/s): seek chases at the spec's
- * 4.5, wander drifts slowly. `discharge` holds still (recoil) and `die` is
- * gone — both return 0.
+ * 4.5, wander drifts slowly. `discharge` holds still (recoil), `stunned`
+ * is frozen by the pulse (issue #115) and `die` is gone — all return 0.
  */
 export function swarmSteeringSpeedMps(state: SparkSwarmFsmStateId): number {
   switch (state) {
@@ -252,6 +284,7 @@ export function swarmSteeringSpeedMps(state: SparkSwarmFsmStateId): number {
     case 'wander':
       return SPARK_SWARM_CONFIG.wanderSpeedMps;
     case 'discharge':
+    case 'stunned':
     case 'die':
       return 0;
   }

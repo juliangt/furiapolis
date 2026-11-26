@@ -119,6 +119,12 @@ export function SearchlightTurret({ id, def }: SearchlightTurretProps) {
   }, [id, def.initialYawOffset]);
   const fsmRef = useRef<TurretFsmState>(initialFsm);
   const absorbedEdgeRef = useRef(false);
+  /**
+   * `pulse:released` latch (issue #115, SPEC 07 §5 "congela 8 s"): the tick
+   * resolves the radius against THIS turret's XZ position and consumes the
+   * edge (WatcherAutomaton pattern — one pulse, one stun edge).
+   */
+  const pulseRef = useRef<{ x: number; z: number; radius: number } | null>(null);
   // Beam reach (level-data override or the config default): a mount-time
   // constant — plain render values, never refs (react-hooks/refs).
   const beamRange = def.beamRangeM ?? TURRET_FSM_CONFIG.beamRangeM;
@@ -212,6 +218,16 @@ export function SearchlightTurret({ id, def }: SearchlightTurretProps) {
     [],
   );
 
+  // Resonance pulse (SPEC 07 §5, issue #115): latch the bus event here; the
+  // tick decides whether THIS turret was inside the radius.
+  useEffect(
+    () =>
+      gameEvents.on('pulse:released', ({ origin, radius }) => {
+        pulseRef.current = { x: origin.x, z: origin.z, radius };
+      }),
+    [],
+  );
+
   // --- Occlusion queries -----------------------------------------------------
   // Player-aware blocking test (shared D-17 filter: static + declared
   // dynamic occluders; the player body never blocks).
@@ -286,9 +302,16 @@ export function SearchlightTurret({ id, def }: SearchlightTurretProps) {
     const previousFsm = fsmRef.current;
     const absorbedEdge = absorbedEdgeRef.current;
     absorbedEdgeRef.current = false;
+    // Pulse-stun edge (issue #115): the latched `pulse:released` resolved
+    // against the turret's mount position (it is fixed), consumed once.
+    const pulse = pulseRef.current;
+    pulseRef.current = null;
+    const pulseStunEdge =
+      pulse !== null &&
+      Math.hypot(pulse.x - def.position[0], pulse.z - def.position[2]) <= pulse.radius;
     fsmRef.current = stepTurretFsm(
       previousFsm,
-      { beamOnPlayer: beamOnPlayerRef.current, absorbedEdge },
+      { beamOnPlayer: beamOnPlayerRef.current, absorbedEdge, pulseStunEdge },
       delta,
       def.sweepHalfArcRad,
     );

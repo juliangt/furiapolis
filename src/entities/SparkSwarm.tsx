@@ -114,6 +114,12 @@ export function SparkSwarm({ id, position }: SparkSwarmProps) {
   const phaseRef = useRef(0);
   /** Last body translation (dev bridge telemetry; updated each tick). */
   const bodyPosRef = useRef({ x: position[0], y: position[1] + SPARK_SWARM_CONFIG.hoverHeightM, z: position[2] });
+  /**
+   * `pulse:released` latch (issue #115): the tick resolves this pulse's
+   * radius against THIS body's XZ position and consumes the edge
+   * (WatcherAutomaton pattern — one pulse, one stun edge).
+   */
+  const pulseRef = useRef<{ x: number; z: number; radius: number } | null>(null);
 
   useEffect(
     () => () => {
@@ -129,6 +135,16 @@ export function SparkSwarm({ id, position }: SparkSwarmProps) {
     registerDamageVolume(id, 'electric-discharge');
     return () => unregisterDamageVolume(id);
   }, [id]);
+
+  // Resonance pulse (SPEC 07 §5, issue #115): latch the bus event here; the
+  // tick decides whether THIS swarm was inside the radius.
+  useEffect(
+    () =>
+      gameEvents.on('pulse:released', ({ origin, radius }) => {
+        pulseRef.current = { x: origin.x, z: origin.z, radius };
+      }),
+    [],
+  );
 
   // SPEC 07 §0: after the player respawn every enemy returns to patrol —
   // the swarm drops any hunt back to `wander` (a rod-dissipated swarm
@@ -210,8 +226,20 @@ export function SparkSwarm({ id, position }: SparkSwarmProps) {
       contactEdge = d2 <= SPARK_SWARM_CONFIG.contactRadiusM ** 2;
     }
 
+    // Pulse-stun edge: the latched `pulse:released` resolved against THIS
+    // body's XZ position (SPEC 07 §5 "sí (5 s)" — issue #115), consumed
+    // exactly once like the Watcher's stun edge.
+    const pulse = pulseRef.current;
+    pulseRef.current = null;
+    const pulseStunEdge =
+      pulse !== null && Math.hypot(pulse.x - pos.x, pulse.z - pos.z) <= pulse.radius;
+
     const prev = fsmRef.current;
-    const fsm = (fsmRef.current = stepSparkSwarmFsm(prev, { target, contactEdge, rodDissipateEdge }, delta));
+    const fsm = (fsmRef.current = stepSparkSwarmFsm(
+      prev,
+      { target, contactEdge, rodDissipateEdge, pulseStunEdge },
+      delta,
+    ));
 
     // Debug mirror (RNF-012, issue #20 part 6): FSM state EDGES only.
     if (fsm.state !== prev.state) {
@@ -238,7 +266,10 @@ export function SparkSwarm({ id, position }: SparkSwarmProps) {
       return;
     }
 
-    const huntingPlayer = fsm.state !== 'wander' && target?.kind === 'player';
+    // Hunt cue: only while actively hunting (seek/discharge) — the pulse
+    // stun must not blare the cue (issue #115).
+    const huntingPlayer =
+      (fsm.state === 'seek' || fsm.state === 'discharge') && target?.kind === 'player';
     if (huntingPlayer && !huntingPlayerRef.current) {
       audioEngine.playTone(SWARM_HUNT_CUE, 'mechanics');
     }
@@ -249,7 +280,12 @@ export function SparkSwarm({ id, position }: SparkSwarmProps) {
     }
     dischargingRef.current = fsm.state === 'discharge';
 
-    setDamageVolumeInside(id, contactEdge && target?.kind === 'player');
+    // No contact damage while stunned: "no seeking, no discharge" (issue
+    // #115) — the swarm may drift into the player but stays harmless.
+    setDamageVolumeInside(
+      id,
+      fsm.state !== 'stunned' && contactEdge && target?.kind === 'player',
+    );
 
     // --- 2. Steering: accelerate toward the target / drift wandering. ----
     const speed = swarmSteeringSpeedMps(fsm.state);

@@ -11,7 +11,7 @@ import { TURRET_FSM_CONFIG } from '../config';
 
 const HALF_ARC = Math.PI / 4;
 const STEP = 0.016;
-const inputs = (beamOnPlayer = false, absorbedEdge = false) => ({ beamOnPlayer, absorbedEdge });
+const inputs = (beamOnPlayer = false, absorbedEdge = false) => ({ beamOnPlayer, absorbedEdge, pulseStunEdge: false });
 
 describe('turretFsm (SPEC 07 §3, E13 part 1)', () => {
   it('sweeps at the SPEC speed (15°/s), ping-ponging at the arc ends', () => {
@@ -116,5 +116,92 @@ describe('resetTurretFsm (SPEC 07 §0 respawn reset, issue #118)', () => {
     const reset = resetTurretFsm(frozen);
     expect(reset).toBe(frozen);
     expect(reset.state).toBe('frozen');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Resonance pulse stun (issue #115 — SPEC 07 §5 "Aturdible por Pulso: sí
+// (congela 8 s)"): transient, distinct from the permanent motor freeze.
+// ---------------------------------------------------------------------------
+
+const stunInputs = (pulseStunEdge = false, beamOnPlayer = false, absorbedEdge = false) => ({
+  pulseStunEdge,
+  beamOnPlayer,
+  absorbedEdge,
+});
+
+describe('turretFsm pulse stun (issue #115)', () => {
+  it('a pulse within radius stuns from sweep AND lock, holding the yaw', () => {
+    const s0 = createTurretFsmState(0.15);
+    const stunned = stepTurretFsm(s0, stunInputs(true), STEP, HALF_ARC);
+    expect(stunned.state).toBe('stunned');
+    expect(stunned.yaw).toBe(0.15); // rotor holds its angle
+    expect(stunned.stunRemainingS).toBeCloseTo(TURRET_FSM_CONFIG.pulseStunDurationS);
+
+    const lock = { ...createTurretFsmState(0.25), state: 'lock' as const };
+    const stunnedFromLock = stepTurretFsm(lock, stunInputs(true), STEP, HALF_ARC);
+    expect(stunnedFromLock.state).toBe('stunned');
+    expect(stunnedFromLock.yaw).toBe(0.25);
+  });
+
+  it('the stun is TRANSIENT: after the window it resumes sweeping (unlike frozen)', () => {
+    let s = stepTurretFsm(createTurretFsmState(0.1), stunInputs(true), STEP, HALF_ARC);
+    expect(s.state).toBe('stunned');
+    // Hold without moving for the whole window.
+    let elapsed = STEP;
+    while (s.stunRemainingS - STEP > 0) {
+      s = stepTurretFsm(s, stunInputs(), STEP, HALF_ARC);
+      elapsed += STEP;
+      expect(s.state).toBe('stunned');
+      expect(s.yaw).toBe(0.1);
+    }
+    // The expiring step leaves `stunned` and sweeps again.
+    const resumed = stepTurretFsm(s, stunInputs(), s.stunRemainingS, HALF_ARC);
+    expect(resumed.state).toBe('sweep');
+    expect(resumed.stunRemainingS).toBe(0);
+    const moving = stepTurretFsm(resumed, stunInputs(), STEP, HALF_ARC);
+    expect(moving.yaw).toBeCloseTo(0.1 + TURRET_FSM_CONFIG.sweepSpeedRadS * STEP);
+    expect(elapsed).toBeLessThanOrEqual(TURRET_FSM_CONFIG.pulseStunDurationS + 1e-9);
+  });
+
+  it('a pulse edge DURING stun re-arms the full window', () => {
+    let s = stepTurretFsm(createTurretFsmState(), stunInputs(true), STEP, HALF_ARC);
+    // Let most of the window elapse…
+    s = stepTurretFsm(s, stunInputs(), TURRET_FSM_CONFIG.pulseStunDurationS - 0.1, HALF_ARC);
+    expect(s.state).toBe('stunned');
+    expect(s.stunRemainingS).toBeCloseTo(0.1);
+    // …then a second pulse re-arms the full duration.
+    s = stepTurretFsm(s, stunInputs(true), STEP, HALF_ARC);
+    expect(s.state).toBe('stunned');
+    expect(s.stunRemainingS).toBeCloseTo(TURRET_FSM_CONFIG.pulseStunDurationS);
+  });
+
+  it('a stunned turret keeps its beam OFF (no drain while stunned)', () => {
+    const stunned = stepTurretFsm(createTurretFsmState(), stunInputs(true), STEP, HALF_ARC);
+    expect(isTurretBeamLive(stunned)).toBe(false);
+    // And it cannot enter lock while stunned (beam is off).
+    const still = stepTurretFsm(stunned, stunInputs(false, true), STEP, HALF_ARC);
+    expect(still.state).toBe('stunned');
+  });
+
+  it('a pulse does NOT freeze a motor-frozen turret (RF-063 is permanent)', () => {
+    const frozen = createFrozenTurretState(0.4);
+    const s = stepTurretFsm(frozen, stunInputs(true), STEP, HALF_ARC);
+    expect(s.state).toBe('frozen');
+    expect(s).toBe(frozen);
+  });
+
+  it('a motor absorb during stun wins (permanent freeze replaces the stun)', () => {
+    let s = stepTurretFsm(createTurretFsmState(0.2), stunInputs(true), STEP, HALF_ARC);
+    s = stepTurretFsm(s, stunInputs(false, false, true), STEP, HALF_ARC);
+    expect(s.state).toBe('frozen');
+    expect(s.stunRemainingS).toBe(0);
+  });
+
+  it('respawn reset drops a stun back to sweep (SPEC 07 §0)', () => {
+    const stunned = stepTurretFsm(createTurretFsmState(0.3), stunInputs(true), STEP, HALF_ARC);
+    const reset = resetTurretFsm(stunned);
+    expect(reset.state).toBe('sweep');
+    expect(reset.stunRemainingS).toBe(0);
   });
 });
