@@ -56,6 +56,13 @@ export interface PlayerProps {
 // Derived capsule dimensions from SPAWN_CONFIG (no hardcoded body numbers).
 const CAPSULE_RADIUS = SPAWN_CONFIG.capsuleRadius;
 const CAPSULE_HALF_HEIGHT = (SPAWN_CONFIG.capsuleHeight - CAPSULE_RADIUS * 2) / 2;
+/**
+ * Visual offset for the char.kael model (issue #90): the GLB is authored
+ * feet-at-origin, but the kinematic body group's origin is the CAPSULE
+ * CENTER, so the model must be shifted down by half the capsule height to
+ * put its feet on the collider's bottom point.
+ */
+const MODEL_FOOT_OFFSET_M = -(CAPSULE_HALF_HEIGHT + CAPSULE_RADIUS);
 
 /** Y axis quaternion scratch object (frame code, zero allocation per tick). */
 const YAW_QUATERNION = new Quaternion();
@@ -345,7 +352,7 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     // probe uses the FEET height (capsule center minus bottom hemisphere);
     // deep tanks are kept unreachable by level geometry, so any positive
     // depth here is a legal wade.
-    const feetY = capsuleCenter.y - (CAPSULE_HALF_HEIGHT + CAPSULE_RADIUS);
+    const feetY = capsuleCenter.y + MODEL_FOOT_OFFSET_M;
     let wadeDepth = 0;
     for (const volume of getWadeVolumes()) {
       const depth = probeWadeDepth(volume, volume.getSurfaceY(), capsuleCenter.x, feetY, capsuleCenter.z);
@@ -484,7 +491,9 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
           </mesh>
         }
       >
-        <KaelModel />
+        {/* Feet-at-origin GLB (issue #90): shift down from the capsule
+            center so the model's feet meet the collider's bottom. */}
+        <KaelModel position={[0, MODEL_FOOT_OFFSET_M, 0]} />
       </Suspense>
       <CapsuleCollider args={[CAPSULE_HALF_HEIGHT, CAPSULE_RADIUS]} />
     </BaseActor>
