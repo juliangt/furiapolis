@@ -97,6 +97,18 @@ describe('candidate selection', () => {
     expect(selectCandidate(getInteractables(), 0, 0, FORWARD)).toBeNull();
   });
 
+  it('stores the optional outline handle for the pulse reveal (issue #121)', () => {
+    const handle = { current: null as unknown };
+    registerInteractable({ ...candidate('a', [0, 0, -2]), outline: handle });
+    const stored = getInteractables().find((entry) => entry.id === 'a');
+    expect(stored?.outline).toBe(handle);
+    // The handle is ref-like: mutations through it stay visible to readers.
+    handle.current = { id: 'mesh' };
+    expect(getInteractables().find((entry) => entry.id === 'a')?.outline?.current).toEqual({
+      id: 'mesh',
+    });
+  });
+
   it('radiusM override widens (or narrows) the per-candidate radius', () => {
     // 2.58 m out: past the default 2.5 m radius (issue #90 stand point)…
     registerInteractable(candidate('wide', [0, 0, -2.58], 'n', 'a'));

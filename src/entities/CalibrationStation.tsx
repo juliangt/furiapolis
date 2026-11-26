@@ -90,6 +90,8 @@ export function CalibrationStation({ id, levelId, position = [0, 0, 0] }: Calibr
   const glowMaterialRef = useRef<MeshStandardMaterial | null>(null);
   const needleRef = useRef<Object3D | null>(null);
   const chimesRef = useRef<Object3D | null>(null);
+  // Pulse reveal outline handle (SPEC 03 §3.4 effect ④, issue #121).
+  const rootRef = useRef<Object3D | null>(null);
 
   const channelRef = useRef<CalibrationChannel | null>(null);
   const ownsPinRef = useRef(false);
@@ -124,6 +126,8 @@ export function CalibrationStation({ id, levelId, position = [0, 0, 0] }: Calibr
       name: INTERACTION_STRINGS.calibration.name,
       action: INTERACTION_STRINGS.calibration.action,
       position,
+      // Pulse reveal outline target (issue #121).
+      outline: rootRef,
     });
     return () => {
       unregisterInteractable(id);
@@ -250,7 +254,7 @@ export function CalibrationStation({ id, levelId, position = [0, 0, 0] }: Calibr
   });
 
   return (
-    <group position={position} name={`calibration-station-${id}`}>
+    <group ref={rootRef} position={position} name={`calibration-station-${id}`}>
       {/* Solid body (E07c part 5): fixed cylinder proxy over the pedestal so
           Kael and the camera cannot walk through the station (RF-131 spirit —
           station geometry is level furniture, not kit, so the proxy lives in

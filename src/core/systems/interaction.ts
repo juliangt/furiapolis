@@ -47,6 +47,14 @@ export interface InteractionCandidate {
    * proxy back to a walk-through size.
    */
   readonly radiusM?: number;
+  /**
+   * Optional outline handle for the pulse reveal (SPEC 03 §3.4 effect ④,
+   * issue #121): a ref-like `{ current }` holding the entity's outlineable
+   * root object (a three.js `Object3D`, kept `unknown` here so core stays
+   * three-free). When present, a released pulse inside the radius outlines
+   * this interactable for `PULSE_CONFIG.revealDuration` (scene driver).
+   */
+  readonly outline?: { current: unknown };
 }
 
 const candidates = new Map<string, InteractionCandidate>();

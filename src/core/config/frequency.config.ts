@@ -68,6 +68,7 @@ const INJECT_COOLDOWN_RANGE: TuningRange = { min: 0.3, max: 1.0 };
 const PULSE_COST_RANGE: TuningRange = { min: 15, max: 35 };
 const PULSE_RADIUS_RANGE: TuningRange = { min: 8, max: 14 };
 const PULSE_STUN_RANGE: TuningRange = { min: 3, max: 8 };
+const PULSE_REVEAL_RANGE: TuningRange = { min: 1, max: 3 };
 
 /** Band table (SPEC 03 §1.1). Out-of-band Hz values classify as `null`. */
 export const FREQUENCY_BANDS: readonly BandDef[] = [
@@ -166,6 +167,13 @@ export const PULSE_CONFIG = {
   fogDissipation: 8,
   /** Internal recharge after a pulse, in s (range 1–4). */
   internalCooldown: 2,
+  /**
+   * Effect ④ (SPEC 03 §3.4 / issue #121): the pulse reveals the outline of
+   * interactable mechanisms inside the radius for this long (game clock).
+   */
+  revealDuration: 1.5,
+  /** Outline fade-out tail AFTER `revealDuration`, in s. */
+  revealFade: 0.35,
 } as const;
 
 /**
@@ -291,6 +299,7 @@ export const FREQUENCY_SPEC_RANGES = {
   pulseCost: PULSE_COST_RANGE,
   pulseRadius: PULSE_RADIUS_RANGE,
   pulseStun: PULSE_STUN_RANGE,
+  pulseReveal: PULSE_REVEAL_RANGE,
 } as const;
 
 /**

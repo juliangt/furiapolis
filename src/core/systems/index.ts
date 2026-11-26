@@ -16,6 +16,7 @@ export * from './harmony';
 export * from './hazardCycle';
 export * from './inject';
 export * from './pressure';
+export * from './pulseReveal';
 export * from './railhoundFsm';
 export * from './sparkSwarm';
 export * from './reflectorAlignment';
