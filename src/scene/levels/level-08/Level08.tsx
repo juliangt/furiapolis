@@ -28,11 +28,13 @@ import {
   LevelSign,
   LevelToolBridge,
 } from '../levelFramework';
-import { TriggerVolume } from '@/entities';
+import { BalanceValve, TriggerVolume } from '@/entities';
 import { EndingDirector } from '@/scene/EndingDirector';
 import { AccessScene } from './AccessScene';
+import { ArenaGate08 } from './ArenaGate08';
 import {
   LEVEL_08,
+  LEVEL_08_BALANCE_VALVE,
   LEVEL_08_CENTRAL,
   LEVEL_08_FLOORS,
   LEVEL_08_KILL_VOLUMES,
@@ -148,6 +150,13 @@ export function Level08() {
       {LEVEL_08_STATIONS.map((station) => (
         <CalibrationStation key={station.id} {...station} />
       ))}
+
+      {/* Issue #112 — the FINAL Balance Valve (decision 8) + the arena gate:
+          the valve (armed on mount, entry platform) gates the fight. The
+          closed gate blocks the radial bridge and keeps the boss idle until
+          the decision is confirmed; the confirm opens it and engages. */}
+      <BalanceValve {...LEVEL_08_BALANCE_VALVE} />
+      <ArenaGate08 />
 
       {/* Kill volumes: the annular cloud-sea fall catcher. */}
       {LEVEL_08_KILL_VOLUMES.map((volume) => (

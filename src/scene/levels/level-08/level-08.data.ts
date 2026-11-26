@@ -163,6 +163,43 @@ export const LEVEL_08_STATIONS: Array<{ id: string; levelId: string; position: V
 ];
 
 // ---------------------------------------------------------------------------
+// Válvula #8 (issue #112 — GDD §5.4: the Main Distribution Valve is operated
+// "8 veces en total"): the FINAL Balance Valve stands on the arena entry
+// platform, next to st-n8-01 and BEFORE the arena gate — reachable on both
+// entry paths (elevator ride and the skip path). It arms on mount (it is
+// not a level-end valve: it gates the fight itself) and records decision 8
+// of 8 (slot 7, 0-based). Its confirmation opens `LEVEL_08_ARENA_GATE` and
+// engages the boss (`beginFight`), so no run can reach Armonía Cero with 7
+// decisions.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_08_BALANCE_VALVE = {
+  id: 'balance-valve.n8',
+  levelId: LEVEL_08.id,
+  /** 0-based slot: decision 8 of 8 (`balanceStore.decisions[7]`). */
+  decisionIndex: 7,
+  /** West side of the entry platform (st-n8-01 sits east), facing the
+      elevator arrival (+Z — the console front is −Z after export). */
+  position: [-2.4, 0.1, 34] as Vec3,
+  rotationY: Math.PI,
+  /** Always-on valve: it gates the fight, not a level exit. */
+  armedOnMount: true,
+} as const;
+
+/** Arena gate on the radial bridge (issue #112): a closed bar blocks the
+    bridge (z 27..32, see `LEVEL_08_FLOORS`) until decision 8 is confirmed;
+    `ArenaGate08` mounts the collider + visible bar and opens on
+    `balance:decision-confirmed` with `index === 8`. */
+export const LEVEL_08_ARENA_GATE = {
+  id: 'n8.arena-gate',
+  /** Bar CENTER: across the bridge at its entry-side end (z ≈ 30), top at
+      2 m — above the capsule, so the closed bar blocks the walk-through. */
+  position: [0, 1.0, 30] as Vec3,
+  /** Spans the 3 m bridge plus margin; 2 m tall; 0.5 m thick. */
+  size: [3.4, 2.0, 0.5] as Vec3,
+} as const;
+
+// ---------------------------------------------------------------------------
 // Kill volumes — the annular fall catcher (SPEC 08 §6.4): one box under the
 // WHOLE arena (the ring gaps are the fall path; respawn at st-n8-01).
 // ---------------------------------------------------------------------------
@@ -193,6 +230,8 @@ export const LEVEL_08_SIGNS: LevelSignPlacement[] = [
   { text: 'level-08.sign.vigias', position: [3.8, 1.8, 33], rotationY: -Math.PI / 2 },
   // E17 part 1 — plaza plate beside the elevator (facing -Z, to the rider).
   { text: 'level-08.sign.plaza', position: [-2.6, -38.6, 42.4], rotationY: Math.PI },
+  // Issue #112 — plate over the final Balance Valve (facing the elevator).
+  { text: 'level-08.sign.valvula', position: [-2.4, 2.4, 34], rotationY: Math.PI },
 ];
 
 // ---------------------------------------------------------------------------

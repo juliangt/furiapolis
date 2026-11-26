@@ -377,6 +377,9 @@ export const ES_AR_DICTIONARY = {
   // --- E17 part 1 (issue #18): access scene (obelisco + ascensor ceremonial)
   'camera.mode.obeliscoRide': 'Ascensor del Obelisco',
   'level-08.sign.plaza': 'PLAZA DE LA CONVERGENCIA — OBELISCO CRONOMÉTRICO. EL ASCENSOR CEREMONIAL SUBE A LA CÚPULA DE BABEL',
+  // Issue #112: plate over the final Balance Valve (the 8th decision gates
+  // the fight — GDD §5.4 "8 veces en total").
+  'level-08.sign.valvula': 'VÁLVULA DE DISTRIBUCIÓN MAESTRA — DECIDÍ EL DESTINO DE LA ÚLTIMA VUELTA ANTES DE ENTRAR AL CORAZÓN. LA COMPUERTA NO SE ABRE SIN DECISIÓN',
   // --- E17 part 4 (issue #18): ending scenes (SPEC 10 §4) ------------------
   // Camera labels (scripted dolly modes, not in the HUD buttons).
   'camera.mode.endingMediador': 'Final — Amanecer en el Obelisco',

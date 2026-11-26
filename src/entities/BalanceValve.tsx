@@ -37,6 +37,13 @@ export interface BalanceValveProps {
    * session. When omitted, only this session's `level:completed` arms it.
    */
   armOnPuzzle?: string;
+  /**
+   * ARM the valve immediately on mount (issue #112): the N8 arena-entry
+   * valve is NOT a level-end valve — it is always available (it gates the
+   * boss fight itself). Default `false`: every other valve keeps arming by
+   * `level:completed` / `armOnPuzzle`.
+   */
+  armedOnMount?: boolean;
 }
 
 /**
@@ -62,6 +69,7 @@ export function BalanceValve({
   position = [0, 0, 0],
   rotationY = 0,
   armOnPuzzle,
+  armedOnMount = false,
 }: BalanceValveProps) {
   const registerEntity = useGameStore((state) => state.registerEntity);
   const unregisterEntity = useGameStore((state) => state.unregisterEntity);
@@ -69,10 +77,13 @@ export function BalanceValve({
   // Decision state is store state (reactive, cheap — flips once per run).
   const decided = useBalanceStore((state) => state.decisions[decisionIndex] !== undefined);
 
-  // Armed = level finished (this session's `level:completed`) OR restored
-  // past the exit puzzle. One-shot mirrors; never per-frame state.
-  const [armed, setArmed] = useState(() =>
-    armOnPuzzle ? useSaveStore.getState().puzzlesSolved.includes(armOnPuzzle) : false,
+  // Armed = level finished (this session's `level:completed`), restored
+  // past the exit puzzle, or the always-on N8 arena valve (`armedOnMount`,
+  // issue #112). One-shot mirrors; never per-frame state.
+  const [armed, setArmed] = useState(
+    () =>
+      armedOnMount ||
+      (armOnPuzzle ? useSaveStore.getState().puzzlesSolved.includes(armOnPuzzle) : false),
   );
   const armedRef = useRef(armed);
   useEffect(() => {
