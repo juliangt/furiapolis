@@ -29,6 +29,7 @@ import { LevelExit07 } from './LevelExit07';
 import { PuzzleBridge07 } from './PuzzleBridge07';
 import { TowerSpine07 } from './TowerSpine07';
 import { VargaLab07 } from './VargaLab07';
+import { ClockSign } from '../ClockSign';
 import {
   LEVEL_07,
   LEVEL_07_BALANCE_VALVE,
@@ -134,6 +135,10 @@ export function Level07() {
 
       {/* Vertigo spine: stair/walkway/coil Blender modules + fog sheets. */}
       <TowerSpine07 />
+
+      {/* Ten-Hour Clock face (issue #134 decision A) — at the base cota
+          plate: the cycle's last stretch reads while ascending. */}
+      <ClockSign hour={LEVEL_07.clockHour} position={[-2.5, 0.8, -3.4]} />
 
       {/* Instanced decoration (RF-123): light shafts over the puzzle areas. */}
       <LevelDecoration runs={LEVEL_07_DECORATION} />

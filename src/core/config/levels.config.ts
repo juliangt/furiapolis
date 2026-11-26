@@ -112,6 +112,13 @@ export interface LevelDefinition {
   name: string;
   /** Depth plate, e.g. −60 m (diegetic sign at spawn). */
   cota: string;
+  /**
+   * Ten-Hour Clock face value at this level (issue #134 decision A): the
+   * campaign covers ONE full cycle of the Reloj de Diez Horas, so the
+   * manifest climbs hora 0 (N1) → hora 9 (N8). Rendered on the diegetic
+   * clock plate beside the spawn cota (see `scene/levels/ClockSign`).
+   */
+  clockHour: number;
   stratum: StratumId;
   ambience: LevelAmbience;
   /** Player spawn (XZ ground position + yaw; Y is capsule-derived). */
@@ -132,6 +139,8 @@ const LEVEL_01: LevelDefinition = {
   id: 'level-01',
   name: t('level-01.name'),
   cota: t('level-01.sign.cota'),
+  // Cycle start: deep night in the Abisal vaults (one full cycle, #134 A).
+  clockHour: 0,
   stratum: 'abisal',
   ambience: {
     fog: { color: '#c2571e', density: 0.055 },
@@ -180,6 +189,7 @@ const LEVEL_02: LevelDefinition = {
   id: 'level-02',
   name: t('level-02.name'),
   cota: t('level-02.sign.cota'),
+  clockHour: 1,
   stratum: 'abisal',
   ambience: {
     // Same Abisal fog family as N1, a touch thinner and darker (higher
@@ -233,6 +243,8 @@ const LEVEL_03: LevelDefinition = {
   id: 'level-03',
   name: t('level-03.name'),
   cota: t('level-03.sign.cota'),
+  // Dawn breaks over the estuary (first exterior, open air).
+  clockHour: 3,
   stratum: 'portuario',
   ambience: {
     // Portuario (SPEC 09 N3): blue-grey foggy port, visibly thinner than the
@@ -294,6 +306,7 @@ const LEVEL_04: LevelDefinition = {
   id: 'level-04',
   name: t('level-04.name'),
   cota: t('level-04.sign.cota'),
+  clockHour: 4,
   stratum: 'portuario',
   ambience: {
     // Portuario INTERIOR (SPEC 09 N4): the same blue-grey family as N3 but
@@ -355,6 +368,8 @@ export const LEVEL_05: LevelDefinition = {
   id: 'level-05',
   name: t('level-05.name'),
   cota: t('level-05.sign.cota'),
+  // Mid-cycle: the avenue's night equals the clock's half turn.
+  clockHour: 5,
   stratum: 'civico',
   ambience: {
     // Cívico (SPEC 09 N5): open monumental avenue at night — the thinnest
@@ -415,6 +430,7 @@ export const LEVEL_06: LevelDefinition = {
   id: 'level-06',
   name: t('level-06.name'),
   cota: t('level-06.sign.cota'),
+  clockHour: 6,
   // SPEC 09 §N6's "Estrato Cívico" IS the manifest stratum (canonical ids,
   // SPEC 12 §3 / D-16 — renamed from the provisional `colosal` in E18).
   stratum: 'civico',
@@ -472,6 +488,8 @@ export const LEVEL_07: LevelDefinition = {
   id: 'level-07',
   name: t('level-07.name'),
   cota: t('level-07.sign.cota'),
+  // The storm sky of the Celeste stratum: the cycle's last stretch.
+  clockHour: 8,
   // SPEC 09 §N7's "Estrato Celeste" IS the manifest stratum (canonical ids,
   // SPEC 12 §3 / D-16 — renamed from the provisional `altisferico` in E18).
   stratum: 'celeste',
@@ -535,6 +553,8 @@ export const LEVEL_08: LevelDefinition = {
   id: 'level-08',
   name: t('level-08.name'),
   cota: t('level-08.sign.cota'),
+  // Cycle end under Babel: the last hora before the Mediador recalibrates.
+  clockHour: 9,
   // SPEC 08 is the dome top above N7; celeste stays its stratum family.
   stratum: 'celeste',
   ambience: {

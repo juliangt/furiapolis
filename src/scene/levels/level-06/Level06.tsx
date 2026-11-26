@@ -28,6 +28,7 @@ import { Garrison06 } from './Garrison06';
 import { LevelExit06 } from './LevelExit06';
 import { PuzzleBridge06 } from './PuzzleBridge06';
 import { Stage06 } from './Stage06';
+import { ClockSign } from '../ClockSign';
 import {
   LEVEL_06,
   LEVEL_06_BALANCE_VALVE,
@@ -128,6 +129,8 @@ export function Level06() {
       {LEVEL_06_SIGNS.map((sign, index) => (
         <LevelSign key={index} {...sign} text={formatActionTokens(t(sign.text))} />
       ))}
+      {/* Ten-Hour Clock face (issue #134 decision A) — cycle companion of the spawn cota. */}
+      <ClockSign hour={LEVEL_06.clockHour} position={ [-23.8, 0.9, 9] } rotationY={ Math.PI / 2 } />
 
       {/* Dev-only traversal aid: window.__tpLandmark(name). */}
       <LevelDevBridge landmarks={LEVEL_06_LANDMARKS} />

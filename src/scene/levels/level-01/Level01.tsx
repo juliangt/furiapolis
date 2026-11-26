@@ -21,6 +21,7 @@ import {
   LevelSpawn,
   LevelToolBridge,
 } from '../levelFramework';
+import { ClockSign } from '../ClockSign';
 import {
   LEVEL_01,
   LEVEL_01_BALANCE_VALVE,
@@ -161,6 +162,8 @@ export function Level01() {
       {LEVEL_01_SIGNS.map((sign, index) => (
         <LevelSign key={index} {...sign} text={formatActionTokens(t(sign.text))} />
       ))}
+      {/* Ten-Hour Clock face (issue #134 decision A) — cycle companion of the spawn cota. */}
+      <ClockSign hour={LEVEL_01.clockHour} position={ [-35.8, 0.9, 2] } rotationY={ Math.PI / 2 } />
 
       {/* Dev-only traversal aid: window.__tpLandmark(name). */}
       <LevelDevBridge landmarks={LEVEL_01_LANDMARKS} />

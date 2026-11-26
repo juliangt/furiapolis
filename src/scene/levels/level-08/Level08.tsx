@@ -32,6 +32,7 @@ import { BalanceValve, TriggerVolume } from '@/entities';
 import { EndingDirector } from '@/scene/EndingDirector';
 import { AccessScene } from './AccessScene';
 import { ArenaGate08 } from './ArenaGate08';
+import { ClockSign } from '../ClockSign';
 import {
   LEVEL_08,
   LEVEL_08_BALANCE_VALVE,
@@ -167,6 +168,8 @@ export function Level08() {
       {LEVEL_08_SIGNS.map((sign, index) => (
         <LevelSign key={index} {...sign} text={formatActionTokens(t(sign.text))} />
       ))}
+      {/* Ten-Hour Clock face (issue #134 decision A) — cycle companion of the spawn cota. */}
+      <ClockSign hour={LEVEL_08.clockHour} position={ [-3.8, 0.9, 33] } rotationY={ Math.PI / 2 } />
 
       {/* E17 part 2 — narrative channels (SPEC 10 §2): Vance's arena screen
           on a perimeter post + Clara's voice tube on the entry platform

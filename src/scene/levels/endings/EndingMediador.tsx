@@ -1,4 +1,5 @@
 import { BlenderAsset } from '@/assets-pipeline';
+import { ClockSign } from '../ClockSign';
 import { EndingSceneShell } from './EndingSceneShell';
 
 /**
@@ -119,6 +120,11 @@ export function EndingMediador() {
       <PlazaLamps />
       <DawnSkyline />
       <OpenBridges />
+      {/* Ten-Hour Clock RECALIBRATED (GDD §9, issue #134 decision A): the
+          Mediador ending recalibrates the cycle — the Obelisco Cronométrico
+          face (same plaza coordinates as the access scene's obelisk base)
+          reads hora 0, "ciclo nuevo", facing the dawn side. */}
+      <ClockSign recalibrated hour={0} position={[0, PLAZA_Y + 1.1, 49.4]} rotationY={Math.PI} />
     </EndingSceneShell>
   );
 }

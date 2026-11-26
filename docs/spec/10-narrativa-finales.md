@@ -68,7 +68,7 @@ Los interludios de mejora de ranura (fin de N2 y N5) llevan una línea de Clara 
 
 ## 4. Los 3 finales (contenido de escena)
 
-1. **Mediador (4/4):** el Reloj recalibra; los puentes entre estratos se abren; la luz de las torres ilumina el subsuelo sin sobrecargar las calderas; Kael entrega el Diapasón al consejo mixto; amanecer sobre el estuario desde el Obelisco.
+1. **Mediador (4/4):** el Reloj recalibra; los puentes entre estratos se abren *(implementado, #134 A: la cara del Obelisco en escena muestra RELOJ RECALIBRADO · HORA 0 / 9)*; la luz de las torres ilumina el subsuelo sin sobrecargar las calderas; Kael entrega el Diapasón al consejo mixto; amanecer sobre el estuario desde el Obelisco.
 2. **Torre de Cristal (≥5 Cristal):** las torres brillan y se elevan; los ascensores se cortan; utopía flotante silenciosa; el subsuelo queda en penumbra de vapor frío.
 3. **Subsuelo de Hierro (≥5 Hierro):** la energía va a fábricas y puerto; las torres se apagan una a una; la élite desciende; las chimeneas del Riachuelo rugen bajo un cielo de humo.
 
