@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { ReceptorEffect } from '@/core/systems/frequency';
 import {
   frequencyNodeRegistry,
   getFrequencyNode,
   getFrequencyNodes,
   setEmitterActive,
   setReceiverBusy,
+  setReceiverCurrentEffect,
   toFrequencyNodeDef,
   type FrequencyNodeRuntime,
 } from './frequencyNodeRuntime';
@@ -52,6 +54,21 @@ describe('frequencyNodeRuntime', () => {
     register({ id: 'em.1', kind: 'emitter' });
     expect(setReceiverBusy('rx.1', true)).toBe(true);
     expect(setReceiverBusy('em.1', true)).toBe(false);
+  });
+
+  it('setReceiverCurrentEffect sets and clears the effect on receivers only', () => {
+    const effect: ReceptorEffect = { targetState: 'open', onInjected: 'floodgate.open' };
+    register({ id: 'rx.1', kind: 'receiver' });
+    register({ id: 'em.1', kind: 'emitter' });
+    expect(setReceiverCurrentEffect('rx.1', effect)).toBe(true);
+    expect(getFrequencyNode('rx.1')?.currentEffect).toBe(effect);
+    // Clearing with null restores the idle state.
+    expect(setReceiverCurrentEffect('rx.1', null)).toBe(true);
+    expect(getFrequencyNode('rx.1')?.currentEffect).toBeNull();
+    // Emitters and unknown ids are rejected.
+    expect(setReceiverCurrentEffect('em.1', effect)).toBe(false);
+    expect(setReceiverCurrentEffect('missing', effect)).toBe(false);
+    expect(getFrequencyNode('em.1')?.currentEffect).toBeNull();
   });
 
   it('toFrequencyNodeDef maps runtime to the pure system def shape', () => {
