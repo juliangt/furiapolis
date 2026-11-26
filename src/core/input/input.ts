@@ -353,7 +353,14 @@ export function readInput(): InputState {
   state.move = { x: moveX, y: moveY };
 
   for (const action of ACTIONS) {
-    const held = readKeyboardActionHeld(action) || readMouseActionHeld(action) || readGamepadActionHeld(action);
+    // `pause` is keyboard-only here (Esc): gamepad Start is owned by the
+    // HUD's UI-intent poll (`useUiGamepadIntents`, 15 Hz), which carries the
+    // modal-ownership guards (keymap overlay, Balanza, ending flow, pause
+    // settings). Feeding Start to BOTH this frame-loop edge detector and the
+    // intent poll double-toggled the phase — one physical press could pause
+    // and instantly resume (found by scripted QA, issue #21 part 6).
+    const gamepadHeld = action !== 'pause' && readGamepadActionHeld(action);
+    const held = readKeyboardActionHeld(action) || readMouseActionHeld(action) || gamepadHeld;
     const wasHeld = prevHeld.get(action) ?? false;
     state[action] = { pressed: held && !wasHeld, held };
     prevHeld.set(action, held);

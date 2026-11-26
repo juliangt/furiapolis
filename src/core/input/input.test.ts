@@ -192,16 +192,20 @@ describe('keyboard and gamepad equivalence', () => {
     expect(gp.move.x).toBe(0);
   });
 
-  it('Escape and Start both trigger pause with edge semantics', () => {
+  it('Escape triggers pause with edge semantics; gamepad Start is NOT a raw pause (owned by the HUD intent poll, issue #21)', () => {
     dispatchKey(target, 'keydown', 'Escape');
     const kb = readInput();
     expect(kb.pause.pressed).toBe(true);
     detachInput();
     resetInput();
 
+    // Gamepad Start (index 9) must NOT surface as a raw `pause` edge: the
+    // HUD's UI-intent poll owns gamepad pause (with modal-ownership guards).
+    // Feeding it to both consumers double-toggled the phase on one press.
     setGamepadSource(() => [fakeGamepad([], [0, 0, 0, 0, 0, 0, 0, 0, 0, { pressed: true }])]); // index 9
     const gp = readInput();
-    expect(gp.pause.pressed).toBe(true);
+    expect(gp.pause.pressed).toBe(false);
+    expect(gp.pause.held).toBe(false);
     expect(readInput().pause.pressed).toBe(false);
   });
 
