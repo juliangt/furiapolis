@@ -111,6 +111,18 @@ export function createSparkSwarmFsmState(): SparkSwarmFsmState {
   return { state: 'wander', stateTimeS: 0, recoilRemainingS: 0 };
 }
 
+/**
+ * Respawn reset (SPEC 07 §0: "tras el respawn del jugador, todos los
+ * enemigos vuelven a patrulla" — for the swarm, `wander`). Any live state
+ * (`seek` | `discharge`) returns to aimless wander; a dissipated swarm
+ * (`die`) STAYS dead — the rod kill is terminal, respawn does not
+ * resurrect it.
+ */
+export function resetSparkSwarmFsm(previous: SparkSwarmFsmState): SparkSwarmFsmState {
+  if (previous.state === 'die') return previous;
+  return createSparkSwarmFsmState();
+}
+
 // ---------------------------------------------------------------------------
 // Target selection
 // ---------------------------------------------------------------------------

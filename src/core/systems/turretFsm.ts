@@ -74,6 +74,17 @@ export function createFrozenTurretState(initialYaw = 0): TurretFsmState {
   return { state: 'frozen', yaw: initialYaw, sweepDir: 1 };
 }
 
+/**
+ * Respawn reset (SPEC 07 §0: "tras el respawn del jugador, todos los
+ * enemigos vuelven a patrulla"). A live turret (`sweep` | `lock`) returns
+ * to `sweep` resuming from its current yaw/direction; a motor-frozen
+ * turret KEEPS its freeze (the RF-063 latch survives death by design).
+ */
+export function resetTurretFsm(previous: TurretFsmState): TurretFsmState {
+  if (previous.state === 'frozen') return previous;
+  return { state: 'sweep', yaw: previous.yaw, sweepDir: previous.sweepDir };
+}
+
 // ---------------------------------------------------------------------------
 // Transition table
 // ---------------------------------------------------------------------------

@@ -10,6 +10,7 @@ import { useToolStore } from '@/core/store';
 import { gameEvents } from '@/core/events';
 import {
   createSparkSwarmFsmState,
+  resetSparkSwarmFsm,
   selectSwarmTarget,
   SPARK_SWARM_FSM_TARGET_PLAYER,
   stepSparkSwarmFsm,
@@ -128,6 +129,22 @@ export function SparkSwarm({ id, position }: SparkSwarmProps) {
     registerDamageVolume(id, 'electric-discharge');
     return () => unregisterDamageVolume(id);
   }, [id]);
+
+  // SPEC 07 §0: after the player respawn every enemy returns to patrol —
+  // the swarm drops any hunt back to `wander` (a rod-dissipated swarm
+  // stays dead; see `resetSparkSwarmFsm`).
+  useEffect(
+    () =>
+      gameEvents.on('player:died', () => {
+        fsmRef.current = resetSparkSwarmFsm(fsmRef.current);
+        velRef.current.x = 0;
+        velRef.current.y = 0;
+        velRef.current.z = 0;
+        huntingPlayerRef.current = false;
+        dischargingRef.current = false;
+      }),
+    [],
+  );
 
   const onTick = (body: RapierRigidBody) => {
     const delta = getGameDelta();
