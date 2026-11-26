@@ -23,7 +23,6 @@
 - [Levels](#levels)
 - [Characters](#characters)
 - [Game mode](#game-mode)
-- [Labels](#labels)
 - [Installation](#installation)
 - [Scripts](#scripts)
 - [Architecture](#architecture)
@@ -103,33 +102,6 @@ Every level (except the boss arena) also ends with a **Balance Valve** decision 
 - **Persistence:** localStorage save with per-level checkpoints ([SPEC 05](./docs/spec/05-estabilidad-progreso.md)).
 - **Audio:** fully procedural Web Audio synthesis driven by the exact Hz values of nearby objects — puzzles can be solved by ear as well as visually ([SPEC 12](./docs/spec/12-audio-procedural.md)).
 
-## Labels
-
-GitHub labels used by this repository (`gh label list`):
-
-| Label | Meaning |
-| --- | --- |
-| `bug` | Something isn't working |
-| `documentation` | Improvements or additions to documentation |
-| `debt` | Technical debt (no official description set on GitHub) |
-| `enhancement` | New feature or request |
-| `epic` | Stage-level deliverable of the 20-stage plan |
-| `future` | Deferred work (no official description set on GitHub) |
-| `good first issue` | Good for newcomers |
-| `help wanted` | Extra attention is needed |
-| `question` | Further information is requested |
-| `wontfix` | This will not be worked on |
-| `duplicate` | This issue or pull request already exists |
-| `invalid` | This doesn't seem right |
-| `accessibility` | Barrier affecting people with disabilities |
-| `size:S` | One short session |
-| `size:M` | Two to three sessions |
-| `size:L` | Four to six sessions |
-| `milestone:M1` | Playable slice (Level 1) |
-| `milestone:M2` | Stealth slice |
-| `milestone:M3` | Full campaign |
-| `milestone:M4` | Release 0.9 |
-
 ## Installation
 
 Requirements: **Node ≥ 20.19** and npm.
@@ -199,7 +171,6 @@ Per-stage status, dependencies and linked issues/PRs: [docs/plan/README.md](./do
 - Issues and all code/docs in **English**; player-facing strings in Spanish via the i18n catalog only.
 - Features go through the workflow in [`AGENTS.md`](./AGENTS.md): plan first, small sequential phases, Conventional Commits pushed per phase, review + integration-test subagents, then a PR that closes its issue (no squash merge).
 - Every deliverable ships with unit tests (Vitest); run the full verification gate before finishing.
-- Labels, sizes and milestones: see [Labels](#labels) above.
 
 ## License
 
