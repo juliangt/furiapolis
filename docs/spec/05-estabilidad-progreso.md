@@ -100,9 +100,10 @@ Consecuencia para el diseño de niveles: una muestra absorbida después de la ú
 
 ### 4.1 Mecánica (válvula + pantalla v1 implementadas en E08 parte 4; composición diegética definitiva en E19)
 
-- Al final de cada nivel, la **Válvula de Distribución Principal** (`game.balance-valve`) abre la pantalla de decisión (RF-104): dos palancas con las consecuencias resumidas del nivel siguiente y el cómputo actual. Confirmación en dos pasos. Irreversible (RF-044): el store no expone ninguna forma de revertir una decisión.
+- Al final de cada nivel, la **Válvula de Distribución Principal** (`game.balance-valve`) abre la pantalla de decisión (RF-104): dos palancas con las consecuencias resumidas del nivel siguiente y el cómputo actual. Confirmación en dos pasos. Irreversible (RF-044): el store no expone ninguna forma de revertir una decisión. Las válvulas #1..#7 cierran N1..N7; la **#8 (issue #112)** es distinta — ver la nota de fin de sección.
 - Registro: `balance[n] = 'cristal' | 'hierro'`, n = 1..8. La decisión n moldea el nivel n+1; el nivel 1 es neutro.
 - Al confirmar se emiten `balance:decision-confirmed` y `balance:effects-applied`, y se pide un nuevo checkpoint. Ese checkpoint apunta a la **entrada del nivel siguiente** (la decisión n moldea el nivel n+1); mientras solo exista el nivel 1, cae a la entrada del nivel actual — nunca sale con `stationId: null`. La captura del snapshot de respawn resuelve la posición base de spawn del nivel cuando la petición no trae `origin`.
+- **Válvula #8 — compuerta de la arena (issue #112, GDD §5.4):** montada en la plataforma de entrada de N8 junto a `st-n8-01`, SIEMPRE armada (`armedOnMount`, no es válvula de fin de nivel). Su confirmación (decisión 8) abre la compuerta física del puente radial (`ArenaGate08`) y ENGAGA el jefe (`bossStore.beginFight`); mientras la compuerta está cerrada, `bossStore.tick` y `registerRegulatorDestroyed` son no-op. Ninguna partida puede llegar a Armonía Cero con menos de 8 decisiones; si `beginEnding` se invoca igualmente con <8, en DEV registra un error explícito (jamás silencio).
 
 ### 4.2 Matriz de efectos en el nivel siguiente (tunables en `balance.config.ts`)
 

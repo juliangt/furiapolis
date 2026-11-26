@@ -56,7 +56,7 @@ Furiápolis is a vertical megacity on a foggy estuary, operating as a single mec
 | **Civic & residential** (avenues & arcades) | +15 m to +120 m | Dark streets vs. monumentally lit Art Déco façades, verdigris domes |
 | **Celeste** (crystal towers & eternal gardens) | +120 m to +350 m | Blinding golden light, stormy horizon, constant wind |
 
-**Objective:** as Kael, ascend the campaign (one full cycle of the Ten-Hour Clock, −60 m → +350 m), reactivating the machinery of each district with the Tuning Fork. At the end of each level a **Main Distribution Valve** asks a binary choice — divert energy **to the Towers (+1 Crystal)** or **to the Underworld (+1 Iron)** — and the balance of those 8 decisions, plus the outcome of the final boss, decides one of **3 endings** (Mediator / Crystal Tower / Iron Underworld, implemented in `src/scene/levels/endings/`).
+**Objective:** as Kael, ascend the campaign (one full cycle of the Ten-Hour Clock, −60 m → +350 m), reactivating the machinery of each district with the Tuning Fork. At the end of each level (N1–N7), plus one final valve at the boss arena's entry gate (decision 8 of 8, issue #112), a **Main Distribution Valve** asks a binary choice — divert energy **to the Towers (+1 Crystal)** or **to the Underworld (+1 Iron)** — and the balance of those 8 decisions, plus the outcome of the final boss, decides one of **3 endings** (Mediator / Crystal Tower / Iron Underworld, implemented in `src/scene/levels/endings/`).
 
 **Win condition:** bring the final boss, MOLOCH-DEL-PLATA (the Heart of Furiápolis), to **Zero Harmony** (0 Hz offset between the Heart and the city). **Lose condition:** Kael's **Harmonic Stability** reaching zero (no numeric health bar; the interface degrades audiovisually instead), or falling into kill volumes — death respawns at the last **Calibration Station** (checkpoint).
 
@@ -75,7 +75,7 @@ The 8-level vertical campaign, as defined in `src/core/config/levels.config.ts` 
 | 7 | **La Torre Barolo-Rotwang** | +140 → +240 m | Celeste | **Altered gravity & high frequency**: 0.3× vertical jumps, inverted walkway, spark-swarm coil corridor and Varga's lab 3-step emitter disconnection (`PUZ-07-A..D`) |
 | 8 | **La Arena del Corazón** (Cúpula de Babel) | +350 m | Celeste | **Boss arena**: the suspended MOLOCH core ringed by 4 concentric rotating ring-walkways; 3 phases ending in Zero Harmony (see [SPEC 08](./docs/spec/08-jefe-final.md)) |
 
-Every level (except the boss arena) also ends with a **Balance Valve** decision and contains ≥ 2 **Calibration Stations** (restore stability to 100 % and save). The Confitería del Molino Aéreo appears as a narrative interlude, not a playable level.
+Every level (except the boss arena) also ends with a **Balance Valve** decision and contains ≥ 2 **Calibration Stations**; the boss arena instead OPENS with a final Balance Valve whose confirmation opens the arena gate and starts the fight (issue #112) (restore stability to 100 % and save). The Confitería del Molino Aéreo appears as a narrative interlude, not a playable level.
 
 ## Characters
 
