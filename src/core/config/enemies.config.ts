@@ -244,6 +244,13 @@ export const TURRET_FSM_CONFIG = {
    * across sessions like the PUZ latches).
    */
   frozenFlagPrefix: 'turret.frozen.',
+  /**
+   * Transient pulse-stun length (s). SPEC 07 §5 table: "Aturdible por
+   * Pulso: sí (congela 8 s)". DISTINCT from the permanent motor-absorb
+   * freeze (`frozen`): a pulse-stunned rotor holds its angle for this long
+   * and then RESUMES sweeping — no save latch is written.
+   */
+  pulseStunDurationS: 8,
 } as const;
 
 /**
@@ -317,4 +324,10 @@ export const SPARK_SWARM_CONFIG = {
   /** Hover bob amplitude (m) / bob rate (rad/s) — idle drift legibility. */
   bobAmplitudeM: 0.12,
   bobRateRadS: 2.4,
+  /**
+   * Pulse-stun length (s). SPEC 07 §5 table: "Aturdible por Pulso: sí
+   * (5 s)" — no seeking, no discharge while stunned; the stun expires back
+   * to `wander`.
+   */
+  pulseStunDurationS: 5,
 } as const;
