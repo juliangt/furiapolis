@@ -450,7 +450,7 @@ export const LEVEL_04_RAILS: N4RailSegment[] = [
 // ---------------------------------------------------------------------------
 // GARRISON MOUNTS (E12 part 8, SPEC 07 §5/§6): the N4 base counts are 2
 // Watchers + 0 Turrets + 1 Hound (table §5); La Balanza's decision 3 (the
-// Válvula #3, slot for levelIndex 3) rounds them: watcher-patrols ×0.75
+// Válvula #3, levelIndex 4 (1-based) → decision slot 2) rounds them: watcher-patrols ×0.75
 // (floor, min 1) with cristal / ×1.25 (ceil, clamped to the 2 defined
 // routes) with hierro; turrets +1 with hierro (clamped to the 1 mount
 // below), 0 with cristal. The HOUND is not balance-gated (its route is the
