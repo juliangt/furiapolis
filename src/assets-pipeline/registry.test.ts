@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODEL_ASSETS, getColliderPreset, type ColliderShape, type ModelAssetId } from './registry';
+import { MODEL_ASSETS, getColliderPreset, getModelAsset, listModelAssets, type ColliderShape, type ModelAssetId } from './registry';
 
 /** True if a local point is inside a proxy shape (rotY-aware for boxes). */
 function pointInShape(px: number, py: number, pz: number, shape: ColliderShape): boolean {
@@ -150,5 +150,39 @@ describe('kit collider presets (RF-131 / SPEC 13 §2.1)', () => {
       kind: 'solid',
       verify: 'fit',
     });
+  });
+});
+
+describe('registry lookups', () => {
+  it('getModelAsset resolves manifest entries by id', () => {
+    const asset = getModelAsset('test.monolith');
+    expect(asset.url).toBe('/models/test/monolith.glb');
+    expect(asset.draco).toBe(false);
+  });
+
+  it('getModelAsset throws on unknown ids (corrupt data guard)', () => {
+    expect(() => getModelAsset('nope.missing' as ModelAssetId)).toThrow(
+      /asset de modelo desconocido: "nope.missing"/,
+    );
+  });
+
+  it('listModelAssets returns every manifest entry', () => {
+    const assets = listModelAssets();
+    expect(assets.length).toBe(Object.keys(MODEL_ASSETS).length);
+    expect(assets.some((a) => a.url === '/models/test/monolith.glb')).toBe(true);
+  });
+
+  it('getColliderPreset returns undefined for assets without a preset', () => {
+    const defs = MODEL_ASSETS as Record<
+      string,
+      { collider?: { kind: string } } | undefined
+    >;
+    const withoutPreset = Object.keys(defs).find((id) => defs[id]?.collider === undefined);
+    if (withoutPreset) {
+      expect(getColliderPreset(withoutPreset as ModelAssetId)).toBeUndefined();
+    }
+    // `kind: 'none'` presets still resolve (they are declared, just empty).
+    const noneKind = Object.keys(defs).find((id) => defs[id]?.collider?.kind === 'none');
+    expect(getColliderPreset(noneKind as ModelAssetId)).toEqual({ kind: 'none' });
   });
 });
