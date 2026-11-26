@@ -584,12 +584,15 @@ export const LEVEL_01_FUNICULAR = {
 // phase). The cycles are MIRRORED and equal-width so the platforms meet with
 // a short run-jump gap at the inner ends every half cycle:
 //
-//   west platform: x ∈ [2.5 .. 6.5]  (boards at the west pit edge x = 4)
-//   east platform: x ∈ [12.5 .. 8.5] (dismounts past the east edge x = 11)
+//   west platform: x ∈ [3 .. 6.5]  (docked flush at the west pit edge x = 4)
+//   east platform: x ∈ [12 .. 9.5] (docked flush at the east pit edge x = 11)
 //
-// Aligned: west at 6.5 (east edge 7.5) faces east at 8.5 (west edge 7.5).
-// Unsynced platforms rest at 2.5 / 12.5 → a 7.5 m gap over kv.n1.foso, far
-// beyond SPEC 06's ~4.2 m run-jump: the pit is uncrossable until both are fed.
+// Aligned: west at 6.5 (east face 7.5) faces east at 9.5 (west face 8.5) →
+// a 1.0 m transfer gap, well within SPEC 06 jump reach. Unsynced platforms
+// rest at 3 / 12 → a 7 m gap over kv.n1.foso, beyond `minUnjumpableGapM`
+// (5 m): the pit is uncrossable until both are fed. (Issue #102: the carriers
+// previously parked at 2.5 / 12.5, overlapping the floor slabs and never
+// connecting the crossing.)
 // ---------------------------------------------------------------------------
 
 export const LEVEL_01_PIT_PLATFORMS = {
