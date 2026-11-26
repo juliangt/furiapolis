@@ -10,6 +10,7 @@ import {
   createTurretFsmState,
   isTurretBeamLive,
   isTurretLockEdge,
+  resetTurretFsm,
   stepTurretFsm,
   type TurretFsmState,
 } from '@/core/systems/turretFsm';
@@ -199,6 +200,17 @@ export function SearchlightTurret({ id, def }: SearchlightTurretProps) {
     registerDamageVolume(id, 'turret-beam');
     return () => unregisterDamageVolume(id);
   }, [id]);
+
+  // SPEC 07 §0: after the player respawn every enemy returns to patrol —
+  // the turret drops any `lock` back to `sweep` (a motor-frozen turret
+  // keeps its RF-063 freeze; see `resetTurretFsm`).
+  useEffect(
+    () =>
+      gameEvents.on('player:died', () => {
+        fsmRef.current = resetTurretFsm(fsmRef.current);
+      }),
+    [],
+  );
 
   // --- Occlusion queries -----------------------------------------------------
   // Player-aware blocking test (shared D-17 filter: static + declared

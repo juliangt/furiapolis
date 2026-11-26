@@ -4,6 +4,7 @@ import {
   createTurretFsmState,
   isTurretBeamLive,
   isTurretLockEdge,
+  resetTurretFsm,
   stepTurretFsm,
 } from './turretFsm';
 import { TURRET_FSM_CONFIG } from '../config';
@@ -85,5 +86,35 @@ describe('turretFsm (SPEC 07 §3, E13 part 1)', () => {
     const lock = stepTurretFsm(sweep, inputs(true), STEP, HALF_ARC);
     expect(isTurretLockEdge(sweep, lock)).toBe(true);
     expect(isTurretLockEdge(lock, stepTurretFsm(lock, inputs(true), STEP, HALF_ARC))).toBe(false);
+  });
+});
+
+describe('resetTurretFsm (SPEC 07 §0 respawn reset, issue #118)', () => {
+  it('a LOCKED turret returns to sweep on player death', () => {
+    const lock = { ...createTurretFsmState(0.3), state: 'lock' as const };
+    const reset = resetTurretFsm(lock);
+    expect(reset.state).toBe('sweep');
+    // Rotor memory survives: it resumes sweeping from the held yaw.
+    expect(reset.yaw).toBe(0.3);
+    // The reset state actually sweeps on the next step (regression: a reset
+    // that left `lock` in place would keep holding the beam on respawn).
+    const stepped = stepTurretFsm(reset, inputs(false), STEP, HALF_ARC);
+    expect(stepped.state).toBe('sweep');
+    expect(stepped.yaw).toBeCloseTo(0.3 + TURRET_FSM_CONFIG.sweepSpeedRadS * STEP);
+  });
+
+  it('a sweeping turret keeps sweeping (idempotent reset)', () => {
+    const sweep = { ...createTurretFsmState(-0.2), sweepDir: -1 as const };
+    const reset = resetTurretFsm(sweep);
+    expect(reset.state).toBe('sweep');
+    expect(reset.yaw).toBe(-0.2);
+    expect(reset.sweepDir).toBe(-1);
+  });
+
+  it('a motor-frozen turret KEEPS its freeze (RF-063 latch survives death)', () => {
+    const frozen = createFrozenTurretState(0.7);
+    const reset = resetTurretFsm(frozen);
+    expect(reset).toBe(frozen);
+    expect(reset.state).toBe('frozen');
   });
 });

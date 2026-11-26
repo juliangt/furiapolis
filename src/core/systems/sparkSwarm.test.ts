@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SPARK_SWARM_CONFIG } from '../config';
 import {
   createSparkSwarmFsmState,
+  resetSparkSwarmFsm,
   selectSwarmTarget,
   stepSparkSwarmFsm,
   swarmSteeringSpeedMps,
@@ -190,5 +191,33 @@ describe('swarmSteeringSpeedMps', () => {
     expect(swarmSteeringSpeedMps('wander')).toBe(SPARK_SWARM_CONFIG.wanderSpeedMps);
     expect(swarmSteeringSpeedMps('discharge')).toBe(0);
     expect(swarmSteeringSpeedMps('die')).toBe(0);
+  });
+});
+
+describe('resetSparkSwarmFsm (SPEC 07 §0 respawn reset, issue #118)', () => {
+  it('a SEEKING swarm returns to wander on player death', () => {
+    // Drive the FSM into `seek` first (live emitter candidate nearby).
+    const seek = stepSparkSwarmFsm(createSparkSwarmFsmState(), { target: { kind: 'emitter', id: 'em.x', x: 1, y: 1, z: 1 }, contactEdge: false, rodDissipateEdge: false }, 0.016);
+    expect(seek.state).toBe('seek');
+    const reset = resetSparkSwarmFsm(seek);
+    expect(reset.state).toBe('wander');
+    expect(reset.stateTimeS).toBe(0);
+    expect(reset.recoilRemainingS).toBe(0);
+    // Regression: with no reset the swarm would keep seeking after respawn —
+    // step the reset state with no target and confirm it stays wandering.
+    const stepped = stepSparkSwarmFsm(reset, { target: null, contactEdge: false, rodDissipateEdge: false }, 0.016);
+    expect(stepped.state).toBe('wander');
+  });
+
+  it('a DISCHARGING swarm drops its recoil and returns to wander', () => {
+    const discharging: SparkSwarmFsmState = { state: 'discharge', stateTimeS: 0.3, recoilRemainingS: 0.8 };
+    const reset = resetSparkSwarmFsm(discharging);
+    expect(reset.state).toBe('wander');
+    expect(reset.recoilRemainingS).toBe(0);
+  });
+
+  it('a dissipated swarm STAYS dead (the rod kill is terminal)', () => {
+    const dead: SparkSwarmFsmState = { state: 'die', stateTimeS: 1.2, recoilRemainingS: 0 };
+    expect(resetSparkSwarmFsm(dead)).toBe(dead);
   });
 });
