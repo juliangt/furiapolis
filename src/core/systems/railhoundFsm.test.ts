@@ -2,10 +2,33 @@ import { describe, expect, it } from 'vitest';
 import {
   createDivertedRailHoundFsmState,
   createRailHoundFsmState,
+  mountsDiverted,
+  RAILHOUND_DIVERT_PUZZLE_ID,
   resolveRailhoundClip,
   stepRailHoundFsm,
 } from './railhoundFsm';
 import { RAILHOUND_FSM_CONFIG } from '../config';
+
+describe('mountsDiverted (RF-087 restore gate, issue #135)', () => {
+  it('restores diverted only with a dead track AND the diversion latch solved', () => {
+    expect(mountsDiverted(true, [RAILHOUND_DIVERT_PUZZLE_ID])).toBe(true);
+  });
+
+  it('switch-less hounds always mount fresh (N3 real threat, N4 interior)', () => {
+    // The latch is solved but there is no dead track to restore onto.
+    expect(mountsDiverted(false, [RAILHOUND_DIVERT_PUZZLE_ID])).toBe(false);
+    expect(mountsDiverted(false, [])).toBe(false);
+  });
+
+  it('an unsolved latch mounts fresh even with a dead track', () => {
+    expect(mountsDiverted(true, [])).toBe(false);
+    expect(mountsDiverted(true, ['PUZ-03-A', 'PUZ-03-B'])).toBe(false);
+  });
+
+  it('the latch id is N3 PUZ-03-D (the diversion IS the puzzle solve)', () => {
+    expect(RAILHOUND_DIVERT_PUZZLE_ID).toBe('PUZ-03-D');
+  });
+});
 
 describe('railhoundFsm (SPEC 07 §2, E11 part 8)', () => {
   it('fresh patrol cruises at 8 m/s', () => {

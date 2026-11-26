@@ -317,6 +317,32 @@ export const LEVEL_03_HOUND: RailHoundDef = {
 };
 
 // ---------------------------------------------------------------------------
+// Second hound (issue #135, decision A — SPEC 09 §N3 "Sabueso de Riel ×2
+// (tutorial de 0 Hz + amenaza real)"): the TUTORIAL hound above is fully
+// tratable (0 Hz brake + switch diversion); the REAL THREAT patrols the same
+// main lane with NO switch — the diversion that clears the tutorial hound
+// does nothing to it (issue #135 decision A: it cannot be removed, only
+// managed with the learned 0 Hz brake). It shares the brake receiver and
+// section (`rx.n3.freno`, x −14..−10 — the one nullifier emitter beside the
+// track, SPEC 09 §N3) and starts ANTI-PHASE (east end, facing west) so the
+// two hounds spawn at opposite ends of the vaivén.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_03_HOUND_THREAT: RailHoundDef = {
+  id: 'hound.n3.2',
+  railY: 0.12,
+  waypoints: [
+    [36, -34],
+    [-40, -34],
+  ],
+  brakeReceiverId: 'rx.n3.freno',
+  brakeSection: { axis: 'x', from: -14, to: -10 },
+};
+
+/** All N3 hound mounts (SPEC 07 §5 counts N3 Sabuesos = 2; issue #135). */
+export const LEVEL_03_HOUNDS: RailHoundDef[] = [LEVEL_03_HOUND, LEVEL_03_HOUND_THREAT];
+
+// ---------------------------------------------------------------------------
 // Rail track visuals (graybox): two steel rails per segment (gauge 1.435,
 // tops 0.12) + the switch spur to the dead track. Collision-free dressing —
 // the electrified-rail damage volumes (later part) and the hound carry the

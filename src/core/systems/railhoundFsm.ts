@@ -70,6 +70,23 @@ export function createDivertedRailHoundFsmState(): RailHoundFsmState {
   };
 }
 
+/**
+ * Save-registry latch of the diversion (RF-087): N3's PUZ-03-D solve IS the
+ * diversion (issue #135). Only mounts whose def carries a dead track can be
+ * diverted — switch-less hounds (N3's real threat, N4 interior) always mount
+ * fresh regardless of the latch.
+ */
+export const RAILHOUND_DIVERT_PUZZLE_ID = 'PUZ-03-D';
+
+/**
+ * Mount decision for the RF-087 restore (pure; the entity calls it in its
+ * lazy initializer): a hound starts DIVERTED only when its def has a dead
+ * track AND the diversion latch is in the save registry.
+ */
+export function mountsDiverted(hasDeadTrack: boolean, puzzlesSolved: readonly string[]): boolean {
+  return hasDeadTrack && puzzlesSolved.includes(RAILHOUND_DIVERT_PUZZLE_ID);
+}
+
 // ---------------------------------------------------------------------------
 // Transition table
 // ---------------------------------------------------------------------------
