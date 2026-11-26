@@ -142,7 +142,9 @@ export function DebugPanel() {
   const enemyFsmStates = useDebugStore((state) => state.enemyFsmStates);
   const enemyFsmIds = Object.keys(enemyFsmStates).sort();
 
-  if (!visible) return null;
+  // Dev-only tool (issue #119, SPEC 11 §2): never rendered in the
+  // production build, regardless of the debugStore panel flag.
+  if (!visible || !import.meta.env.DEV) return null;
 
   return (
     <aside className="debug-panel">

@@ -17,27 +17,8 @@
   user-select: none;
 }
 
-.hud__brand {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-}
-
-.hud__title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 20px;
-  letter-spacing: 0.42em;
-  text-transform: uppercase;
-  color: var(--color-gold);
-}
-
-.hud__version {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--color-text-dim);
-}
+/* Scaffold chrome (brand header / phase chip / quality & camera buttons)
+   removed in issue #119 — SPEC 11 §0: the scaffold frame is replaced. */
 
 .hud__debug-toggle {
   position: absolute;
