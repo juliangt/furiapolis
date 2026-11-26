@@ -1,10 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   POINTER_LOCK_RETRY_COOLDOWN_MS,
   PointerLockController,
+  attachPointerLock,
   type PointerLockHooks,
   type PointerLockPhase,
 } from './pointerLock';
+
+// `isActionHeld('pause')` dedupe branch: controllable via this holder
+// (default false mirrors the real keyboard state in a unit test).
+const heldActions = new Set<string>();
+vi.mock('./input', () => ({
+  isActionHeld: (action: string) => heldActions.has(action),
+}));
 
 interface Fixture {
   controller: PointerLockController;
@@ -188,5 +196,170 @@ describe('pointer lock controller', () => {
     fixture.controller.handleLockError();
     expect(fixture.lockChanges).toEqual([false, false]);
     expect(fixture.pauses).toBe(0);
+  });
+});
+
+describe('pointer lock controller — remaining branches', () => {
+  beforeEach(() => {
+    heldActions.clear();
+  });
+
+  it('a synchronous throw from requestPointerLock starts the cooldown', () => {
+    const fixture = makeFixture('playing');
+    const requester = {
+      requestPointerLock(): void {
+        throw new Error('boom');
+      },
+    };
+    fixture.controller.handleCanvasClick(requester);
+    expect(fixture.controller.lastFailureMs).toBe(fixture.now);
+    expect(fixture.lockChanges).toEqual([false]);
+    // Inside the cooldown the retry is skipped.
+    const second = makeRequester();
+    fixture.controller.handleCanvasClick(second.requester);
+    expect(second.count).toBe(0);
+  });
+
+  it('a resolved promise does not mark an error and waits for the change event', async () => {
+    const fixture = makeFixture('playing');
+    const req = makeRequester();
+    fixture.controller.handleCanvasClick(req.requester);
+    req.settle(false);
+    await flushMicrotasks();
+    expect(fixture.controller.lastFailureMs).toBe(-Infinity);
+    expect(fixture.lockChanges).toEqual([]);
+    expect(fixture.controller.locked).toBe(false);
+  });
+
+  it('losing the lock while playing does not pause when pause is already held (Esc dedupe)', () => {
+    heldActions.add('pause');
+    const fixture = makeFixture('playing');
+    fixture.controller.handleLockChange(true);
+    fixture.controller.handleLockChange(false);
+    expect(fixture.pauses).toBe(0);
+    expect(fixture.phase).toBe('playing');
+  });
+});
+
+describe('attachPointerLock (DOM wiring)', () => {
+  beforeEach(() => {
+    heldActions.clear();
+  });
+
+  /** Records listeners; dispatches by re-invoking the stored listener. */
+  function makeEventTarget() {
+    const listeners = new Map<string, EventListenerOrEventListenerObject>();
+    const removed = new Set<string>();
+    return {
+      listeners,
+      removed,
+      addEventListener(type: string, listener: EventListenerOrEventListenerObject) {
+        listeners.set(type, listener);
+      },
+      removeEventListener(type: string) {
+        removed.add(type);
+        listeners.delete(type);
+      },
+      fire(type: string): void {
+        const listener = listeners.get(type);
+        if (typeof listener === 'function') listener(new Event(type));
+        else listener?.handleEvent(new Event(type));
+      },
+    };
+  }
+
+  function makeHarness({ locked = false }: { locked?: boolean } = {}) {
+    const canvas = Object.assign(makeEventTarget(), {
+      requestPointerLock: vi.fn(),
+    });
+    const doc = Object.assign(makeEventTarget(), {
+      exitPointerLock: vi.fn(),
+      pointerLockElement: locked ? ({} as Element) : null,
+    });
+    const fixture = makeFixture('playing');
+    const disposable = attachPointerLock(
+      canvas as never,
+      {
+        getPhase: () => fixture.phase,
+        onPause: () => fixture.pauses++,
+        onResume: () => fixture.resumes++,
+        onLockChanged: (locked: boolean) => fixture.lockChanges.push(locked),
+      },
+      doc as never,
+    );
+    return { canvas, doc, fixture, disposable };
+  }
+
+  it('canvas click issues a lock request while playing', () => {
+    const { canvas } = makeHarness();
+    canvas.fire('click');
+    expect(canvas.requestPointerLock).toHaveBeenCalledTimes(1);
+  });
+
+  it('contextmenu is prevented (RMB is Inject)', () => {
+    const { canvas } = makeHarness();
+    let defaultPrevented = false;
+    const fake = { preventDefault: () => (defaultPrevented = true) } as unknown as Event;
+    const listener = canvas.listeners.get('contextmenu') as (e: Event) => void;
+    listener(fake);
+    expect(defaultPrevented).toBe(true);
+  });
+
+  it('pointerlockchange reads the document lock state and drives the controller', () => {
+    const { canvas, doc, fixture } = makeHarness();
+    doc.pointerLockElement = {} as Element;
+    doc.fire('pointerlockchange');
+    expect(fixture.lockChanges).toEqual([true]);
+    expect(fixture.pauses).toBe(0);
+
+    doc.pointerLockElement = null;
+    doc.fire('pointerlockchange');
+    // Esc gesture: unlock while playing pauses.
+    expect(fixture.lockChanges).toEqual([true, false]);
+    expect(fixture.pauses).toBe(1);
+    // The cooldown was cleared by the success, so a click re-locks.
+    canvas.fire('click');
+    expect(canvas.requestPointerLock).toHaveBeenCalledTimes(1);
+  });
+
+  it('pointerlockerror starts the retry cooldown (clicks are skipped inside it)', () => {
+    const { canvas, doc, fixture } = makeHarness();
+    doc.fire('pointerlockerror');
+    expect(fixture.lockChanges).toEqual([false]);
+    canvas.fire('click');
+    expect(canvas.requestPointerLock).not.toHaveBeenCalled();
+  });
+
+  it('dispose detaches listeners, exits an active lock and clears the orbit source', () => {
+    const { canvas, doc, disposable } = makeHarness({ locked: true });
+    // Acquire the lock through the change event, then dispose.
+    doc.pointerLockElement = {} as Element;
+    doc.fire('pointerlockchange');
+    expect(doc.exitPointerLock).not.toHaveBeenCalled();
+
+    disposable.dispose();
+
+    expect(doc.exitPointerLock).toHaveBeenCalledTimes(1);
+    for (const type of ['click', 'contextmenu']) {
+      expect(canvas.removed.has(type)).toBe(true);
+      expect(canvas.listeners.has(type)).toBe(false);
+    }
+    for (const type of ['pointerlockchange', 'pointerlockerror']) {
+      expect(doc.removed.has(type)).toBe(true);
+      expect(doc.listeners.has(type)).toBe(false);
+    }
+    // Events after dispose are inert.
+    expect(() => {
+      canvas.fire('click');
+      doc.fire('pointerlockchange');
+      doc.fire('pointerlockerror');
+    }).not.toThrow();
+    expect(canvas.requestPointerLock).not.toHaveBeenCalled();
+  });
+
+  it('dispose without an active lock does not call exitPointerLock', () => {
+    const { doc, disposable } = makeHarness();
+    disposable.dispose();
+    expect(doc.exitPointerLock).not.toHaveBeenCalled();
   });
 });

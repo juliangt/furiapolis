@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS, getNextLevelId, resolveBootLevelId } from './levels.config';
+import { LEVELS, getLevelConfig, getNextLevelId, resolveBootLevelId } from './levels.config';
 
 describe('getNextLevelId (campaign order, SPEC 02 §2.5)', () => {
   it('returns the following manifest id for every level but the last', () => {
@@ -14,6 +14,19 @@ describe('getNextLevelId (campaign order, SPEC 02 §2.5)', () => {
 
   it('returns null for unknown ids', () => {
     expect(getNextLevelId('level-99')).toBeNull();
+  });
+});
+
+describe('getLevelConfig (manifest lookup)', () => {
+  it('returns the manifest entry for every campaign id', () => {
+    for (const level of LEVELS) {
+      expect(getLevelConfig(level.id), level.id).toBe(level);
+    }
+  });
+
+  it('throws on unknown ids (config is compile-checked)', () => {
+    expect(() => getLevelConfig('level-99')).toThrowError(/\[levels\.config\] unknown level id: level-99/);
+    expect(() => getLevelConfig('')).toThrowError(/\[levels\.config\] unknown level id/);
   });
 });
 
