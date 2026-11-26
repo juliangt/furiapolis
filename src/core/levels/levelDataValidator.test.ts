@@ -4,6 +4,7 @@ import { LEVELS } from '@/core/config/levels.config';
 import { MODEL_ASSETS } from '@/assets-pipeline/registry';
 import {
   LEVEL_01_DAMAGE_VOLUMES,
+  LEVEL_01_DRAWBRIDGE,
   LEVEL_01_FLOORS,
   LEVEL_01_FUNICULAR,
   LEVEL_01_KILL_VOLUMES,
@@ -217,6 +218,9 @@ const alignedGapM = Math.max(0, east.minX - pitHalfLength - (west.maxX + pitHalf
 const designGaps: DesignGapData[] = [
   { id: 'gaps.n1.pit-unsynced', widthM: unsyncedGapM, crossable: false },
   { id: 'gaps.n1.pit-aligned', widthM: alignedGapM, crossable: true },
+  // PUZ-01-E zanja (RF-055 drawbridge, issue #138): the 5 m trench is only
+  // crossed on the deployed deck — deliberately unjumpable.
+  { id: 'gaps.n1.zanja', widthM: LEVEL_01_DRAWBRIDGE.deckSize[0], crossable: false },
 ];
 
 const level01: LevelDataInput = {
@@ -231,6 +235,7 @@ const level01: LevelDataInput = {
     { id: 'PUZ-01-B', receiverIds: LEVEL_01_PIT_PLATFORMS.platforms.map((p) => p.receiverId) },
     { id: 'PUZ-01-C', receiverIds: LEVEL_01_SUBSTATION.receivers.map((r) => r.receiverId) },
     { id: 'PUZ-01-D', receiverIds: [LEVEL_01_FUNICULAR.receiverId] },
+    { id: 'PUZ-01-E', receiverIds: [LEVEL_01_DRAWBRIDGE.receiverId] },
   ],
   stations: LEVEL_01_STATIONS,
   killVolumes: LEVEL_01_KILL_VOLUMES,

@@ -291,6 +291,7 @@ export const ES_AR_DICTIONARY = {
   'level-01.sign.dock': 'FUNICULAR → PUERTO',
   'level-01.sign.workshop': 'TALLER: FASE INVERTIDA {action:invertPhase} PARA ENGRANAJES CONTRARIOS',
   'level-01.sign.substation': 'SUBESTACIÓN: INYECTA LAS 3 BANDAS — ORDEN LIBRE',
+  'level-01.sign.drawbridge': 'PUENTE LEVADIZO: ABSORBÉ BAJA E INYECTALA EN EL PEDESTAL',
   'level-01.sign.funicular': 'FUNICULAR: INYECTA MEDIA 40 HZ Y SUBE AL VAGÓN',
 
   // --- Level 02 — meta (SPEC 09 N2) ----------------------------------------
