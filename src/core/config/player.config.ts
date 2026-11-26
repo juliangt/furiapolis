@@ -137,6 +137,26 @@ export const PLAYER_CAMERA_CONFIG = {
   sensitivityRange: { min: 0.05, max: 0.25 },
   /** Exponential smoothing: α = 12/s (SPEC 06 §2). */
   smoothing: 12,
+  /**
+   * Soft auto-follow (issue #91 AC2, not spec-normative — new tuning): when
+   * the player moves with meaningful speed and there has been no manual orbit
+   * input for `idleDelayS`, the yaw eases toward "behind the movement
+   * direction" with a gentle approach rate. Pitch is never auto-followed; any
+   * manual input instantly suspends it. When idle the camera does nothing.
+   */
+  autoFollow: {
+    /** Master switch so the behavior is one-flag disableable. */
+    enabled: true,
+    /** Idle grace since the last manual orbit input before it engages (s, tuning 1.5–2.5). */
+    idleDelayS: 2,
+    /**
+     * Exponential approach rate of the yaw easing (1/s). Deliberately much
+     * weaker than `smoothing`: a soft settle, not a snap (tuning 1–3).
+     */
+    strength: 1.5,
+    /** Horizontal speed above which the player counts as "moving" (m/s). */
+    minSpeedMps: 0.5,
+  },
 } as const;
 
 /** Spawn defaults (SPEC 06 §1: capsule 0.35 m radius, 1.8 m height). */
