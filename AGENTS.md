@@ -11,6 +11,8 @@
 4. **Code, comments, docs and commits in English.** Player-facing content is Spanish via the i18n layer.
    ✅ The i18n layer now exists: `core/i18n/` (`t(key, params)` + `es-AR` dictionary, RF-109). Never hardcode player-facing strings in `ui/`, `scene/` or level data — add them to the catalog. A guard test (`src/core/i18n/catalog.test.ts`) fails on Spanish literals outside it; dev-only files (e.g. `DebugPanel`) are in its documented allowlist. Legacy interim rule (centralizing strings in `core/config/`) is superseded — config label tables now pull from the catalog.
 
+5. **Every deliverable ships with tests.** New logic (stores, systems, entities, config, scene math, i18n) must include unit tests covering its acceptance criteria and edge cases; bug fixes must include a regression test that fails without the fix. Purely visual/R3F wiring that cannot be unit-tested must have its testable math/logic extracted (see `scene/*Math.ts` pattern) and tested. Coverage must not regress: run `npx vitest run --coverage` when touching tested modules and keep new code at ≥90% statements. Exceptions (thin React components, asset loaders) must be justified in the PR.
+
 ## Dependency invariant
 
 `core/config ← core/events ← core/store ← { assets-pipeline, entities, scene, ui }`
