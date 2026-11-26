@@ -85,6 +85,41 @@ import {
   SPAWN as SPAWN_05,
 } from '@/scene/levels/level-05/level-05.data';
 import {
+  LEVEL_06_BOXES,
+  LEVEL_06_CHAIN,
+  LEVEL_06_FLOORS,
+  LEVEL_06_GATE,
+  LEVEL_06_KILL_VOLUMES,
+  LEVEL_06_KIT,
+  LEVEL_06_MECHANISMS,
+  LEVEL_06_NODES,
+  LEVEL_06_SIGNS,
+  LEVEL_06_STAGE,
+  LEVEL_06_STAGE_TRIGGER,
+  LEVEL_06_STATIONS,
+  LEVEL_06_WATCHER_ROUTES,
+  SPAWN as SPAWN_06,
+} from '@/scene/levels/level-06/level-06.data';
+import {
+  LEVEL_07_FLOORS,
+  LEVEL_07_KILL_VOLUMES,
+  LEVEL_07_SIGNS,
+  LEVEL_07_STATIONS,
+  LEVEL_07_WATCHER_ROUTES,
+  SPAWN as SPAWN_07,
+} from '@/scene/levels/level-07/level-07.data';
+import {
+  ACCESS_ELEVATOR,
+  LEVEL_08_CENTRAL,
+  LEVEL_08_FLOORS,
+  LEVEL_08_KILL_VOLUMES,
+  LEVEL_08_KIT,
+  LEVEL_08_SIGNS,
+  LEVEL_08_STATIONS,
+  LEVEL_08_TRIGGER_VOLUMES,
+  SPAWN as SPAWN_08,
+} from '@/scene/levels/level-08/level-08.data';
+import {
   SANDBOX_CARRIERS,
   SANDBOX_DAMAGE_VOLUMES,
   SANDBOX_KILL_VOLUME,
@@ -100,6 +135,7 @@ import {
   validateVolumeShape,
   type CarrierData,
   type DesignGapData,
+  type FloorSlabData,
   type LevelDataInput,
   type LevelIssueCode,
   type LevelValidatorContext,
@@ -1119,5 +1155,305 @@ describe('validateLevelData — real LEVEL-05 data (E13 part 3)', () => {
     for (const turretId of LEVEL_05_PUZZLE_B.turretIds) {
       expect(LEVEL_05_TURRET_MOUNTS.some((mount) => mount.id === turretId)).toBe(true);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// LEVEL-06 data (E14 part 5, issue #15): the Teatro Colón Mecánico — the
+// resonance chain (PUZ-06-A), the mobile boxes + rotating stage (PUZ-06-B)
+// and the dual-band double gate (PUZ-06-C).
+// ---------------------------------------------------------------------------
+
+const ctx06: LevelValidatorContext = {
+  ...ctx,
+  stationIds: LEVELS[5].stationIds,
+  puzzleIds: LEVELS[5].puzzleIds,
+};
+
+const level06: LevelDataInput = {
+  id: LEVELS[5].id,
+  spawn: SPAWN_06,
+  kit: LEVEL_06_KIT,
+  floors: LEVEL_06_FLOORS,
+  nodes: LEVEL_06_NODES,
+  mechanisms: LEVEL_06_MECHANISMS,
+  puzzles: [
+    // PUZ-06-A: the resonators are Resonator entities, NOT FrequencyNodes
+    // (see LEVEL_06_NODES docs) — the PUZ-03-C convention applies: it stays
+    // out of the fixture's puzzles list and its chain contract is asserted
+    // right below.
+    { id: 'PUZ-06-B', receiverIds: LEVEL_06_BOXES.map((box) => box.governance) },
+    { id: 'PUZ-06-C', receiverIds: LEVEL_06_GATE.receivers.map((receiver) => receiver.id) },
+  ],
+  stations: LEVEL_06_STATIONS,
+  killVolumes: LEVEL_06_KILL_VOLUMES,
+  damageVolumes: [],
+  triggerVolumes: [
+    {
+      id: LEVEL_06_STAGE_TRIGGER.id,
+      position: LEVEL_06_STAGE_TRIGGER.position,
+      size: LEVEL_06_STAGE_TRIGGER.size,
+    },
+  ],
+  // Mirrors of the mounts in BoxPuzzle06 / Stage06 (sizes + the entity
+  // default accel = 1.5 there — the data records only speed/dwell).
+  carriers: [
+    ...LEVEL_06_BOXES.map(
+      (box): CarrierData => ({
+        id: box.id,
+        axis: 'y',
+        origin: box.origin,
+        target: box.target,
+        size: [4, 0.3, 1.6],
+        cruiseSpeed: box.cruiseSpeed,
+        accel: 1.5,
+        dwellS: box.dwellS,
+      }),
+    ),
+    {
+      id: 'carrier.n6.escenario',
+      axis: 'orbit',
+      origin: LEVEL_06_STAGE.center,
+      target: LEVEL_06_STAGE.center,
+      size: [8, 0.4, 8],
+      orbitAngularSpeed: LEVEL_06_STAGE.angularSpeed,
+    },
+  ],
+  watcherRoutes: LEVEL_06_WATCHER_ROUTES,
+  signs: LEVEL_06_SIGNS,
+};
+
+describe('validateLevelData — real LEVEL-06 data (E14 part 5)', () => {
+  it('passes on the shipped level data', () => {
+    const result = validateLevelData(level06, ctx06);
+    expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('covers the manifest stations (hall + boca de escenario)', () => {
+    expect(LEVEL_06_STATIONS.map((station) => station.id)).toEqual(LEVELS[5].stationIds);
+  });
+
+  it('documents the PUZ-06-A exclusion and its chain contract', () => {
+    expect(LEVELS[5].puzzleIds).toContain('PUZ-06-A');
+    expect(level06.puzzles.map((p) => p.id)).not.toContain('PUZ-06-A');
+    // The chain drives the echo ORDER baja → media → alta and the stage
+    // chains to its latch (the documented part-3 choice).
+    expect(LEVEL_06_CHAIN.order).toEqual(['res.n6.baja', 'res.n6.media', 'res.n6.alta']);
+    expect(LEVEL_06_STAGE.gateOnPuzzle).toBe('PUZ-06-A');
+  });
+
+  it('gates the west exit on one media + one alta receiver, both consumed', () => {
+    expect(LEVEL_06_GATE.receivers.map((receiver) => receiver.band)).toEqual(['media', 'alta']);
+    for (const receiver of LEVEL_06_GATE.receivers) {
+      expect(LEVEL_06_NODES.some((node) => node.id === receiver.id)).toBe(true);
+      expect(LEVEL_06_MECHANISMS[receiver.id]).toBe('dual-gate-window');
+    }
+  });
+
+  it('runs the garrison at outwalkable patrol speeds (SPEC 09 §N6)', () => {
+    expect(LEVEL_06_WATCHER_ROUTES).toHaveLength(2);
+    for (const route of LEVEL_06_WATCHER_ROUTES) {
+      expect(route.patrolSpeedMps).toBeGreaterThan(0);
+      expect(route.patrolSpeedMps!).toBeLessThanOrEqual(1.2);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// LEVEL-07 data (E15 part 6, issue #16): La Torre Barolo-Rotwang — gravity
+// course, Barolo spine, coil corridor and Varga's lab. A vertical level with
+// NO FrequencyNodes and NO kit: every manifest puzzle is traversal /
+// mechanics-driven, so the fixture's puzzles list is empty (the PUZ-04-C
+// convention generalized) and each puzzle's contract is asserted on its own
+// data below.
+// ---------------------------------------------------------------------------
+
+const ctx07: LevelValidatorContext = {
+  ...ctx,
+  stationIds: LEVELS[6].stationIds,
+  puzzleIds: LEVELS[6].puzzleIds,
+};
+
+const level07: LevelDataInput = {
+  id: LEVELS[6].id,
+  spawn: SPAWN_07,
+  kit: [],
+  floors: LEVEL_07_FLOORS,
+  nodes: [],
+  mechanisms: {},
+  puzzles: [],
+  stations: LEVEL_07_STATIONS,
+  killVolumes: LEVEL_07_KILL_VOLUMES,
+  damageVolumes: [],
+  watcherRoutes: LEVEL_07_WATCHER_ROUTES,
+  signs: LEVEL_07_SIGNS,
+};
+
+describe('validateLevelData — real LEVEL-07 data (E15 part 6)', () => {
+  it('passes on the shipped level data', () => {
+    const result = validateLevelData(level07, ctx07);
+    expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('covers the manifest stations (tower base + lab)', () => {
+    expect(LEVEL_07_STATIONS.map((station) => station.id)).toEqual(LEVELS[6].stationIds);
+  });
+
+  it('documents the empty puzzles fixture against the 4 manifest puzzles', () => {
+    // PUZ-07-A/B (gravity zones), PUZ-07-C (coil corridor, dev-guard
+    // validated via `validateCoilCorridor` on mount) and PUZ-07-D (ordered
+    // emitter-disconnect steps) have NO frequency driving receiver — none
+    // belongs in the fixture's puzzles list (§12.1 semantics).
+    expect(LEVELS[6].puzzleIds).toEqual(['PUZ-07-A', 'PUZ-07-B', 'PUZ-07-C', 'PUZ-07-D']);
+    expect(level07.puzzles).toEqual([]);
+    // PUZ-07-D's setback watchers each have a mounted route + a step.
+    expect(LEVEL_07_WATCHER_ROUTES.map((route) => route.id)).toEqual([
+      'watcher.n7.1',
+      'watcher.n7.2',
+      'watcher.n7.3',
+    ]);
+  });
+
+  it('keeps one global catcher over the WHOLE level footprint (§12.5 fix)', () => {
+    // Regression (#116): the two regional catchers (course + tower) left the
+    // course pads and the walkway bays outside any single-spanning volume —
+    // kv.n7.global now spans every slab's XZ footprint.
+    const minX = Math.min(...LEVEL_07_FLOORS.map((f) => f.position[0] - f.size[0] / 2));
+    const maxX = Math.max(...LEVEL_07_FLOORS.map((f) => f.position[0] + f.size[0] / 2));
+    const minZ = Math.min(...LEVEL_07_FLOORS.map((f) => f.position[2] - f.size[2] / 2));
+    const maxZ = Math.max(...LEVEL_07_FLOORS.map((f) => f.position[2] + f.size[2] / 2));
+    const global = LEVEL_07_KILL_VOLUMES.find((kv) => kv.id === 'kv.n7.global');
+    expect(global).toBeDefined();
+    expect(global!.position[0] - global!.size[0] / 2).toBeLessThanOrEqual(minX);
+    expect(global!.position[0] + global!.size[0] / 2).toBeGreaterThanOrEqual(maxX);
+    expect(global!.position[2] - global!.size[2] / 2).toBeLessThanOrEqual(minZ);
+    expect(global!.position[2] + global!.size[2] / 2).toBeGreaterThanOrEqual(maxZ);
+  });
+
+  it('patrols the lab setbacks at outwalkable speeds on the lab floor', () => {
+    for (const route of LEVEL_07_WATCHER_ROUTES) {
+      expect(route.patrolSpeedMps).toBeGreaterThan(0);
+      expect(route.patrolSpeedMps!).toBeLessThanOrEqual(1.2);
+      expect(route.groundY).toBeCloseTo(31.8, 5);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// LEVEL-08 data (E16 part 1 / E17 part 1, issues #17/#18): the boss arena
+// graybox + the access plaza lead-in. DATA CONTRACT (shape difference): the
+// central platform is a CYLINDER (CylinderCollider in `Arena08`), not a box
+// slab — the fixture mirrors it as an AABB slab derived from
+// `LEVEL_08_CENTRAL` so the §12.4 slab-containment checks see the real
+// footprint; the derivation below is the drift guard.
+// ---------------------------------------------------------------------------
+
+const ctx08: LevelValidatorContext = {
+  ...ctx,
+  stationIds: LEVELS[7].stationIds,
+  puzzleIds: LEVELS[7].puzzleIds,
+};
+
+/** AABB mirror of the central cylinder (the documented contract above). */
+const centralSlab: FloorSlabData = {
+  position: [0, LEVEL_08_CENTRAL.centerY, 0],
+  size: [LEVEL_08_CENTRAL.radius * 2, LEVEL_08_CENTRAL.halfHeight * 2, LEVEL_08_CENTRAL.radius * 2],
+};
+
+const level08: LevelDataInput = {
+  id: LEVELS[7].id,
+  spawn: SPAWN_08,
+  kit: LEVEL_08_KIT,
+  floors: [...LEVEL_08_FLOORS, centralSlab],
+  nodes: [],
+  mechanisms: {},
+  puzzles: [], // manifest puzzleIds: [] (E16 parts 2–5 pending — shell).
+  stations: LEVEL_08_STATIONS,
+  killVolumes: LEVEL_08_KILL_VOLUMES,
+  damageVolumes: [],
+  triggerVolumes: LEVEL_08_TRIGGER_VOLUMES,
+  // Mirror of the AccessScene mount (linear-y one-way carrier).
+  carriers: [{ ...ACCESS_ELEVATOR, axis: 'y' as const }],
+  signs: LEVEL_08_SIGNS,
+};
+
+describe('validateLevelData — real LEVEL-08 data (E16/E17 parts 1)', () => {
+  it('passes on the shipped level data (central cylinder mirrored per contract)', () => {
+    const result = validateLevelData(level08, ctx08);
+    expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('covers the manifest stations (entry + central platform)', () => {
+    expect(LEVEL_08_STATIONS.map((station) => station.id)).toEqual(LEVELS[7].stationIds);
+    // st-n8-02 stands ON the central cylinder — only the contract slab puts
+    // it over a "slab" (§12.4 shape difference, see block docs).
+    const centralStation = LEVEL_08_STATIONS.find((station) => station.id === 'st-n8-02');
+    expect(centralStation).toBeDefined();
+    expect(
+      Math.hypot(centralStation!.position[0], centralStation!.position[2]),
+    ).toBeLessThan(LEVEL_08_CENTRAL.radius);
+  });
+
+  it('keeps one global catcher over the WHOLE level footprint (§12.5 fix)', () => {
+    // Regression (#116): kv.n8.access originally stopped at z 30 — the
+    // bridge stub (z 27..32) and the central platform hung outside every
+    // single-spanning volume. The access catcher now spans all slabs while
+    // staying below the elevator deck's lowest point (-40.25), so the ride
+    // never clips it.
+    const minX = Math.min(...level08.floors.map((f) => f.position[0] - f.size[0] / 2));
+    const maxX = Math.max(...level08.floors.map((f) => f.position[0] + f.size[0] / 2));
+    const minZ = Math.min(...level08.floors.map((f) => f.position[2] - f.size[2] / 2));
+    const maxZ = Math.max(...level08.floors.map((f) => f.position[2] + f.size[2] / 2));
+    const access = LEVEL_08_KILL_VOLUMES.find((kv) => kv.id === 'kv.n8.access');
+    expect(access).toBeDefined();
+    expect(access!.position[0] - access!.size[0] / 2).toBeLessThanOrEqual(minX);
+    expect(access!.position[0] + access!.size[0] / 2).toBeGreaterThanOrEqual(maxX);
+    expect(access!.position[2] - access!.size[2] / 2).toBeLessThanOrEqual(minZ);
+    expect(access!.position[2] + access!.size[2] / 2).toBeGreaterThanOrEqual(maxZ);
+    // Ride safety: the catcher top stays below the deck's lowest point.
+    expect(access!.position[1] + access!.size[1] / 2).toBeLessThan(ACCESS_ELEVATOR.origin[1] - ACCESS_ELEVATOR.size[1] / 2);
+  });
+
+  it('rides the ceremonial elevator at the shape-cast-safe speed', () => {
+    // The 3.5 m/s cap is the documented shape-cast fix (deck step ≤ capsule
+    // radius at the 0.1 s clamp) — assert the shipped value stays there.
+    expect(ACCESS_ELEVATOR.cruiseSpeed).toBeLessThanOrEqual(3.5);
+  });
+});
+
+// --- Broken fixtures per newly covered level: the gate MUST fail. ----------
+
+describe('validateLevelData — broken fixtures fail on levels 6-8', () => {
+  it('LEVEL-06: a duplicated carrier id fails the gate', () => {
+    const input = structuredClone(level06) as LevelDataInput;
+    input.carriers![0].id = input.carriers![input.carriers!.length - 1].id;
+    expectFailure(input, 'duplicate-id');
+  });
+
+  it('LEVEL-07: a single-waypoint setback route fails the gate', () => {
+    const input = structuredClone(level07) as LevelDataInput;
+    input.watcherRoutes = input.watcherRoutes!.map((route, index) =>
+      index === 0 ? { ...route, waypoints: [route.waypoints[0]] } : route,
+    );
+    expectFailure(input, 'invalid-route');
+  });
+
+  it('LEVEL-08: reverting the kv.n8.access catch-range fix fails the gate', () => {
+    const input = structuredClone(level08) as LevelDataInput;
+    // The pre-fix geometry: z 30..70 — misses the bridge stub + central
+    // platform, no kill volume spans the whole footprint.
+    input.killVolumes = input.killVolumes.map((kv) =>
+      kv.id === 'kv.n8.access' ? { ...kv, position: [0, -45, 50], size: [80, 4, 40] } : kv,
+    );
+    expectFailure(input, 'no-global-catcher');
+  });
+
+  it('LEVEL-08: a station off the central platform fails the gate', () => {
+    const input = structuredClone(level08) as LevelDataInput;
+    input.stations[1].position = [40, 0.1, 0];
+    expectFailure(input, 'station-off-slab');
   });
 });
