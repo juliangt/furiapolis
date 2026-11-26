@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BOSS_CONFIG, type BossPhaseId } from '../config';
+import { BOSS_CONFIG, type BalanceSide, type BossPhaseId } from '../config';
 import { gameEvents } from '../events';
+import { useBalanceStore } from './balanceStore';
 import {
   attachBossCheckpointSync,
   selectBossF3OverrideActive,
@@ -9,6 +10,11 @@ import {
 
 function resetBoss() {
   useBossStore.getState().reset();
+  // Engagement gate (issue #112): `reset` re-derives engagement from the
+  // run state (empty Balanza in tests → NOT engaged). The pre-existing
+  // phase tests exercise the ENGAGED fight — open the gate explicitly,
+  // exactly like the N8 arena gate does in the real flow.
+  useBossStore.getState().beginFight();
 }
 
 /** Stuns every configured boss watcher (the F2 co-condition track set). */
@@ -291,5 +297,64 @@ describe('bossStore (E16 part 2 — SPEC 08 §5)', () => {
     // Unknown boss-family ids are ignored too (config is the source of truth).
     s.noteWatcherStunned('boss.watcher-999', true);
     expect(useBossStore.getState().watcherStunned).toEqual({});
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Engagement gate (issue #112): `tick` is a no-op while NOT engaged — no
+// attack timer, phase clock or watcher hold advances — and `beginFight()`
+// opens the gate. A fresh entry is engaged only when the save already
+// carries the 8 balance decisions (restored mid-fight) or the dev
+// `?bossPhase=` shortcut is active.
+// ---------------------------------------------------------------------------
+
+describe('boss engagement gate (issue #112)', () => {
+  beforeEach(() => {
+    useBalanceStore.getState().reset();
+    useBossStore.getState().reset();
+  });
+
+  it('a fresh entry (empty Balanza) is NOT engaged', () => {
+    expect(useBossStore.getState().engaged).toBe(false);
+  });
+
+  it('not engaged → tick is a no-op (no clock, no attack timers, no phase transitions)', () => {
+    const fired: string[] = [];
+    const onAttack = ({ timerId }: { timerId: string }) => fired.push(timerId);
+    gameEvents.on('boss:attack-fired', onAttack);
+    const s = useBossStore.getState();
+    for (let i = 0; i < 12; i++) s.tick(1); // heat-wave (6 s) would fire twice
+    gameEvents.off('boss:attack-fired', onAttack);
+    expect(useBossStore.getState().phaseElapsedS).toBe(0);
+    expect(useBossStore.getState().attackElapsedS['heat-wave']).toBe(0);
+    expect(fired).toEqual([]);
+    // Even explicit regulator inputs cannot advance a phase while gated.
+    for (let i = 0; i < 4; i++) s.registerRegulatorDestroyed(`reg-${i}`);
+    expect(useBossStore.getState().phase).toBe('phase-1');
+  });
+
+  it('beginFight engages → tick advances again (idempotent)', () => {
+    useBossStore.getState().beginFight();
+    useBossStore.getState().beginFight();
+    expect(useBossStore.getState().engaged).toBe(true);
+    useBossStore.getState().tick(2);
+    expect(useBossStore.getState().phaseElapsedS).toBe(2);
+  });
+
+  it('a save restored mid-fight (8 balance decisions) is engaged on reset', () => {
+    const restored: BalanceSide[] = ['cristal', 'hierro', 'cristal', 'hierro', 'cristal', 'hierro', 'cristal', 'hierro'];
+    useBalanceStore.getState().restore(restored);
+    useBossStore.getState().reset();
+    expect(useBossStore.getState().engaged).toBe(true);
+    // Re-engagement survives a retry reset too.
+    useBossStore.getState().resetForAttempt();
+    expect(useBossStore.getState().engaged).toBe(true);
+  });
+
+  it('reset drops engagement when the Balanza holds fewer than 8 decisions', () => {
+    useBalanceStore.getState().restore(['cristal', 'hierro']);
+    useBossStore.getState().beginFight();
+    useBossStore.getState().reset();
+    expect(useBossStore.getState().engaged).toBe(false);
   });
 });

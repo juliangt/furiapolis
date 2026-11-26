@@ -47,8 +47,20 @@ export const useEndingStore = create<EndingState>()((set, get) => ({
 
   beginEnding: () => {
     if (get().sceneId !== null) return; // Latched: the ending plays once.
-    const sceneId = resolveEndingSceneId(useBalanceStore.getState().decisions);
-    if (sceneId === null) return; // Fewer than 8 decisions — caller bug; do not start.
+    const decisions = useBalanceStore.getState().decisions;
+    const sceneId = resolveEndingSceneId(decisions);
+    if (sceneId === null) {
+      // Issue #112: a suppressed ending must NEVER be silent — a real run
+      // cannot reach Armonía Cero with fewer than the 8 GDD §5.4 decisions
+      // (the N8 arena gate blocks the fight until decision 8), so reaching
+      // this branch means a caller/state bug. DEV gets an explicit error.
+      if (import.meta.env.DEV) {
+        console.error(
+          `[ending] boss defeated with ${decisions.length}/${BALANCE_CONFIG.totalDecisions} balance decisions — ending NOT started (expected the N8 arena gate to record decision ${BALANCE_CONFIG.totalDecisions} before the fight).`,
+        );
+      }
+      return;
+    }
     set({ sceneId, titleVisible: false, sceneFinished: false });
     gameEvents.emit('ending:started', { sceneId });
   },

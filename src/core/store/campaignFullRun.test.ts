@@ -174,6 +174,8 @@ describe('full campaign N1→N8→ending (M3 QA, issue #18)', () => {
     // Boss fight in the campaign context: reach F2 through the real inputs
     // (regulator quota + watcher hold via the phase transition rule), die,
     // and retry AT the reached phase (RF-074 — never back to F1).
+    // Issue #112: decision 8 (above) opened the N8 arena gate → engage.
+    useBossStore.getState().beginFight();
     const phase1Quota = 3; // quota is small; drive via real register calls
     for (let r = 0; r < phase1Quota + 1; r++) {
       useBossStore.getState().registerRegulatorDestroyed(`boss.reg-${r}`);

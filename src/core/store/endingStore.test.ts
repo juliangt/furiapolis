@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BalanceSide } from '../config';
 import { gameEvents } from '../events';
 import { useBalanceStore } from './balanceStore';
@@ -28,6 +28,20 @@ describe('endingStore', () => {
     useBalanceStore.setState({ decisions: ALL.slice(0, 7) });
     useEndingStore.getState().beginEnding();
     expect(useEndingStore.getState().sceneId).toBeNull();
+  });
+
+  it('suppressing the ending with 7 decisions is NEVER silent: explicit DEV error, no event (issue #112)', () => {
+    const started: unknown[] = [];
+    const offStarted = gameEvents.on('ending:started', (payload) => started.push(payload));
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    useBalanceStore.setState({ decisions: ALL.slice(0, 7) });
+    useEndingStore.getState().beginEnding();
+    offStarted();
+    expect(useEndingStore.getState().sceneId).toBeNull();
+    expect(started).toEqual([]);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy.mock.calls[0][0]).toContain('7/8');
+    errorSpy.mockRestore();
   });
 
   it('selects the majority ending per RF-043 and reset clears the latch', () => {
