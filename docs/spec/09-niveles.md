@@ -6,6 +6,8 @@
 
 Reglas transversales: cada nivel introduce **una** mecánica nueva con su puzle-escuela y admite introducciones suaves de mecánicas que se consolidan después; ≥ 2 Estaciones de Calibración; termina con la Válvula de la Balanza; tiempo objetivo 20–35 min (N1 hasta 40).
 
+> **Reloj de Diez Horas (issue #134, decisión A — implementado):** la campaña cubre UN ciclo completo del Reloj (GDD §1/§6). El manifest declara por nivel su `clockHour` (N1 hora 0 → N8 hora 9, monótono, un ciclo completo) y `scene/levels/ClockSign` monta una cara diegética junto a la placa de cota de spawn, la cara del Obelisco Cronométrico (plaza de acceso de N8) y la cara RECALIBRADA (hora 0, «ciclo nuevo») del final del Mediador. Matemática pura en `core/systems/tenHourClock.ts` (progreso del ciclo, ángulos de aguja/marcas, invariante del manifiesto) con tests; textos por catálogo i18n (`clock.sign.*`).
+
 ---
 
 ## 0. Estado y dependencias

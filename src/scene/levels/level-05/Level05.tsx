@@ -22,6 +22,7 @@ import {
 import { ShadowCaster } from '@/scene/ShadowCaster';
 import { formatActionTokens } from '@/core/input';
 import { t } from '@/core/i18n';
+import { ClockSign } from '../ClockSign';
 import {
   LEVEL_05,
   LEVEL_05_BALANCE_VALVE,
@@ -174,6 +175,8 @@ export function Level05() {
       {LEVEL_05_SIGNS.map((sign, index) => (
         <LevelSign key={index} {...sign} text={formatActionTokens(t(sign.text))} />
       ))}
+      {/* Ten-Hour Clock face (issue #134 decision A) — cycle companion of the spawn cota. */}
+      <ClockSign hour={LEVEL_05.clockHour} position={ [1.8, 0.9, 6] } rotationY={ -Math.PI / 2 } />
 
       {/* Dev-only traversal aid: window.__tpLandmark(name). */}
       <LevelDevBridge landmarks={LEVEL_05_LANDMARKS} />

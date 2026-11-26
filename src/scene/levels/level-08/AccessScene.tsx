@@ -7,6 +7,7 @@ import { gameEvents } from '@/core/events';
 import { useCheckpointStore, useFadeStore, useSaveStore, useSettingsStore } from '@/core/store';
 import { BlenderAsset } from '@/assets-pipeline';
 import { KinematicCarrier, TriggerVolume } from '@/entities';
+import { ClockSign } from '../ClockSign';
 import {
   ACCESS_BOARD_TRIGGER_ID,
   ACCESS_ELEVATOR,
@@ -101,6 +102,15 @@ function ObeliscoPortal() {
           ]}
         />
       </RigidBody>
+      {/* Ten-Hour Clock face on the obelisk base (GDD §3, issue #134
+          decision A): the Obelisco Cronométrico is the clock's physical
+          axis, so its face reads the level's hora (N8 = the cycle's last
+          hour) toward the plaza approach (-Z, elevator side). */}
+      <ClockSign
+        hour={LEVEL_08.clockHour}
+        position={[0, ACCESS_PLAZA.obeliscoPosition[1] + 8.9, ACCESS_PLAZA.obeliscoPosition[2] - 6.6]}
+        rotationY={Math.PI}
+      />
     </>
   );
 }

@@ -381,6 +381,13 @@ export const ES_AR_DICTIONARY = {
   // Issue #112: plate over the final Balance Valve (the 8th decision gates
   // the fight — GDD §5.4 "8 veces en total").
   'level-08.sign.valvula': 'VÁLVULA DE DISTRIBUCIÓN MAESTRA — DECIDÍ EL DESTINO DE LA ÚLTIMA VUELTA ANTES DE ENTRAR AL CORAZÓN. LA COMPUERTA NO SE ABRE SIN DECISIÓN',
+  // --- Ten-Hour Clock (GDD §1/§6/§3, issue #134 decision A) ----------------
+  // Diegetic clock faces: one per level beside the spawn cota plate + the
+  // Obelisco Cronométrico face + the Mediador's recalibrated (hora 0) face.
+  'clock.name': 'Reloj de Diez Horas',
+  'clock.sign.hour': 'RELOJ DE DIEZ HORAS · HORA {hour} / 9',
+  'clock.sign.recalibrated': 'RELOJ RECALIBRADO · HORA 0 / 9 — CICLO NUEVO',
+
   // --- E17 part 4 (issue #18): ending scenes (SPEC 10 §4) ------------------
   // Camera labels (scripted dolly modes, not in the HUD buttons).
   'camera.mode.endingMediador': 'Final — Amanecer en el Obelisco',
