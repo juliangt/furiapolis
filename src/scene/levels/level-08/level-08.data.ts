@@ -175,7 +175,12 @@ export const LEVEL_08_KILL_VOLUMES: Array<{ id: string; position: Vec3; size: Ve
   // E17 part 1 — access-scene catcher: falls off the plaza / shaft column
   // respawn at the access baseline. Sits BELOW the plaza floor (-40) so the
   // elevator column (never below -40.25) passes beside it, not through it.
-  { id: 'kv.n8.access', position: [0, -45, 50], size: [80, 4, 40] },
+  // Issue #116 (RF-139 §12.5): widened from z 50±20 to z 29±39 — the old
+  // range (z 30..70) left the bridge stub (z 27..32) and the central
+  // platform outside every single-spanning kill volume; the widened catcher
+  // (z −10..68, x ±40) now spans ALL slab footprints while its top (-43)
+  // stays below the deck's lowest point (-40.25).
+  { id: 'kv.n8.access', position: [0, -45, 29], size: [80, 4, 78] },
 ];
 
 // ---------------------------------------------------------------------------

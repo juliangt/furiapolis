@@ -474,12 +474,19 @@ export const LEVEL_07_CHECKPOINTS: Level07Checkpoint[] = [
 
 // ---------------------------------------------------------------------------
 // KILL VOLUMES — one under the gravity course, one under the whole spine
-// (the part-5 measured layout; every fall → nearest checkpoint ≤ 60 s).
+// (the part-5 measured layout; every fall → nearest checkpoint ≤ 60 s), plus
+// the §12.5 GLOBAL catcher spanning every slab's XZ footprint (RF-139 gate,
+// issue #116: the two regional volumes left no single catcher over the whole
+// level — the course pads and the walkway bays hung outside both).
 // ---------------------------------------------------------------------------
 
 export const LEVEL_07_KILL_VOLUMES: Array<{ id: string; position: Vec3; size: Vec3 }> = [
   { id: 'kv.n7.course', position: [-48, -1.2, 0], size: [92, 2, 16] }, // x −94..−2
   { id: 'kv.n7.tower', position: [27, -1.5, 0], size: [80, 2, 24] }, // x −13..67
+  // Global catcher (§12.5): x −88..62, z −8..8 — covers the course start
+  // pedestal (−87.2) through the last walkway bay (61). Sits at y −8..−4,
+  // below every floor slab, so the regional volumes catch first.
+  { id: 'kv.n7.global', position: [-13, -6, 0], size: [150, 4, 16] },
 ];
 
 // ---------------------------------------------------------------------------
