@@ -1,11 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { CAMERA_CONFIG, GAME_CONFIG, QUALITY_CONFIG, type CameraModeId } from '@/core/config';
 import {
   useBalanceUiStore,
   useDebugStore,
   useEndingFlowStore,
   useGameStore,
-  useSettingsStore,
   useKeymapStore,
   usePauseMenuStore,
 } from '@/core/store';
@@ -34,16 +32,27 @@ import { InterludeOverlay } from './InterludeOverlay';
 import { KeymapOverlay } from './KeymapOverlay';
 import './ui.css';
 
-// Player-selectable modes only: scripted interlude modes (CAMERA_CONFIG
-// .interludeModeIds) are owned by the narrative conductor, not the HUD.
-const CAMERA_MODE_ORDER = (
-  Object.keys(CAMERA_CONFIG.modes) as CameraModeId[]
-).filter((modeId) => !CAMERA_CONFIG.interludeModeIds.includes(modeId));
-
 /** Idle fade threshold (SPEC 11 §2): 5 s without relevant input → 40%. */
 const IDLE_FADE_MS = 5000;
 /** Poll cadence for the idle check — DOM-only, well under frame cost. */
 const IDLE_CHECK_INTERVAL_MS = 500;
+
+/**
+ * Dev-only debug toggle (issue #119, SPEC 11 §2): development tool, excluded
+ * from production. The gate lives at MODULE scope on a raw
+ * `import.meta.env.DEV` check so the bundler replaces it with `false` and
+ * minification drops the button (and its `debugStore` usage) from the
+ * production bundle entirely.
+ */
+const debugToggleButton = import.meta.env.DEV && (
+  <button
+    type="button"
+    className="hud__button hud__debug-toggle"
+    onClick={() => useDebugStore.getState().togglePanel()}
+  >
+    {t('hud.debugToggle')}
+  </button>
+);
 
 /**
  * HTML layer over the canvas. The container is transparent to pointer
@@ -55,15 +64,15 @@ const IDLE_CHECK_INTERVAL_MS = 500;
  * The whole frame fades to 40% opacity after 5 s without relevant input and
  * wakes on the next change — implemented as a class toggle via direct DOM
  * writes (no React re-renders, AGENTS.md rule 1).
+ *
+ * Scaffold chrome removal (issue #119, SPEC 11 §0/§2): the brand header,
+ * the phase chip, the quality label and the camera-mode buttons were
+ * scaffold placeholders and are gone. Debug controls (button + panel) are
+ * DEV-only; production keeps pause and the keymap entry point.
  */
 export function HUD() {
   const phase = useGameStore((state) => state.phase);
   const setPhase = useGameStore((state) => state.setPhase);
-  const quality = useSettingsStore((state) => state.quality);
-  const cycleQuality = useSettingsStore((state) => state.cycleQuality);
-  const cameraModeId = useSettingsStore((state) => state.cameraModeId);
-  const setCameraModeId = useSettingsStore((state) => state.setCameraModeId);
-  const togglePanel = useDebugStore((state) => state.togglePanel);
   const toggleKeymap = useKeymapStore((state) => state.toggle);
   const device = useLastInputDevice();
 
@@ -129,11 +138,6 @@ export function HUD() {
 
   return (
     <div ref={rootRef} className="hud">
-      <header className="hud__brand">
-        <h1 className="hud__title">{GAME_CONFIG.title}</h1>
-        <span className="hud__version">v{GAME_CONFIG.version}</span>
-      </header>
-
       {/* Frequency reticle (RF-101): visible only during gameplay. */}
       {phase === 'playing' && <Reticle />}
       {/* Diapasón slots (RF-011/018/019): gameplay only, same convention. */}
@@ -165,13 +169,12 @@ export function HUD() {
           provisional panel as the immediate end-of-level screen). */}
       <LevelCompletedOverlay />
 
-      <button type="button" className="hud__button hud__debug-toggle" onClick={togglePanel}>
-        {t('hud.debugToggle')}
-      </button>
+      {/* Dev-only debug toggle (issue #119, SPEC 11 §2) — see the
+          module-scope constant for the gating rationale. */}
+      {debugToggleButton}
 
       <footer className="hud__controls">
         <div className="hud__cluster">
-          <span className="hud__chip">{phase.toUpperCase()}</span>
           {(phase === 'playing' || phase === 'paused') && (
             <span className="hud__chip hud__chip--hint">
               {formatUiTokens(t('hud.hint.pause'), device)}
@@ -191,24 +194,6 @@ export function HUD() {
               {t('hud.controls')}
             </button>
           )}
-          <button type="button" className="hud__button" onClick={cycleQuality}>
-            {t('hud.quality', { label: QUALITY_CONFIG[quality].label })}
-          </button>
-        </div>
-
-        <div className="hud__cluster">
-          {CAMERA_MODE_ORDER.map((modeId) => (
-            <button
-              key={modeId}
-              type="button"
-              className={
-                modeId === cameraModeId ? 'hud__button hud__button--active' : 'hud__button'
-              }
-              onClick={() => setCameraModeId(modeId)}
-            >
-              {CAMERA_CONFIG.modes[modeId].label}
-            </button>
-          ))}
         </div>
       </footer>
     </div>
