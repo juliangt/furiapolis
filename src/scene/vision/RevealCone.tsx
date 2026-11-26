@@ -2,14 +2,15 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { Group } from 'three';
 import {
   BufferGeometry,
-  ConeGeometry,
   Float32BufferAttribute,
   LineBasicMaterial,
   LineLoop,
   Quaternion,
+  SphereGeometry,
   Vector3,
 } from 'three';
 import { VISION_CONFIG, type RevealConeParams } from '@/core/config';
+import { rimCirclePoints, sphericalCapParams } from './coneVolumeMath';
 
 /**
  * Builds/places a vision-cone mesh from PURE parameters (SPEC 04 §2 pass 3,
@@ -25,23 +26,20 @@ import { VISION_CONFIG, type RevealConeParams } from '@/core/config';
 export function RevealCone(params: RevealConeParams) {
   const groupRef = useRef<Group>(null);
 
-  // One-shot derivation from the pure params. The cone opens along +Z with
-  // its APEX at the group origin (detection cones are apex-at-eye), then the
-  // group quaternion maps +Z onto `direction`.
+  // One-shot derivation from the pure params. The volume is centered on the
+  // group origin (detection volumes are eye-centered spherical caps — issue
+  // #117), opening +Z; the group quaternion maps +Z onto `direction`.
   const { geometry, rim, quaternion } = useMemo(() => {
-    const radius = params.distance * Math.tan(params.angle / 2);
-    const geometry = new ConeGeometry(radius, params.distance, 32, 1, true);
-    geometry.translate(0, -params.distance / 2, 0); // apex at origin, opens toward -Y
-    geometry.rotateX(-Math.PI / 2); // opens toward +Z
+    const { radius, thetaLength } = sphericalCapParams(params.distance, params.angle);
+    const geometry = new SphereGeometry(radius, 32, 8, 0, Math.PI * 2, 0, thetaLength);
+    geometry.rotateX(Math.PI / 2); // cap pole +Y → +Z
 
-    // Solid rim: explicit base-circle line loop (the open cone has no cap,
-    // so EdgesGeometry would find nothing to outline).
+    // Solid rim: explicit boundary-circle line loop.
     const rim = new BufferGeometry();
     const segments = 64;
     const points: number[] = [];
-    for (let i = 0; i < segments; i += 1) {
-      const theta = (i / segments) * Math.PI * 2;
-      points.push(Math.cos(theta) * radius, Math.sin(theta) * radius, params.distance);
+    for (const point of rimCirclePoints(params.distance, params.angle, segments)) {
+      points.push(point.x, point.y, point.z);
     }
     rim.setAttribute('position', new Float32BufferAttribute(points, 3));
 
