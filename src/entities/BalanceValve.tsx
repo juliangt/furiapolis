@@ -104,6 +104,10 @@ export function BalanceValve({
       name: INTERACTION_STRINGS.balance.name,
       action: INTERACTION_STRINGS.balance.action,
       position,
+      // Full-envelope proxy (issue #90): the nearest stand point against the
+      // console front is ~2.58 m from the anchor (2.23 m proxy half-depth +
+      // 0.35 m capsule radius), past the default 2.5 m radius — widen it.
+      radiusM: 3.2,
     });
     // Level-end arming: `level:completed` for THIS level opens the valve.
     const offCompleted = gameEvents.on('level:completed', ({ levelId: completed }) => {
@@ -218,9 +222,15 @@ export function BalanceValve({
         {/* Solid console: fixed box proxy over the desk+cabinet envelope so
             Kael cannot walk through (RF-131 spirit — registry preset `none`,
             the proxy lives with the entity, same route as GAME-01). The
-            interaction radius (2.5 m) reaches well past it. */}
+            interaction radius (2.5 m) reaches well past it. Sized from the
+            real .glb bbox (x ±1.57, y −1.04..1.23, z −2.2..0.61 — issue #90:
+            the old 1.5×2.2×1.1 box only covered the back third, so the desk
+            half facing the arriving player was walk-through): the box covers
+            the full above-floor envelope, and its west face (x 87.77 world at
+            the N1 vestibule) stays clear of the parked funicular car (max
+            x 87.7). */}
         <RigidBody type="fixed" colliders={false}>
-          <CuboidCollider args={[1.5, 1.1, 0.55]} position={[0, 1.1, 0]} />
+          <CuboidCollider args={[1.6, 0.65, 1.45]} position={[0, 0.65, -0.78]} />
         </RigidBody>
         {/* Decision console (registered `game.balance-valve`, GAME-02).
             excludeVision: the amber/brass read stays out of the schematic

@@ -40,6 +40,13 @@ export interface InteractionCandidate {
   readonly action: string;
   /** World-space interactable position (radius uses XZ only). */
   readonly position: Vec3;
+  /**
+   * Optional XZ radius override (m). Defaults to `INTERACTION_CONFIG.radiusM`;
+   * big consoles whose full-envelope collider keeps the player ~2.6 m from
+   * the anchor (issue #90) opt into a wider radius instead of shrinking the
+   * proxy back to a walk-through size.
+   */
+  readonly radiusM?: number;
 }
 
 const candidates = new Map<string, InteractionCandidate>();
@@ -155,7 +162,7 @@ export function selectCandidate(
   let bestAngle = Infinity;
   for (const candidate of list) {
     const distanceSq = xzDistanceSq(playerX, playerZ, candidate.position[0], candidate.position[2]);
-    if (!isWithinRadius(distanceSq, INTERACTION_CONFIG.radiusM)) continue;
+    if (!isWithinRadius(distanceSq, candidate.radiusM ?? INTERACTION_CONFIG.radiusM)) continue;
     const angle = frontAngle(camForward, playerX, playerZ, candidate.position[0], candidate.position[2]);
     if (!isWithinCone(angle, INTERACTION_CONFIG.frontConeDeg)) continue;
     if (angle < bestAngle) {
