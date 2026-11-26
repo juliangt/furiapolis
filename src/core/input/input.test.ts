@@ -8,6 +8,7 @@ import {
   readInput,
   resetInput,
   setGamepadSource,
+  suppressActionEdge,
   type GamepadLike,
   type InputEventTarget,
 } from './input';
@@ -336,5 +337,64 @@ describe('wheel slot cycling (SPEC 03 §2 / RF-018)', () => {
   it('non-pixel deltaMode wheel events are ignored', () => {
     dispatchWheel(target, 120, 1);
     expect(readInput().slot).toEqual({ pressed: false, index: null });
+  });
+});
+
+describe('suppressActionEdge (issue #98: modal consumes ESC)', () => {
+  const target: InputEventTarget = new EventTarget();
+
+  beforeEach(() => {
+    resetInput();
+    setGamepadSource(() => []);
+    attachInput(target);
+  });
+
+  afterEach(() => {
+    detachInput();
+    setGamepadSource(null);
+  });
+
+  it('swallows the pending pause edge so a modal ESC does not also pause', () => {
+    dispatchKey(target, 'keydown', 'Escape');
+    // The modal layer consumes the key before the next frame poll.
+    suppressActionEdge('pause');
+    expect(readInput().pause.pressed).toBe(false);
+    expect(readInput().pause.held).toBe(true); // still held, no edge
+    // Releasing and pressing again works normally afterwards.
+    dispatchKey(target, 'keyup', 'Escape');
+    readInput();
+    dispatchKey(target, 'keydown', 'Escape');
+    expect(readInput().pause.pressed).toBe(true);
+  });
+
+  it('does not affect other actions with pending press edges', () => {
+    dispatchKey(target, 'keydown', 'Escape');
+    dispatchKey(target, 'keydown', 'KeyQ');
+    suppressActionEdge('pause');
+    const snapshot = readInput();
+    expect(snapshot.pause.pressed).toBe(false);
+    expect(snapshot.invertPhase.pressed).toBe(true);
+  });
+
+  it('without suppression the ESC keydown still produces the pause edge', () => {
+    dispatchKey(target, 'keydown', 'Escape');
+    expect(readInput().pause.pressed).toBe(true);
+  });
+
+  // Regression (#98 review): DOM listener registration order on `window`
+  // decides whether the modal handler runs BEFORE the raw `keydown` was
+  // recorded in `keysDown`. Suppression must work in that order too.
+  it('swallows the edge even when called before the keydown is recorded', () => {
+    // Modal handler runs first (raw key not yet in `keysDown`).
+    suppressActionEdge('pause');
+    dispatchKey(target, 'keydown', 'Escape');
+    const snapshot = readInput();
+    expect(snapshot.pause.pressed).toBe(false);
+    expect(snapshot.pause.held).toBe(true); // key recorded, but no edge
+    // The stale `prevHeld = true` clears naturally on keyup.
+    dispatchKey(target, 'keyup', 'Escape');
+    readInput();
+    dispatchKey(target, 'keydown', 'Escape');
+    expect(readInput().pause.pressed).toBe(true);
   });
 });

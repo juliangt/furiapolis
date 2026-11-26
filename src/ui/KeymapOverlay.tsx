@@ -5,8 +5,10 @@ import {
   actionGlyph,
   keyboardKeyLabel,
   slotGlyphs,
+  suppressActionEdge,
   type InputDeviceId,
 } from '@/core/input';
+import { isEditableTarget, resolveKeymapEsc } from './keymapEsc';
 import { useGameStore, useKeymapStore } from '@/core/store';
 import { useUiGamepadIntents } from './focus/useUiGamepadIntents';
 import { useLastInputDevice } from './useLastInputDevice';
@@ -52,19 +54,25 @@ export function KeymapOverlay() {
   // H toggles in the reachable phases regardless of the frame loop or of
   // whether the overlay is currently open (the listener must be live to
   // OPEN it, not only while it is open). The overlay closes itself if the
-  // phase leaves playing/paused.
+  // phase leaves playing/paused. ESC with the overlay open closes it too
+  // (issue #98) and consumes the `pause` edge so the global ESC→pause
+  // binding does not double-fire; the phase is untouched, so `playing`
+  // resumes gameplay and `paused` returns to the pause menu.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!KEYBOARD_KEYMAP_TOGGLE.includes(event.code)) return;
-      // Never hijack typing (e.g. the dev-only DebugPanel text input).
-      const target = event.target as HTMLElement | null;
+      const editable = isEditableTarget(event.target);
+      // Issue #98: ESC closes the open overlay instead of pausing.
       if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target?.isContentEditable
+        resolveKeymapEsc(event.code, useKeymapStore.getState().open, editable) === 'close'
       ) {
+        event.preventDefault();
+        suppressActionEdge('pause');
+        useKeymapStore.getState().close();
         return;
       }
+      if (!KEYBOARD_KEYMAP_TOGGLE.includes(event.code)) return;
+      // Never hijack typing (e.g. the dev-only DebugPanel text input).
+      if (editable) return;
       const currentPhase = useGameStore.getState().phase;
       if (currentPhase !== 'playing' && currentPhase !== 'paused') return;
       event.preventDefault();

@@ -443,6 +443,28 @@ export function suppressPressedEdges(): void {
   prevGpSlot.cycle = slotGpRaw.cycle;
 }
 
+/**
+ * Marks ONE action's press as consumed so the NEXT `readInput()` produces no
+ * `pressed` edge for it (issue #98): a UI modal that consumes a key bound to
+ * a semantic action (e.g. ESC closing the keymap overlay while `pause` is
+ * also bound to ESC) calls this right after handling the key, so the global
+ * frame-loop binding does not double-fire. Only `action`'s edge history is
+ * touched — other held controls keep their pending press edges; device state
+ * (`keysDown`, `mouseDown`) is preserved.
+ *
+ * The press is marked as already-accounted (`prevHeld = true`) regardless of
+ * the current device state: DOM listener registration order on `window` (the
+ * input module lives in the scene tree, modals in the UI tree) decides
+ * whether the modal handler runs BEFORE the raw `keydown` was recorded, so
+ * reconciling from `keysDown` would be racy. Forcing `true` is correct in
+ * both orders — the physical key is still down (or about to be recorded),
+ * the next poll just reports `held` with no edge — and a later `keyup` (or
+ * a plain poll) clears the state naturally.
+ */
+export function suppressActionEdge(action: InputAction): void {
+  prevHeld.set(action, true);
+}
+
 /** Clears all device state and edge history (tests, scene teardown). */
 export function resetInput(): void {
   keysDown.clear();
