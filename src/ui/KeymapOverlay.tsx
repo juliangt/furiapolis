@@ -30,7 +30,7 @@ const ACTION_ROWS = [
   'keymap',
 ] as const;
 
-type RowId = (typeof ACTION_ROWS)[number] | 'move' | 'slots';
+type RowId = (typeof ACTION_ROWS)[number] | 'move' | 'slots' | 'camera';
 
 /**
  * Keymap overlay (issue #70 / SPEC 06 §3, SPEC 11 §4): the full controls
@@ -106,6 +106,10 @@ export function KeymapOverlay() {
         return `${slotGlyphs('keyboard').join(' / ')} · ${t('keymap.slot.wheel')}`;
       case 'keymap':
         return KEYBOARD_KEYMAP_TOGGLE.map((code) => keyboardKeyLabel(code)).join(' / ');
+      case 'camera':
+        // Not a semantic InputAction (core/config): camera orbit is drag /
+        // pointer-lock + right stick, described in the catalog.
+        return t('keymap.camera.kb');
       case 'absorb':
       case 'inject': {
         // Derive from MOUSE_MAP (single source in core/config), never hardcode.
@@ -121,6 +125,8 @@ export function KeymapOverlay() {
     switch (row) {
       case 'move':
         return 'LS';
+      case 'camera':
+        return 'RS';
       case 'slots':
         return slotGlyphs('gamepad').join(' / ');
       case 'keymap':
@@ -145,17 +151,33 @@ export function KeymapOverlay() {
         </div>
         <div className="keymap__rows">
           <div className="keymap__row">
-            <span className="keymap__action">{t('keymap.action.move')}</span>
+            <span className="keymap__action">
+              <span className="keymap__label">{t('keymap.action.move')}</span>
+              <span className="keymap__desc">{t('keymap.action.move.desc')}</span>
+            </span>
             <span className={columnClass('keyboard')}>{kb('move')}</span>
             <span className={columnClass('gamepad')}>{gp('move')}</span>
           </div>
           {ACTION_ROWS.map((row) => (
             <div className="keymap__row" key={row}>
-              <span className="keymap__action">{t(`keymap.action.${row}`)}</span>
+              <span className="keymap__action">
+                <span className="keymap__label">{t(`keymap.action.${row}`)}</span>
+                <span className="keymap__desc">{t(`keymap.action.${row}.desc`)}</span>
+              </span>
               <span className={columnClass('keyboard')}>{kb(row)}</span>
               <span className={columnClass('gamepad')}>{gp(row)}</span>
             </div>
           ))}
+          <div className="keymap__section">{t('keymap.section.camera')}</div>
+          <div className="keymap__row">
+            <span className="keymap__action">
+              <span className="keymap__label">{t('keymap.action.camera')}</span>
+              <span className="keymap__desc">{t('keymap.action.camera.desc')}</span>
+            </span>
+            <span className={columnClass('keyboard')}>{kb('camera')}</span>
+            <span className={columnClass('gamepad')}>{gp('camera')}</span>
+          </div>
+          <p className="keymap__note">{t('keymap.camera.note')}</p>
         </div>
         <button type="button" className="keymap__close" data-ui-focus="true" onClick={close}>
           {t('keymap.close')}
