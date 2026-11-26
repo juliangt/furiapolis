@@ -72,7 +72,7 @@ The 8-level vertical campaign, as defined in `src/core/config/levels.config.ts` 
 | 3 | **Los Diques y el Puente Transbordador** | 0 m (port) | Portuary | Moving-platform sync: gondola of the transporter bridge, gantry-crane alignment, timing-hop lane over the north river, and the Rail Hound braking puzzle (0 Hz / sample discard) (`PUZ-03-A..D`) |
 | 4 | **El Palacio de las Aguas y los Tanques** | +25 m | Portuary | Pressure/water-level puzzles: pump frequencies raise or lower water in sealed chambers; ordered 3-valve crossing; column-hall traversal past Watchers (`PUZ-04-A..C`) |
 | 5 | **Las Galerías de la Avenida Colosal** | +60 m | Civic | **Stealth & shadow manipulation**: rotate monumental searchlights to create shadow corridors past Watcher automata; absorb 2 turret motors at the safe sweep moment (`PUZ-05-A..C`) |
-| 6 | **El Teatro Colón Mecánico** | +95 m | Civic | **Chain resonance**: fire frequencies in order before the echo dissipates; mobile boxes to the rotating stage (angular carry); dual-band double gate (slot-3 skill check) (`PUZ-06-A..C`) |
+| 6 | **El Teatro Colón Mecánico** | +95 m | Civic | **Chain resonance**: fire frequencies in order before the echo dissipates; mobile boxes to the rotating stage (angular carry); dual-band double gate (a two-slot skill check) (`PUZ-06-A..C`) |
 | 7 | **La Torre Barolo-Rotwang** | +140 → +240 m | Celeste | **Altered gravity & high frequency**: 0.3× vertical jumps, inverted walkway, spark-swarm coil corridor and Varga's lab 3-step emitter disconnection (`PUZ-07-A..D`) |
 | 8 | **La Arena del Corazón** (Cúpula de Babel) | +350 m | Celeste | **Boss arena**: the suspended MOLOCH core ringed by 4 concentric rotating ring-walkways; 3 phases ending in Zero Harmony (see [SPEC 08](./docs/spec/08-jefe-final.md)) |
 
@@ -111,10 +111,10 @@ GitHub labels used by this repository (`gh label list`):
 | --- | --- |
 | `bug` | Something isn't working |
 | `documentation` | Improvements or additions to documentation |
-| `debt` | Technical debt to pay down |
+| `debt` | Technical debt (no official description set on GitHub) |
 | `enhancement` | New feature or request |
 | `epic` | Stage-level deliverable of the 20-stage plan |
-| `future` | Deferred to a future iteration (out of current scope) |
+| `future` | Deferred work (no official description set on GitHub) |
 | `good first issue` | Good for newcomers |
 | `help wanted` | Extra attention is needed |
 | `question` | Further information is requested |
