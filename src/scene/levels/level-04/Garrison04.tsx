@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
 import { useBalanceStore } from '@/core/store';
-import { balanceEffectsForLevel } from '@/core/systems/balance';
-import { garrisonTurretCount, garrisonWatcherCount } from '@/core/systems';
 import { WatcherAutomaton, SearchlightTurret } from '@/entities';
 import { LEVEL_04_FOCI, LEVEL_04_TURRET_MOUNTS, LEVEL_04_WATCHER_ROUTES } from './level-04.data';
+import { resolveGarrison04Counts } from './garrison04Counts';
 
 /**
  * N4 GARRISON (SPEC 07 §5/§6, E12 part 8 / issue #13): the base counts are
@@ -30,15 +29,10 @@ import { LEVEL_04_FOCI, LEVEL_04_TURRET_MOUNTS, LEVEL_04_WATCHER_ROUTES } from '
 
 export function Garrison04() {
   const decisions = useBalanceStore((state) => state.decisions);
-  // N4 is levelIndex 3 (0-based): decision slot 2 (Válvula #3) shapes it.
-  const effects = useMemo(() => balanceEffectsForLevel(decisions, 3), [decisions]);
-  const watcherCount = useMemo(
-    () => garrisonWatcherCount(LEVEL_04_WATCHER_ROUTES.length, effects['watcher-patrols']),
-    [effects],
-  );
-  const turretCount = useMemo(
-    () => garrisonTurretCount(0, effects.turrets, LEVEL_04_TURRET_MOUNTS.length),
-    [effects],
+  // N4 is levelIndex 4 (1-based): decision #3 (Válvula #3, slot 2) shapes it.
+  const { watcherCount, turretCount } = useMemo(
+    () => resolveGarrison04Counts(decisions),
+    [decisions],
   );
 
   return (
