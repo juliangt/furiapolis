@@ -3,12 +3,12 @@ import { useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
 import {
   BufferGeometry,
-  ConeGeometry,
   Float32BufferAttribute,
   LineBasicMaterial,
   LineLoop,
   MeshBasicMaterial,
   Quaternion,
+  SphereGeometry,
   Vector3,
 } from 'three';
 import { VISION_CONFIG } from '@/core/config';
@@ -18,6 +18,7 @@ import {
   subscribeReflectorFoci,
   type ReflectorFocusRegistration,
 } from '@/core/systems';
+import { rimCirclePoints, sphericalCapParams } from './coneVolumeMath';
 
 /**
  * Reflector lit-volume layer of Schematic Vision (SPEC 04 §4 — D-17 light-
@@ -30,8 +31,9 @@ import {
  * turns — this layer reads that object every frame, so the drawn volume
  * tracks the aim exactly, never an approximation.
  *
- * Rendering: apex-at-origin cone opening +Z (identical construction to
- * `WatcherCone`), oriented per frame with a quaternion from +Z to the live
+ * Rendering: spherical-cap lit volume centered on the origin, opening +Z
+ * (identical construction to `WatcherCone`), oriented per frame with a
+ * quaternion from +Z to the live
  * direction (reflectors pitch down, unlike the flat watcher cones). 30% fill
  * + solid rim; hidden entirely while the focus is inactive.
  *
@@ -68,20 +70,20 @@ function ReflectorVolume({ registration }: { registration: ReflectorFocusRegistr
   const { focus } = registration;
 
   // Same pure derivation as `WatcherCone` from the registered (detection)
-  // params: cone opening +Z with its APEX at the group origin. angle/distance
-  // are mount-time constants of the reflector.
+  // params: spherical cap centered on the group origin (the focus), opening
+  // +Z (issue #117 — the detection test is a spherical cap, so the drawn
+  // surface is that cap, not a flat cone). angle/distance are mount-time
+  // constants of the reflector.
   const { geometry, rim, rimLoop, fillMaterial } = useMemo(() => {
-    const radius = focus.distance * Math.tan(focus.angle / 2);
-    const geometry = new ConeGeometry(radius, focus.distance, 32, 1, true);
-    geometry.translate(0, -focus.distance / 2, 0); // apex at origin, opens -Y
-    geometry.rotateX(-Math.PI / 2); // opens toward +Z
+    const { radius, thetaLength } = sphericalCapParams(focus.distance, focus.angle);
+    const geometry = new SphereGeometry(radius, 32, 8, 0, Math.PI * 2, 0, thetaLength);
+    geometry.rotateX(Math.PI / 2); // cap pole +Y → +Z
 
     const rim = new BufferGeometry();
     const segments = 64;
     const points: number[] = [];
-    for (let i = 0; i < segments; i += 1) {
-      const theta = (i / segments) * Math.PI * 2;
-      points.push(Math.cos(theta) * radius, Math.sin(theta) * radius, focus.distance);
+    for (const point of rimCirclePoints(focus.distance, focus.angle, segments)) {
+      points.push(point.x, point.y, point.z);
     }
     rim.setAttribute('position', new Float32BufferAttribute(points, 3));
 

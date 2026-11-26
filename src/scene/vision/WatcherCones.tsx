@@ -3,11 +3,11 @@ import { useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
 import {
   BufferGeometry,
-  ConeGeometry,
   Float32BufferAttribute,
   LineBasicMaterial,
   LineLoop,
   MeshBasicMaterial,
+  SphereGeometry,
 } from 'three';
 import { VISION_CONFIG } from '@/core/config';
 import { useVisionStore } from '@/core/store';
@@ -17,6 +17,7 @@ import {
   type WatcherConeRegistration,
 } from '@/core/systems';
 import { isWatcherAcquired } from '@/core/systems/watcherFsm';
+import { rimCirclePoints, sphericalCapParams } from './coneVolumeMath';
 
 /**
  * Watcher detection-cone layer of Schematic Vision (SPEC 04 §4, E09 part 5,
@@ -29,8 +30,9 @@ import { isWatcherAcquired } from '@/core/systems/watcherFsm';
  * state) from the very values fed to `evaluateDetection` — the drawn cone is
  * the detection volume by construction, never a hand-copied approximation.
  *
- * Rendering: apex-at-eye cone opening +Z, yawed with the watcher (identical
- * construction to `RevealCone`), 30% fill + solid rim line loop. The fill
+ * Rendering: spherical-cap detection volume centered on the eye, opening +Z,
+ * yawed with the watcher (identical construction to `RevealCone`), 30% fill +
+ * solid rim line loop. The fill
  * color shifts with the FSM phase (frame-side material writes, no React
  * state per frame): neutral yellow in patrol/search/stunned, warning orange
  * once acquired (alert/chase).
@@ -73,21 +75,23 @@ function WatcherCone({ registration }: { registration: WatcherConeRegistration }
   const groupRef = useRef<Group>(null);
 
   // Same pure derivation as `RevealCone` from the registered (detection) params:
-  // cone opening +Z with its APEX at the group origin; the frame loop sets the
+  // spherical cap centered on the group origin (the eye), opening +Z; the frame loop sets the
   // group's position to the eye anchor and rotation.y to the watcher yaw —
   // exactly the `(sin yaw, 0, cos yaw)` forward the detection tests against.
   const { geometry, rim, rimLoop, fillMaterial } = useMemo(() => {
-    const radius = registration.distance * Math.tan(registration.angle / 2);
-    const geometry = new ConeGeometry(radius, registration.distance, 32, 1, true);
-    geometry.translate(0, -registration.distance / 2, 0); // apex at origin, opens -Y
-    geometry.rotateX(-Math.PI / 2); // opens toward +Z
+    // The detection volume IS a spherical cap (slant ≤ distance AND angle ≤
+    // half angle — `isInsideCone`), so the drawn surface is that exact cap:
+    // a sphere patch centered on the eye (issue #117 — a flat cone overstated
+    // the rim reach by ~15%).
+    const { radius, thetaLength } = sphericalCapParams(registration.distance, registration.angle);
+    const geometry = new SphereGeometry(radius, 32, 8, 0, Math.PI * 2, 0, thetaLength);
+    geometry.rotateX(Math.PI / 2); // cap pole +Y → +Z (opens toward +Z)
 
     const rim = new BufferGeometry();
     const segments = 64;
     const points: number[] = [];
-    for (let i = 0; i < segments; i += 1) {
-      const theta = (i / segments) * Math.PI * 2;
-      points.push(Math.cos(theta) * radius, Math.sin(theta) * radius, registration.distance);
+    for (const point of rimCirclePoints(registration.distance, registration.angle, segments)) {
+      points.push(point.x, point.y, point.z);
     }
     rim.setAttribute('position', new Float32BufferAttribute(points, 3));
 
