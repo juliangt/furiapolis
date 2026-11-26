@@ -584,12 +584,15 @@ export const LEVEL_01_FUNICULAR = {
 // phase). The cycles are MIRRORED and equal-width so the platforms meet with
 // a short run-jump gap at the inner ends every half cycle:
 //
-//   west platform: x ∈ [2.5 .. 6.5]  (boards at the west pit edge x = 4)
-//   east platform: x ∈ [12.5 .. 8.5] (dismounts past the east edge x = 11)
+//   west platform: x ∈ [3 .. 6.5]  (docked flush at the west pit edge x = 4)
+//   east platform: x ∈ [12 .. 9.5] (docked flush at the east pit edge x = 11)
 //
-// Aligned: west at 6.5 (east edge 7.5) faces east at 8.5 (west edge 7.5).
-// Unsynced platforms rest at 2.5 / 12.5 → a 7.5 m gap over kv.n1.foso, far
-// beyond SPEC 06's ~4.2 m run-jump: the pit is uncrossable until both are fed.
+// Aligned: west at 6.5 (east face 7.5) faces east at 9.5 (west face 8.5) →
+// a 1.0 m transfer gap, well within SPEC 06 jump reach. Unsynced platforms
+// rest at 3 / 12 → a 7 m gap over kv.n1.foso, beyond `minUnjumpableGapM`
+// (5 m): the pit is uncrossable until both are fed. (Issue #102: the carriers
+// previously parked at 2.5 / 12.5, overlapping the floor slabs and never
+// connecting the crossing.)
 // ---------------------------------------------------------------------------
 
 export const LEVEL_01_PIT_PLATFORMS = {
@@ -617,10 +620,22 @@ export const LEVEL_01_PIT_PLATFORMS = {
       key: 'oeste',
       /** Receiver that powers this platform (normal MEDIA phase). */
       receiverId: 'rx.n1.rot-oeste',
-      /** Rest / boarding position (over the west floor). */
-      restX: 2.5,
-      /** Shuttle range along X. */
-      minX: 2.5,
+      /**
+       * Rest / boarding position, docked flush at the WEST pit edge
+       * (issue #102): the west floor slab ends at x = 4, and the carrier is
+       * 2 m long, so restX = 3 puts its east face exactly at x = 4 —
+       * walk-on boarding with no overlap into the floor slab.
+       */
+      restX: 3,
+      /** Shuttle range along X (rest extreme → inner extreme). */
+      minX: 3,
+      /**
+       * Inner extreme: center 6.5 → east face at 7.5. Aligned with the east
+       * carrier at its minX = 9.5 (west face 8.5), the transfer gap is
+       * 8.5 − 7.5 = 1.0 m, well under the SPEC 06 jump reach
+       * (LEVEL_DESIGN_LIMITS.maxCrossableGapM = 3.5 m; a flat jump covers
+       * ≈ 4.4 m at walk speed: air time 2·√(2·1.2/20) ≈ 1.39 s × 3.2 m/s).
+       */
       maxX: 6.5,
       /** Initial shuttle direction (east, mirrored with the east platform). */
       initialDir: 1 as 1 | -1,
@@ -631,9 +646,22 @@ export const LEVEL_01_PIT_PLATFORMS = {
       key: 'este',
       /** Receiver expecting an INVERTED (phase −1) MEDIA sample. */
       receiverId: 'rx.n1.rot-este',
-      restX: 12.5,
-      minX: 8.5,
-      maxX: 12.5,
+      /**
+       * Rest / boarding (dismount) position, docked flush at the EAST pit
+       * edge (issue #102): the east floor slab starts at x = 11, so
+       * restX = 12 puts the carrier's west face exactly at x = 11 — flush
+       * dismount, no overlap into the floor slab.
+       */
+      restX: 12,
+      /**
+       * Inner extreme (mirror of the west carrier): center 9.5 → west face
+       * at 8.5, giving the 1.0 m aligned transfer gap documented above.
+       * While unsynchronized the inner edges sit 7 m apart
+       * (11 − 1 − (3 + 1)) — beyond `minUnjumpableGapM` (5 m), so the pit
+       * cannot be luck-crossed without solving the puzzle.
+       */
+      minX: 9.5,
+      maxX: 12,
       initialDir: -1 as 1 | -1,
       z: 0,
     },
