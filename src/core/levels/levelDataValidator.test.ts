@@ -168,6 +168,7 @@ const noProxyAllowedIds = new Set([
   'kit.mansard-roof', // rooftop dressing (KIT-20)
   'prop.n1.turntable', // PROP-N1-05: pit-floor dressing BELOW kv.n1.foso (E08)
   'prop.n2.boiler', // PROP-N2-01: hall BACKDROP sunk into the north wall (E10 part 7, walk-through sliver)
+  'enemy.railhound', // ENM-02: N1 inactive DECORATIVE hound (issue #120, SPEC 07 §5) — no FSM/detection; the real entity mounts its own kinematic body (RF-131)
 ]);
 const bands = FREQUENCY_BANDS.map((band) => ({ id: band.id, minHz: band.minHz, maxHz: band.maxHz }));
 
