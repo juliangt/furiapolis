@@ -73,11 +73,10 @@ export const useBalanceStore = create<BalanceState>()((set, get) => ({
     // SPEC 05 §3 + §4.1: confirming the balance persists the checkpoint. The
     // respawn point is the ENTRY of the NEXT level (decision n shapes level
     // n+1): `decisions.length` is the 1-based n, so `LEVELS[n]` (0-based) is
-    // the level about to start. While only level-01 exists, there is no next
-    // level to enter (level-02 lands in E08, issue #9) — fall back to the
-    // CURRENT level's first entry station so the persisted `checkpointId` is
-    // never `null` (a null id would make `loadSave` skip restoring the
-    // slots/Stability on the next boot).
+    // the level about to start. On the FINAL level there is no next level to
+    // enter — the `??` fallback keeps the CURRENT level's first entry station
+    // so the persisted `checkpointId` is never `null` (a null id would make
+    // `loadSave` skip restoring the slots/Stability on the next boot).
     const targetLevel = LEVELS[decisions.length] ?? LEVELS.find((l) => l.id === levelId);
     gameEvents.emit('checkpoint:requested', {
       stationId: targetLevel?.stationIds[0] ?? null,
