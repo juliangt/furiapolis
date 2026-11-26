@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { useProgress } from '@react-three/drei';
 import { GAME_CONFIG } from '@/core/config';
 import { t } from '@/core/i18n';
+import { useCampaignStore } from '@/core/store';
 import { useGameStore } from '@/core/store';
 import { formatUiTokens } from './focus/uiFocus';
 import { useUiGamepadIntents } from './focus/useUiGamepadIntents';
 import { useLastInputDevice } from './useLastInputDevice';
+import { loadingLevelPlate } from './loadingLevelPlate';
 import './ui.css';
 
 const FADE_MS = 700;
@@ -18,6 +20,10 @@ const FADE_MS = 700;
 export function LoadingScreen() {
   const { active, progress, total } = useProgress();
   const enterGame = useGameStore((state) => state.enterGame);
+  // RF-085 (issue #122): diegetic level plate — name + cota of the level
+  // being mounted. Null for an unknown id (defensive: no plate, no crash).
+  const levelId = useCampaignStore((state) => state.levelId);
+  const plate = loadingLevelPlate(levelId);
   const [fading, setFading] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
@@ -64,6 +70,13 @@ export function LoadingScreen() {
         <p className="loading-screen__kicker">{t('loading.kicker')}</p>
         <h1 className="loading-screen__title">{GAME_CONFIG.title}</h1>
         <p className="loading-screen__tagline">{GAME_CONFIG.tagline}</p>
+        {plate && (
+          <div className="loading-screen__level">
+            <p className="loading-screen__level-kicker">{plate.kicker}</p>
+            <p className="loading-screen__level-name">{plate.name}</p>
+            <p className="loading-screen__level-cota">{plate.cota}</p>
+          </div>
+        )}
         <div
           className="loading-screen__bar"
           role="progressbar"

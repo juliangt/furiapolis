@@ -299,6 +299,40 @@
   color: var(--color-text-dim);
 }
 
+/* --- Level plate (RF-085, issue #122): diegetic name + cota label of the
+   level being mounted, shown while the loading plate is up. */
+.loading-screen__level {
+  margin: 2px 0 0;
+}
+
+.loading-screen__level-kicker {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+.loading-screen__level-name {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+}
+
+.loading-screen__level-cota {
+  margin: 2px 0 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
 .loading-screen__bar {
   width: min(320px, 60vw);
   height: 2px;
