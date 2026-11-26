@@ -1,163 +1,206 @@
-# FURIAPOLIS
+# FURIÁPOLIS
 
-**Furiápolis** is a 3D browser game: an adventure of architectural puzzles, vertical exploration and mechanical stealth with an industrial expressionist / Art Déco aesthetic (à la _Metropolis_). This repository holds the game and its architecture: render loop, decoupled state management, Blender asset pipeline and the gameplay systems built on them.
+[![React 19](https://img.shields.io/badge/React-19-blue)](https://react.dev)
+[![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-blue)](./tsconfig.json)
+[![React Three Fiber v9](https://img.shields.io/badge/R3F-v9-green)](https://r3f.docs.pmnd.rs)
+[![Rapier](https://img.shields.io/badge/Physics-Rapier-orange)](https://rapier.rs)
+[![Zustand](https://img.shields.io/badge/State-Zustand-brown)](https://zustand.docs.pmnd.rs)
+[![three.js r187](https://img.shields.io/badge/three.js-r187-black)](https://threejs.org)
+[![Vite 8](https://img.shields.io/badge/Vite-8-purple)](https://vite.dev)
+[![Tests](https://img.shields.io/badge/Tests-Vitest-yellow)](https://vitest.dev)
 
-Design lives in [`docs/`](./docs): the [GDD](./docs/gdd_furiapolis.md), the [specification](./docs/spec/README.md) and the [stage plan](./docs/plan/README.md). **Stages E01–E07 are implemented**: asset pipeline, character controller and orbital camera, the Diapasón frequency system, Schematic Vision, Harmony / Calibration / save, the 20-piece modular kit and Level 1 in graybox. What exists and what is missing, per requirement, is tracked in [SPEC 01](./docs/spec/01-requisitos-funcionales.md).
+**Furiápolis** is a 3D browser game: an adventure of architectural puzzles, vertical exploration and mechanical stealth. You are **Kael**, a Tuner of the Watchmakers' Guild, ascending a vertical megacity to restore harmonic synchrony between the worker underworld and the crystal towers before a catastrophic resonance tears the city apart — no armed combat, only the **Chronometric Tuning Fork** (a frequency capture/injection tool), stealth against security automata, and one binary decision per level: the **Balance of Furiápolis**.
 
-If you are working on this repository with AI agents, read [`AGENTS.md`](./AGENTS.md) — it defines the mandatory system rules.
+<!-- Screenshots/GIFs pending: this slot will show in-game captures of the Abysmal stratum, the Schematic Vision mode and the MOLOCH-DEL-PLATA arena. -->
 
-![stack](https://img.shields.io/badge/React%2019-TypeScript%20strict-blue) ![three](https://img.shields.io/badge/three.js-r187-green) ![vite](https://img.shields.io/badge/Vite%208-Rolldown-purple)
+---
 
-## Stack
+## Table of contents
 
-| Layer          | Technology                                                                                              |
-| -------------- | ------------------------------------------------------------------------------------------------------- |
-| Bundler        | Vite 8 (+Rolldown), `@/` alias → `src/`                                                                 |
-| UI             | React 19, TypeScript 6 (`strict: true`)                                                                 |
-| 3D engine      | `three` + `@react-three/fiber` + `@react-three/drei`                                                     |
-| Physics        | `@react-three/rapier` (Rapier 0.19): kinematic character controller, fixed level colliders, kinematic carriers. No dynamic bodies in gameplay |
-| Post-processing| `@react-three/postprocessing` (Bloom + Vignette + Chromatic Aberration + ACES)                            |
-| State          | `zustand` (stores outside React) + module-level runtimes for per-frame data                             |
-| Audio          | Web Audio API, fully procedural (no samples)                                                            |
-| Tests          | Vitest (pure rules and pure math)                                                                       |
-| Quality        | ESLint (flat) + Prettier + `tsc -b`                                                                      |
+- [Project overview](#project-overview)
+- [Inspirations](#inspirations)
+- [The game](#the-game)
+- [Levels](#levels)
+- [Characters](#characters)
+- [Game mode](#game-mode)
+- [Labels](#labels)
+- [Installation](#installation)
+- [Scripts](#scripts)
+- [Architecture](#architecture)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [License](#license)
 
-## Getting started
+## Project overview
+
+- **Genre:** architectural-puzzle adventure, vertical exploration and mechanical stealth, third person, single player.
+- **Platform:** desktop web browser (keyboard + mouse or gamepad; no mobile/touch support).
+- **Aesthetic:** German Expressionism (*Metropolis*, 1927) fused with Art Déco / monumental porteño architecture (Buenos Aires).
+- **Tech stack:** React 19 + TypeScript (strict) + React Three Fiber v9 + Rapier physics (`@react-three/rapier`) + Zustand, rendered with three.js r187, bundled with Vite 8, tested with Vitest. Audio is fully procedural (Web Audio API, no samples); art assets are Blender `.glb` files.
+- **Languages:** the game itself is Spanish-only (player-facing strings live in a central i18n catalog, `src/core/i18n/`); all code, comments, docs and commits are English.
+
+## Inspirations
+
+Stated in the [GDD](./docs/gdd_furiapolis.md):
+
+- **Metropolis (Fritz Lang, 1927)** — the primary aesthetic and narrative reference: subterranean worker machine-halls, aerial walkways, expressionist lighting and shadows, the machine-human (the Watcher automata).
+- **Buenos Aires architecture** — Art Déco and rationalist porteño landmarks reimagined as playable levels: the Palacio de las Aguas Corrientes, the Usina del Riachuelo, Puerto Madero's docks and the Nicolás Avellaneda transporter bridge, the Barolo Palace (blended with Rotwang's lab), the Teatro Colón, the Kavanagh building, the Confitería del Molino and the Obelisco.
+
+## The game
+
+Furiápolis is a vertical megacity on a foggy estuary, operating as a single mechanical-electrical organism ruled by the **Ten-Hour Clock**. The city is split into four vertical strata:
+
+| Stratum | Depth | Atmosphere |
+| --- | --- | --- |
+| **Abysmal** (subte & estuary boilers) | −60 m to −20 m | Dense volcanic-orange fog, hard shadows, brick vaults and riveted iron |
+| **Portuary & industrial** (docks & silos) | −20 m to +15 m | Wet grey-blue haze, sodium lights, searchlights, fine rain |
+| **Civic & residential** (avenues & arcades) | +15 m to +120 m | Dark streets vs. monumentally lit Art Déco façades, verdigris domes |
+| **Celeste** (crystal towers & eternal gardens) | +120 m to +350 m | Blinding golden light, stormy horizon, constant wind |
+
+**Objective:** as Kael, ascend the campaign (one full cycle of the Ten-Hour Clock, −60 m → +350 m), reactivating the machinery of each district with the Tuning Fork. At the end of each level a **Main Distribution Valve** asks a binary choice — divert energy **to the Towers (+1 Crystal)** or **to the Underworld (+1 Iron)** — and the balance of those 8 decisions, plus the outcome of the final boss, decides one of **3 endings** (Mediator / Crystal Tower / Iron Underworld, implemented in `src/scene/levels/endings/`).
+
+**Win condition:** bring the final boss, MOLOCH-DEL-PLATA (the Heart of Furiápolis), to **Zero Harmony** (0 Hz offset between the Heart and the city). **Lose condition:** Kael's **Harmonic Stability** reaching zero (no numeric health bar; the interface degrades audiovisually instead), or falling into kill volumes — death respawns at the last **Calibration Station** (checkpoint).
+
+## Levels
+
+The 8-level vertical campaign, as defined in `src/core/config/levels.config.ts` and [SPEC 09](./docs/spec/09-niveles.md). All eight are playable (starting from graybox builds progressively replaced by kit art):
+
+| # | Level (Spanish title) | Depth plate | Stratum | Puzzles & key mechanics |
+| --- | --- | --- | --- | --- |
+| 1 | **Las Bóvedas del Subte Profundo** | −60 m | Abysmal | Absorb/inject tutorial: sync traction motors, move wagons on rotating tracks (`PUZ-01-A..D`) |
+| 2 | **La Usina del Riachuelo** | −30 m | Abysmal | **Phase inversion**: alternate steam flow between ascending/descending pistons to climb the hall; boiler pressure stabilization and the master valve with a 90 s cycle (`PUZ-02-A..C`) |
+| 3 | **Los Diques y el Puente Transbordador** | 0 m (port) | Portuary | Moving-platform sync: gondola of the transporter bridge, gantry-crane alignment, timing-hop lane over the north river, and the Rail Hound braking puzzle (0 Hz / sample discard) (`PUZ-03-A..D`) |
+| 4 | **El Palacio de las Aguas y los Tanques** | +25 m | Portuary | Pressure/water-level puzzles: pump frequencies raise or lower water in sealed chambers; ordered 3-valve crossing; column-hall traversal past Watchers (`PUZ-04-A..C`) |
+| 5 | **Las Galerías de la Avenida Colosal** | +60 m | Civic | **Stealth & shadow manipulation**: rotate monumental searchlights to create shadow corridors past Watcher automata; absorb 2 turret motors at the safe sweep moment (`PUZ-05-A..C`) |
+| 6 | **El Teatro Colón Mecánico** | +95 m | Civic | **Chain resonance**: fire frequencies in order before the echo dissipates; mobile boxes to the rotating stage (angular carry); dual-band double gate (slot-3 skill check) (`PUZ-06-A..C`) |
+| 7 | **La Torre Barolo-Rotwang** | +140 → +240 m | Celeste | **Altered gravity & high frequency**: 0.3× vertical jumps, inverted walkway, spark-swarm coil corridor and Varga's lab 3-step emitter disconnection (`PUZ-07-A..D`) |
+| 8 | **La Arena del Corazón** (Cúpula de Babel) | +350 m | Celeste | **Boss arena**: the suspended MOLOCH core ringed by 4 concentric rotating ring-walkways; 3 phases ending in Zero Harmony (see [SPEC 08](./docs/spec/08-jefe-final.md)) |
+
+Every level (except the boss arena) also ends with a **Balance Valve** decision and contains ≥ 2 **Calibration Stations** (restore stability to 100 % and save). The Confitería del Molino Aéreo appears as a narrative interlude, not a playable level.
+
+## Characters
+
+- **Kael (the Tuner — protagonist, player character):** veteran technician of the Watchmakers' Guild. Heavy dark leather-and-wool raincoat, insulated boots, a monocular optical visor over the left eye. His signature ability is the **Chronometric Tuning Fork** mounted on his right forearm (model in `src/entities/KaelModel.tsx`; character rig tracked in [SPEC 06](./docs/spec/06-personaje-camara-input.md)).
+- **Clara, the Voice of the Tunnels** (inspired by Maria): hydraulic engineer and spiritual leader of the underground shifts. Never appears physically; speaks through bronze acoustic tubes and maintenance radios, warning about steam leaks and secret worker routes (dialogue beats per level in the i18n catalog).
+- **Aurelio Vance, Director of the Tower** (inspired by Joh Fredersen): chief architect of the Crystal Board, projected on giant monochrome façade screens; offers express elevators and master plans if Kael prioritizes power to the upper towers.
+- **Dr. Varga** (inspired by Rotwang): disgraced ex-architect living in the Barolo-Rotwang Tower, obsessed with fusing human consciousness with the city's machinery; secondary antagonist and creator of the Watcher automata (NPC in `src/entities/Varga.tsx`, level 7).
+- **MOLOCH-DEL-PLATA** (the Heart of Furiápolis): final boss — a colossal armillary sphere of bronze, steel and liquid crystal, suspended under Babel's Dome, with 3 phases (`src/entities/BossMoloch.tsx`, `MolochPhase1/2/3.tsx`).
+- **Factions:** the Tuners' Guild (neutral), the Steam Shifts (workers, abysmal/portuary strata) and the Crystal Board (elite, civic/celeste strata).
+- **Mechanical bestiary** (enemies are systems to evade, blind or desync — there is no armed combat): **Watcher Automaton** (patrols with a stroboscopic vision cone; `WatcherAutomaton.tsx`), **Rail Hound** (fast rail drone, braked with 0 Hz or inverted phase; `RailHound.tsx`), **Searchlight Turret** (wall-fixed sweeping beam that drains stability; `SearchlightTurret.tsx`), **Spark Swarm** (plasma anomaly chasing high-frequency sources; `SparkSwarm.tsx`).
+
+## Game mode
+
+- **Camera:** dynamic third-person orbital camera (mouse / right stick; [SPEC 06 §2](./docs/spec/06-personaje-camara-input.md)).
+- **Controls** (from `src/core/config/input.config.ts`; full in-game map in the Keymap overlay):
+  - Move `W A S D` / arrows · Run `Shift` (hold) · Jump `Space`
+  - **Absorb** frequency `LMB` (hold, aim at an active emitter) · **Inject** into a receiver `RMB`
+  - **Invert phase** `Q` (reverses the effect: up↔down, attract↔repel) · **Discard sample** `X`
+  - **Resonance Pulse** `R` (hold): shockwave that stuns nearby automata (5 s) and dissipates dense fog (8 s), at the cost of 25 % Harmonic Stability
+  - **Schematic Vision** `V`: expressionist black-and-white architectural-plan render that reveals hidden cables, in-wall pipes and automata vision cones
+  - Interact `E` · Pause `Esc` · Gamepad: standard Xbox layout (LT absorb / RT inject / LB invert / RB pulse / L3 vision)
+- **Interaction system — the Tuning Fork:** 3 memory slots; each slot stores a *sample* `(Hz, phase, band)` captured from an emitter. Frequency bands have color/audio codes: **Low 10–25 Hz (amber, heavy machinery)**, **Medium 30–60 Hz (cyan, precision/clockwork)**, **High 70–120 Hz (crimson/violet, coils and force fields)**. Receptors (gates, platforms, reflectors) change state when a compatible sample is injected ([SPEC 03](./docs/spec/03-sistema-frecuencias-diapason.md)).
+- **Health & progression:** no numeric health bar — **Harmonic Stability** (internal 0–100) degrades with damage volumes, detection beams and desync zones; its decay shows as post-processing (chromatic aberration) and faster audio heartbeat. Calibration Stations restore it and save. Puzzle steps **latch** (never regress after death; stored in `puzzlesSolved`).
+- **Persistence:** localStorage save with per-level checkpoints ([SPEC 05](./docs/spec/05-estabilidad-progreso.md)).
+- **Audio:** fully procedural Web Audio synthesis driven by the exact Hz values of nearby objects — puzzles can be solved by ear as well as visually ([SPEC 12](./docs/spec/12-audio-procedural.md)).
+
+## Labels
+
+GitHub labels used by this repository (`gh label list`):
+
+| Label | Meaning |
+| --- | --- |
+| `bug` | Something isn't working |
+| `documentation` | Improvements or additions to documentation |
+| `debt` | Technical debt to pay down |
+| `enhancement` | New feature or request |
+| `epic` | Stage-level deliverable of the 20-stage plan |
+| `future` | Deferred to a future iteration (out of current scope) |
+| `good first issue` | Good for newcomers |
+| `help wanted` | Extra attention is needed |
+| `question` | Further information is requested |
+| `wontfix` | This will not be worked on |
+| `duplicate` | This issue or pull request already exists |
+| `invalid` | This doesn't seem right |
+| `accessibility` | Barrier affecting people with disabilities |
+| `size:S` | One short session |
+| `size:M` | Two to three sessions |
+| `size:L` | Four to six sessions |
+| `milestone:M1` | Playable slice (Level 1) |
+| `milestone:M2` | Stealth slice |
+| `milestone:M3` | Full campaign |
+| `milestone:M4` | Release 0.9 |
+
+## Installation
+
+Requirements: **Node ≥ 20.19** and npm.
 
 ```bash
+git clone https://github.com/juliangt/furiapolis.git
+cd furiapolis
 npm install
-npm run dev          # http://localhost:5173
+npm run dev        # http://localhost:5173
 ```
 
-The default scene is still the scaffold demo. Level 1 and the test rooms are **dev-only scenes**, selected with a URL parameter in `npm run dev`:
+Assets: Blender exports live in `public/models/` (kit, per-level, boss, enemies, characters). After touching assets run `npm run assets:verify`; `npm run assets` regenerates only the `test.*` fixtures.
 
-| URL                    | Scene                                                                                  |
-| ---------------------- | -------------------------------------------------------------------------------------- |
-| `?scene=level1`        | Level 1 graybox, start to finish (the campaign boot flow arrives with stage E07e)      |
-| `?scene=sandbox`       | Game-feel sandbox: ramps, stairs, jump gaps, thin-wall corridor, kill pit              |
-| `?scene=frequency`     | Diapasón / Harmony / Calibration test room                                             |
-| `?scene=kit`           | Modular kit showcase (20 pieces + assembly demos)                                      |
+## Scripts
 
-Each dev scene exposes `window.__*` verification bridges (teleport, slot fill, state dumps); they are stripped from production builds.
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Vite dev server (http://localhost:5173) |
+| `npm run typecheck` | `tsc -b` (strict project build check) |
+| `npm run lint` | ESLint (flat config) |
+| `npm run test` | Vitest unit test run (`test:watch` for watch mode) |
+| `npm run build` | `tsc -b` + production build |
+| `npm run format` | Prettier (write) |
+| `npm run assets` | Regenerates the `test.*` asset fixtures |
+| `npm run assets:verify` | Loads every `.glb` with the game's GLTFLoader (Draco included), checks budgets and registry ↔ disk consistency |
 
-| Script                                  | What it does                                                          |
-| --------------------------------------- | ---------------------------------------------------------------------- |
-| `npm run build`                         | Typecheck (`tsc -b`) + production build                                |
-| `npm run typecheck` / `lint` / `test`   | Verification and unit tests                                            |
-| `npm run format`                        | Prettier                                                               |
-| `npm run assets:verify`                 | Loads every `.glb` with the game's GLTFLoader (Draco included), checks budgets and registry ↔ disk consistency |
-| `npm run assets`                        | Regenerates the `test.*` fixtures in `public/models/test/` (safe to run: it never touches `public/models/kit/`) |
+Before finishing any change, run the full gate: `npm run typecheck && npm run lint && npm run test && npm run build`.
 
 ## Architecture
 
-```text
-src/
-├── core/                      # Pure logic: no Three.js / React / Rapier
-│   ├── config/                # Every tunable: player, input, camera, physics, frequency, harmony,
-│   │                          #   balance, audio, vision, levels, environment, quality, assets, game
-│   ├── events/                # Typed event bus (TypedEventBus + GameEventMap)
-│   ├── input/                 # Semantic input snapshot (keyboard + mouse + gamepad), camera orbit deltas
-│   ├── store/                 # Zustand stores (9): game, tool, harmony, balance, save, checkpoint,
-│   │                          #   settings, vision, debug
-│   ├── systems/               # Pure rules + tests: frequency, absorb, inject, pulse, targeting,
-│   │                          #   calibration, harmony, balance, save
-│   └── audio/                 # Web Audio engine, band tones, heartbeat, event-bus hooks
-├── assets-pipeline/           # Blender asset infrastructure
-│   ├── loaders/               # useBlenderModel (Draco + cache), AssetCache, preload
-│   ├── registry.ts            # Central manifest: ids → .glb paths
-│   ├── named-nodes-context.ts # Context + hooks for named nodes
-│   └── BlenderAsset.tsx       # Generic .glb instancing component (render only: no colliders)
-├── entities/                  # Gameplay entities (composed from the two base ones)
-│   ├── BaseActor.tsx          # Physics body + placeholder visual + onTick hook
-│   ├── InteractiveNode.tsx    # Hover/activation via event bus
-│   ├── Player.tsx             # Kael: kinematic character controller (+ pure playerMovement, respawnController)
-│   ├── FrequencyNode.tsx      # Declarative emitter / receiver
-│   ├── CalibrationStation.tsx # Checkpoint + Stability restore
-│   ├── KillVolume.tsx         # Fall → respawn
-│   └── DamageVolume.tsx       # Harmful AABBs + single per-frame tick owner
-├── scene/                     # R3F layer: render + composition
-│   ├── Experience.tsx         # Main composition + `?scene=` dev switch
-│   ├── CameraRig.tsx          # Declarative camera modes; orbital third-person with boom collision
-│   ├── EnvironmentRig.tsx     # Global lighting + fog   ·   PostFX.tsx   ·   WorldBounds.tsx
-│   ├── *System.tsx            # Frame systems: Targeting, Absorb, Inject, Invert, Pulse, HarmonyDeath
-│   ├── levels/                # levelFramework.tsx + level-01/ (entry, data file, 4 puzzle mechanisms)
-│   ├── vision/                # Schematic Vision: material swap, outline effect, reveal layers
-│   └── sandbox/               # Dev scenes: game-feel sandbox, frequency test room, kit showcase
-├── ui/                        # Overlay HTML layer: HUD, Reticle, FrequencySlots, LoadingScreen, DebugPanel
-└── App.tsx                    # Canvas + Suspense + UI
-```
-
-### Dependency rules (prevent coupling)
+The layered dependency invariant (enforced by convention, documented in [`AGENTS.md`](./AGENTS.md)):
 
 ```text
 core/config ← core/events ← core/store ← { assets-pipeline, entities, scene, ui }
 ```
 
-- **core** never imports from upper layers. It is pure and testable without DOM/WebGL.
-- **scene** composes; it does not decide. Rules live in `core`; parameters in `core/config`.
-- **ui** only talks to stores and runtimes; the scene does not import UI and vice versa.
-- Cross-cutting communication travels through the **event bus** or **stores**, never through direct references between subsystems.
-- **Per-frame data lives in module-level runtimes** (`playerRuntime`, `targetingRuntime`, the node and volume registries), never in a store or in React state (AGENTS.md rule 1).
+- `core/config/` — every tunable as pure data (player, input, camera, physics, frequency, balance, levels, quality, assets…)
+- `core/events/` — typed event bus (`GameEventMap`); the only cross-cutting channel
+- `core/store/` — Zustand stores (game, tool, harmony, balance, save, checkpoint…)
+- `core/i18n/` — Spanish string catalog + `t()`; no player-facing literals elsewhere
+- `entities/` — interactive entities extending `InteractiveNode` / `BaseActor` (Kael, automata, boss, stations, volumes…)
+- `assets-pipeline/` — asset registry; models are consumed only via `<BlenderAsset asset="id" />`
+- `scene/` — R3F composition: Experience, post-processing, level manifests in `scene/levels/level-01..08`
+- `ui/` — HUD, menus, overlays (never imports `scene/`, and vice versa)
 
-### Frame pipeline
+Read these before contributing:
 
-The Diapasón systems mount in a fixed order, and order matters: `TargetingSystem → AbsorbSystem → InjectSystem → InvertSystem → PulseSystem`. The damage coordinator mounts after its volumes; kinematic carriers mount before `<Player>`. `readInput()` is consumed exactly once per frame, in the player tick.
-
-### Typed data flow
-
-```text
-RMB over a receiver
-  ──► InjectSystem: validateInject (pure) ──► 0.3 s cast
-  ──► setReceiverBusy + setReceiverCurrentEffect ──► gameEvents.emit('frequency:injected')
-  ──► the puzzle mechanism consumes the effect ──► audio hook and reticle react on the bus
-```
-
-## Blender asset pipeline
-
-The end-to-end flow (headless script or prompt → export checklist → Draco → registry entry → `assets:verify`) is documented in [docs/blender/README.md](docs/blender/README.md); asset ids are frozen in [docs/blender/ASSET-IDS.md](docs/blender/ASSET-IDS.md).
-
-1. Produce the model. The modular kit is generated by reproducible Python scripts run in headless Blender (`scripts/blender/kitNN_*.py`).
-2. Export as **glTF 2.0 (.glb)** with named objects (names arrive in `nodes`).
-3. Place it in `public/models/<category>/` and register it in `src/assets-pipeline/registry.ts`:
-
-```ts
-export const MODEL_ASSETS = {
-  'kit.wall-brick-straight': { url: '/models/kit/wall-brick-straight.glb', draco: true, source: 'blender-export' },
-};
-```
-
-4. Use it: `<BlenderAsset asset="kit.wall-brick-straight" position={[0, 0, 0]} />` or `useBlenderModel(id)` (exposes `animations` too). Never a loose path or a direct `useGLTF`.
-5. **Models carry no collision.** Walkable and solid geometry is declared separately in the level data ([SPEC 13 §2](./docs/spec/13-fisica-plataformas-peligros.md)).
-
-For **Draco** compression: `gltf-pipeline -i in.glb -o out.glb --draco.compressionLevel 7` and set `draco: true` (the decoder path is in `core/config/assets.config.ts`; the decoder binaries are self-hosted in `public/draco/`, vendored from `node_modules/three/examples/jsm/libs/draco/gltf/` — no CDN fetch at runtime, issue #21 part 4).
-
-### Consuming named nodes
-
-```tsx
-<BlenderAsset asset="kit.valve-giant">
-  <Anchor toNode="Handwheel_Spin" /> {/* or inside the subtree: */}
-</BlenderAsset>;
-
-// In any child of the asset:
-const wheel = useNamedNode('Handwheel_Spin');
-```
-
-Also available: `useNamedNodes()` (full map), `nodeName="…"` (renders only that subtree) and `onNodesReady={(nodes) => …}`.
-
-## How to extend
-
-- **New level:** three pieces — a `LevelDefinition` in `core/config/levels.config.ts`, a data file `scene/levels/level-NN/level-NN.data.ts` (transforms, ids, mechanism constants) and a thin `LevelNN.tsx` that maps the data onto the shared pieces of `levelFramework.tsx` ([SPEC 02 §2.6](./docs/spec/02-requisitos-tecnicos.md)).
-- **New entity:** compose `BaseActor` or `InteractiveNode` (AGENTS.md rule 2); use `onTick(body, delta)` for per-frame behavior.
-- **New camera mode / new event / new tunable:** add an entry to `CAMERA_CONFIG.modes`, to `GameEventMap`, or to the matching `core/config/*.ts` module. The rigs and systems do not change.
-- **Visual tweak:** global light and palette in `core/config/environment.config.ts`, per-level fog and accents in `core/config/levels.config.ts`, post-processing in `quality.config.ts`.
-
-## Conventions
-
-- **Language:** code, comments, commits and issues in English. Player-facing content (UI, signs, dialogue) is Spanish through the text catalog (AGENTS.md rule 4). That layer is pending (stage E07e); meanwhile new player-facing strings are centralized in `core/config/`, never written in components ([SPEC 11 §6](./docs/spec/11-ui-hud.md)).
-- Imports with the `@/` alias; barrel files (`index.ts`) per module.
-- Imperative mutation of three.js objects only inside R3F hooks (documented with lint exceptions where applicable).
-- The `.glb` files under `public/models/kit/` are real Blender exports; only `public/models/test/` holds generated fixtures.
+- [`AGENTS.md`](./AGENTS.md) — mandatory rules for AI agents and humans (frame-loop rules, asset registration, testing policy, commit workflow)
+- [`docs/gdd_furiapolis.md`](./docs/gdd_furiapolis.md) — the Game Design Document (design source of truth)
+- [`docs/spec/README.md`](./docs/spec/README.md) — the development specification: 13 documents mapping the GDD to verifiable requirements (`RF-xxx` / `RNF-xxx`) with acceptance criteria and implementation status
+- [`docs/plan/README.md`](./docs/plan/README.md) — the 20-stage development plan (E01–E20)
+- [`docs/blender/README.md`](./docs/blender/README.md) — the 20-piece modular kit and per-level asset checklists
 
 ## Roadmap
 
-The staged plan, with execution status and per-stage issues, is [docs/plan/README.md](./docs/plan/README.md). Next up: gameplay and physics fixes (camera input, game clock and pause, line-of-sight targeting), level physics (kit collision, generic kinematic carriers), the rigged player character, the campaign boot flow and the text catalog — then the Level 1 art pass that closes milestone M1.
+The plan (E01–E20, plus interleaved E07b–E07e) runs toward four milestones:
+
+- **M1 — playable slice (Level 1):** asset conventions, character controller + orbital camera, Tuning Fork frequency system, Schematic Vision, stability/save, 20-piece modular kit, Level 1 + level physics and the rigged Kael character. *(Core stages closed; remaining M1 items in progress.)*
+- **M2 — stealth slice:** Watcher automaton + stealth v1, narrative system, searchlight turrets, Level 5.
+- **M3 — full campaign:** Levels 2–7, MOLOCH-DEL-PLATA boss (3 phases), Level 8 and the 3 multiple endings.
+- **M4 — release 0.9:** full procedural audio, complete HUD/UI + accessibility, optimization, QA (3 external playtests) and release.
+
+Per-stage status, dependencies and linked issues/PRs: [docs/plan/README.md](./docs/plan/README.md). Requirement-level implementation status: [SPEC 01](./docs/spec/01-requisitos-funcionales.md).
+
+## Contributing
+
+- Issues and all code/docs in **English**; player-facing strings in Spanish via the i18n catalog only.
+- Features go through the workflow in [`AGENTS.md`](./AGENTS.md): plan first, small sequential phases, Conventional Commits pushed per phase, review + integration-test subagents, then a PR that closes its issue (no squash merge).
+- Every deliverable ships with unit tests (Vitest); run the full verification gate before finishing.
+- Labels, sizes and milestones: see [Labels](#labels) above.
+
+## License
+
+No license file is present in the repository yet — licensing is **TBD** (all rights reserved by default until a license is added).
