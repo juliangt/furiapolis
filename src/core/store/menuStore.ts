@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { LEVELS } from '../config';
+import { readDevBootLevelId } from './devBootLevel';
 import { createSlots } from '../systems/frequency';
 import { useCampaignStore } from './campaignStore';
 import { useGameStore } from './gameStore';
@@ -49,7 +50,11 @@ export const useMenuStore = create<MenuState>()(() => ({
     useSaveStore.getState().clearSave();
     useToolStore.setState({ slots: createSlots(1), activeSlotIndex: 0 });
     useHarmonyStore.getState().restore();
-    useCampaignStore.setState({ levelId: LEVELS[0].id });
+    // Dev `?level=` override (issue #21 integration): a dev boot already
+    // aimed the campaign at a manifest level via the query string — honor it
+    // instead of rewinding to level 1 and silently discarding the override.
+    // Production (and dev without the param) rewinds to the first level.
+    useCampaignStore.setState({ levelId: readDevBootLevelId() ?? LEVELS[0].id });
     useGameStore.getState().setPhase('loading');
   },
 }));
