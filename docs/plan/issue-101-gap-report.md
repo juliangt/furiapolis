@@ -96,12 +96,12 @@ SPEC 09 hitos table (RF-086, P1). Needs Blender authoring. *Class:* MISSING (art
 (SPEC 10 §3): N3 Steam Shifts recognise Kael; N4 Vance offers the express elevators (also GDD
 §4.3); N5 Junta deploys reflectors; N6 Clara on the Teatro. No `STORY_BEATS` export in
 `level-03…06.data.ts`; `setStoryLevel` is called only for N1, N2, N7, N8. *Class:* MISSING ·
-*Issue:* TBD
+*Issue:* #112
 
 **G-10 — 43 catalog strings ship with a visible `[PLACEHOLDER]` prefix:** all N7 Varga lines,
 all N8 Vance/Clara lines, the 3 ending title cards and subtitles, 18 credits lines and the
 post-credits subtitle (`core/i18n/es-AR.ts:161-194, 388-426`). *Class:* MISSING (writing) ·
-*Issue:* TBD
+*Issue:* #129
 
 **G-11 — Stability-driven shadow elongation is not implemented** (GDD §5.3 lists it as one of
 three feedback channels; SPEC 05 §1.2 "sin implementar"; RF-030 says the E08 option was dropped
@@ -126,7 +126,7 @@ plate/HUD progression) or a softer GDD. *Issue:* TBD (decision)
 
 **G-15 — N3 ships one Rail Hound; SPEC 07 §5 and SPEC 09 say two** ("tutorial de 0 Hz + amenaza
 real"). Single def `LEVEL_03_HOUND`, mounted once (`Level03.tsx:172`). *Class:* JUDGMENT ·
-*Issue:* TBD
+*Issue:* #113
 
 **G-16 — Documentation language vs `AGENTS.md` rule 4.** Rule 4 requires docs in English; the
 GDD, the 13 specs and the plan are Spanish (SPEC 02 §6 calls it an open discrepancy).
@@ -136,23 +136,23 @@ GDD, the 13 specs and the plan are Spanish (SPEC 02 §6 calls it an open discrep
 
 | ID | Class | Finding | Evidence | Issue |
 | --- | --- | --- | --- | --- |
-| G-17 | CODE-GAP | The cone drawn in Vision is not the detection volume (RF-065, SPEC 04 AC "±5 %"). Detection is a spherical cap (slant ≤ 20 m); the drawing is a flat cone 20 m long with an 11.55 m rim (rim slant 23.09 m → ≈15 % overstatement at the rim). Same for light foci. | `core/systems/detection.ts:40-56`; `scene/vision/WatcherCones.tsx:80-90`, `RevealCone.tsx:32-44` | TBD |
-| G-18 | CODE-GAP | Turret and Spark Swarm do not reset on player death (SPEC 07 §0 "todos los enemigos vuelven a patrulla"). | `rg "player:died" src/entities` → Watcher, RailHound, Player only | TBD |
-| G-19 | MISSING | N1 has no inactive decorative Rail Hound (SPEC 07 table "0 (1 decorativo)"). | no `railhound` in `scene/levels/level-01/`; asset exists at `registry.ts:504` | TBD |
-| G-20 | MISSING | Pulse effect ④ "revela 1.5 s el contorno de mecanismos interactuables" (SPEC 03 §3.4). | listeners of `pulse:released`: anim, watcher, damage, fog, reticle, audio — no reveal | TBD |
-| G-21 | CODE-GAP | Debug button/panel render in production; the scaffold HUD frame (brand, phase, quality, camera-mode buttons) was not replaced (SPEC 11 §0, §2). | `ui/HUD.tsx:62-66, 195-202` (no DEV guard) | TBD |
-| G-22 | MISSING (P2) | Loading screen shows no level name / cota (RF-085). | `ui/LoadingScreen.tsx:64-85` | TBD |
-| G-23 | MISSING | No "Visión Esquemática" state label (SPEC 11 §2). | `ui/Reticle.tsx` | TBD |
-| G-24 | MISSING | Vision: fog dot-hatch + clean pulse area (RF-024 part), technical-grid background, 55° FOV (P2). | no code in `scene/vision`, `PostFX.tsx`; `camera.config.ts:83` comment only | TBD |
-| G-25 | MISSING | No `civico` / `celeste` post-processing presets; N5–N8 reuse `portuario`. | `postfx.config.ts:30, 36`; `levels.config.ts:390, 449, 508, 560` | TBD |
-| G-26 | JUDGMENT | Celeste atmosphere: GDD "luz dorada y blanca cegadora"; N7 is a dark navy void, N8 a cold storm. | `levels.config.ts:481, 538` | — |
-| G-27 | MISSING | The three factions are never named in game text (GDD §4). | `rg -c` over `es-AR.ts`: 0 / 0 / 0 | covered by G-09 |
-| G-28 | JUDGMENT | Drawbridges with a closed/opening/open animation are not implemented (RF-055 "parcial"). | no component in `scene/`, `entities/` | — |
-| G-29 | optional | Kael's visor does not flip down when Vision activates (GDD §4.1, §5.2; SPEC 06 "Opcional"). | no `VisorMonocle` handling in `KaelModel.tsx` | — |
-| G-30 | JUDGMENT | Ending scenes last 32–34 s; SPEC 10 §4 says 60–90 s. | `core/config/endings.config.ts:70, 128, 185` | — |
+| G-17 | CODE-GAP | The cone drawn in Vision is not the detection volume (RF-065, SPEC 04 AC "±5 %"). Detection is a spherical cap (slant ≤ 20 m); the drawing is a flat cone 20 m long with an 11.55 m rim (rim slant 23.09 m → ≈15 % overstatement at the rim). Same for light foci. | `core/systems/detection.ts:40-56`; `scene/vision/WatcherCones.tsx:80-90`, `RevealCone.tsx:32-44` | 117 |
+| G-18 | CODE-GAP | Turret and Spark Swarm do not reset on player death (SPEC 07 §0 "todos los enemigos vuelven a patrulla"). | `rg "player:died" src/entities` → Watcher, RailHound, Player only | 118 |
+| G-19 | MISSING | N1 has no inactive decorative Rail Hound (SPEC 07 table "0 (1 decorativo)"). | no `railhound` in `scene/levels/level-01/`; asset exists at `registry.ts:504` | 120 |
+| G-20 | MISSING | Pulse effect ④ "revela 1.5 s el contorno de mecanismos interactuables" (SPEC 03 §3.4). | listeners of `pulse:released`: anim, watcher, damage, fog, reticle, audio — no reveal | 121 |
+| G-21 | CODE-GAP | Debug button/panel render in production; the scaffold HUD frame (brand, phase, quality, camera-mode buttons) was not replaced (SPEC 11 §0, §2). | `ui/HUD.tsx:62-66, 195-202` (no DEV guard) | 119 |
+| G-22 | MISSING (P2) | Loading screen shows no level name / cota (RF-085). | `ui/LoadingScreen.tsx:64-85` | 122 |
+| G-23 | MISSING | No "Visión Esquemática" state label (SPEC 11 §2). | `ui/Reticle.tsx` | 123 |
+| G-24 | MISSING | Vision: fog dot-hatch + clean pulse area (RF-024 part), technical-grid background, 55° FOV (P2). | no code in `scene/vision`, `PostFX.tsx`; `camera.config.ts:83` comment only | 128 |
+| G-25 | MISSING | No `civico` / `celeste` post-processing presets; N5–N8 reuse `portuario`. | `postfx.config.ts:30, 36`; `levels.config.ts:390, 449, 508, 560` | 127 |
+| G-26 | JUDGMENT | Celeste atmosphere: GDD "luz dorada y blanca cegadora"; N7 is a dark navy void, N8 a cold storm. | `levels.config.ts:481, 538` | 137 |
+| G-27 | MISSING | The three factions are never named in game text (GDD §4). | `rg -c` over `es-AR.ts`: 0 / 0 / 0 | 125 |
+| G-28 | JUDGMENT | Drawbridges with a closed/opening/open animation are not implemented (RF-055 "parcial"). | no component in `scene/`, `entities/` | 138 |
+| G-29 | optional | Kael's visor does not flip down when Vision activates (GDD §4.1, §5.2; SPEC 06 "Opcional"). | no `VisorMonocle` handling in `KaelModel.tsx` | — (optional, no issue) |
+| G-30 | JUDGMENT | Ending scenes last 32–34 s; SPEC 10 §4 says 60–90 s. | `core/config/endings.config.ts:70, 128, 185` | 139 |
 | G-31 | DOC-GAP | Construction rules 4 (cotas), 5 (hazard distance) and 7 (repeaters) are convention-only; rule 6 (≥ 2 stations) is validator-enforced. | `levelDataValidator.ts:467` | docs PR |
-| G-32 | chore | Stale code comments in `levels.config.ts` ("holds ONLY level-01", "N8 stays pending", "GRAYBOX ONLY") and `balanceStore.ts:73-78`. | `levels.config.ts:8-10, 465-466, 523-525` | TBD |
-| G-33 | JUDGMENT | `AGENTS.md` rule 5 demands ≥ 90 % statements but no threshold is configured. | `vite.config.ts` (no `coverage` block) | — |
+| G-32 | chore | Stale code comments in `levels.config.ts` ("holds ONLY level-01", "N8 stays pending", "GRAYBOX ONLY") and `balanceStore.ts:73-78`. | `levels.config.ts:8-10, 465-466, 523-525` | 141 |
+| G-33 | JUDGMENT | `AGENTS.md` rule 5 demands ≥ 90 % statements but no threshold is configured. | `vite.config.ts` (no `coverage` block) | 140 |
 
 ## 3. Decisions needed from the owner
 
