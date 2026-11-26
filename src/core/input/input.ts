@@ -443,6 +443,21 @@ export function suppressPressedEdges(): void {
   prevGpSlot.cycle = slotGpRaw.cycle;
 }
 
+/**
+ * Marks ONE action as already-held so the NEXT `readInput()` produces no
+ * `pressed` edge for it (issue #98): a UI modal that consumes a key bound to
+ * a semantic action (e.g. ESC closing the keymap overlay while `pause` is
+ * also bound to ESC) calls this right after handling the key, so the global
+ * frame-loop binding does not double-fire. Only `action`'s edge history is
+ * reconciled — other held controls keep their pending press edges. Device
+ * state (`keysDown`, `mouseDown`) is preserved.
+ */
+export function suppressActionEdge(action: InputAction): void {
+  const held =
+    readKeyboardActionHeld(action) || readMouseActionHeld(action) || readGamepadActionHeld(action);
+  prevHeld.set(action, held);
+}
+
 /** Clears all device state and edge history (tests, scene teardown). */
 export function resetInput(): void {
   keysDown.clear();
