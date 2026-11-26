@@ -39,7 +39,7 @@
 | E17 | Nivel 8 + finales múltiples | L | E16, E09b | **M3: campaña completa** | ⬜ por empezar | [#18](https://github.com/juliangt/furiapolis/issues/18) |
 | E18 | Audio procedural completo | M | E03 | — | ◐ parcial (motor v0 hecho) | [#19](https://github.com/juliangt/furiapolis/issues/19) |
 | E19 | HUD/UI completa + accesibilidad | M | E08, E07e, E09b | — | ◐ parcial (HUD funcional) | [#20](https://github.com/juliangt/furiapolis/issues/20) |
-| E20 | Optimización, QA y release | M | E17–E19 | **M4: release 0.9** | ⬜ por empezar | [#21](https://github.com/juliangt/furiapolis/issues/21) |
+| E20 | Optimización, QA y release | M | E17–E19 | **M4: release 0.9** | ◐ en curso (partes 1–6 hechas; faltan los 3 playtests externos y el release, que pasó a #90) | [#21](https://github.com/juliangt/furiapolis/issues/21) |
 
 Las filas en **negrita** son etapas intermedias añadidas en la v1.1 de este plan. Tamaños: S ≈ 1 sesión corta · M ≈ 2–3 sesiones · L ≈ 4–6 sesiones.
 
