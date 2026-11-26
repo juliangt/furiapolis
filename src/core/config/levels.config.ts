@@ -5,9 +5,9 @@ import type { Vec3 } from './game.config';
  * Configuración de niveles (SPEC 02 §2.5 / SPEC 09). PURE data — no Three.js,
  * no React. `scene/levels/` consumes it declaratively; rules live in core.
  *
- * Structure: the ordered campaign list currently holds ONLY level-01 (E07
- * part 1). level-02+ append to `LEVELS` following the same shape — the
- * framework (`scene/levels/levelFramework.tsx`) needs no changes.
+ * Structure: the ordered campaign list holds the full demo arc (levels
+ * 01–08, N1–N8). Future levels append to `LEVELS` following the same shape —
+ * the framework (`scene/levels/levelFramework.tsx`) needs no changes.
  */
 
 /** Estratos verticales de Furiapolis (GDD §6): canonical ids (SPEC 12 §3, D-16). */
@@ -480,8 +480,8 @@ export const LEVEL_06: LevelDefinition = {
 // Celeste-stratum VERTICAL ascent (E15, issue #16): altered gravity (0.3×
 // zones + an inverted stretch shipped as the documented strong-low fallback),
 // the Spark Swarm emergent threat (RF-064), Varga's non-combat lab with the
-// 3-step emitter disconnection, and Válvula #7 as the level exit. N8 Babel
-// stays pending — level-07 closes the demo manifest.
+// 3-step emitter disconnection, and Válvula #7 as the level exit. Level-08
+// (N8 Babel) follows as the campaign finale.
 // ---------------------------------------------------------------------------
 
 export const LEVEL_07: LevelDefinition = {
@@ -544,9 +544,9 @@ export const LEVEL_07: LevelDefinition = {
 // LEVEL 8 — La Arena del Corazón (cota +350 m) · SPEC 08 §1 / SPEC 09 N8
 // CELESTE-stratum BOSS ARENA (E16, issue #17): the cloud-top platform
 // under Babel's dome — the central armillary MOLOCH core (Ø12, suspended)
-// ringed by 4 concentric rotating ring-walkways. E16 part 1: GRAYBOX ONLY
-// (cylinders + slabs) + the composed boss asset; phases/attacks land in
-// parts 2–5, so `puzzleIds` stays empty (N2-part-1 shell convention).
+// ringed by 4 concentric rotating ring-walkways. The boss fight is driven by
+// the bossStore state machine and the composed BossMoloch asset — no puzzle
+// content, so `puzzleIds` stays empty.
 // ---------------------------------------------------------------------------
 
 export const LEVEL_08: LevelDefinition = {
@@ -592,11 +592,11 @@ export const LEVEL_08: LevelDefinition = {
   // rings), facing the suspended core.
   spawn: { position: [0, 34], yaw: 0 },
   stationIds: ['st-n8-01', 'st-n8-02'],
-  // E16 parts 2–5 append the boss puzzles (regulators / Estación central).
+  // The boss fight has no puzzle content — `puzzleIds` stays empty by design.
   puzzleIds: [],
 };
 
-/** Campaña en orden (SPEC 02 §2.5). Append level-03+ following the shape. */
+/** Campaña en orden (SPEC 02 §2.5). Append future levels following the shape. */
 export const LEVELS: readonly LevelDefinition[] = [LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04, LEVEL_05, LEVEL_06, LEVEL_07, LEVEL_08];
 
 /** Look up a level by id (throws on unknown id — config is compile-checked). */
