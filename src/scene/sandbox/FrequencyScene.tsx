@@ -23,6 +23,7 @@ import { requestTeleport } from '@/entities/playerRuntime';
 import { targetingRuntime } from '@/core/systems/targeting';
 import { TargetingSystem } from '@/scene/TargetingSystem';
 import { InteractionSystem } from '@/scene/InteractionSystem';
+import { InteractionMarkers } from '@/scene/InteractionMarkers';
 import { AbsorbSystem } from '@/scene/AbsorbSystem';
 import { InjectSystem } from '@/scene/InjectSystem';
 import { InvertSystem } from '@/scene/InvertSystem';
@@ -887,6 +888,7 @@ export function FrequencyScene() {
       {/* --- Interaction prompts (RF-007/RF-102): single-owner E edge for the
            CalibrationStations mounted below. ------------------------------ */}
       <InteractionSystem />
+      <InteractionMarkers />
       {/* --- Absorb mode (part 5): runs after targeting in the frame order. */}
       <AbsorbSystem />
       {/* --- Inject mode (part 6): cast + cooldown + informative rejection. */}

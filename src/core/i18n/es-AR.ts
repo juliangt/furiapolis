@@ -32,6 +32,9 @@ export const ES_AR_DICTIONARY = {
   'hud.debugToggle': 'Debug',
   'hud.controls': 'Controles',
   'hud.hint.pause': 'Pausá con {ui:start}',
+  /** Persistent interactable markers (issue #91 phase 1, AC1). */
+  'hud.interactionMarkers.aria': 'Marcadores de puntos de interés',
+  'hud.interactionMarkers.distance': '{distance} m',
 
   // --- Menú de pausa (RF-105, SPEC 11 §3): Reanudar / Ajustes / Volver al
   // --- menú; la simulación ya queda congelada por la fase `paused` (RF-137).

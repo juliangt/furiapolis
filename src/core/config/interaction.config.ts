@@ -28,3 +28,20 @@ export const INTERACTION_CONFIG = {
    */
   hysteresisS: 0.2,
 } as const;
+
+/**
+ * Persistent on-screen interaction markers (issue #91 phase 1, AC1): the
+ * player can find interactables again after walking away from the fleeting
+ * proximity prompt. Consumed by `scene/InteractionMarkers` (projection) and
+ * `ui/InteractionMarkers` (render); shared limits live here in core/config.
+ */
+export const MARKER_CONFIG = {
+  /** Max simultaneous markers — nearest by XZ distance win. */
+  maxMarkers: 4,
+  /** Hide markers beyond this XZ distance (m) to keep the HUD quiet. */
+  maxDistanceM: 30,
+  /** Inset (px) the edge-clamped indicators keep from the viewport border. */
+  edgeMarginPx: 48,
+  /** UI poll cadence (ms) — marker positions refresh at ~12 Hz, not frame rate. */
+  uiPollMs: 80,
+} as const;
