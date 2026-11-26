@@ -31,7 +31,9 @@ export type AbsorbCancelReason =
   /** Aim moved off the emitter (out of cone / out of range). */
   | 'target-lost'
   /** Death mid-channel (SPEC 03 §7 case 5). */
-  | 'dead';
+  | 'dead'
+  /** Vigía shriek locked the Diapasón mid-channel (GDD §7.1 / RF-008). */
+  | 'locked-diapason';
 
 /** Per-frame outcome of advancing the channel. */
 export type AbsorbStep =
@@ -49,6 +51,8 @@ export interface AbsorbFrameInput {
   sameTarget: boolean;
   /** Player died mid-channel (§7 case 5). */
   dead: boolean;
+  /** Diapasón locked by the Vigía shriek (RF-008: no absorb while locked). */
+  locked: boolean;
 }
 
 /** Start a channel on `emitterId` (elapsed 0). */
@@ -72,6 +76,9 @@ export function advanceAbsorbChannel(
 ): { channel: AbsorbChannel | null; step: AbsorbStep } {
   // §7 case 5: death cancels the session; the caller never commits.
   if (input.dead) return { channel: null, step: { kind: 'cancelled', reason: 'dead' } };
+  // RF-008: the shriek lock seizes the whole Diapasón, not just injection —
+  // an in-flight channel is cancelled with no cost (issue #114).
+  if (input.locked) return { channel: null, step: { kind: 'cancelled', reason: 'locked-diapason' } };
   // Path 1: player released the button.
   if (!input.held) return { channel: null, step: { kind: 'cancelled', reason: 'released' } };
   // §7 case 1: emitter stopped mid-channel.

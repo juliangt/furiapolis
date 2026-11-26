@@ -4,7 +4,7 @@ import { FREQUENCY_CONFIG } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { isActionHeld } from '@/core/input';
 import { useHarmonyStore, useToolStore } from '@/core/store';
-import { getGameDelta } from '@/core/time';
+import { gameNowMs, getGameDelta } from '@/core/time';
 import {
   advancePulseCooldown,
   advancePulseCharge,
@@ -58,7 +58,12 @@ export function PulseSystem() {
       const result = advancePulseCharge(
         charge,
         delta,
-        { held: isActionHeld('pulse') },
+        {
+          held: isActionHeld('pulse'),
+          // RF-008 (issue #114): a lock engaging mid-charge cancels it
+          // without cost or cooldown.
+          locked: tool.isLocked(gameNowMs()),
+        },
         holdTime,
       );
       chargeRef.current = result.charge;
@@ -75,7 +80,11 @@ export function PulseSystem() {
           cooldownRef.current = FREQUENCY_CONFIG.pulse.internalCooldown;
         }
       }
-      // Cancelled (released): no cost, no cooldown.
+      // Cancelled (released / shriek lock): no cost, no cooldown. The lock
+      // gets explicit rejection feedback, same as injection (issue #114).
+      if (result.step.kind === 'cancelled' && result.step.reason === 'locked-diapason') {
+        gameEvents.emit('frequency:rejected', { nodeId: null, reason: 'locked-diapason' });
+      }
       tool.cancelPulseCharge();
       return;
     }
@@ -85,6 +94,13 @@ export function PulseSystem() {
     // NOTE: no `mode` gate — SPEC 03 §3 binds Pulso directly to hold-R
     // (part 9 full-loop fix: `mode` is informational HUD/audio state).
     if (!isPulseCooldownReady(cooldownRef.current)) return;
+    // RF-008 (issue #114): the shriek lock blocks the pulse too (GDD §7.1 /
+    // SPEC 03 §3.2: every operation's first validation is "not locked").
+    // No Stability cost, no cooldown — pure rejection feedback.
+    if (tool.isLocked(gameNowMs())) {
+      gameEvents.emit('frequency:rejected', { nodeId: null, reason: 'locked-diapason' });
+      return;
+    }
     // Insufficient Stability → immediate rejection feedback, no charge
     // (SPEC 03 §3.4 "si no, feedback de insuficiencia"). `applyPulse` is
     // re-run at completion as the authoritative gate.

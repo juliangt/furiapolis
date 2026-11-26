@@ -4,7 +4,7 @@ import { AUDIO_CONFIG, FREQUENCY_CONFIG } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { isActionHeld } from '@/core/input';
 import { useToolStore } from '@/core/store';
-import { getGameDelta } from '@/core/time';
+import { gameNowMs, getGameDelta } from '@/core/time';
 import { advanceAbsorbChannel, startAbsorbChannel, type AbsorbChannel } from '@/core/systems/absorb';
 import { classifyBand, createCapture, validateCapture } from '@/core/systems/frequency';
 import {
@@ -43,6 +43,10 @@ export function AbsorbSystem() {
   const ownsPinRef = useRef(false);
   // Throttle accumulator for the audio channel tick (issue #4 part 8).
   const tickAccumulatorRef = useRef(0);
+  // Pressed-edge detection (issue #114): the absorb action is hold-based, so
+  // the lock rejection feedback must fire only on the rising edge to avoid
+  // re-emitting every frame while the button is held under lock.
+  const prevHeldRef = useRef(false);
   const duration = FREQUENCY_CONFIG.absorb.channelDuration;
   const tickInterval = AUDIO_CONFIG.channelTick.intervalS;
 
@@ -62,15 +66,31 @@ export function AbsorbSystem() {
     // Simulation delta (RF-137): 0 while paused/hidden, clamped to 0.1 s —
     // channeling progress never advances outside of play.
     const delta = getGameDelta();
+    // Edge bookkeeping runs every frame, even while channeling, so a stale
+    // press edge can never re-trigger right after a channel ends.
+    const held = isActionHeld('absorb');
+    const pressed = held && !prevHeldRef.current;
+    prevHeldRef.current = held;
 
     // --- Not channeling: try to start on hold -----------------------------
     if (!channel) {
       // Held-based start (not edge-based): the `readInput()` snapshot is
       // owned by the Player frame loop, so we poll held state directly
       // instead of consuming its pressed edges.
-      if (!isActionHeld('absorb')) return;
+      if (!held) return;
       // NOTE: no `mode` gate — SPEC 03 §3 binds Absorber directly to LMB
       // (part 9 full-loop fix: `mode` is informational HUD/audio state).
+      // RF-008 (issue #114): the shriek lock blocks absorb too. One-shot
+      // rejection feedback on the press edge; no channel, no cost.
+      if (tool.isLocked(gameNowMs())) {
+        if (pressed) {
+          gameEvents.emit('frequency:rejected', {
+            nodeId: targetingRuntime.targetId,
+            reason: 'locked-diapason',
+          });
+        }
+        return;
+      }
       // Tool unlocked = the active slot exists and is not locked (SPEC 03 §2).
       const slot = tool.slots[tool.activeSlotIndex];
       if (!slot || slot.kind === 'locked') return;
@@ -101,10 +121,12 @@ export function AbsorbSystem() {
       channel,
       delta,
       {
-        held: isActionHeld('absorb'),
+        held,
         emitterActive: !!node && node.active,
         sameTarget: targetingRuntime.targetId === channel.emitterId,
         dead: getPlayerControllerStatePin() === 'dead',
+        // RF-008 (issue #114): a lock engaging mid-channel cancels it.
+        locked: tool.isLocked(gameNowMs()),
       },
       duration,
     );
@@ -143,6 +165,11 @@ export function AbsorbSystem() {
         sourceId: sample.sourceId,
       });
     } else {
+      // RF-008 (issue #114): the shriek seizing the Diapasón mid-channel is
+      // a rejection the player must hear/see — same feedback as injection.
+      if (result.step.kind === 'cancelled' && result.step.reason === 'locked-diapason') {
+        gameEvents.emit('frequency:rejected', { nodeId: channel.emitterId, reason: 'locked-diapason' });
+      }
       tool.cancelCapture();
     }
     releasePin();

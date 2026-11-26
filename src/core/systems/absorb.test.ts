@@ -12,6 +12,7 @@ const input = (overrides: Partial<AbsorbFrameInput> = {}): AbsorbFrameInput => (
   emitterActive: true,
   sameTarget: true,
   dead: false,
+  locked: false,
   ...overrides,
 });
 
@@ -56,6 +57,22 @@ describe('absorb channel (SPEC 03 §3.1, §7 cases 1 & 5)', () => {
     const channel = startAbsorbChannel('em.1');
     const result = advanceAbsorbChannel(channel, 0.3, input({ sameTarget: false }), DURATION);
     expect(result.step).toEqual({ kind: 'cancelled', reason: 'target-lost' });
+    expect(result.channel).toBeNull();
+  });
+
+  // Issue #114 (G-05, RF-008): the shriek lock seizes the whole Diapasón,
+  // not just injection — an in-flight channel is cancelled with no cost.
+  it('cancels an in-flight channel when the Diapasón lock engages (issue #114)', () => {
+    const channel = startAbsorbChannel('em.1');
+    const result = advanceAbsorbChannel(channel, 0.3, input({ locked: true }), DURATION);
+    expect(result.step).toEqual({ kind: 'cancelled', reason: 'locked-diapason' });
+    expect(result.channel).toBeNull();
+  });
+
+  it('death still outranks the Diapasón lock (§7 case 5 pin ownership)', () => {
+    const channel = startAbsorbChannel('em.1');
+    const result = advanceAbsorbChannel(channel, 0.3, input({ dead: true, locked: true }), DURATION);
+    expect(result.step).toEqual({ kind: 'cancelled', reason: 'dead' });
     expect(result.channel).toBeNull();
   });
 

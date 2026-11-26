@@ -21,12 +21,14 @@ export interface PulseCharge {
 export type PulseStep =
   | { kind: 'charging'; progress: number }
   | { kind: 'completed' }
-  | { kind: 'cancelled'; reason: 'released' };
+  | { kind: 'cancelled'; reason: 'released' | 'locked-diapason' };
 
 /** Conditions re-evaluated every frame (pure inputs, no DOM/world). */
 export interface PulseFrameInput {
   /** Pulse action still held this frame. */
   held: boolean;
+  /** Diapasón locked by the Vigía shriek (RF-008: no pulse while locked). */
+  locked: boolean;
 }
 
 /** Start a pulse charge (elapsed 0). */
@@ -45,6 +47,10 @@ export function advancePulseCharge(
   input: PulseFrameInput,
   holdTimeS: number,
 ): { charge: PulseCharge | null; step: PulseStep } {
+  // RF-008: the shriek lock seizes the whole Diapasón, not just injection —
+  // an in-flight charge is cancelled with no cost (issue #114). The lock
+  // outranks the button release: it is the fresher, external interrupt.
+  if (input.locked) return { charge: null, step: { kind: 'cancelled', reason: 'locked-diapason' } };
   if (!input.held) return { charge: null, step: { kind: 'cancelled', reason: 'released' } };
 
   const elapsed = charge.elapsed + dt;
