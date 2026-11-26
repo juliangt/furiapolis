@@ -477,32 +477,36 @@ export const LEVEL_07: LevelDefinition = {
   stratum: 'celeste',
   ambience: {
     // Vertigo interior (the tower shell): dense exp fog so the 100 m void
-    // below fades out from any walkway (the part-5 measured value), teal
-    // accents on the machinery, post preset shared with the portuario
-    // family until a Celeste preset lands.
-    fog: { color: '#0e1526', density: 0.02 },
+    // below fades out from any walkway (the part-5 measured value), tinted
+    // toward the GDD §2 storm sky; golden accents on the machinery with a
+    // teal counterpoint; post preset shared with the portuario family until
+    // a Celeste preset lands.
+    // Relit per GDD §2 Celeste palette (issue #137, decision B): golden and
+    // blinding white light over the stratum, storm-gray sky at the horizon.
+    fog: { color: '#2b2f3a', density: 0.02 },
     accents: [
-      { color: '#3fb8af', intensity: 20, distance: 30, decay: 2, position: [7, 12, 0] },
-      { color: '#3fb8af', intensity: 20, distance: 30, decay: 2, position: [52, 28, 0] },
-      { color: '#e8a94f', intensity: 18, distance: 26, decay: 2, position: [24, 36, 0] },
-      { color: '#45C8D8', intensity: 14, distance: 22, decay: 2, position: [-40, 8, 0] },
+      { color: '#3fb8af', intensity: 18, distance: 30, decay: 2, position: [7, 12, 0] },
+      { color: '#3fb8af', intensity: 18, distance: 30, decay: 2, position: [52, 28, 0] },
+      { color: '#ffd27a', intensity: 24, distance: 30, decay: 2, position: [24, 36, 0] },
+      { color: '#ffd27a', intensity: 22, distance: 26, decay: 2, position: [-40, 8, 0] },
     ],
-    // One shadowed key over the whole tower span (course x −94..67), cold
-    // rim from below (the void), warm spot pools per puzzle area.
+    // One blinding warm-white shadowed key over the whole tower span
+    // (course x −94..67), cold storm rim from the horizon below, warm spot
+    // pools per puzzle area.
     lighting: {
-      ambient: { color: '#16202e', intensity: 0.45 },
-      hemisphere: { sky: '#33465e', ground: '#0a0f18', intensity: 0.4 },
+      ambient: { color: '#3a3226', intensity: 0.55 },
+      hemisphere: { sky: '#9a8a68', ground: '#181420', intensity: 0.5 },
       key: {
-        color: '#cfe3ff',
-        intensity: 1.8,
+        color: '#ffe9c0',
+        intensity: 2.6,
         position: [-10, 60, 10],
         shadow: { bias: -0.0004, normalBias: 0.02, cameraExtent: 120 },
       },
-      rim: { color: '#2a4a6a', intensity: 1.1, position: [40, -10, -30] },
-      fill: { color: '#1e2c40', intensity: 0.4, position: [-60, 30, 30] },
+      rim: { color: '#4a5a80', intensity: 1.2, position: [40, -10, -30] },
+      fill: { color: '#4a4034', intensity: 0.45, position: [-60, 30, 30] },
       spots: [
-        { color: '#9fd8e0', intensity: 180, position: [-63, 9, 0], target: [-63, 1, 0], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
-        { color: '#9fd8e0', intensity: 180, position: [24.5, 20, 0], target: [24.5, 15.9, 0], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
+        { color: '#ffe1a8', intensity: 180, position: [-63, 9, 0], target: [-63, 1, 0], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
+        { color: '#ffe1a8', intensity: 180, position: [24.5, 20, 0], target: [24.5, 15.9, 0], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
         { color: '#ffc98f', intensity: 190, position: [40, 37, 0], target: [40, 31.8, 0], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
         { color: '#ffc98f', intensity: 190, position: [24, 37, 0], target: [24, 31.8, 0], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
       ],
@@ -535,25 +539,28 @@ export const LEVEL_08: LevelDefinition = {
   stratum: 'celeste',
   ambience: {
     // Storm-top arena (SPEC 08 §1): platform suspended over the cloud sea
-    // under electric storm — thin cold fog so the ring silhouettes read, one
-    // pale storm key, warm bronze accents from the boss's emissive core.
-    fog: { color: '#1a2234', density: 0.018 },
+    // under electric storm — thin storm-gray fog so the ring silhouettes
+    // read, one blinding white-gold key, warm bronze accents from the boss's
+    // emissive core.
+    // Relit per GDD §2 Celeste palette (issue #137, decision B): golden and
+    // blinding white light, storm sky on the horizon ring.
+    fog: { color: '#3d4456', density: 0.014 },
     accents: [
-      { color: '#ffb15e', intensity: 24, distance: 40, decay: 2, position: [0, 12, 0] },
-      { color: '#45C8D8', intensity: 18, distance: 50, decay: 2, position: [-24, 6, -24] },
-      { color: '#45C8D8', intensity: 18, distance: 50, decay: 2, position: [24, 6, 24] },
+      { color: '#ffcf8a', intensity: 26, distance: 40, decay: 2, position: [0, 12, 0] },
+      { color: '#4a5a80', intensity: 18, distance: 50, decay: 2, position: [-24, 6, -24] },
+      { color: '#4a5a80', intensity: 18, distance: 50, decay: 2, position: [24, 6, 24] },
     ],
     lighting: {
-      ambient: { color: '#1a2436', intensity: 0.45 },
-      hemisphere: { sky: '#3a4a66', ground: '#0c1018', intensity: 0.4 },
+      ambient: { color: '#3e3830', intensity: 0.55 },
+      hemisphere: { sky: '#8f8468', ground: '#1a1e28', intensity: 0.5 },
       key: {
-        color: '#d8e4f2',
-        intensity: 1.8,
+        color: '#fff2d4',
+        intensity: 2.8,
         position: [20, 60, 20],
         shadow: { bias: -0.0004, normalBias: 0.02, cameraExtent: 90 },
       },
-      rim: { color: '#5a6a92', intensity: 1.2, position: [-40, 20, -40] },
-      fill: { color: '#2a3546', intensity: 0.4, position: [40, 12, 40] },
+      rim: { color: '#5a6a92', intensity: 1.3, position: [-40, 20, -40] },
+      fill: { color: '#4a4436', intensity: 0.45, position: [40, 12, 40] },
       spots: [
         { color: '#ffc98f', intensity: 200, position: [0, 16, 0], target: [0, 4, 0], angle: 0.5, penumbra: 0.6, distance: 40, decay: 1.6 },
         { color: '#ffb877', intensity: 160, position: [0, 10, 28], target: [0, 0.6, 28], angle: 0.5, penumbra: 0.7, distance: 24, decay: 1.6 },

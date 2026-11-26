@@ -105,7 +105,7 @@ Recorrido lineal de oeste a este (x de −37 a 76), sin cambios de cota en la ru
 
 ## Nivel 7 — La Torre Barolo-Rotwang (cota +140 → +240 m) · Mecánica nueva: gravedad alterada
 
-- **Ambiente:** ascenso de 100 m por escaleras helicoidales, pasarelas de cristal sobre el vacío y bobinas gigantes, dentro de HITO-02. Estrato Celeste.
+- **Ambiente:** ascenso de 100 m por escaleras helicoidales, pasarelas de cristal sobre el vacío y bobinas gigantes, dentro de HITO-02. Estrato Celeste: paleta GDD §2 («luz dorada y blanca cegadora, cielo tormentoso en el horizonte, viento constante») — reiluminado según la decisión B del issue #137 (clave cálida 2.6, niebla gris tormenta `#2b2f3a`, acentos dorados con contrapunto teal).
 - **Puzles:** `PUZ-07-A` saltos largos en campos de bobinas con gravedad 0.3× · `PUZ-07-B` un tramo de gravedad invertida para caminar bajo una pasarela · `PUZ-07-C` gestionar los Enjambres de Chispa (descartar ranuras altas o atraerlos a pararrayos) · `PUZ-07-D` desconectar el emisor de pulsos del laboratorio de Varga en 3 pasos, con un Vigía activado en cada uno.
 - **Física:** las zonas de gravedad escalan la gravedad del jugador (0.3×–2×) con transición ≤ 0.5 s. Toda caída acaba en *kill volume*; las estaciones se colocan para que caer cueste ≤ 60 s.
 - **Enemigos:** Vigía ×2, Enjambre ×4. Varga está presente como NPC riggeado (`char.varga`), sin combate.
@@ -115,7 +115,7 @@ Recorrido lineal de oeste a este (x de −37 a 76), sin cambios de cota en la ru
 
 ## Nivel 8 — La Cúpula de Babel y el Obelisco Cronométrico (cota +350 m) · Sin mecánica nueva (examen final)
 
-- **Ambiente:** acceso ceremonial desde el Obelisco (HITO-05) por ascensor con vista de la ciudad; plataforma circular sobre el mar de nubes bajo tormenta (HITO-08). Estrato Celeste.
+- **Ambiente:** acceso ceremonial desde el Obelisco (HITO-05) por ascensor con vista de la ciudad; plataforma circular sobre el mar de nubes bajo tormenta (HITO-08). Estrato Celeste: paleta GDD §2 — reiluminado según la decisión B del issue #137 (clave blanco-dorada cegadora 2.8, niebla gris tormenta `#3d4456`, horizonte frío en el rim).
 - **Beats:** último ofrecimiento de Vance → arena del jefe ([SPEC 08](08-jefe-final.md)) → Armonía Cero → final según la Balanza ([SPEC 10](10-narrativa-finales.md)).
 - **Física:** el ascensor es un transporte de viaje con cámara cedida; la arena, la de SPEC 08 §6.
 - **Estaciones:** `st-n8-01` (entrada de la arena) · `st-n8-02` (central, nodo de F3).

@@ -45,3 +45,65 @@ describe('resolveBootLevelId (campaign boot, E07e part 3)', () => {
     expect(resolveBootLevelId('level-gone')).toBe(LEVELS[0].id);
   });
 });
+
+describe('Celeste stratum lighting (GDD §2, issue #137 decision B)', () => {
+  // "Luz dorada y blanca cegadora, cielo tormentoso en el horizonte":
+  // the rig must be a warm golden-white blinding key over a storm-gray sky.
+  const celesteLevels = LEVELS.filter((level) => level.stratum === 'celeste');
+
+  function channels(hex: string): [number, number, number] {
+    return [
+      parseInt(hex.slice(1, 3), 16),
+      parseInt(hex.slice(3, 5), 16),
+      parseInt(hex.slice(5, 7), 16),
+    ];
+  }
+
+  it('covers exactly N7 and N8', () => {
+    expect(celesteLevels.map((level) => level.id)).toEqual(['level-07', 'level-08']);
+  });
+
+  it('ships a golden-white blinding key (warm-dominant, high intensity)', () => {
+    for (const level of celesteLevels) {
+      const { key } = level.ambience.lighting!;
+      const [r, g, b] = channels(key.color);
+      // Golden/white: warm channels dominate blue.
+      expect(r, `${level.id} key ${key.color}`).toBeGreaterThan(b);
+      expect(g, `${level.id} key ${key.color}`).toBeGreaterThan(b);
+      // "Cegadora": noticeably brighter than the pre-#137 1.8 rigs.
+      expect(key.intensity, level.id).toBeGreaterThanOrEqual(2.4);
+    }
+  });
+
+  it('reads a storm sky at the horizon (fog present, cool-gray tint)', () => {
+    for (const level of celesteLevels) {
+      const { color, density } = level.ambience.fog;
+      const [r, g, b] = channels(color);
+      // Storm gray: desaturated (channels within a narrow band) with a cool
+      // lean (blue ≥ red), far from the old dark navy void.
+      expect(Math.max(r, g, b) - Math.min(r, g, b), `${level.id} fog ${color}`).toBeLessThanOrEqual(28);
+      expect(b, `${level.id} fog ${color}`).toBeGreaterThanOrEqual(r);
+      expect(Math.min(r, g, b), `${level.id} fog ${color}`).toBeGreaterThanOrEqual(35);
+      // Vertigo fog / storm haze still occludes.
+      expect(density, level.id).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps a warm ambient floor (no cold-navy ambience)', () => {
+    for (const level of celesteLevels) {
+      const { ambient, hemisphere } = level.ambience.lighting!;
+      const [ar, ab] = channels(ambient.color);
+      expect(ar, `${level.id} ambient ${ambient.color}`).toBeGreaterThan(ab);
+      const [hr, hb] = channels(hemisphere.sky);
+      expect(hr, `${level.id} hemisphere sky ${hemisphere.sky}`).toBeGreaterThan(hb);
+      expect(ambient.intensity, level.id).toBeGreaterThanOrEqual(0.5);
+    }
+  });
+
+  it('does not regress to the pre-#137 navy-void fog (regression guard)', () => {
+    const preRelightFog = ['#0e1526', '#1a2234'];
+    for (const level of celesteLevels) {
+      expect(preRelightFog, level.id).not.toContain(level.ambience.fog.color);
+    }
+  });
+});
