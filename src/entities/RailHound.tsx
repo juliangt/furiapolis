@@ -13,6 +13,8 @@ import { RAILHOUND_FSM_CONFIG, type RailHoundDef } from '@/core/config';
 import {
   createDivertedRailHoundFsmState,
   createRailHoundFsmState,
+  mountsDiverted,
+  RAILHOUND_DIVERT_PUZZLE_ID,
   resolveRailhoundClip,
   stepRailHoundFsm,
   type RailHoundClipDecision,
@@ -93,13 +95,18 @@ export function RailHound({ id, def }: RailHoundProps) {
   const alertLatchRef = useRef(false);
 
   // Mount decision (one-shot per level mount, lazy initializer): RF-087
-  // restore — PUZ-03-D solved means the hound was diverted in a past run.
+  // restore — the diversion latch solved means the hound was diverted in a
+  // past run. Switch-less hounds (no dead track: N3's real threat #135, N4
+  // interior) always mount fresh on the main route — the latch cannot apply
+  // to them (there is no diversion to restore).
   const initialFsm = useMemo(() => {
-    return useSaveStore
-      .getState()
-      .puzzlesSolved.includes('PUZ-03-D')
+    return mountsDiverted(
+      def.divertedWaypoints !== undefined,
+      useSaveStore.getState().puzzlesSolved,
+    )
       ? createDivertedRailHoundFsmState()
       : createRailHoundFsmState();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot mount decision (def is fixed per mount)
   }, []);
   const initialYaw =
     def.initialYaw ?? yawToWaypoint(def.waypoints[0], def.waypoints[1] ?? def.waypoints[0]);
@@ -237,7 +244,7 @@ export function RailHound({ id, def }: RailHoundProps) {
     if (divertEdge && fsmRef.current.state !== 'diverted') {
       // PUZ-03-D solve (RF-087 latch, store dedupes) — the diversion is the
       // puzzle's victory condition (the main rail clears → galpón open).
-      useSaveStore.getState().markPuzzleSolved('PUZ-03-D');
+      useSaveStore.getState().markPuzzleSolved(RAILHOUND_DIVERT_PUZZLE_ID);
     }
     if (divertEdge || restoreEdge) {
       applyRouteFlip(divertEdge);

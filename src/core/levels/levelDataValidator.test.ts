@@ -39,6 +39,8 @@ import {
   LEVEL_03_GONDOLA,
   LEVEL_03_HOPS,
   LEVEL_03_HOUND,
+  LEVEL_03_HOUND_THREAT,
+  LEVEL_03_HOUNDS,
   LEVEL_03_KILL_VOLUMES,
   LEVEL_03_KIT,
   LEVEL_03_MECHANISMS,
@@ -836,6 +838,39 @@ describe('validateLevelData — real LEVEL-03 data (E11 part 2)', () => {
     }
     // Track visuals stay aligned with the patrol lane.
     expect(LEVEL_03_RAILS[0].position[2]).toBe(-34);
+  });
+
+  it('ships TWO hounds: tutorial (switch) + un-divertable real threat (issue #135)', () => {
+    // SPEC 07 §5 counts N3 Sabuesos = 2; SPEC 09 §N3: "tutorial de 0 Hz +
+    // amenaza real". Decision A (#135): BOTH mount.
+    expect(LEVEL_03_HOUNDS).toHaveLength(2);
+    expect(LEVEL_03_HOUNDS[0]).toBe(LEVEL_03_HOUND);
+    expect(LEVEL_03_HOUNDS[1]).toBe(LEVEL_03_HOUND_THREAT);
+    // The threat is NOT removable: no switch receiver / dead track — the
+    // diversion that clears the tutorial hound does nothing to it; the 0 Hz
+    // brake (shared trap) is the only treatment.
+    expect(LEVEL_03_HOUND_THREAT.switchReceiverId).toBeUndefined();
+    expect(LEVEL_03_HOUND_THREAT.divertedWaypoints).toBeUndefined();
+    expect(LEVEL_03_HOUND.switchReceiverId).toBeDefined();
+    // Shared trap: same 0 Hz receiver + same braking section (the one
+    // nullifier emitter beside the track, SPEC 09 §N3).
+    expect(LEVEL_03_HOUND_THREAT.brakeReceiverId).toBe(LEVEL_03_HOUND.brakeReceiverId);
+    expect(LEVEL_03_HOUND_THREAT.brakeSection).toEqual(LEVEL_03_HOUND.brakeSection);
+    // Fairness: the threat patrols the same lane (z −34) and its vaivén
+    // covers the braking section, so the shared trap can catch it.
+    for (const [x, z] of LEVEL_03_HOUND_THREAT.waypoints) {
+      expect(z).toBe(-34);
+      expect(Math.abs(x)).toBeLessThan(44);
+    }
+    expect(LEVEL_03_HOUND_THREAT.brakeSection.from).toBeGreaterThanOrEqual(
+      Math.min(...LEVEL_03_HOUND_THREAT.waypoints.map(([x]) => x)),
+    );
+    expect(LEVEL_03_HOUND_THREAT.brakeSection.to).toBeLessThanOrEqual(
+      Math.max(...LEVEL_03_HOUND_THREAT.waypoints.map(([x]) => x)),
+    );
+    // Anti-phase spawn: the two hounds start at opposite ends of the lane
+    // (no same-spot mount overlap on the shared rail).
+    expect(LEVEL_03_HOUND_THREAT.waypoints[0][0]).not.toBe(LEVEL_03_HOUND.waypoints[0][0]);
   });
 
   it('electrifies the rail strips fairly (E11 part 9, SPEC 05 §1.1)', () => {

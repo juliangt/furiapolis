@@ -29,7 +29,7 @@ import {
   LEVEL_03_FLOORS,
   LEVEL_03_GONDOLA,
   LEVEL_03_HOPS,
-  LEVEL_03_HOUND,
+  LEVEL_03_HOUNDS,
   LEVEL_03_BALANCE_VALVE,
   LEVEL_03_KILL_VOLUMES,
   LEVEL_03_KIT,
@@ -169,7 +169,11 @@ export function Level03() {
           ))}
         </group>
       ))}
-      <RailHound id={LEVEL_03_HOUND.id} def={LEVEL_03_HOUND} />
+      {/* Sabueso de Riel ×2 (SPEC 07 §5 / SPEC 09 §N3, issue #135): the
+          tutorial hound (0 Hz + switch) + the un-divertable real threat. */}
+      {LEVEL_03_HOUNDS.map((hound) => (
+        <RailHound key={hound.id} id={hound.id} def={hound} />
+      ))}
       {/* The live charge follows the hound: main strip live until the
           PUZ-03-D diversion, then the spur (see ElectrifiedRail). */}
       <ElectrifiedRail />
