@@ -66,6 +66,11 @@ const NONE_ALLOWLIST: Record<string, { reason: string; owner: string }> = {
     reason: 'Pit-bottom mechanism bed at the PUZ-01-B pit floor, inside kv.n1.foso — the player never occupies that volume.',
     owner: 'none needed (kill volume below the rotating platforms)',
   },
+  'enemy.railhound': {
+    reason:
+      'N1 inactive decorative Rail Hound (SPEC 07 §5 "0 (1 decorativo)"): no FSM/detection mounted, pure didactic dressing — walk-through by design.',
+    owner: 'none needed (static decoration; the real RailHound entity mounts its own kinematic body, RF-131)',
+  },
   'kit.dome-copper': {
     reason: 'Background/skyline piece, never within player reach.',
     owner: 'none needed (SPEC 13 §2.1)',

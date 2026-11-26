@@ -196,6 +196,13 @@ export const LEVEL_01_KIT: KitPiecePlacement[] = [
   // the back-face origin (projector pods hang low) → base y 2.5 puts the
   // panel top at ~4 m and the pods just above the floor slab.
   { asset: 'prop.vance-screen', position: [48, 2.5, -8.05], rotationY: Math.PI },
+  // ── Inactive decorative Rail Hound (SPEC 07 §2/§5 — N1 count "0 (1
+  // decorativo)"): didactic dressing only, NO FSM/detection is mounted —
+  // LevelKit renders the static model (registry collider 'none', so it never
+  // blocks the route; excuse in kitColliderCoverage NONE_ALLOWLIST). Parked
+  // beside the Sabueso "siembra decorativa" gear seed on the andén, clear of
+  // the locomotive siding (x −26) and the wagon track strip (z ±1.5).
+  { asset: 'enemy.railhound', position: [-33, 0.1, -5], rotationY: Math.PI / 2 },
   // ── E08 part 1 hero props ──────────────────────────────────────────────
   // PROP-N1-02 locomotive (decorative): parked on the andén siding, clear of
   // the wagon track strip and the walking line (registry solid proxy).
