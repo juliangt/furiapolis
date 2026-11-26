@@ -380,4 +380,21 @@ describe('suppressActionEdge (issue #98: modal consumes ESC)', () => {
     dispatchKey(target, 'keydown', 'Escape');
     expect(readInput().pause.pressed).toBe(true);
   });
+
+  // Regression (#98 review): DOM listener registration order on `window`
+  // decides whether the modal handler runs BEFORE the raw `keydown` was
+  // recorded in `keysDown`. Suppression must work in that order too.
+  it('swallows the edge even when called before the keydown is recorded', () => {
+    // Modal handler runs first (raw key not yet in `keysDown`).
+    suppressActionEdge('pause');
+    dispatchKey(target, 'keydown', 'Escape');
+    const snapshot = readInput();
+    expect(snapshot.pause.pressed).toBe(false);
+    expect(snapshot.pause.held).toBe(true); // key recorded, but no edge
+    // The stale `prevHeld = true` clears naturally on keyup.
+    dispatchKey(target, 'keyup', 'Escape');
+    readInput();
+    dispatchKey(target, 'keydown', 'Escape');
+    expect(readInput().pause.pressed).toBe(true);
+  });
 });
