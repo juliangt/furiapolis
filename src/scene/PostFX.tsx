@@ -9,6 +9,7 @@ import { HARMONY_CONFIG, getPostPreset } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { useHarmonyStore, useSettingsStore, useVisionStore } from '@/core/store';
 import { MolochF3Override } from '@/scene/boss/MolochF3Override';
+import { PulseRevealOutline } from '@/scene/PulseReveal';
 import { SchematicOutline } from '@/scene/vision/SchematicOutline';
 
 /** Strong tier index in `HARMONY_FEEDBACK_TIERS` (vignette pulses there). */
@@ -56,7 +57,13 @@ export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPr
 
   return (
     <>
-      <EffectComposer multisampling={multisampling} enableNormalPass={visionActive}>
+      <EffectComposer
+        // autoClear off: required by the selection-based Outline used by the
+        // pulse reveal (issue #121); the composer manages its own clearing.
+        autoClear={false}
+        multisampling={multisampling}
+        enableNormalPass={visionActive}
+      >
         <Bloom
           intensity={bloom.intensity * look.bloom.intensityScale}
           luminanceThreshold={look.bloom.luminanceThreshold}
@@ -66,6 +73,10 @@ export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPr
         <Vignette ref={vignetteRef} offset={look.vignette.offset} darkness={look.vignette.darkness} />
         <ChromaticAberration ref={aberrationRef} offset={aberrationOffset} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        {/* Pulse reveal (SPEC 03 §3.4 effect ④, issue #121): selection-based
+            outline of the interactables the last pulse hit; self-idles at
+            strength 0 when no reveal window is active. */}
+        <PulseRevealOutline />
         {/* F3 expressionist override (SPEC 08 §4, E16 part 6): self-gating —
             mounts the custom B/W+flash effect only during boss phase 3 and
             fades it out on phase exit / defeat. Zero cost otherwise. */}

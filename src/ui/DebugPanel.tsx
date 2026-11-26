@@ -1,4 +1,4 @@
-import { CAMERA_CONFIG, QUALITY_CONFIG, renderBudgetForLevel } from '@/core/config';
+import { CAMERA_CONFIG, FREQUENCY_CONFIG, QUALITY_CONFIG, renderBudgetForLevel } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import type { StoryBeat } from '@/core/systems/story';
 import {
@@ -103,6 +103,32 @@ function fireDevInterlude(): void {
     hierro: 0,
   });
   useCampaignStore.setState({ levelId: previous });
+}
+
+/**
+ * Dev-only pulse trigger (issue #121 verification): emits a REAL
+ * `pulse:released` at the first registered calibration station (or the
+ * world origin as fallback), so the pulse effects (reveal outline E-④,
+ * fog, watcher stun) can be inspected without the 0.6 s hold. Same
+ * `window.__scene` dev bridge as `countDecorationDraws`.
+ */
+function fireDevPulseReveal(): void {
+  const scene = (window as unknown as Record<string, unknown>).__scene as
+    | { traverse?: (cb: (obj: unknown) => void) => void }
+    | undefined;
+  let origin = { x: 0, y: 0, z: 0 };
+  if (scene?.traverse) {
+    scene.traverse((obj) => {
+      if (origin.x !== 0 || origin.y !== 0 || origin.z !== 0) return;
+      const named = obj as { name?: string; matrixWorld?: { elements?: number[] } };
+      const elements = named.matrixWorld?.elements;
+      if (named.name?.startsWith('calibration-station-') && elements) {
+        // Column-major matrixWorld: translation lives in elements 12/13/14.
+        origin = { x: elements[12], y: elements[13], z: elements[14] };
+      }
+    });
+  }
+  gameEvents.emit('pulse:released', { origin, radius: FREQUENCY_CONFIG.pulse.radius });
 }
 
 /**
@@ -300,6 +326,9 @@ export function DebugPanel() {
           </button>
           <button type="button" onClick={fireDevInterlude}>
             Narrativa: interludio Confitería
+          </button>
+          <button type="button" onClick={fireDevPulseReveal}>
+            Pulso: revelar mecanismos (dev)
           </button>
         </div>
       )}

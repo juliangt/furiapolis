@@ -92,6 +92,10 @@ export function BalanceValve({
 
   const ownsPinRef = useRef(false);
 
+  // Pulse reveal outline handle (SPEC 03 §3.4 effect ④, issue #121): the
+  // console body group the selection-based outline draws around.
+  const bodyRef = useRef<Object3D | null>(null);
+
   // Driveable nodes from the console clone (see visuals docstring).
   const needleRef = useRef<Object3D | null>(null);
   const wheelCrystalRef = useRef<Object3D | null>(null);
@@ -119,6 +123,9 @@ export function BalanceValve({
       // console front is ~2.58 m from the anchor (2.23 m proxy half-depth +
       // 0.35 m capsule radius), past the default 2.5 m radius — widen it.
       radiusM: 3.2,
+      // Pulse reveal outline target (issue #121). The ref starts null and is
+      // attached on mount — the registry entry stays the same object.
+      outline: bodyRef,
     });
     // Level-end arming: `level:completed` for THIS level opens the valve.
     const offCompleted = gameEvents.on('level:completed', ({ levelId: completed }) => {
@@ -229,7 +236,7 @@ export function BalanceValve({
       position={position}
       disabled={!armed || decided}
     >
-      <group rotation-y={rotationY} name={`balance-valve-body-${id}`}>
+      <group ref={bodyRef} rotation-y={rotationY} name={`balance-valve-body-${id}`}>
         {/* Solid console: fixed box proxy over the desk+cabinet envelope so
             Kael cannot walk through (RF-131 spirit — registry preset `none`,
             the proxy lives with the entity, same route as GAME-01). The

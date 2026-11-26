@@ -119,13 +119,19 @@ describe('SPEC 03 normative values stay inside their tuning ranges', () => {
   });
 
   it('PULSE_CONFIG sits inside FREQUENCY_SPEC_RANGES', () => {
-    const { pulseCost, pulseRadius, pulseStun } = FREQUENCY_SPEC_RANGES;
+    const { pulseCost, pulseRadius, pulseStun, pulseReveal } = FREQUENCY_SPEC_RANGES;
     expect(PULSE_CONFIG.cost).toBeGreaterThanOrEqual(pulseCost.min);
     expect(PULSE_CONFIG.cost).toBeLessThanOrEqual(pulseCost.max);
     expect(PULSE_CONFIG.radius).toBeGreaterThanOrEqual(pulseRadius.min);
     expect(PULSE_CONFIG.radius).toBeLessThanOrEqual(pulseRadius.max);
     expect(PULSE_CONFIG.stunDuration).toBeGreaterThanOrEqual(pulseStun.min);
     expect(PULSE_CONFIG.stunDuration).toBeLessThanOrEqual(pulseStun.max);
+    // Effect ④ (issue #121): the outline reveal is spec-fixed at 1.5 s.
+    expect(PULSE_CONFIG.revealDuration).toBeGreaterThanOrEqual(pulseReveal.min);
+    expect(PULSE_CONFIG.revealDuration).toBeLessThanOrEqual(pulseReveal.max);
+    expect(PULSE_CONFIG.revealDuration).toBe(1.5);
+    // The fade tail is strictly positive (the outline must fade, not pop).
+    expect(PULSE_CONFIG.revealFade).toBeGreaterThan(0);
   });
 
   it('keeps the spec-fixed values (hold time 0.6 s, Balanza floors, lock)', () => {

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Object3D } from 'three';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import {
   INTERACTION_STRINGS,
@@ -135,12 +136,17 @@ function DisconnectLever({
   done: boolean;
   onActivate: (id: string) => void;
 }) {
+  // Pulse reveal outline handle (SPEC 03 §3.4 effect ④, issue #121).
+  const rootRef = useRef<Object3D | null>(null);
+
   useEffect(() => {
     registerInteractable({
       id,
       name: INTERACTION_STRINGS.labLever.name,
       action: INTERACTION_STRINGS.labLever.action,
       position,
+      // Pulse reveal outline target (issue #121).
+      outline: rootRef,
     });
     return () => unregisterInteractable(id);
   }, [id, position]);
@@ -154,7 +160,7 @@ function DisconnectLever({
 
   const color = done ? COLOR_LEVER_DONE : COLOR_LEVER;
   return (
-    <group position={position}>
+    <group ref={rootRef} position={position}>
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[0.3, 0.6, 0.3]} position={[0, 0.6, 0]} />
       </RigidBody>
