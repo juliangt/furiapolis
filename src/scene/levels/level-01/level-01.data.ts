@@ -21,7 +21,9 @@ import { LEVELS, SPAWN_CONFIG, type Band, type Vec3 } from '@/core/config';
  *                                           TEMP graybox bridge keeps the path
  *                                           walkable until PUZ-01-B rotating
  *                                           platforms land (part 4).
- *   ④ Túnel 2              x ∈ [ 24,  40]   second brick run.
+ *   ④ Túnel 2              x ∈ [ 24,  40]   second brick run + the PUZ-01-E
+ *                                           DRAWBRIDGE over the 5 m zanja
+ *                                           (x 30..35) — RF-055, issue #138.
  *   ⑤ Subestación          x ∈ [ 40,  60]   st-n1-02 + PUZ-01-C receivers.
  *   ⑥ Andén del funicular  x ∈ [ 60,  76]   dock + track stub (funicular is
  *                                           part 6); exit arch east.
@@ -132,13 +134,16 @@ export const LEVEL_01_KIT: KitPiecePlacement[] = [
   { asset: 'kit.gear-medium', position: [9.5, -1.5, -9.8] },
   { asset: 'kit.lamp-monumental', position: [2, 0, 5] },
   { asset: 'kit.lamp-monumental', position: [22, 0, -5] },
-  // ── ④ Túnel 2 (x 24..40): second masonry run + plates. ──
+  // ── ④ Túnel 2 (x 24..40): second masonry run + plates around the PUZ-01-E
+  //    zanja opening (x 30..35 — the drawbridge deck spans it when closed). ──
   ...wallRunX([26, 30, 34, 38], -2.25),
   ...vaultRunX([26, 30, 34, 38], -2.25),
   ...wallRunX([26, 30, 34, 38], 2.25),
   ...vaultRunX([26, 30, 34, 38], 2.25),
-  ...plateRunX(25, 8, -1),
-  ...plateRunX(25, 8, 1),
+  ...plateRunX(25, 2, -1),
+  ...plateRunX(25, 2, 1),
+  ...plateRunX(35, 3, -1),
+  ...plateRunX(35, 3, 1),
   // ── ⑤ Subestación (x 40..60, z ±8): framed by arches on both ends. ──
   ...wallRunX([42, 46, 50, 54, 58], -8.25),
   ...vaultRunX([42, 46, 50, 54, 58], -8.25),
@@ -233,8 +238,17 @@ export const LEVEL_01_FLOORS: LevelFloorSlab[] = [
   { position: [4, -3.1, 0], size: [0.5, 6, 20] },
   { position: [11, -3.1, 0], size: [0.5, 6, 20] },
   { position: [7.5, -6.1, 0], size: [7, 0.2, 20] },
-  // ④ Túnel 2 floor (x 24..40, z ±2).
-  { position: [32, -0.4, 0], size: [16, 1, 4] },
+  // ④ Túnel 2 floor (x 24..40, z ±2) split around the PUZ-01-E zanja
+  //    opening (x 30..35): the drawbridge deck (DrawbridgePuzzle) spans the
+  //    gap when closed — no slab under it, so an open deck is a real fall.
+  { position: [27, -0.4, 0], size: [6, 1, 4] },
+  { position: [37.5, -0.4, 0], size: [5, 1, 4] },
+  // Zanja shell (end walls + floor 4 m down) so the fall reads as a service
+  // trench, same graybox convention as the sala de vías pit. The tunnel
+  // walls (z ±2.25) bound the trench on both sides.
+  { position: [30.25, -2, 0], size: [0.5, 4.4, 4.5] },
+  { position: [34.75, -2, 0], size: [0.5, 4.4, 4.5] },
+  { position: [32.5, -4.1, 0], size: [5.5, 0.2, 4.5] },
   // ⑤ Subestación slab (x 40..60, z ±8).
   { position: [50, -0.4, 0], size: [20, 1, 16] },
   // ⑥ Funicular dock slab (x 60..76, z ±6).
@@ -342,6 +356,11 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
   // player can absorb all 3 bands here and feed the receivers in free order.
   { id: 'em.n1.sub-baja', kind: 'emitter', bands: ['baja'], hz: 18.5, position: [44, 1.2, -6.6], housing: 'turbine', housingRotationY: -Math.PI / 2 },
   { id: 'em.n1.sub-media', kind: 'emitter', bands: ['media'], hz: 40, position: [44, 1.2, -3.4], housing: 'turbine', housingRotationY: -Math.PI / 2 },
+  // PUZ-01-E drawbridge feed (issue #138): a baja turbine on the WEST zanja
+  // edge so the beat is SELF-CONTAINED — absorb 18.5 Hz, inject into the
+  // pedestal receiver beside it and the heavy deck slowly lowers (SPEC 03:
+  // baja = heavy slow movement → puentes levadizos).
+  { id: 'em.n1.puente', kind: 'emitter', bands: ['baja'], hz: 18.5, position: [26, 1.2, -1.8], housing: 'turbine', housingRotationY: -Math.PI / 2 },
   // PUZ-01-A traction-motor receiver: mounted on a pedestal on the andén,
   // right beside the wagon parked at the Túnel 1 mouth (see LEVEL_01_WAGON).
   {
@@ -409,6 +428,19 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
     housing: 'coil',
     housingRotationY: -Math.PI / 2,
   },
+  // PUZ-01-E drawbridge receiver (issue #138) on a pedestal on the WEST
+  // zanja edge, facing the approach. ONE accepted baja injection latches the
+  // deployment (effect targetState consumed by DrawbridgePuzzle, like the
+  // wagon trigger — PUZ-01-A).
+  {
+    id: 'rx.n1.puente',
+    kind: 'receiver',
+    bands: ['baja'],
+    effects: { baja: { targetState: 'drawbridge.deploy', speedScale: 1 } },
+    position: [28.6, 1.2, 1.8],
+    housing: 'coil',
+    housingRotationY: -Math.PI / 2,
+  },
   // PUZ-01-D funicular receiver (E07 part 6) on a pedestal beside the docked
   // car. MEDIA 40 Hz like every other mechanism in the level (the substation
   // beat already taught baja/media/alta in free order; the FINAL injection
@@ -428,7 +460,7 @@ export const LEVEL_01_NODES: FrequencyNodeProps[] = [
 /** Placeholder mechanism kind per receiver id (graybox reactions). */
 export const LEVEL_01_MECHANISMS: Record<
   string,
-  'gate' | 'platform' | 'coil' | 'wagon' | 'funicular'
+  'gate' | 'platform' | 'coil' | 'wagon' | 'funicular' | 'drawbridge'
 > = {
   'rx.n1.motor': 'wagon',
   'rx.n1.rot-oeste': 'platform',
@@ -436,6 +468,7 @@ export const LEVEL_01_MECHANISMS: Record<
   'rx.n1.sub-1': 'coil',
   'rx.n1.sub-2': 'coil',
   'rx.n1.sub-3': 'coil',
+  'rx.n1.puente': 'drawbridge',
   'rx.n1.funicular': 'funicular',
 };
 
@@ -467,6 +500,34 @@ export const LEVEL_01_WAGON = {
     { from: -16, to: -13, z: 0 },
     { from: -16, to: -13, z: -4.2 },
   ],
+};
+
+// ---------------------------------------------------------------------------
+// PUZ-01-E — drawbridge (RF-055, issue #138 decision B: ONE drawbridge level
+// element). The Túnel 2 zanja (x 30..35, slab split above) is spanned by a
+// graybox deck that starts RAISED (`open` — the 5 m gap is deliberately
+// unjumpable, SPEC 13 §10) and pivots down around the WEST hinge when a
+// baja sample is injected into `rx.n1.puente`: open → opening → closed.
+// Heavy/slow by construction (baja, SPEC 03); the collider retires at the
+// FIRST frame of travel and only returns once fully deployed, so the
+// animated deck can never push or clip the player (RF-055 acceptance).
+// Latched via `PUZ-01-E` in the save registry (RF-087): a solved reload
+// mounts the deck already closed.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_01_DRAWBRIDGE = {
+  /** Save-registry puzzle id (RF-087 family persistence latch). */
+  puzzleId: 'PUZ-01-E',
+  /** Receiver that powers the deployment. */
+  receiverId: 'rx.n1.puente',
+  /** Hinge point (west zanja edge, deck top level with the floor tops). */
+  hinge: [30, 0.1, 0] as Vec3,
+  /** Deck extents when closed: [x span, y thickness, z width]. */
+  deckSize: [5, 0.25, 3] as Vec3,
+  /** Deck deployment speed in progress/second (heavy baja feel: ~7 s). */
+  deploySpeed: 0.14,
+  /** Deck pitch when fully raised (rad, ~60° — clears the tunnel crown). */
+  raisedAngle: 1.05,
 };
 
 // ---------------------------------------------------------------------------
@@ -701,6 +762,9 @@ export const LEVEL_01_STATIONS: Array<{ id: string; levelId: string; position: V
 
 export const LEVEL_01_KILL_VOLUMES: Array<{ id: string; position: Vec3; size: Vec3 }> = [
   { id: 'kv.n1.foso', position: [7.5, -4, 0], size: [7, 4, 20] },
+  // PUZ-01-E zanja: falling through the open drawbridge gap resets to the
+  // checkpoint (same channel as the foso — recoverable, legible).
+  { id: 'kv.n1.zanja', position: [32.5, -3, 0], size: [5, 2, 4.5] },
   { id: 'kv.n1.global', position: [20, -8, 0], size: [160, 4, 60] },
 ];
 
@@ -721,6 +785,8 @@ export const LEVEL_01_SIGNS: LevelSignPlacement[] = [
   // PUZ-01-C hint: free-order injection across the 3 substation bands. Also
   // faces west, readable while walking the Túnel 2 → substation approach.
   { text: 'level-01.sign.substation', position: [40.6, 1.8, -3], rotationY: -Math.PI / 2 },
+  // PUZ-01-E hint: baja drives the heavy drawbridge — absorb, then inject.
+  { text: 'level-01.sign.drawbridge', position: [28, 1.8, 2.2], rotationY: -Math.PI / 2 },
   // PUZ-01-D hint: the final injection powers the funicular; board and ride.
   { text: 'level-01.sign.funicular', position: [63.2, 1.8, 3.4], rotationY: -Math.PI / 2 },
 ];

@@ -76,6 +76,8 @@ export type PuzzleId =
   | 'PUZ-01-B'
   | 'PUZ-01-C'
   | 'PUZ-01-D'
+  // RF-055 drawbridge (issue #138 decision B): Túnel 2 zanja crossing.
+  | 'PUZ-01-E'
   | 'PUZ-02-A'
   | 'PUZ-02-B'
   | 'PUZ-02-C'
@@ -163,7 +165,7 @@ const LEVEL_01: LevelDefinition = {
   },
   spawn: { position: [-34, 0], yaw: 0 },
   stationIds: ['st-n1-01', 'st-n1-02'],
-  puzzleIds: ['PUZ-01-A', 'PUZ-01-B', 'PUZ-01-C', 'PUZ-01-D'],
+  puzzleIds: ['PUZ-01-A', 'PUZ-01-B', 'PUZ-01-C', 'PUZ-01-D', 'PUZ-01-E'],
 };
 
 // ---------------------------------------------------------------------------

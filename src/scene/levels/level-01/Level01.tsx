@@ -38,6 +38,7 @@ import {
   SPAWN,
 } from './level-01.data';
 import { WagonPuzzle } from './WagonPuzzle';
+import { DrawbridgePuzzle } from './DrawbridgePuzzle';
 import { RotatingPitPlatforms } from './RotatingPitPlatforms';
 import { SubstationPuzzle } from './SubstationPuzzle';
 import { FunicularPuzzle } from './FunicularPuzzle';
@@ -108,6 +109,12 @@ export function Level01() {
           Mounted BEFORE <Player> so its per-frame carry delta lands in the
           controller's same-frame displacement. */}
       <RotatingPitPlatforms />
+
+      {/* PUZ-01-E: drawbridge over the Túnel 2 zanja (RF-055, issue #138
+          decision B). One baja injection lowers the raised deck (open →
+          opening → closed, collider retired during the animation). Mounted
+          AFTER the FrequencyNodes so the runtime entry exists first. */}
+      <DrawbridgePuzzle />
 
       {/* PUZ-01-C: substation — 3 free-order band injections (latching per
           receiver, RF-087 flags), gauge lamps, dock gate on solve. Mounted

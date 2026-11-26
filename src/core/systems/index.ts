@@ -3,6 +3,7 @@ export * from './animation';
 export * from './balance';
 export * from './carrier';
 export * from './detection';
+export * from './drawbridge';
 export * from './detectionOccluders';
 export * from './dualWindowGate';
 export * from './calibration';
