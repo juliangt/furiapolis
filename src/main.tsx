@@ -8,15 +8,18 @@ import { attachSavePersistence, useSaveStore } from '@/core/store/saveStore';
 import { attachEndingFlow } from '@/core/store/endingFlowStore';
 import { devForceEnding } from '@/core/store/endingStore';
 import { useCampaignStore } from '@/core/store/campaignStore';
-import { LEVELS } from '@/core/config';
+import { readDevBootLevelId } from '@/core/store/devBootLevel';
 import { preloadLevelAssets } from '@/scene/levels';
 import App from '@/App';
+import { attachQaBridge } from '@/qa/qaBridge';
 import '@/index.css';
 
 
 // Audio (SPEC 12 §1): the AudioContext is created lazily on the first user
 // gesture; attaching here only registers listeners and event-bus hooks.
 attachAudio(window);
+// Scripted-QA bridge (issue #21, part 5): dev-only `window.__furiapolisQA`.
+attachQaBridge();
 
 // Save system (SPEC 02 §4): load the versioned save BEFORE React mounts so
 // stores (tool slots, settings, puzzles) start from the checkpoint. Corrupt
@@ -46,9 +49,8 @@ useCampaignStore.getState().bootFromSave();
 // Statically dev-gated like the `?scene=` sandboxes — production builds
 // never read the query string. Unknown ids are ignored (fail-safe).
 {
-  const devLevel =
-    import.meta.env.DEV && new URLSearchParams(window.location.search).get('level');
-  if (devLevel && LEVELS.some((entry) => entry.id === devLevel)) {
+  const devLevel = readDevBootLevelId();
+  if (devLevel !== null) {
     useCampaignStore.setState({ levelId: devLevel });
   }
   // DEV-ONLY boss-phase jump (`?level=level-08&bossPhase=2`, E16 part 4):
@@ -81,10 +83,10 @@ useCampaignStore.getState().bootFromSave();
     // `hasSave()` guard would skip the seed and the next story-beat write
     // would resurrect the `levelId: ''` bug from the discarded payload.
     if (useSaveStore.getState().lastCheckpoint === null) {
-      // `devLevel` is `string | null | false` (`null` when the `?level=`
-      // param is absent, `false` when DEV is off — both unreachable in
-      // practice here, but strict TS demands the narrowing; `level-08` is
-      // the ending's documented arena level).
+      // `devLevel` is `string | null` (`null` when the `?level=` param is
+      // absent or DEV is off — unreachable inside this `?ending=` branch,
+      // but strict TS demands the narrowing; `level-08` is the ending's
+      // documented arena level).
       useSaveStore.getState().requestCheckpoint(
         typeof devLevel === 'string' ? devLevel : 'level-08',
         null,

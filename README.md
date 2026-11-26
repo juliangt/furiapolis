@@ -129,7 +129,7 @@ export const MODEL_ASSETS = {
 4. Use it: `<BlenderAsset asset="kit.wall-brick-straight" position={[0, 0, 0]} />` or `useBlenderModel(id)` (exposes `animations` too). Never a loose path or a direct `useGLTF`.
 5. **Models carry no collision.** Walkable and solid geometry is declared separately in the level data ([SPEC 13 §2](./docs/spec/13-fisica-plataformas-peligros.md)).
 
-For **Draco** compression: `gltf-pipeline -i in.glb -o out.glb --draco.compressionLevel 7` and set `draco: true` (the decoder path is in `core/config/assets.config.ts`; self-hosting arrives with stage E20).
+For **Draco** compression: `gltf-pipeline -i in.glb -o out.glb --draco.compressionLevel 7` and set `draco: true` (the decoder path is in `core/config/assets.config.ts`; the decoder binaries are self-hosted in `public/draco/`, vendored from `node_modules/three/examples/jsm/libs/draco/gltf/` — no CDN fetch at runtime, issue #21 part 4).
 
 ### Consuming named nodes
 

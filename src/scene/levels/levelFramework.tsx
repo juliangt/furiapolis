@@ -703,6 +703,10 @@ export function LevelSign({
   rotationY?: number;
 }) {
   const texture = useMemo(() => new CanvasTexture(createPlateTexture(text)), [text]);
+  // The canvas texture is owned by this sign instance (NOT the shared GLTF
+  // cache): dispose it on unmount or every level switch leaks one 1024x256
+  // GPU texture per sign.
+  useEffect(() => () => texture.dispose(), [texture]);
   return (
     <group position={position} rotation-y={rotationY}>
       {/* Plate frame (graybox) */}

@@ -68,6 +68,10 @@ export function FogDissipator() {
     return texture;
   }, []);
 
+  // The hatch tile is created per mount (not part of the shared asset cache):
+  // dispose it on unmount so level switches release its GPU texture.
+  useEffect(() => () => hatchTexture.dispose(), [hatchTexture]);
+
   useEffect(() => {
     const offPulse = gameEvents.on('pulse:released', ({ origin, radius }) => {
       pulse.current.active = true;

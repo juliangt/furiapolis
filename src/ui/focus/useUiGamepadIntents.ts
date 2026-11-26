@@ -45,12 +45,20 @@ export function useUiGamepadIntents(
 
   useEffect(() => {
     const tracker = new UiIntentTracker();
+    // Re-arm gate (issue #21 part 6): when a screen (re)gains pad ownership —
+    // mount or `enabled` flip — a button STILL HELD from the previous screen
+    // would fire a stale edge on this fresh tracker (e.g. confirming
+    // "Volver al menú" with A instantly started a new game). Ignore intents
+    // until one poll sees the pad idle; real presses always include a
+    // release before the next edge, so latency cost is zero.
+    let armed = false;
     const poll = window.setInterval(() => {
       const pad = readGamepads().find((candidate) => candidate !== null) ?? null;
       const snapshot = pad !== null ? readUiSnapshot(pad) : emptyUiSnapshot();
       if (!enabled) {
         // Keep the held-history fresh without dispatching anything.
         tracker.update(emptyUiSnapshot(), performance.now());
+        armed = false;
         return;
       }
       const active =
@@ -58,8 +66,10 @@ export function useUiGamepadIntents(
         snapshot.activate || snapshot.back || snapshot.start;
       // A real pad just drove the UI: swap the glyph family (SPEC 11 §4).
       if (active) forceInputDevice('gamepad');
+      if (!active) armed = true;
+      const dispatch = armed;
       for (const intent of tracker.update(snapshot, performance.now())) {
-        handlersRef.current.onIntent(intent);
+        if (dispatch) handlersRef.current.onIntent(intent);
       }
     }, UI_POLL_MS);
     return () => {

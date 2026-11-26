@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { getNextLevelId } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { useCampaignStore } from '@/core/store';
-import { LEVEL_COMPONENTS, preloadLevelAssets } from './levels';
+import { LEVEL_COMPONENTS, isPenultimateCheckpoint, preloadNextLevel } from './levels';
 
 /**
  * Campaign scene (E07e part 3, issue #40): composes the CURRENT campaign
@@ -24,18 +24,32 @@ export function CampaignScene() {
   const levelId = useCampaignStore((state) => state.levelId);
 
   useEffect(() => {
-    return gameEvents.on('level:completed', ({ levelId: completedId }) => {
+    const offCompleted = gameEvents.on('level:completed', ({ levelId: completedId }) => {
       const next = getNextLevelId(completedId);
       if (next) {
-        // Per-level preloading (E07e part 4, RF-084): start the next level's
-        // downloads BEFORE rewinding to `loading`, so the remounted loading
-        // screen reports real progress for exactly those assets.
-        preloadLevelAssets(next);
+        // Per-level preloading (E07e part 4 / issue #21 part 2, RF-084):
+        // warm-start the next level's chunk + asset downloads BEFORE
+        // rewinding to `loading`, so the remounted loading screen reports
+        // real progress for exactly those assets (usually already cached —
+        // the penultimate-checkpoint trigger fired earlier during play).
+        preloadNextLevel(completedId);
         useCampaignStore.getState().advanceTo(next);
       }
       // No next: end-of-demo — `LevelCompletedOverlay` reacts to the same
       // event; nothing to do here.
     });
+    // RF-084 mid-level preload (issue #21 part 2): the penultimate
+    // Calibration Station of a level kicks off the next level's chunk +
+    // asset downloads while the player finishes the level. Idempotent —
+    // `preloadNextLevel` dedupes, and the `level:completed` handler above
+    // re-fires it harmlessly at transition time.
+    const offCheckpoint = gameEvents.on('checkpoint:requested', ({ stationId, levelId }) => {
+      if (isPenultimateCheckpoint(levelId, stationId)) preloadNextLevel(levelId);
+    });
+    return () => {
+      offCompleted();
+      offCheckpoint();
+    };
   }, []);
 
   const Level = LEVEL_COMPONENTS[levelId] ?? LEVEL_COMPONENTS['level-01'];

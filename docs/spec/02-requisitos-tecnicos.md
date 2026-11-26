@@ -11,9 +11,9 @@
 | ID | Requisito | Objetivo medible | Prio | Estado |
 | --- | --- | --- | --- | --- |
 | RNF-001 | Rendimiento | 60 FPS a 1080p en GPU media (Apple M1 / GTX 1650) en niveles completos | P0 | pendiente de medir en hardware real (E08). El navegador de integración limita `requestAnimationFrame`; el coste de la Visión se estimó en 2–4.5 ms a 1080p |
-| RNF-002 | Draw calls | < 1500 por frame en nivel completo; decoración masiva instanciada (< 50 draw calls de decoración) | P0 | pendiente de medir (E08); `DebugPanel` ya los muestra |
-| RNF-003 | Memoria | < 1.5 GB de pestaña; sin fugas al morir/reintentar (cada respawn reutiliza escena) | P0 | pendiente (E20). El respawn no desmonta la escena |
-| RNF-004 | Carga | Primer paint < 3 s; carga de nivel < 8 s en conexión 20 Mbps con caché vacía | P1 | pendiente (E20). Hoy `preloadRegistry()` precarga todo el registry al arrancar y el build es un único chunk de 3.69 MB (1.25 MB gzip), medido el 2026-11-23 |
+| RNF-002 | Draw calls | < 1500 por frame en nivel completo; decoración masiva instanciada (< 50 draw calls de decoración) | P0 | en regla (E20 parte 1, issue #21): los 8 niveles + arena medidos bajo presupuesto (peor vista 1160 en fase 2 del jefe; decoración ≤ 5 por vista); tabla completa en issue #21 |
+| RNF-003 | Memoria | < 1.5 GB de pestaña; sin fugas al morir/reintentar (cada respawn reutiliza escena) | P0 | verificado sin fugas (E20 parte 3, issue #21): 10 muertes + 5 transiciones con heap/recursos planos y listeners estables; 2 fugas de texturas por montaje corregidas (`LevelSign`, `FogDissipator`). Evidencia en issue #21 |
+| RNF-004 | Carga | Primer paint < 3 s; carga de nivel < 8 s en conexión 20 Mbps con caché vacía | P1 | parcial (E20 parte 2, issue #21): el build ya NO es un único chunk — cada nivel es un chunk dinámico con precarga del nivel siguiente en la penúltima estación (RF-084); payload medido: `public/models` total 8.3 MB (≈3% del presupuesto, E20 parte 4). Falta medir en hardware real |
 | RNF-005 | Peso de assets | Total `public/models` < 250 MB; por nivel < 40 MB; compresión Draco en > 200 KB | P0 | en regla: 836 KB de kit + 12 KB de fixtures |
 | RNF-006 | Compatibilidad | Últimas 2 versiones de Chrome, Firefox, Edge y Safari (WebGL2, Web Audio, localStorage) | P0 | pendiente (E20); solo se ha probado en Chromium |
 | RNF-007 | Guardado | localStorage ≤ 64 KB, versionado con campo `schemaVersion`; corrupto → reset limpio con aviso | P0 | hecho (E05). El aviso en pantalla llega en E19 |
