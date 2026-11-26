@@ -32,6 +32,8 @@ export const ES_AR_DICTIONARY = {
   'hud.debugToggle': 'Debug',
   'hud.controls': 'Controles',
   'hud.hint.pause': 'Pausá con {ui:start}',
+  /** Schematic Vision state label (issue #123, SPEC 11 §2 "Etiquetas de estado"). */
+  'hud.vision.label': 'Visión Esquemática',
   /** Persistent interactable markers (issue #91 phase 1, AC1). */
   'hud.interactionMarkers.aria': 'Marcadores de puntos de interés',
   'hud.interactionMarkers.distance': '{distance} m',

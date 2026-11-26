@@ -20,6 +20,7 @@ import { formatUiTokens } from './focus/uiFocus';
 import { useUiGamepadIntents } from './focus/useUiGamepadIntents';
 import { useLastInputDevice } from './useLastInputDevice';
 import { Reticle } from './Reticle';
+import { VisionStateLabel } from './VisionStateLabel';
 import { FrequencySlots } from './FrequencySlots';
 import { StabilityEdge } from './StabilityEdge';
 import { InteractionPrompt } from './InteractionPrompt';
@@ -152,6 +153,9 @@ export function HUD() {
       {phase === 'playing' && <BalanceMarker />}
       {/* Story subtitles (RF-093, issue #41 part 3): gameplay only. */}
       {phase === 'playing' && <Subtitles />}
+      {/* Schematic Vision state label (issue #123, SPEC 11 §2): gameplay
+          only, fades with the HUD idle rule above. */}
+      {phase === 'playing' && <VisionStateLabel />}
       {/* Slot-upgrade interlude card (RF-088, issue #41 part 5): reads the
           conductor store; the Clara line itself rides the Subtitles layer. */}
       <InterludeOverlay />
