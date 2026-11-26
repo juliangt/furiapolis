@@ -7,7 +7,9 @@ import { attachSavePersistence, useSaveStore } from './saveStore';
 import { attachEndingFlow, useEndingFlowStore } from './endingFlowStore';
 import { useEndingStore } from './endingStore';
 import { useBalanceStore } from './balanceStore';
+import { useBalanceUiStore } from './balanceUiStore';
 import { useCampaignStore } from './campaignStore';
+import { arenaGateOpensOnDecision } from '@/scene/levels/level-08/arenaGateRules';
 import { useBossStore } from './bossStore';
 import { useGameStore } from './gameStore';
 import { useHarmonyStore } from './harmonyStore';
@@ -59,6 +61,14 @@ gameEvents.on('checkpoint:requested', ({ stationId }) => {
 gameEvents.on('boss:defeated', () => {
   useEndingStore.getState().beginEnding();
 });
+// The ArenaGate08 seam (scene layer, React, issue #112): the final decision
+// opening the arena gate engages the fight (`bossStore.beginFight`). Driven
+// through the REAL gate rule (`arenaGateOpensOnDecision`), mirroring the
+// other scene seams above — decisions themselves ride the REAL valve UI path
+// (`balanceUiStore`), never a direct `confirmDecision` call.
+gameEvents.on('balance:decision-confirmed', ({ index }) => {
+  if (arenaGateOpensOnDecision(index)) useBossStore.getState().beginFight();
+});
 
 /** The three RF-043 paths (SPEC 05 §4.3) — one full campaign run each. */
 const RUNS: Array<{ name: string; decisions: BalanceSide[]; sceneId: string }> = [
@@ -105,6 +115,23 @@ function freshGame(): void {
   simulateReload();
 }
 
+/**
+ * Record ONE decision through the REAL valve UI path (issue #112): the
+ * level-end `BalanceValve` opens the diegetic 2-step overlay
+ * (`balanceUiStore.open` → `choose` → `confirm`), which is the sole
+ * recorder of a decision in a real playthrough. Never a direct
+ * `balanceStore.confirmDecision` call.
+ */
+function decideThroughValve(levelId: string, decisionIndex: number, side: BalanceSide): void {
+  const ui = useBalanceUiStore.getState();
+  ui.open(levelId, decisionIndex);
+  expect(useBalanceUiStore.getState().step).toBe('choose');
+  ui.choose(side);
+  expect(useBalanceUiStore.getState().step).toBe('confirm');
+  ui.confirm();
+  expect(useBalanceUiStore.getState().step).toBe('closed');
+}
+
 beforeEach(() => {
   localStorageMock.setItem.mockClear();
   freshGame();
@@ -144,10 +171,11 @@ describe('full campaign N1→N8→ending (M3 QA, issue #18)', () => {
         expect(useBalanceStore.getState().decisions).toEqual(decisions.slice(0, i));
       }
 
-      // Valve: confirm decision n (irreversible — no revert call exists to
-      // even attempt). The confirm itself persists the NEXT level's entry
+      // Valve: record decision n through the REAL valve UI path (issue
+      // #112 — irreversible, RF-044: no revert call exists to even
+      // attempt). The confirm itself persists the NEXT level's entry
       // checkpoint (SPEC 05 §4.1).
-      useBalanceStore.getState().confirmDecision(decisions[i], level.id);
+      decideThroughValve(level.id, i, decisions[i]);
       expect(useBalanceStore.getState().decisions).toEqual(decisions.slice(0, i + 1));
 
       // Level complete → advance (same store call the CampaignScene
@@ -163,19 +191,22 @@ describe('full campaign N1→N8→ending (M3 QA, issue #18)', () => {
       levelId: n8.id,
     });
 
-    // Decision 8: no next level exists — the confirm checkpoint falls back
-    // to N8's own entry (never null stationId, SPEC 05 §4.1).
-    useBalanceStore.getState().confirmDecision(decisions[7], n8.id);
+    // Decision 8 through the REAL valve UI path (issue #112): the N8
+    // arena-entry valve, slot 7. No next level exists — the confirm
+    // checkpoint falls back to N8's own entry (never null stationId,
+    // SPEC 05 §4.1). The gate seam above opens the arena and ENGAGES the
+    // boss exactly at this decision.
+    decideThroughValve(n8.id, 7, decisions[7]);
     expect(useBalanceStore.getState().decisions).toHaveLength(8);
+    expect(useBossStore.getState().engaged).toBe(true);
     const savedN8 = parseSave(storage.get(SAVE_STORAGE_KEY)!);
     expect(savedN8.ok).toBe(true);
     if (savedN8.ok) expect(savedN8.data.balance).toEqual(decisions);
 
     // Boss fight in the campaign context: reach F2 through the real inputs
     // (regulator quota + watcher hold via the phase transition rule), die,
-    // and retry AT the reached phase (RF-074 — never back to F1).
-    // Issue #112: decision 8 (above) opened the N8 arena gate → engage.
-    useBossStore.getState().beginFight();
+    // and retry AT the reached phase (RF-074 — never back to F1). The gate
+    // seam (decision 8 above) already ENGAGED the fight — issue #112.
     const phase1Quota = 3; // quota is small; drive via real register calls
     for (let r = 0; r < phase1Quota + 1; r++) {
       useBossStore.getState().registerRegulatorDestroyed(`boss.reg-${r}`);
@@ -188,9 +219,15 @@ describe('full campaign N1→N8→ending (M3 QA, issue #18)', () => {
     useBossStore.getState().resetForAttempt();
 
     // Armonía Cero → the EndingDirector seam resolves the scene (RF-043).
+    // Issue #112 acceptance: `ending:started` must FIRE with the right
+    // scene — a real playthrough reaches its ending.
+    const startedScenes: string[] = [];
+    const offStarted = gameEvents.on('ending:started', ({ sceneId: s }) => startedScenes.push(s));
     useBossStore.getState().markDefeated();
     expect(useBossStore.getState().defeated).toBe(true);
     expect(useEndingStore.getState().sceneId).toBe(sceneId);
+    offStarted();
+    expect(startedScenes).toEqual([sceneId]);
     // Latched: a re-fired defeat (or re-entry) cannot restart the flow.
     useEndingStore.getState().beginEnding();
     expect(useEndingStore.getState().sceneId).toBe(sceneId);
@@ -242,7 +279,7 @@ describe('full campaign N1→N8→ending (M3 QA, issue #18)', () => {
   it('save schema stays v1 across the whole campaign (no-regression guard)', () => {
     const run = RUNS[0];
     for (let i = 0; i < 8; i++) {
-      useBalanceStore.getState().confirmDecision(run.decisions[i], LEVELS[i].id);
+      decideThroughValve(LEVELS[i].id, i, run.decisions[i]);
     }
     const stored = JSON.parse(storage.get(SAVE_STORAGE_KEY)!) as SaveData;
     expect(stored.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
@@ -265,6 +302,9 @@ describe('full campaign N1→N8→ending (M3 QA, issue #18)', () => {
     // Decisions past 8 are rejected (RF-044 bounded) — no overflow regressions.
     useBalanceStore.getState().confirmDecision('cristal', LEVELS[0].id);
     expect(useBalanceStore.getState().decisions).toHaveLength(8);
+    // Valve UI: a decided slot never reopens the flow (issue #112 path).
+    useBalanceUiStore.getState().open(LEVELS[0].id, 0);
+    expect(useBalanceUiStore.getState().step).toBe('closed');
   });
 
   it('a save from a finished run written by the REAL flow reloads into N8 with decisions intact', () => {
@@ -273,7 +313,7 @@ describe('full campaign N1→N8→ending (M3 QA, issue #18)', () => {
     // N8, not N1, and loadSave still restores slots/Stability.
     const run = RUNS[1];
     for (let i = 0; i < 8; i++) {
-      useBalanceStore.getState().confirmDecision(run.decisions[i], LEVELS[i].id);
+      decideThroughValve(LEVELS[i].id, i, run.decisions[i]);
     }
     const stored = parseSave(storage.get(SAVE_STORAGE_KEY)!);
     expect(stored.ok).toBe(true);
@@ -286,5 +326,43 @@ describe('full campaign N1→N8→ending (M3 QA, issue #18)', () => {
     expect(useBalanceStore.getState().decisions).toEqual(run.decisions);
     expect(useToolStore.getState().slots[0].kind).not.toBe('locked');
     expect(useHarmonyStore.getState().stability).toBe(100);
+  });
+
+  // -----------------------------------------------------------------------
+  // Issue #112 REGRESSION: a run that somehow skips the 8th (arena-gate)
+  // decision must NOT reach an ending — and the suppression must never be
+  // silent. Without the fix (7 valves, ungated boss) this exact shape ended
+  // in a silent no-ending dead end after Armonía Cero.
+  // -----------------------------------------------------------------------
+  it('7 decisions only: the gate stays closed, the boss stays idle and the defeat fires NO ending (explicit DEV error)', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const started: unknown[] = [];
+    const offStarted = gameEvents.on('ending:started', (payload) => started.push(payload));
+
+    // Levels 1..7 through the real valve UI path — then straight to the
+    // arena WITHOUT the N8 valve (the impossible-but-guarded shape).
+    const run = RUNS[0];
+    for (let i = 0; i < 7; i++) {
+      decideThroughValve(LEVELS[i].id, i, run.decisions[i]);
+    }
+    expect(useBalanceStore.getState().decisions).toHaveLength(7);
+
+    // The gate seam never fired: the boss is NOT engaged (gate closed).
+    expect(useBossStore.getState().engaged).toBe(false);
+    // ...and a gated boss ignores even explicit fight inputs (idle).
+    useBossStore.getState().registerRegulatorDestroyed('boss.reg-0');
+    useBossStore.getState().tick(10);
+    expect(useBossStore.getState().phase).toBe('phase-1');
+    expect(useBossStore.getState().phaseElapsedS).toBe(0);
+
+    // Defeat anyway (defense in depth): NO ending starts, and the reason is
+    // loud in DEV — never a silent dead end.
+    useBossStore.getState().markDefeated();
+    expect(useEndingStore.getState().sceneId).toBeNull();
+    offStarted();
+    expect(started).toEqual([]);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy.mock.calls[0][0]).toContain('7/8');
+    errorSpy.mockRestore();
   });
 });
