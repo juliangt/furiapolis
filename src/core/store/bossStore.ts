@@ -6,8 +6,10 @@ import {
   bossPhaseIndex,
   getBossPhase,
   type BossPhaseId,
+  BALANCE_CONFIG,
 } from '../config';
 import { gameEvents } from '../events';
+import { useBalanceStore } from './balanceStore';
 import {
   decideBossTransition,
   initialBossTimers,
@@ -68,11 +70,29 @@ interface BossStoreState {
   checkpointPhase: BossPhaseId;
   /** True once the phase-3 victory sequence completes (wired in a later part). */
   defeated: boolean;
+  /**
+   * Whether the fight is ENGAGED (issue #112): `tick` is a NO-OP while
+   * false — no attack timer, phase clock or watcher-hold logic advances.
+   * The N8 arena gate (final Balance Valve, decision 8) opens the gate and
+   * calls `beginFight()`, so no run can fight (or reach) Armonía Cero with
+   * fewer than the 8 GDD §5.4 decisions. Starts true only when the save
+   * already carries the 8 decisions (a run restored mid-fight) or the dev
+   * `?bossPhase=` shortcut is active.
+   */
+  engaged: boolean;
+
+  /**
+   * Engage the fight (issue #112): unlocks `tick`. Called by the N8 arena
+   * gate when the 8th (final) balance decision is confirmed, and by the dev
+   * boss-phase jump. Idempotent.
+   */
+  beginFight: () => void;
 
   /**
    * Advance the frame: phase clock + attack timers. Fires
    * `boss:attack-fired` per timer whose period elapsed (behaviors for the
-   * attacks themselves are implemented in E16 parts 3–5).
+   * attacks themselves are implemented in E16 parts 3–5). NO-OP while not
+   * engaged (issue #112 — the arena gate owns engagement).
    */
   tick: (deltaS: number) => void;
   /** Register a neutralized regulator; auto-advances the phase when the quota is met. */
@@ -105,6 +125,28 @@ interface BossStoreState {
 const BOSS_WATCHER_IDS: readonly string[] = BOSS_CONFIG.phase2.watchers.anglesDeg.map(
   (deg) => `boss.watcher-${deg}`,
 );
+
+/** True when the dev `?bossPhase=` boot shortcut is active (DEV only). */
+function devBossPhaseJumpActive(): boolean {
+  return (
+    import.meta.env.DEV &&
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).has('bossPhase')
+  );
+}
+
+/**
+ * Initial engagement (issue #112): engaged WITHOUT the gate only when the
+ * save already carries the 8 balance decisions (a run restored mid-fight —
+ * its gate is long open) or the dev `?bossPhase=` shortcut boots straight
+ * into the fight. Every normal fresh entry waits for the N8 arena gate.
+ */
+export function initialBossEngaged(): boolean {
+  return (
+    useBalanceStore.getState().decisions.length >= BALANCE_CONFIG.totalDecisions ||
+    devBossPhaseJumpActive()
+  );
+}
 
 function enterPhase(previous: BossPhaseId | null, next: BossPhaseId): Partial<BossStoreState> {
   const phaseConfig = getBossPhase(next);
@@ -161,9 +203,16 @@ export const useBossStore = create<BossStoreState>()((set, get) => ({
   watcherStunned: {},
   checkpointPhase: 'phase-1',
   defeated: false,
+  engaged: initialBossEngaged(),
+
+  beginFight: () => {
+    if (get().engaged) return; // Idempotent.
+    set({ engaged: true });
+  },
 
   tick: (deltaS) => {
     const state = get();
+    if (!state.engaged) return; // Issue #112: the gate owns engagement.
     const phaseConfig = getBossPhase(state.phase);
     const { timers, fired } = tickBossTimers(
       phaseConfig.attackTimers,
@@ -179,6 +228,7 @@ export const useBossStore = create<BossStoreState>()((set, get) => ({
 
   registerRegulatorDestroyed: (_regulatorId) => {
     const state = get();
+    if (!state.engaged) return; // Issue #112: a gated boss has no live regulators.
     const phaseConfig = getBossPhase(state.phase);
     const total = state.regulatorsDestroyed + 1;
     set({ regulatorsDestroyed: total });
@@ -223,12 +273,22 @@ export const useBossStore = create<BossStoreState>()((set, get) => ({
   },
 
   reset: () => {
-    set({ defeated: false, ...enterPhase(null, 'phase-1') } as Partial<BossStoreState>);
+    // Engagement re-derives from the current run state (issue #112): a
+    // fresh arena entry with all 8 decisions already in (restored save)
+    // stays engaged; a fresh campaign waits for the gate again.
+    set({
+      defeated: false,
+      engaged: initialBossEngaged(),
+      ...enterPhase(null, 'phase-1'),
+    } as Partial<BossStoreState>);
   },
 }));
 
 /** Selector: current boss phase (atomic). */
 export const selectBossPhase = (state: BossStoreState): BossPhaseId => state.phase;
+
+/** Selector: fight engagement gate (issue #112 — scene/debug readout). */
+export const selectBossEngaged = (state: BossStoreState): boolean => state.engaged;
 
 /** Selector: the RF-074 retry anchor (session-scoped). */
 export const selectBossCheckpointPhase = (state: BossStoreState): BossPhaseId =>
@@ -295,6 +355,7 @@ export function devJumpToBossPhase(phase: BossPhaseId): void {
   useBossStore.setState({
     defeated: false,
     checkpointPhase: phase,
+    engaged: true, // Dev jump boots straight INTO the fight (issue #112).
     ...enterPhase(state.phase, phase),
   } as Partial<BossStoreState>);
 }

@@ -118,7 +118,7 @@ Recorrido lineal de oeste a este (x de −37 a 76), sin cambios de cota en la ru
 - **Beats:** último ofrecimiento de Vance → arena del jefe ([SPEC 08](08-jefe-final.md)) → Armonía Cero → final según la Balanza ([SPEC 10](10-narrativa-finales.md)).
 - **Física:** el ascensor es un transporte de viaje con cámara cedida; la arena, la de SPEC 08 §6.
 - **Estaciones:** `st-n8-01` (entrada de la arena) · `st-n8-02` (central, nodo de F3).
-- **Salida:** pantalla de final y créditos (NG+: post-release).
+- **Salida:** **Válvula #8** (issue #112 — GDD §5.4, «8 veces en total») en la plataforma de entrada de la arena, junto a `st-n8-01`, siempre armada; su confirmación (decisión 8) abre la compuerta del puente radial (`ArenaGate08`) y engaga el jefe (`bossStore.beginFight`) — no se pelea ni se llega a Armonía Cero con 7 decisiones → Armonía Cero → pantalla de final y créditos (NG+: post-release).
 
 ---
 
