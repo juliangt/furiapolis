@@ -51,7 +51,18 @@ const FALLBACK_CLIP_S: Partial<Record<KaelClipName, number>> = { pulse: 0.8, inj
  * dead→alive transition (checkpoint respawn, issue #54) forces a fresh clip
  * restart, and the mixer rebinds itself if the skeleton clone is recreated.
  */
-export function KaelModel() {
+/** Props for `KaelModel`. */
+interface KaelModelProps {
+  /**
+   * Local position of the model root inside the parent body group. The
+   * character GLB is authored feet-at-origin while the kinematic body group
+   * is anchored at the capsule center, so the Player passes the capsule-half
+   * downward offset (issue #90). Defaults to the origin.
+   */
+  position?: [number, number, number];
+}
+
+export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
   // Shared cached GLTF (registry route); provides the clip list — the scene
   // clone comes from <BlenderAsset> below (SkeletonUtils clone per instance).
   const model = useBlenderModel('char.kael');
@@ -272,6 +283,7 @@ export function KaelModel() {
           silhouette under Vision per the spec row. */}
       <BlenderAsset
         asset="char.kael"
+        position={position}
         onNodesReady={handleNodes}
         userData={{ [VISION_CONFIG.treatmentTag]: 'ink-silhouette' }}
       />

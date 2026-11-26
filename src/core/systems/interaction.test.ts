@@ -97,6 +97,20 @@ describe('candidate selection', () => {
     expect(selectCandidate(getInteractables(), 0, 0, FORWARD)).toBeNull();
   });
 
+  it('radiusM override widens (or narrows) the per-candidate radius', () => {
+    // 2.58 m out: past the default 2.5 m radius (issue #90 stand point)…
+    registerInteractable(candidate('wide', [0, 0, -2.58], 'n', 'a'));
+    expect(selectCandidate(getInteractables(), 0, 0, FORWARD)).toBeNull();
+    // …but inside a widened override.
+    resetInteraction();
+    registerInteractable({ ...candidate('wide', [0, 0, -2.58]), radiusM: 3.2 });
+    expect(selectCandidate(getInteractables(), 0, 0, FORWARD)?.id).toBe('wide');
+    // A narrowed override excludes what the default would accept.
+    resetInteraction();
+    registerInteractable({ ...candidate('narrow', [0, 0, -2]), radiusM: 1 });
+    expect(selectCandidate(getInteractables(), 0, 0, FORWARD)).toBeNull();
+  });
+
   it('rejects a candidate behind the player even inside the radius', () => {
     registerInteractable(candidate('behind', [0, 0, 2]));
     expect(selectCandidate(getInteractables(), 0, 0, FORWARD)).toBeNull();
