@@ -24,6 +24,7 @@ export const ES_AR_DICTIONARY = {
   'loading.progress': 'Montando la maquinaria… {percent}%',
   'loading.enter': 'Entrar a la ciudad',
   'loading.hint.enter': 'Entrá con {ui:activate}',
+  'loading.level.kicker': 'Nivel {index} de {total}',
 
   // --- HUD -----------------------------------------------------------------
   'hud.pause': 'Pausa',
