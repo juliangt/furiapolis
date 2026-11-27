@@ -171,6 +171,31 @@ export const PLAYER_CAMERA_CONFIG = {
     /** Horizontal speed above which the player counts as "moving" (m/s). */
     minSpeedMps: 0.5,
   },
+  /**
+   * Impact feedback (issue #184): trauma-driven shake + signed FOV impulse
+   * on major gameplay events, applied by the camera rig. The accessibility
+   * "reduce flicker" setting scales the whole layer to zero at runtime.
+   * Strengths: `trauma` in [0, 1] (shake ∝ trauma²), `fovKickDeg` signed
+   * (+ = tighten, − = widen/punch-out). Curves in `scene/cameraImpactMath.ts`.
+   */
+  impact: {
+    /** Linear trauma decay (1/s, tuning 0.8–1.5). */
+    traumaDecayPerS: 1.1,
+    /** Exponential FOV-kick decay (1/s, tuning 4–8). */
+    fovKickDecayPerS: 6,
+    /** Shake oscillation frequency (Hz). */
+    shakeFrequencyHz: 18,
+    /** Peak positional shake at full trauma (m). */
+    shakeMaxOffsetM: 0.12,
+    events: {
+      /** Resonance Pulse release (scene/PulseSystem emits). */
+      pulseReleased: { trauma: 0.35, fovKickDeg: 4 },
+      /** Harmonic Stability damage (scaled by amount, 25 = full). */
+      damaged: { trauma: 0.4, fovKickDeg: -5 },
+      /** Boss attack fired (any phase). */
+      bossAttack: { trauma: 0.3, fovKickDeg: 2.5 },
+    },
+  },
 } as const;
 
 /** Spawn defaults (SPEC 06 §1: capsule 0.35 m radius, 1.8 m height). */
