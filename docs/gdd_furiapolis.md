@@ -176,7 +176,7 @@ El núcleo central de la ciudad es una colosal esfera armilar de bronce, acero y
 
 ### Fase 2: La Guardia de Cristal (Anillos Medios)
 * **Dinámica:** El núcleo despliega 3 Autómatas Vigía sobre las pasarelas giratorias mientras proyecta haces láser desde su centro. Las plataformas comienzan a inclinarse en ángulos pronunciados. Dos Enjambres de Chispa merodean la arena cazando fuentes de alta frecuencia — incluida la muestra que Kael carga para los reguladores secundarios.
-* **Estrategia:** Usar la inclinación de las plataformas como cobertura contra los láseres, cegar a los autómatas manipulando los reflectores de la cúpula y canalizar energía de las bobinas laterales hacia los reguladores secundarios.
+* **Estrategia:** Usar la inclinación de las plataformas como cobertura contra los láseres, cegar a los autómatas manipulando los reflectores de la cúpula (inyectar la frecuencia alta en los dos reflectores: con los dos encendidos, los Vigías quedan ciegos el tiempo suficiente) y canalizar energía de las bobinas laterales hacia los reguladores secundarios.
 
 ### Fase 3: El Pulso de Diez Horas (Núcleo Expuesto)
 * **Dinámica:** La escena adopta una estética expresionista pura (blanco y negro de alto contraste con destellos rojos y dorados). El núcleo late como un corazón gigante; cada latido invierte temporalmente la gravedad local en la arena.
