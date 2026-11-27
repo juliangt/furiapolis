@@ -358,3 +358,107 @@ describe('boss engagement gate (issue #112)', () => {
     expect(useBossStore.getState().engaged).toBe(false);
   });
 });
+
+describe('bossStore — dome-reflector blind route (issue #129, SPEC 08 §3)', () => {
+  const REFLECTORS = BOSS_CONFIG.phase2.reflectors;
+
+  /** Reach F2 and burn the secondary quota (blind gate fully open). */
+  function reachF2WithQuota() {
+    const s = useBossStore.getState();
+    for (let i = 0; i < 4; i++) s.registerRegulatorDestroyed(`reg-${i}`);
+    for (let i = 0; i < REFLECTORS.requiredLit; i++) {
+      s.registerRegulatorDestroyed(`reg2-${i}`);
+    }
+  }
+
+  beforeEach(() => {
+    resetBoss();
+  });
+
+  it('injection arms the flare and emits boss:reflector-lit', () => {
+    const s = useBossStore.getState();
+    for (let i = 0; i < 4; i++) s.registerRegulatorDestroyed(`reg-${i}`);
+    const lit: string[] = [];
+    const onLit = ({ reflectorId }: { reflectorId: string }) => lit.push(reflectorId);
+    gameEvents.on('boss:reflector-lit', onLit);
+    s.noteReflectorInjected(`boss.reflector-${REFLECTORS.anglesDeg[0]}`);
+    gameEvents.off('boss:reflector-lit', onLit);
+    expect(lit).toEqual([`boss.reflector-${REFLECTORS.anglesDeg[0]}`]);
+    expect(useBossStore.getState().reflectorFlaresS[0]).toBe(REFLECTORS.flareDurationS);
+    expect(useBossStore.getState().reflectorFlaresS[1]).toBe(0);
+  });
+
+  it('one reflector lit does NOT blind — no hold accumulation', () => {
+    reachF2WithQuota();
+    const s = useBossStore.getState();
+    s.noteReflectorInjected(`boss.reflector-${REFLECTORS.anglesDeg[0]}`);
+    s.tick(12);
+    expect(useBossStore.getState().watchersBlinded).toBe(false);
+    expect(useBossStore.getState().watchersNeutralizedS).toBe(0);
+    expect(useBossStore.getState().phase).toBe('phase-2');
+  });
+
+  it('both reflectors lit blind ALL watchers — the hold opens F3 without any stun', () => {
+    reachF2WithQuota();
+    const s = useBossStore.getState();
+    s.noteReflectorInjected(`boss.reflector-${REFLECTORS.anglesDeg[0]}`);
+    s.noteReflectorInjected(`boss.reflector-${REFLECTORS.anglesDeg[1]}`);
+    expect(useBossStore.getState().watchersBlinded).toBe(true);
+    // One continuous 16 s flare window covers the 10 s hold with margin —
+    // NO stun flags needed (the blind IS the neutralization route).
+    s.tick(BOSS_CONFIG.phase2.watchers.neutralizeHoldS - 0.1);
+    expect(useBossStore.getState().phase).toBe('phase-2');
+    s.tick(0.2);
+    expect(useBossStore.getState().phase).toBe('phase-3');
+    expect(useBossStore.getState().watcherStunned).toEqual({});
+  });
+
+  it('the blind expiring resets the hold and emits the edge both ways', () => {
+    reachF2WithQuota();
+    const s = useBossStore.getState();
+    const edges: boolean[] = [];
+    const onBlind = ({ active }: { active: boolean }) => edges.push(active);
+    gameEvents.on('boss:watchers-blinded', onBlind);
+    s.noteReflectorInjected(`boss.reflector-${REFLECTORS.anglesDeg[0]}`);
+    s.noteReflectorInjected(`boss.reflector-${REFLECTORS.anglesDeg[1]}`);
+    s.tick(REFLECTORS.flareDurationS + 1);
+    gameEvents.off('boss:watchers-blinded', onBlind);
+    expect(edges).toEqual([true, false]);
+    expect(useBossStore.getState().watchersBlinded).toBe(false);
+    expect(useBossStore.getState().watchersNeutralizedS).toBe(0);
+    expect(useBossStore.getState().phase).toBe('phase-2');
+  });
+
+  it('re-injection refreshes a lit reflector instead of stacking flares', () => {
+    reachF2WithQuota();
+    const s = useBossStore.getState();
+    const id = `boss.reflector-${REFLECTORS.anglesDeg[0]}`;
+    s.noteReflectorInjected(id);
+    s.tick(10);
+    s.noteReflectorInjected(id);
+    const flares = useBossStore.getState().reflectorFlaresS;
+    expect(flares[0]).toBe(REFLECTORS.flareDurationS);
+  });
+
+  it('injections outside phase-2, while gated, or with an unknown id are ignored', () => {
+    const s = useBossStore.getState();
+    // Gated (phase-1, pre-quota).
+    s.noteReflectorInjected(`boss.reflector-${REFLECTORS.anglesDeg[0]}`);
+    expect(useBossStore.getState().reflectorFlaresS.every((f) => f === 0)).toBe(true);
+    reachF2WithQuota();
+    // Unknown id family.
+    s.noteReflectorInjected('boss.reflector-999');
+    s.noteReflectorInjected('player.lamp');
+    expect(useBossStore.getState().reflectorFlaresS.every((f) => f === 0)).toBe(true);
+  });
+
+  it('resetForAttempt clears flares and the blind (retry re-arms the beat)', () => {
+    reachF2WithQuota();
+    const s = useBossStore.getState();
+    s.noteReflectorInjected(`boss.reflector-${REFLECTORS.anglesDeg[0]}`);
+    s.noteReflectorInjected(`boss.reflector-${REFLECTORS.anglesDeg[1]}`);
+    s.resetForAttempt();
+    expect(useBossStore.getState().reflectorFlaresS.every((f) => f === 0)).toBe(true);
+    expect(useBossStore.getState().watchersBlinded).toBe(false);
+  });
+});

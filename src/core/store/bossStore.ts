@@ -19,6 +19,11 @@ import {
   tickBossTimers,
   type BossTimerState,
 } from '../systems/bossPhases';
+import {
+  areWatchersBlinded,
+  lightReflector,
+  stepReflectorFlares,
+} from '../systems/bossReflectors';
 
 /**
  * Boss MOLOCH orchestration store (E16 / issue #17 — SPEC 08 §5: "El estado
@@ -64,6 +69,15 @@ interface BossStoreState {
   /** Live stun flag per boss watcher id (`boss.watcher-30`, ...). */
   watcherStunned: Record<string, boolean>;
   /**
+   * Remaining flare seconds per dome reflector (issue #129, index order =
+   * `BOSS_CONFIG.phase2.reflectors.anglesDeg`). While at least
+   * `requiredLit` flare, ALL watchers are blinded — the second route of the
+   * F2 neutralization hold (SPEC 08 §3 "neutralizados/cegados").
+   */
+  reflectorFlaresS: number[];
+  /** Derived: the reflector blind is active this frame (all watchers). */
+  watchersBlinded: boolean;
+  /**
    * Highest phase reached this session (RF-074 retry anchor). In-memory
    * only: NOT persisted across reloads (SPEC 08 §5 v1.1 note).
    */
@@ -104,6 +118,14 @@ interface BossStoreState {
    */
   noteWatcherStunned: (watcherId: string, stunned: boolean) => void;
   /**
+   * Register an ALTA injection into a dome reflector (issue #129): re-arms
+   * its flare (`flareDurationS`), and while `requiredLit` flare at once the
+   * watchers are blinded (feeds the F2 hold like a stun). Emits
+   * `boss:reflector-lit` for scene FX. Ids outside the reflector family are
+   * ignored; ignored outside an engaged phase-2 fight.
+   */
+  noteReflectorInjected: (reflectorId: string) => void;
+  /**
    * Note an arena checkpoint capture (RF-074): if the station anchors a
    * boss phase (config mapping), that phase becomes the retry anchor.
    * Idempotent and monotonic (never rewinds to an earlier phase).
@@ -125,6 +147,16 @@ interface BossStoreState {
 const BOSS_WATCHER_IDS: readonly string[] = BOSS_CONFIG.phase2.watchers.anglesDeg.map(
   (deg) => `boss.watcher-${deg}`,
 );
+
+/** The dome-reflector ids the F2 blind route tracks (issue #129). */
+const BOSS_REFLECTOR_IDS: readonly string[] = BOSS_CONFIG.phase2.reflectors.anglesDeg.map(
+  (deg) => `boss.reflector-${deg}`,
+);
+
+/** Fresh flare timers (all burned out) for a (re)entry. */
+function initialReflectorFlares(): number[] {
+  return BOSS_CONFIG.phase2.reflectors.anglesDeg.map(() => 0);
+}
 
 /** True when the dev `?bossPhase=` boot shortcut is active (DEV only). */
 function devBossPhaseJumpActive(): boolean {
@@ -158,6 +190,8 @@ function enterPhase(previous: BossPhaseId | null, next: BossPhaseId): Partial<Bo
     attackElapsedS: initialBossTimers(phaseConfig.attackTimers),
     watchersNeutralizedS: 0,
     watcherStunned: {},
+    reflectorFlaresS: initialReflectorFlares(),
+    watchersBlinded: false,
     checkpointPhase:
       previous === null || bossPhaseIndex(next) > bossPhaseIndex(previous)
         ? next
@@ -179,10 +213,14 @@ function advanceIfOpen(
 ): void {
   const state = get();
   const phaseConfig = getBossPhase(state.phase);
+  // Both neutralization routes count (issue #129, SPEC 08 §3
+  // "neutralizados/cegados"): the per-watcher stun flags OR the dome
+  // reflector blind (which covers all three at once).
   const allStunned = BOSS_WATCHER_IDS.every((id) => state.watcherStunned[id] ?? false);
+  const allNeutralized = allStunned || state.watchersBlinded;
   const holdS = stepWatchersNeutralizedHold(
     state.watchersNeutralizedS,
-    allStunned,
+    allNeutralized,
     holdDeltaS,
   );
   if (holdS !== state.watchersNeutralizedS) {
@@ -220,6 +258,16 @@ export const useBossStore = create<BossStoreState>()((set, get) => ({
       deltaS,
     );
     set({ phaseElapsedS: state.phaseElapsedS + deltaS, attackElapsedS: timers });
+    // Dome-reflector flares decay per frame (issue #129); the blind flip is
+    // an EDGE broadcast — scene FX and the detection suppression runtime
+    // consume it (never per-frame subscription).
+    const reflectors = BOSS_CONFIG.phase2.reflectors;
+    const reflectorFlaresS = stepReflectorFlares(state.reflectorFlaresS, deltaS);
+    const watchersBlinded = areWatchersBlinded(reflectorFlaresS, reflectors.requiredLit);
+    set({ reflectorFlaresS, watchersBlinded });
+    if (watchersBlinded !== state.watchersBlinded) {
+      gameEvents.emit('boss:watchers-blinded', { active: watchersBlinded });
+    }
     for (const timerId of fired) {
       gameEvents.emit('boss:attack-fired', { timerId, phase: state.phase });
     }
@@ -245,6 +293,27 @@ export const useBossStore = create<BossStoreState>()((set, get) => ({
     const state = get();
     if ((state.watcherStunned[watcherId] ?? false) === stunned) return;
     set({ watcherStunned: { ...state.watcherStunned, [watcherId]: stunned } });
+    advanceIfOpen(set, get, 0);
+  },
+
+  noteReflectorInjected: (reflectorId) => {
+    if (!get().engaged) return; // Issue #112: a gated boss has no live reflectors.
+    if (get().phase !== 'phase-2') return; // Reflectors belong to the F2 beat.
+    const index = BOSS_REFLECTOR_IDS.indexOf(reflectorId);
+    if (index === -1) return;
+    const state = get();
+    const reflectors = BOSS_CONFIG.phase2.reflectors;
+    const reflectorFlaresS = lightReflector(
+      state.reflectorFlaresS,
+      index,
+      reflectors.flareDurationS,
+    );
+    const watchersBlinded = areWatchersBlinded(reflectorFlaresS, reflectors.requiredLit);
+    set({ reflectorFlaresS, watchersBlinded });
+    gameEvents.emit('boss:reflector-lit', { reflectorId });
+    if (watchersBlinded !== state.watchersBlinded) {
+      gameEvents.emit('boss:watchers-blinded', { active: watchersBlinded });
+    }
     advanceIfOpen(set, get, 0);
   },
 
@@ -300,6 +369,13 @@ export const selectBossCheckpointPhase = (state: BossStoreState): BossPhaseId =>
  */
 export const selectBossWatchersNeutralizedS = (state: BossStoreState): number =>
   state.watchersNeutralizedS;
+
+/**
+ * Selector: dome-reflector blind gate (issue #129 — scene conductor /
+ * debug readout).
+ */
+export const selectBossWatchersBlinded = (state: BossStoreState): boolean =>
+  state.watchersBlinded;
 
 /**
  * Selector: F3 expressionist post-process override gate (SPEC 08 §4 —
