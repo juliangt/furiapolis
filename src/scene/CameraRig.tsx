@@ -25,6 +25,7 @@ import {
   cameraRightXZ,
   clampPitch,
   integrateAngle,
+  invertedPivotLift,
   movementYaw,
   smoothingAlpha,
   smoothDistance,
@@ -243,7 +244,16 @@ function OrbitPlayerCamera() {
     }
 
     // --- Follow pivot (smoothed, framerate-independent α) ----------------
-    const pivotLift = cam.targetHeight - SPAWN_CONFIG.capsuleHeight / 2;
+    // Inverted gravity (issue #132): the pivot lift mirrors below the
+    // capsule center through the pose factor and sinks a further
+    // `invertedTargetDropM`, so the ceiling-walking player stays framed
+    // without camera roll. `playerRuntime.invertedFactor` lerps in the
+    // controller, so this rides the same smooth flip.
+    const pivotLift = invertedPivotLift(
+      cam.targetHeight - SPAWN_CONFIG.capsuleHeight / 2,
+      cam.invertedTargetDropM,
+      playerRuntime.invertedFactor,
+    );
     const right = cameraRightXZ(yawRef.current);
     desiredPivot.set(
       playerRuntime.position.x + right.x * cam.shoulderOffset,

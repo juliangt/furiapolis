@@ -126,3 +126,19 @@ export function approachYaw(current: number, target: number, alpha: number): num
 export function movementYaw(vx: number, vz: number): number {
   return wrapAnglePi(Math.atan2(-vx, -vz));
 }
+
+/**
+ * Vertical pivot offset (from the capsule center) while the player's gravity
+ * is inverted (issue #132): the eye height mirrors below the center
+ * (`baseLift` flips sign through the `invertedFactor` pose ramp, 0 = upright
+ * → 1 = upside down) and sinks a further `dropM` so the ceiling-walking
+ * player stays framed. No camera roll — the pivot does the handling.
+ */
+export function invertedPivotLift(
+  baseLift: number,
+  dropM: number,
+  invertedFactor: number,
+): number {
+  const f = clamp(invertedFactor, 0, 1);
+  return baseLift * (1 - 2 * f) - dropM * f;
+}

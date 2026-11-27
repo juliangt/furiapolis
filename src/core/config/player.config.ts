@@ -127,6 +127,13 @@ export const PLAYER_CAMERA_CONFIG = {
   targetHeight: 1.6,
   /** Right-shoulder offset: +0.35 m. */
   shoulderOffset: 0.35,
+  /**
+   * Extra pivot drop while the player hangs INVERTED (issue #132, m): on
+   * top of mirroring the target lift (`invertedPivotLift`), the look-at
+   * sinks this much below the capsule center so the ceiling-walking player
+   * stays framed without camera roll. 0 disables the handling.
+   */
+  invertedTargetDropM: 0.45,
   /** Pitch clamp: −65° to +55° (SPEC 06 §2). */
   pitch: {
     min: -65 * (Math.PI / 180),
