@@ -404,7 +404,7 @@ export const LEVEL_05: LevelDefinition = {
         { color: '#ffb877', intensity: 170, position: [95, 10, 8], target: [95, 0, 4], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
       ],
     },
-    postPreset: 'portuario',
+    postPreset: 'civico',
   },
   // Spawn at the west mouth of the avenue (boca de calle), facing east.
   spawn: { position: [4, 4], yaw: 0 },
@@ -464,7 +464,7 @@ export const LEVEL_06: LevelDefinition = {
         { color: '#ffb877', intensity: 170, position: [24, 9, 0], target: [24, 0, 0], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
       ],
     },
-    postPreset: 'portuario',
+    postPreset: 'civico',
   },
   // Spawn at the hall's west-south corner (the entry foyer), facing east into
   // the auditorium.
@@ -497,8 +497,7 @@ export const LEVEL_07: LevelDefinition = {
     // Vertigo interior (the tower shell): dense exp fog so the 100 m void
     // below fades out from any walkway (the part-5 measured value), tinted
     // toward the GDD §2 storm sky; golden accents on the machinery with a
-    // teal counterpoint; post preset shared with the portuario family until
-    // a Celeste preset lands.
+    // teal counterpoint; dedicated `celeste` post preset (issue #127).
     // Relit per GDD §2 Celeste palette (issue #137, decision B): golden and
     // blinding white light over the stratum, storm-gray sky at the horizon.
     fog: { color: '#2b2f3a', density: 0.02 },
@@ -529,7 +528,7 @@ export const LEVEL_07: LevelDefinition = {
         { color: '#ffc98f', intensity: 190, position: [24, 37, 0], target: [24, 31.8, 0], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
       ],
     },
-    postPreset: 'portuario',
+    postPreset: 'celeste',
   },
   // Spawn at the gravity-course entry pedestal, facing +X (down-course).
   spawn: { position: [-86, 0], yaw: -Math.PI / 2 },
@@ -586,7 +585,7 @@ export const LEVEL_08: LevelDefinition = {
         { color: '#ffb877', intensity: 160, position: [0, 10, 28], target: [0, 0.6, 28], angle: 0.5, penumbra: 0.7, distance: 24, decay: 1.6 },
       ],
     },
-    postPreset: 'portuario',
+    postPreset: 'celeste',
   },
   // Spawn on the south entry platform (the radial bridge runs north into the
   // rings), facing the suspended core.
