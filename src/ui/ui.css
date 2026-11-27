@@ -727,19 +727,55 @@
   align-items: center;
 }
 
+/* Issue #185: live contextual action legend (replaces the dead mode
+   strip). Every chip carries a subtle border for contrast; `ready` chips
+   (contextually valid action) glow gold, `active` (in progress) pulse,
+   `locked` (Diapasón shriek lock) red-shift, `idle` stay dim. */
 .freq-slots__mode-chip {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
   font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--color-text-dim);
   padding: 3px 8px;
-  border: 1px solid transparent;
+  border: 1px solid var(--color-line-dim, rgba(216, 195, 152, 0.25));
+}
+
+.freq-slots__mode-glyph {
+  font-weight: 700;
+  color: var(--color-text-dim);
+}
+
+.freq-slots__mode-chip--ready {
+  color: var(--color-gold);
+  border-color: var(--color-gold-dim);
+}
+
+.freq-slots__mode-chip--ready .freq-slots__mode-glyph {
+  color: var(--color-gold);
 }
 
 .freq-slots__mode-chip--active {
   color: var(--color-gold);
-  border-color: var(--color-gold-dim);
+  border-color: var(--color-gold);
+  animation: freq-slots-noise 600ms steps(2) infinite;
+}
+
+.freq-slots__mode-chip--active .freq-slots__mode-glyph {
+  color: var(--color-gold);
+}
+
+.freq-slots__mode-chip--locked {
+  color: #d5453c;
+  border-color: rgba(213, 69, 60, 0.5);
+  opacity: 0.8;
+}
+
+.freq-slots__mode-chip--locked .freq-slots__mode-glyph {
+  color: #d5453c;
 }
 
 .freq-slots__lock {
