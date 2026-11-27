@@ -130,6 +130,12 @@ export const WATCHER_FSM_CONFIG = {
   turnRateRadS: 3,
   /** Half yaw amplitude of the look-around sweep while in `search` (rad). */
   searchYawAmplitudeRad: Math.PI / 3,
+  /**
+   * Search arrival radius (m): the sweep only starts once the watcher is
+   * this close to `lastSeen` (issue #186 — sweeping while still walking
+   * snapped the yaw every frame).
+   */
+  searchArrivalRadiusM: 0.5,
   /** Chase clamp radius (m) from the route anchor: "cannot leave its zone". */
   patrolZoneRadiusM: 25,
   /** Waypoint reach radius (m): closer than this counts as arrived. */

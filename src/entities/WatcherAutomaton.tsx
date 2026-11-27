@@ -44,6 +44,7 @@ import {
   type WatcherConeFrameState,
 } from '@/core/systems';
 import { BaseActor } from './BaseActor';
+import { stepSearchYaw } from './watcherSearchMotion';
 import { playerRuntime } from './playerRuntime';
 import {
   registerDamageVolume,
@@ -593,7 +594,15 @@ function tickChase(
   }
 }
 
-/** Search: walk to the last-seen spot, then sweep the head looking around. */
+/**
+ * Search: walk to the last-seen spot, THEN sweep the head looking around.
+ * Issue #186 fix: the sweep no longer overwrites the yaw every frame while
+ * walking (that snapped the rotation on entering `search` and jittered while
+ * moving). The pure `stepSearchYaw` contract guarantees yaw continuity:
+ * turn-rate-limited facing while approaching, turn-rate-limited sweep after
+ * arrival — never more than `turnRateRadS * delta` per frame in either
+ * regime (regression-tested in `watcherSearchMotion.test.ts`).
+ */
 function tickSearch(
   body: RapierRigidBody,
   fsm: WatcherFsmState,
@@ -610,18 +619,16 @@ function tickSearch(
   const dz = seen.z - pos.z;
   const dist = Math.hypot(dx, dz);
   const baseYaw = dist > 1e-3 ? Math.atan2(dx, dz) : yawRef.current;
-  if (dist > 0.5) {
+  if (dist > WATCHER_FSM_CONFIG.searchArrivalRadiusM) {
     const speed = route.patrolSpeedMps ?? WATCHER_FSM_CONFIG.patrolSpeedMps;
-    const step = Math.min(speed * delta, dist - 0.5);
+    const step = Math.min(speed * delta, dist - WATCHER_FSM_CONFIG.searchArrivalRadiusM);
     moveAndFace(body, pos.x + (dx / dist) * step, pos.z + (dz / dist) * step, baseYaw, yawRef, delta, groundY);
+    return;
   }
-  // Look-around: triangle wave over the base yaw (config amplitude).
-  const t = fsm.stateTimeS % 2;
-  const tri = t < 1 ? t * 2 - 1 : 1 - (t - 1) * 2;
-  const sweepYaw = baseYaw + tri * WATCHER_FSM_CONFIG.searchYawAmplitudeRad;
-  _quat.setFromAxisAngle(UP, sweepYaw);
+  // Arrived: sweep smoothly (the yaw update itself is pure + tested).
+  yawRef.current = stepSearchYaw(yawRef.current, dist, baseYaw, fsm.stateTimeS, delta);
+  _quat.setFromAxisAngle(UP, yawRef.current);
   body.setNextKinematicRotation(_quat);
-  yawRef.current = sweepYaw;
 }
 
 /** Shared translate + rotate: smooth yaw at the configured turn rate. */
