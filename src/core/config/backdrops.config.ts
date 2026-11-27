@@ -21,12 +21,23 @@ export type BackdropEnclosure = 'open' | 'walled';
 /** Below the play volume: distant ground plane, cloud/abyss layer, or none. */
 export type BackdropGroundKind = 'plane' | 'abyss' | 'none';
 
-/** Gradient sky dome: vertical gradient from horizon to zenith. */
+/**
+ * Gradient sky dome (issue #198): 4-stop vertical gradient — horizon,
+ * horizon haze band, mid sky, zenith. `midColor`/`hazeColor` are optional:
+ * when absent the dome derives them by mixing horizon → zenith. `stormClouds`
+ * adds the subtle Celeste storm cloud bands near the horizon.
+ */
 export interface BackdropSky {
   /** Zenith color (top of the dome). */
   topColor: string;
   /** Horizon color (fades into the level fog). */
   horizonColor: string;
+  /** Mid-sky color between horizon and zenith (optional, derived if absent). */
+  midColor?: string;
+  /** Horizon haze band color just above the horizon line (optional). */
+  hazeColor?: string;
+  /** Celeste strata: draw subtle storm cloud bands near the horizon. */
+  stormClouds?: boolean;
 }
 
 /** Distant instanced silhouette ring around the playable area. */
