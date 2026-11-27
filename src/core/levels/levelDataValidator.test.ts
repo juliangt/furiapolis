@@ -113,15 +113,19 @@ import {
 } from '@/scene/levels/level-07/level-07.data';
 import {
   ACCESS_ELEVATOR,
+  ACCESS_PLAZA,
   LEVEL_08_CENTRAL,
   LEVEL_08_FLOORS,
   LEVEL_08_KILL_VOLUMES,
   LEVEL_08_KIT,
+  LEVEL_08_PERIMETER,
   LEVEL_08_SIGNS,
   LEVEL_08_STATIONS,
+  LEVEL_08_TURRET_MOUNTS,
   LEVEL_08_TRIGGER_VOLUMES,
   SPAWN as SPAWN_08,
 } from '@/scene/levels/level-08/level-08.data';
+import { BOSS_CONFIG, type TurretDef } from '@/core/config';
 import {
   SANDBOX_CARRIERS,
   SANDBOX_DAMAGE_VOLUMES,
@@ -134,7 +138,9 @@ import {
   LEVEL_DESIGN_LIMITS,
   validateCarrier,
   validateLevelData,
+  validateSwarmSpawn,
   validateTestRoomData,
+  validateTurretMount,
   validateVolumeShape,
   type CarrierData,
   type DesignGapData,
@@ -142,6 +148,7 @@ import {
   type LevelDataInput,
   type LevelIssueCode,
   type LevelValidatorContext,
+  type SwarmSpawnData,
 } from './levelDataValidator';
 
 // ---------------------------------------------------------------------------
@@ -1418,6 +1425,13 @@ const level08: LevelDataInput = {
   // Mirror of the AccessScene mount (linear-y one-way carrier).
   carriers: [{ ...ACCESS_ELEVATOR, axis: 'y' as const }],
   signs: LEVEL_08_SIGNS,
+  // Issue #130: the two access turrets (level data) + the two phase-2
+  // swarms (boss config, mirrored as validated spawn data).
+  turretMounts: LEVEL_08_TURRET_MOUNTS,
+  swarmSpawns: BOSS_CONFIG.phase2.swarms.positionsM.map((position, i) => ({
+    id: `boss.swarm-${i}`,
+    position,
+  })),
 };
 
 describe('validateLevelData — real LEVEL-08 data (E16/E17 parts 1)', () => {
@@ -1463,6 +1477,35 @@ describe('validateLevelData — real LEVEL-08 data (E16/E17 parts 1)', () => {
     // radius at the 0.1 s clamp) — assert the shipped value stays there.
     expect(ACCESS_ELEVATOR.cruiseSpeed).toBeLessThanOrEqual(3.5);
   });
+
+  it('ships the spec counts: 2 access turrets + 2 phase-2 swarms (issue #130)', () => {
+    // SPEC 07 §3/§4 + §5 table (N8 row: 2 torretas / "0 (+2 en F2)").
+    expect(LEVEL_08_TURRET_MOUNTS).toHaveLength(2);
+    expect(BOSS_CONFIG.phase2.swarms.positionsM).toHaveLength(2);
+    expect(level08.turretMounts).toHaveLength(2);
+    expect(level08.swarmSpawns).toHaveLength(2);
+    // Turrets flank the plaza approach: symmetric about x = 0, on pedestals
+    // above the plaza floor (-40), guarding the deck→obelisk walk (z band).
+    const [west, east] = LEVEL_08_TURRET_MOUNTS;
+    expect(west.position[0]).toBeLessThan(0);
+    expect(east.position[0]).toBe(-west.position[0]);
+    for (const mount of LEVEL_08_TURRET_MOUNTS) {
+      expect(mount.position[1]).toBeGreaterThan(ACCESS_PLAZA.position[1]);
+      expect(mount.position[2]).toBeGreaterThan(40); // south of the obelisk approach
+    }
+    // Swarms hover over mid-arena quadrants, inside the perimeter drum.
+    for (const spawn of level08.swarmSpawns!) {
+      expect(Math.hypot(spawn.position[0], spawn.position[2])).toBeLessThan(
+        LEVEL_08_PERIMETER.radius,
+      );
+    }
+  });
+
+  it('validates turret mounts and swarm spawns through the gate (issue #130)', () => {
+    const result = validateLevelData(level08, ctx08);
+    expect(result.errors, JSON.stringify(result.errors, null, 2)).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
 });
 
 // --- Broken fixtures per newly covered level: the gate MUST fail. ----------
@@ -1496,5 +1539,80 @@ describe('validateLevelData — broken fixtures fail on levels 6-8', () => {
     const input = structuredClone(level08) as LevelDataInput;
     input.stations[1].position = [40, 0.1, 0];
     expectFailure(input, 'station-off-slab');
+  });
+
+  it('LEVEL-08: a zero-width turret sweep arc fails the gate (issue #130)', () => {
+    const input = structuredClone(level08) as LevelDataInput;
+    input.turretMounts = input.turretMounts!.map((mount, index) =>
+      index === 0 ? { ...mount, sweepHalfArcRad: 0 } : mount,
+    );
+    expectFailure(input, 'invalid-turret-mount');
+  });
+
+  it('LEVEL-08: a duplicate swarm spawn id fails the gate (issue #130)', () => {
+    const input = structuredClone(level08) as LevelDataInput;
+    input.swarmSpawns = input.swarmSpawns!.map((spawn, index) =>
+      index === 1 ? { ...spawn, id: input.swarmSpawns![0].id } : spawn,
+    );
+    expectFailure(input, 'duplicate-id');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Turret mounts + swarm spawns — pure function edge cases (issue #130)
+// ---------------------------------------------------------------------------
+
+describe('validateTurretMount / validateSwarmSpawn (issue #130)', () => {
+  const baseMount: TurretDef = {
+    id: 'turret.test',
+    position: [0, 0, 0],
+    yaw: 0,
+    sweepHalfArcRad: Math.PI / 3,
+    pitchDownRad: 0.3,
+  };
+
+  it('accepts a sane mount with a reach override', () => {
+    expect(validateTurretMount({ ...baseMount, beamRangeM: 26 }, [{ ...baseMount, beamRangeM: 26 }])).toEqual([]);
+  });
+
+  it('rejects NaN positions and duplicate ids', () => {
+    expect(
+      validateTurretMount({ ...baseMount, position: [NaN, 0, 0] }, [baseMount]),
+    ).toEqual([expect.objectContaining({ code: 'not-finite' })]);
+    expect(
+      validateTurretMount(baseMount, [baseMount, baseMount]),
+    ).toEqual([expect.objectContaining({ code: 'duplicate-id' })]);
+  });
+
+  it('bounds the sweep arc to (0, π]', () => {
+    expect(validateTurretMount({ ...baseMount, sweepHalfArcRad: 0 }, [baseMount])).toEqual([
+      expect.objectContaining({ code: 'invalid-turret-mount' }),
+    ]);
+    expect(
+      validateTurretMount({ ...baseMount, sweepHalfArcRad: Math.PI + 0.1 }, [baseMount]),
+    ).toEqual([expect.objectContaining({ code: 'invalid-turret-mount' })]);
+  });
+
+  it('bounds the downtilt to [0, π/2] and the reach to > 0', () => {
+    expect(validateTurretMount({ ...baseMount, pitchDownRad: -0.1 }, [baseMount])).toEqual([
+      expect.objectContaining({ code: 'invalid-turret-mount' }),
+    ]);
+    expect(
+      validateTurretMount({ ...baseMount, pitchDownRad: Math.PI / 2 + 0.1 }, [baseMount]),
+    ).toEqual([expect.objectContaining({ code: 'invalid-turret-mount' })]);
+    expect(validateTurretMount({ ...baseMount, beamRangeM: 0 }, [baseMount])).toEqual([
+      expect.objectContaining({ code: 'invalid-turret-mount' }),
+    ]);
+  });
+
+  it('accepts a sane swarm spawn and rejects NaN / duplicates', () => {
+    const spawn: SwarmSpawnData = { id: 'swarm.test', position: [12, 0.3, -12] };
+    expect(validateSwarmSpawn(spawn, [spawn])).toEqual([]);
+    expect(
+      validateSwarmSpawn({ ...spawn, position: [Infinity, 0, 0] }, [spawn]),
+    ).toEqual([expect.objectContaining({ code: 'not-finite' })]);
+    expect(validateSwarmSpawn(spawn, [spawn, spawn])).toEqual([
+      expect.objectContaining({ code: 'duplicate-id' }),
+    ]);
   });
 });
