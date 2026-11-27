@@ -29,13 +29,20 @@ export const GRAVITY_ZONE_CONFIG = {
    */
   tieBreak: 'lower-scale' as const,
   /**
-   * INVERTED-GRAVITY FALLBACK (plan v1.1, issue #16 Risks): true inversion
-   * (player on the ceiling) is deferred until it proves legible in
-   * playtest. Inverted zones currently map to "strong low gravity"
-   * (`invertedFallbackScale`). This flag is the single switch Part 2 flips
-   * if true inversion ships — no call-site changes needed.
+   * INVERTED-GRAVITY FALLBACK (issue #132): when true, inverted zones map
+   * to "strong low gravity" (`invertedFallbackScale`) instead of real
+   * ceiling gravity. FALSE since #132 ships true inversion (ceiling walk
+   * in the controller, N7 PUZ-07-B, KCC up-vector flip); the fallback
+   * remains available as this single config switch — no call-site changes.
    */
-  invertedFallbackEnabled: true,
+  invertedFallbackEnabled: false,
   /** Gravity scale substituted for inverted zones while the fallback holds. */
   invertedFallbackScale: 0.3,
+  /**
+   * Seconds the player's visual pose (model flip + camera pivot) takes to
+   * turn upside down / back once the resolved inversion state flips
+   * (issue #132): fast enough to read during the ≤ 0.5 s gravity
+   * transition, slow enough to avoid a jarring snap.
+   */
+  inversionFlipS: 0.3,
 } as const;

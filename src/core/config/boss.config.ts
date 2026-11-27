@@ -334,18 +334,26 @@ export const BOSS_CONFIG = {
      * PULSE GRAVITY ZONE (arena-wide, §4 "invierte la gravedad local de la
      * arena"): a cylinder over the whole arena that registers into the E15
      * gravity-zone registry (reuse — `core/systems/gravityZones.ts` + the
-     * Player probe). `inverted: true` maps to the plan-approved strong-low
-     * fallback via GRAVITY_ZONE_CONFIG (SPEC 08 §6 rule 6: the fallback
-     * keeps F3 unblocked; true ceiling gravity stays a config-only flip).
-     * Higher priority than the base zone; the backlash zone outranks it.
+     * Player probe). The zones are NOT sign-inverted (issue #132 — SPEC 08
+     * §6 rule 6: F3 never requires ceiling walking): they hold gravity at
+     * 0.3× while the conductor publishes the rule-6 upward impulse
+     * (`upwardImpulseScale` × base gravity) through
+     * `playerRuntime.upwardImpulseMps2`, soft-capped at
+     * `upwardImpulseCeilingYM` so the float toward the Heart stays legible
+     * and bounded. Higher priority than the base zone; the backlash zone
+     * outranks it.
      */
     pulseZone: {
       radiusM: 40,
       baseYM: -6,
       heightM: 60,
-      scale: 0.3, // §6 rule 6: 0.3× (the −0.5× upward impulse is the fallback)
+      scale: 0.3, // §6 rule 6: 0.3× during the pulse
       priority: 10,
       backlashPriority: 20,
+      /** §6 rule 6: upward impulse equivalent to −0.5× of base gravity. */
+      upwardImpulseScale: 0.5,
+      /** Soft cap (m): the impulse shuts off above this capsule height. */
+      upwardImpulseCeilingYM: 10,
     },
     /**
      * HEART NODES: the chaotic emitter (white, out-of-band sample — §4

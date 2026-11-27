@@ -5,9 +5,15 @@ import {
   clampCarryDelta,
   clampFallVelocity,
   computeDesiredVelocity,
+  clampSurfacewardVelocity,
   consumeJumpIfReady,
+  gravitySign,
   integrateHorizontal,
+  invertedModelPose,
+  jumpAwayVelocity,
   jumpVelocity,
+  signedGravity,
+  stepInvertedPose,
   resetJumpTimers,
   stepYawToward,
   substepDisplacement,
@@ -322,5 +328,71 @@ describe('clampCarryDelta (issue #84)', () => {
     // Direction preserved: components stay proportional (x == z, y == -x).
     expect(clamped!.x).toBeCloseTo(clamped!.z, 12);
     expect(clamped!.y).toBeCloseTo(-clamped!.x, 12);
+  });
+});
+
+describe('inverted gravity helpers (issue #132 — SPEC 09 PUZ-07-B)', () => {
+  const g = JUMP_CONFIG.gravity;
+
+  it('gravitySign flips only when inverted', () => {
+    expect(gravitySign(false)).toBe(1);
+    expect(gravitySign(true)).toBe(-1);
+  });
+
+  it('signedGravity negates the pull toward the ceiling', () => {
+    expect(signedGravity(g, false)).toBe(g);
+    expect(signedGravity(g, true)).toBe(-g);
+  });
+
+  it('jumpAwayVelocity points away from the current surface', () => {
+    const v = jumpVelocity(g, JUMP_CONFIG.jumpHeight);
+    expect(jumpAwayVelocity(g, JUMP_CONFIG.jumpHeight, false)).toBe(v);
+    expect(jumpAwayVelocity(g, JUMP_CONFIG.jumpHeight, true)).toBe(-v);
+  });
+
+  it('clampSurfacewardVelocity bounds only the drift INTO the surface', () => {
+    const terminal = 30;
+    // Floor: downward bounded, upward free.
+    expect(clampSurfacewardVelocity(-40, terminal, false)).toBe(-terminal);
+    expect(clampSurfacewardVelocity(40, terminal, false)).toBe(40);
+    // Ceiling: upward bounded, downward free.
+    expect(clampSurfacewardVelocity(40, terminal, true)).toBe(terminal);
+    expect(clampSurfacewardVelocity(-40, terminal, true)).toBe(-40);
+  });
+
+  it('stepInvertedPose flips at a constant 1/flipS rate and snaps', () => {
+    expect(stepInvertedPose(0, 0, 0.1, 0.3)).toBe(0);
+    // 0.15 s of a 0.3 s flip = half-way.
+    expect(stepInvertedPose(0, 1, 0.15, 0.3)).toBeCloseTo(0.5, 10);
+    // Overshooting steps snap to the target.
+    expect(stepInvertedPose(0.9, 1, 1, 0.3)).toBe(1);
+    expect(stepInvertedPose(0.1, 0, 1, 0.3)).toBe(0);
+    // Symmetric on the way back.
+    expect(stepInvertedPose(1, 0, 0.15, 0.3)).toBeCloseTo(0.5, 10);
+  });
+
+  it('invertedModelPose mirrors the foot offset through the π roll', () => {
+    const upright = invertedModelPose(0, -1.25);
+    expect(upright).toEqual({ rotationZ: 0, offsetY: -1.25 });
+    const flipped = invertedModelPose(1, -1.25);
+    expect(flipped.rotationZ).toBe(Math.PI);
+    expect(flipped.offsetY).toBe(1.25);
+    const mid = invertedModelPose(0.5, -1.25);
+    expect(mid.rotationZ).toBeCloseTo(Math.PI / 2, 10);
+    expect(mid.offsetY).toBeCloseTo(0, 10);
+  });
+
+  it('ceiling integration mirrors the floor simulation (symmetry)', () => {
+    // A ceiling jump: downward impulse, upward pull back to the ceiling —
+    // the trajectory mirrors the floor case step for step.
+    const terminal = 30;
+    let floorVy = jumpAwayVelocity(g, JUMP_CONFIG.jumpHeight, false);
+    let ceilingVy = jumpAwayVelocity(g, JUMP_CONFIG.jumpHeight, true);
+    const dt = 1 / 60;
+    for (let i = 0; i < 120; i++) {
+      floorVy = clampSurfacewardVelocity(floorVy - g * dt, terminal, false);
+      ceilingVy = clampSurfacewardVelocity(ceilingVy + g * dt, terminal, true);
+      expect(ceilingVy).toBeCloseTo(-floorVy, 10);
+    }
   });
 });

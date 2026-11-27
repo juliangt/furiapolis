@@ -93,6 +93,32 @@ export function isPhase3BacklashActive(timers: Phase3BeatTimers): boolean {
   return timers.backlashLeftS > 0;
 }
 
+/** Tunables of the rule-6 upward impulse (from `BOSS_CONFIG.phase3.pulseZone`). */
+export interface Phase3ImpulseConfig {
+  /** Impulse scale × base gravity = published acceleration (§6 rule 6: 0.5). */
+  impulseScale: number;
+  /** Soft cap: the impulse shuts off above this capsule height (m). */
+  ceilingYM: number;
+}
+
+/**
+ * Upward acceleration the controller stacks on gravity this frame (SPEC 08
+ * §6 rule 6, issue #132): `impulseScale × baseGravity` while the pulse is
+ * active AND the player is still below the soft ceiling — above it the
+ * impulse shuts off, so the float toward the Heart stays bounded and the
+ * player drifts back down on the pulse's 0.3× gravity. Zero when inactive.
+ */
+export function phase3UpwardImpulseMps2(
+  active: boolean,
+  playerYM: number,
+  baseGravity: number,
+  cfg: Phase3ImpulseConfig,
+): number {
+  if (!active) return 0;
+  if (playerYM > cfg.ceilingYM) return 0;
+  return cfg.impulseScale * baseGravity;
+}
+
 // ---------------------------------------------------------------------------
 // Victory sequence (RF-073: absorb → invert at the Station → project)
 // ---------------------------------------------------------------------------

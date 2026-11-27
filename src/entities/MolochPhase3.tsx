@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Mesh, MeshStandardMaterial } from 'three';
-import { BOSS_CONFIG } from '@/core/config';
+import { BOSS_CONFIG, JUMP_CONFIG } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { getGameDelta } from '@/core/time';
 import { useBossStore, useToolStore } from '@/core/store';
 import {
   creditPhase3Absorb,
   creditPhase3Invert,
+  phase3UpwardImpulseMps2,
   initialPhase3Sequence,
   isPhase3AbsorbWindowOpen,
   isPhase3BacklashActive,
@@ -51,11 +52,13 @@ import { playerRuntime } from './playerRuntime';
  * the pure beat/sequence rules live in `core/systems/bossPhase3.ts`.
  *
  * - HEARTBEAT PULSE (RF-072): each `heartbeat` `boss:attack-fired` firing
- *   opens, for 3 s, an ARENA-WIDE inverted-gravity zone registered into the
- *   E15 gravity-zone registry (full reuse: `core/systems/gravityZones.ts`
- *   resolution + the Player probe — no new physics machinery). `inverted`
- *   maps to the plan-approved strong-low fallback (SPEC 08 §6 rule 6), so
- *   the low-gravity reach toward the Heart reads without ceiling gravity.
+ *   opens, for 3 s, an ARENA-WIDE low-gravity zone registered into the E15
+ *   gravity-zone registry (full reuse: `core/systems/gravityZones.ts`
+ *   resolution + the Player probe — no new physics machinery) PLUS the
+ *   SPEC 08 §6 rule-6 upward impulse (`upwardImpulseScale` × gravity,
+ *   soft-capped) published through `playerRuntime.upwardImpulseMps2` — the
+ *   float toward the Heart reads without ceiling gravity (issue #132: F3
+ *   never requires walking on the ceiling).
  * - ABSORB WINDOW: the Heart's chaotic emitter (WHITE, out-of-band 133 Hz
  *   — SPEC 03 §1.2 special sample) is only ACTIVE for 2 s after each beat
  *   (`setEmitterActive`); the standard AbsorbSystem already refuses
@@ -109,18 +112,21 @@ function Phase3GravityZones() {
     const { radiusM, baseYM, heightM } = CFG.pulseZone;
     const contains = (p: { x: number; y: number; z: number }): boolean =>
       Math.hypot(p.x, p.z) <= radiusM && p.y >= baseYM && p.y <= baseYM + heightM;
+    // NOT sign-inverted (issue #132 — SPEC 08 §6 rule 6: F3 never requires
+    // ceiling walking): the zones hold 0.3× while the conductor publishes
+    // the rule-6 upward impulse via playerRuntime.upwardImpulseMps2.
     const pulseDef: GravityZoneDef = {
       id: PULSE_ZONE_ID,
       scale: CFG.pulseZone.scale,
       priority: CFG.pulseZone.priority,
-      inverted: true, // strong-low fallback via GRAVITY_ZONE_CONFIG (§6 rule 6)
+      inverted: false,
       enabled: false,
     };
     const backlashDef: GravityZoneDef = {
       id: BACKLASH_ZONE_ID,
       scale: CFG.pulseZone.scale,
       priority: CFG.pulseZone.backlashPriority, // outranks the beat pulse
-      inverted: true,
+      inverted: false,
       enabled: false,
     };
     const unregisterPulse = registerGravityZone({ def: pulseDef, contains });
@@ -526,10 +532,12 @@ function Phase3Conductor({
       offAbsorbed();
       offInvert();
       offInjected();
-      // Never leak an open window / enabled zone past the phase.
+      // Never leak an open window / enabled zone / published impulse past
+      // the phase.
       setEmitterActive(HEART.emitterId, false);
       setGravityZoneEnabled(PULSE_ZONE_ID, false);
       setGravityZoneEnabled(BACKLASH_ZONE_ID, false);
+      playerRuntime.upwardImpulseMps2 = 0;
     };
   }, [sequenceRef, timersRef, waveRef]);
 
@@ -555,6 +563,18 @@ function Phase3Conductor({
       windowWasRef.current = open;
       setEmitterActive(HEART.emitterId, open);
     }
+
+    // Rule-6 upward impulse (issue #132): published every frame (cheap pure
+    // call, soft-ceiling gated) and cleared on cleanup/unmount below.
+    playerRuntime.upwardImpulseMps2 = phase3UpwardImpulseMps2(
+      pulse,
+      playerRuntime.position.y,
+      JUMP_CONFIG.gravity,
+      {
+        impulseScale: CFG.pulseZone.upwardImpulseScale,
+        ceilingYM: CFG.pulseZone.upwardImpulseCeilingYM,
+      },
+    );
   });
 
   return null;

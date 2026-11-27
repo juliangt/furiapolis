@@ -102,6 +102,74 @@ export function jumpVelocity(gravity: number, height: number): number {
   return Math.sqrt(2 * gravity * height);
 }
 
+// ---------------------------------------------------------------------------
+// Inverted gravity (issue #132 — SPEC 09 PUZ-07-B ceiling walk)
+// ---------------------------------------------------------------------------
+
+/** Gravity pull sign: +1 toward the floor, −1 toward the ceiling. */
+export function gravitySign(inverted: boolean): 1 | -1 {
+  return inverted ? -1 : 1;
+}
+
+/** Signed gravity acceleration (m/s²): negative when gravity pulls UP. */
+export function signedGravity(gravity: number, inverted: boolean): number {
+  return gravitySign(inverted) * gravity;
+}
+
+/** Initial vertical velocity for a jump AWAY from the current surface. */
+export function jumpAwayVelocity(
+  gravity: number,
+  height: number,
+  inverted: boolean,
+): number {
+  return gravitySign(inverted) * jumpVelocity(gravity, height);
+}
+
+/**
+ * Clamps the drift velocity TOWARD the current ground (SPEC 06 §1.1
+ * terminal bound, signed): downward on a floor, upward on a ceiling. The
+ * velocity away from the surface (jump arc) is never clamped.
+ */
+export function clampSurfacewardVelocity(
+  velocity: number,
+  terminalSpeed: number,
+  inverted: boolean,
+): number {
+  return inverted
+    ? Math.min(velocity, terminalSpeed)
+    : Math.max(velocity, -terminalSpeed);
+}
+
+/**
+ * Visual pose factor for the inversion flip: 0 = upright, 1 = upside down,
+ * advanced at a constant 1/flipS rate (snaps on arrival). Pure — the frame
+ * driver maps it onto the model group and the camera pivot.
+ */
+export function stepInvertedPose(
+  current: number,
+  target: number,
+  dt: number,
+  flipS: number,
+): number {
+  const delta = target - current;
+  if (delta === 0) return current;
+  const step = (1 / flipS) * dt;
+  if (Math.abs(delta) <= step) return target;
+  return current + Math.sign(delta) * step;
+}
+
+/**
+ * Maps the pose factor onto the character model rig: a π roll about Z plus
+ * the foot offset mirrored (feet at the capsule bottom upright, at the top
+ * inverted). `footOffset` is the feet-at-origin shift (negative).
+ */
+export function invertedModelPose(
+  pose: number,
+  footOffset: number,
+): { rotationZ: number; offsetY: number } {
+  return { rotationZ: Math.PI * pose, offsetY: footOffset * (1 - 2 * pose) };
+}
+
 /**
  * Clamps falling (negative) vertical velocity to `-terminalFallSpeed` so long
  * falls are bounded (SPEC 06 §1.1). Upward velocity (jump impulse, rising

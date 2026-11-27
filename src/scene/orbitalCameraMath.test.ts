@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYER_CAMERA_CONFIG } from '../core/config';
 import {
+  invertedPivotLift,
   approachYaw,
   boomDistance,
   boomOffset,
@@ -214,5 +215,28 @@ describe('movementYaw', () => {
     expect(yaw).toBeLessThanOrEqual(Math.PI);
     const off = boomOffset(yaw, 0, 1);
     expect(off.x * -0.3 + off.z * 0.9).toBeLessThan(0);
+  });
+});
+
+describe('invertedPivotLift (issue #132 — inverted-gravity camera)', () => {
+  it('is the plain lift when upright', () => {
+    expect(invertedPivotLift(0.7, 0.45, 0)).toBe(0.7);
+  });
+
+  it('mirrors the lift and sinks the drop when fully inverted', () => {
+    expect(invertedPivotLift(0.7, 0.45, 1)).toBeCloseTo(-1.15, 10);
+  });
+
+  it('interpolates linearly through the pose ramp', () => {
+    expect(invertedPivotLift(0.7, 0.45, 0.5)).toBeCloseTo(-0.225, 10);
+  });
+
+  it('clamps out-of-range factors', () => {
+    expect(invertedPivotLift(0.7, 0.45, -1)).toBe(0.7);
+    expect(invertedPivotLift(0.7, 0.45, 2)).toBeCloseTo(-1.15, 10);
+  });
+
+  it('handles a zero drop (mirror-only handling)', () => {
+    expect(invertedPivotLift(0.7, 0, 1)).toBe(-0.7);
   });
 });

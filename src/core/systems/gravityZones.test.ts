@@ -4,6 +4,7 @@ import {
   beginGravityTransition,
   clampGravityScale,
   createGravityTransition,
+  resolveGravity,
   resolveGravityScale,
   stepGravityTransition,
   type GravityZoneDef,
@@ -152,5 +153,64 @@ describe('gravity transition (lerp ≤ 0.5 s)', () => {
     const next = stepGravityTransition(state, 0.05);
     expect(next).toBeGreaterThan(0.65);
     expect(next).toBeLessThan(1.2);
+  });
+});
+
+describe('resolveGravity (issue #132 — true inversion + fallback switch)', () => {
+  it('resolves TRUE inversion for an inverted winner (fallback off)', () => {
+    expect(
+      resolveGravity([zone({ scale: 0.3, inverted: true, priority: 10 })]),
+    ).toEqual({ scale: 0.3, inverted: true });
+  });
+
+  it('keeps non-inverted winners normal', () => {
+    expect(resolveGravity([zone({ scale: 2, priority: 10 })])).toEqual({
+      scale: 2,
+      inverted: false,
+    });
+  });
+
+  it('maps inverted winners to the strong-low fallback when enabled', () => {
+    // Temporarily flip the config switch (the module reads it live).
+    const original = GRAVITY_ZONE_CONFIG.invertedFallbackEnabled;
+    try {
+      (GRAVITY_ZONE_CONFIG.invertedFallbackEnabled as boolean) = true;
+      expect(
+        resolveGravity([zone({ scale: -1, inverted: true, priority: 10 })]),
+      ).toEqual({
+        scale: GRAVITY_ZONE_CONFIG.invertedFallbackScale,
+        inverted: false,
+      });
+    } finally {
+      (GRAVITY_ZONE_CONFIG.invertedFallbackEnabled as boolean) = original;
+    }
+  });
+
+  it('applies the same priority/tie-break rules before the inversion flag', () => {
+    const zones = [
+      zone({ id: 'low', scale: 0.3, inverted: true, priority: 1 }),
+      zone({ id: 'high', scale: 1.5, priority: 6 }),
+    ];
+    expect(resolveGravity(zones)).toEqual({ scale: 1.5, inverted: false });
+    // Equal priority → weaker wins even when inverted.
+    expect(
+      resolveGravity([
+        zone({ id: 'a', scale: 2, priority: 4 }),
+        zone({ id: 'b', scale: 0.3, inverted: true, priority: 4 }),
+      ]),
+    ).toEqual({ scale: 0.3, inverted: true });
+  });
+
+  it('returns the clamped base state when no zone is active', () => {
+    expect(resolveGravity([], 1)).toEqual({ scale: 1, inverted: false });
+    expect(resolveGravity([zone({ enabled: false, inverted: true })], 0.1)).toEqual({
+      scale: 0.3,
+      inverted: false,
+    });
+  });
+
+  it('resolveGravityScale agrees with resolveGravity on the multiplier', () => {
+    const zones = [zone({ scale: 0.3, inverted: true, priority: 10 })];
+    expect(resolveGravityScale(zones)).toBe(resolveGravity(zones).scale);
   });
 });

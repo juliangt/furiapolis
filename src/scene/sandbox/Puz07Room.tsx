@@ -211,13 +211,16 @@ export function Puz07Room() {
         scale={0.3}
         priority={5}
       />
-      {/* Stretch B: declared INVERTED — resolves to the fallback 0.3× while
-          `invertedFallbackEnabled` holds (see the decision in the file
-          docstring; single switch in gravity.config.ts). */}
+      {/* Stretch B: TRUE inverted gravity since #132 — the player rises
+          from the pads and ceiling-walks the slab underside (the zone spans
+          the walkway exactly and is only slab-deep in Z, so stepping off
+          the underside drops the player back DOWN). The legacy strong-low
+          fallback remains reachable via the single
+          GRAVITY_ZONE_CONFIG.invertedFallbackEnabled switch. */}
       <GravityZone
         id="gz.n7.puz07b"
-        position={[59.5, 6, 0]}
-        size={[32, 16, 12]}
+        position={[(WALKWAY.x0 - 0.5 + WALKWAY.x1) / 2, 6, 0]}
+        size={[WALKWAY.x1 - WALKWAY.x0 + 0.5, 16, 4.8]}
         inverted
         priority={6}
       />
@@ -252,10 +255,12 @@ export function Puz07Room() {
       {B_PADS.map((pad, i) => (
         <GrayBox key={`b-${i}`} position={pad.position} size={PUZ07_HOP.platformSize} color={COLOR_PLATFORM} />
       ))}
-      {/* Mid-B checkpoint (fall cost splitter). */}
+      {/* Mid-B checkpoint (fall cost splitter) — on the walkway UNDERSIDE
+          since #132: the ceiling-walk route passes through it; a respawn
+          here drops the player back onto the pads below. */}
       <TriggerVolume
         id="tv.n7.b-mid"
-        position={[B_PADS[2].position[0], SUMMIT_TOP + PAD_SIZE[1] / 2, 0]}
+        position={[B_PADS[2].position[0], WALKWAY.bottomY - 0.9, 0]}
         size={PAD_SIZE}
       />
       <PadMarker
