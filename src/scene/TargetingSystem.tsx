@@ -40,6 +40,7 @@ import { gameNowMs } from '@/core/time';
 import { frequencyNodeRegistry, toFrequencyNodeDef } from '@/entities/frequencyNodeRuntime';
 import type { FrequencyNodeRuntime } from '@/entities/frequencyNodeRuntime';
 import { playerRuntime } from '@/entities/playerRuntime';
+import { blocksSolidRay } from './raycastFilters';
 
 /**
  * Frame-driven frequency targeting — SPEC 03 §4 / RF-101 (issue #4 part 4).
@@ -123,10 +124,9 @@ export function TargetingSystem() {
       const distance = Math.hypot(dx, dy, dz);
       if (distance === 0) return true;
       const ray = new Ray({ x: from[0], y: from[1], z: from[2] }, { x: dx / distance, y: dy / distance, z: dz / distance });
-      const hit = world.castRay(ray, distance, true, undefined, undefined, undefined, undefined, (collider) => {
-        const parent = collider.parent();
-        return parent === null || parent.handle !== playerRuntime.rigidBodyHandle;
-      });
+      const hit = world.castRay(ray, distance, true, undefined, undefined, undefined, undefined, (collider) =>
+        blocksSolidRay(collider, playerRuntime.rigidBodyHandle),
+      );
       return hit === null;
     };
 
@@ -231,7 +231,7 @@ export function TargetingSystem() {
       : SPECIAL_SAMPLE_COLOR;
     // RF-007 Hz readout: only emitters carry a meaningful frequency.
     const hz = node.kind === 'emitter' ? runtime.hz : null;
-    updateTargetingSnapshot(node.id, resolution.state, resolution.reason, bandColorHex, hz);
+    updateTargetingSnapshot(node.id, resolution.state, resolution.reason, bandColorHex, hz, node.kind);
   });
 
   return null;

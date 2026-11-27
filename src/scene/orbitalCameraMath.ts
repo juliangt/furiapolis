@@ -73,9 +73,30 @@ export function boomDistance(
   return clamp(Math.min(desired, hitDistance - collisionMargin), collisionFloor, maxDistance);
 }
 
-/** Exponential smoothing of the boom distance so collision pull-in doesn't pop. */
+/**
+ * Exponential smoothing of the boom distance so collision pull-in doesn't pop.
+ */
 export function smoothDistance(current: number, target: number, alpha: number): number {
   return current + (target - current) * alpha;
+}
+
+/**
+ * Asymmetric boom smoothing (issue #184): when an occlusion hit forces the
+ * camera IN (`target < current`) the boom snaps toward the target at
+ * `pullInRate` (near-instant) so fast sweeps never show wall interiors for
+ * several frames; when clear again, the camera eases back out at the gentler
+ * `pullOutRate` (SPEC 06 §2 smoothing). Framerate-independent exponential
+ * approach, monotonic, no overshoot.
+ */
+export function approachBoomDistance(
+  current: number,
+  target: number,
+  dt: number,
+  pullInRate: number,
+  pullOutRate: number,
+): number {
+  const rate = target < current ? pullInRate : pullOutRate;
+  return smoothDistance(current, target, smoothingAlpha(rate, dt));
 }
 
 /**

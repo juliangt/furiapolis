@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { SLOT_CONFIG, TOOL_HUD_LABELS, sampleBandColor, sampleBandPattern } from '@/core/config';
+import { FREQUENCY_CONFIG, SLOT_CONFIG, TOOL_HUD_LABELS, sampleBandColor, sampleBandPattern } from '@/core/config';
 import { gameEvents } from '@/core/events';
-import { slotGlyphs } from '@/core/input';
-import { useSettingsStore, useToolStore, type ToolMode } from '@/core/store';
+import { slotGlyphs, toolActionGlyph } from '@/core/input';
+import { useHarmonyStore, useSettingsStore, useToolStore } from '@/core/store';
+import { resolveActionLegend, type LegendActionId } from '@/core/systems/actionLegend';
 import type { SlotState } from '@/core/systems/frequency';
+import {
+  getTargetingSnapshot,
+  subscribeTargeting,
+  type TargetingSnapshot,
+} from '@/core/systems/targeting';
 import { useLastInputDevice } from './useLastInputDevice';
 import './ui.css';
 
@@ -15,8 +21,19 @@ import './ui.css';
  */
 const PROGRESS_WRITE_INTERVAL_MS = 100;
 
-/** Modes shown left-to-right in the mode strip (SPEC 03 §3). */
-const MODE_ORDER: readonly ToolMode[] = ['absorb', 'inject', 'invert', 'pulse'];
+/**
+ * Legend order (SPEC 03 §3) — the four Diapasón operations bound directly
+ * to their inputs (LMB/RMB/Q/R), no mode toggling (issue #185).
+ */
+const LEGEND_ORDER: readonly LegendActionId[] = ['absorb', 'inject', 'invert', 'pulse'];
+
+/** Legend id → semantic `InputAction` for glyph resolution. */
+const LEGEND_INPUT_ACTION: Record<LegendActionId, Parameters<typeof toolActionGlyph>[0]> = {
+  absorb: 'absorb',
+  inject: 'inject',
+  invert: 'invertPhase',
+  pulse: 'pulse',
+};
 
 interface SlotViewProps {
   slot: SlotState;
@@ -99,10 +116,11 @@ function SlotCell({
  * slot, colorblind band pattern, phase icon, channel progress bar.
  *
  * Subscription discipline (AGENTS.md rule 1): every reactive value is an
- * atomic selector (slots / activeSlotIndex / mode / lock / colorblind), so
+ * atomic selector (slots / activeSlotIndex / lock / colorblind), so
  * React re-renders only on real state changes. Channel progress is NOT React
  * state — a rAF loop throttled to ~10 Hz writes the bar width directly on the
- * DOM node.
+ * DOM node. The contextual action legend (issue #185) subscribes to the
+ * targeting snapshot CHANGES only (event rate, never frame rate).
  *
  * While the Diapasón is locked by the Vigía screech (SPEC 03 §5 "Bloqueo"),
  * the HUD grays out and shows the `RUIDO` caption.
@@ -111,11 +129,35 @@ export function FrequencySlots() {
   // Atomic selectors — each triggers a re-render only when its slice changes.
   const slots = useToolStore((state) => state.slots);
   const activeSlotIndex = useToolStore((state) => state.activeSlotIndex);
-  const mode = useToolStore((state) => state.mode);
   const locked = useToolStore((state) => state.lock.locked);
+  const capturing = useToolStore((state) => state.capture.active);
+  const injecting = useToolStore((state) => state.injectCast.active);
+  const pulseCharging = useToolStore((state) => state.pulseCharge.active);
+  const stability = useHarmonyStore((state) => state.stability);
   const colorblind = useSettingsStore((state) => state.colorblindMode);
   const device = useLastInputDevice();
   const glyphs = slotGlyphs(device);
+
+  // Contextual action legend (issue #185): updated only on targeting
+  // snapshot CHANGE (change-only subscription; seeded lazily like Reticle).
+  const [targeting, setTargeting] = useState<TargetingSnapshot>(getTargetingSnapshot);
+  useEffect(() => subscribeTargeting(setTargeting), []);
+
+  // Pulse availability: stability above the pulse cost. The internal
+  // cooldown lives in the scene frame (`PulseSystem`) and is intentionally
+  // NOT mirrored here — the cost gate is the player-facing "can I pulse"
+  // condition.
+  const pulseReady = stability >= FREQUENCY_CONFIG.pulse.cost;
+  const legend = resolveActionLegend({
+    targetingState: targeting.state,
+    targetKind: targeting.targetKind,
+    toolLocked: locked,
+    capturing,
+    injecting,
+    pulseCharging,
+    activeSlotFilled: slots[activeSlotIndex]?.kind === 'filled',
+    pulseReady,
+  });
 
   // Channeling visibility: React state flips only on the active→idle edges
   // of the capture / pulse-charge sessions, never per frame.
@@ -189,14 +231,22 @@ export function FrequencySlots() {
         ))}
       </div>
       <div className="freq-slots__mode">
-        {MODE_ORDER.map((entry) => (
-          <span
-            key={entry}
-            className={entry === mode ? 'freq-slots__mode-chip freq-slots__mode-chip--active' : 'freq-slots__mode-chip'}
-          >
-            {TOOL_HUD_LABELS.modes[entry]}
-          </span>
-        ))}
+        {LEGEND_ORDER.map((id) => {
+          const entry = legend.find((item) => item.id === id)!;
+          return (
+            <span
+              key={id}
+              data-action={id}
+              data-state={entry.state}
+              className={`freq-slots__mode-chip freq-slots__mode-chip--${entry.state}`}
+            >
+              <span className="freq-slots__mode-glyph">
+                {toolActionGlyph(LEGEND_INPUT_ACTION[id], device)}
+              </span>
+              {TOOL_HUD_LABELS.modes[id]}
+            </span>
+          );
+        })}
         {locked && <span className="freq-slots__lock">{TOOL_HUD_LABELS.lockLabel}</span>}
       </div>
       {channeling && (
