@@ -10,7 +10,7 @@ import {
   RailHound,
   TriggerVolume,
 } from '@/entities';
-import { useSettingsStore } from '@/core/store';
+import { useSettingsStore, useStoryStore } from '@/core/store';
 import { WaterChamber, FloatingPlatform } from '@/scene/WaterChamber';
 import { ChamberShell, Puzzle04A, WaterMarks } from './Puzzle04A';
 import { ValveCrossing } from './ValveCrossing';
@@ -44,6 +44,7 @@ import {
   LEVEL_04_RAILS,
   LEVEL_04_SIGNS,
   LEVEL_04_STATIONS,
+  LEVEL_04_STORY_BEATS,
   LEVEL_04_TRIGGER_VOLUMES,
   SPAWN,
 } from './level-04.data';
@@ -75,6 +76,14 @@ export function Level04() {
   useEffect(() => {
     setCameraModeId('orbit-player');
   }, [setCameraModeId]);
+
+  // Narrative registry (issue #125, SPEC 10 §6): declare the level's beats on
+  // mount — the conductor re-seeds the engine from the save so latched
+  // uniques never replay. Cleared on unmount (same contract as N1/N2).
+  useEffect(() => {
+    useStoryStore.getState().setStoryLevel(LEVEL_04.id, LEVEL_04_STORY_BEATS);
+    return () => useStoryStore.getState().setStoryLevel(null, []);
+  }, []);
 
   return (
     <>
@@ -163,6 +172,8 @@ export function Level04() {
       ))}
       <RailHound id={LEVEL_04_HOUND.id} def={LEVEL_04_HOUND} />
       <DamageVolumeCoordinator />
+      {/* PUZ-04-A/B/C zone triggers + the narrative Vance zone (issue #125:
+          his express-elevator offer fires at the atrium's north doorway). */}
       {LEVEL_04_TRIGGER_VOLUMES.map((volume) => (
         <TriggerVolume key={volume.id} id={volume.id} position={volume.position} size={volume.size} />
       ))}

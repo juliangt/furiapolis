@@ -142,6 +142,36 @@ export const ES_AR_DICTIONARY = {
   'story.n2.clara.presion.3':
     'Y cuando la válvula se arme, el tiempo corre: la Usina no aguanta noventa segundos más de desfase. Apúrate, pero no te apures.',
 
+  // --- Beats de N3..N6 (issue #125, SPEC 10 §3): los beats obligatorios
+  // --- que faltaban — facciones (GDD §4): Turnos del Vapor, Junta de
+  // --- Cristal y Gremio de Afinadores entran en el texto del juego ---------
+  // N3 — Los Turnos del Vapor reconocen a Kael («uno de los que no corta
+  // la luz»): canal tubo (Clara, conciencia obrera), tono cálido y corto.
+  'story.n3.turnos.reconocimiento.1':
+    'Los Turnos del Vapor ya preguntan por vos, Kael. «El afinador que no corta la luz»: así dicen en los diques.',
+  'story.n3.turnos.reconocimiento.2':
+    'Compuertas, trenes, calderas: todo lo que el subsuelo mantiene con las manos pasa por los turnos, y los turnos pasan por los tubos.',
+  'story.n3.turnos.reconocimiento.3':
+    'El Gremio jura neutralidad y vos la estás cumpliendo. Acá abajo esa fama vale más que una llave maestra.',
+  // N4 — Vance ofrece ascensores expresos (siembra la Balanza, GDD §4.3):
+  // canal pantalla, tono burocrático-litúrgico, cifras y promesas.
+  'story.n4.vance.ascensores.1':
+    'Palacio de las Aguas: desfase del 12 por ciento, corrección registrada. La Junta de Cristal valora cada válvula que usted toca, Afinador.',
+  'story.n4.vance.ascensores.2':
+    'La Torre dispone de ascensores expresos para quienes priorizan las torres. Termine su turno abajo y la Balanza anotará la cifra a su favor.',
+  // N5 — La Junta despliega reflectores; Vance «protege la belleza»: canal
+  // pantalla. La vigilancia se vuelve explícita (SPEC 10 §3).
+  'story.n5.vance.belleza.1':
+    'La Junta de Cristal despliega reflectores en la Avenida: tres fuentes, doce vigilias, cero incidentes. El orden también ilumina.',
+  'story.n5.vance.belleza.2':
+    'No tema el haz, Afinador: la Torre protege la belleza. Quien camina derecho no necesita sombras.',
+  // N6 — Clara: «el Teatro era del pueblo; ahora afina a su dueño»: canal
+  // tubo. Peso simbólico (SPEC 10 §3).
+  'story.n6.clara.teatro.1':
+    'El Teatro era del pueblo, Kael: los Turnos lo llenaban los domingos y el Gremio afinaba el timpano.',
+  'story.n6.clara.teatro.2':
+    'Ahora la Junta de Cristal lo usa de cámara de resonancia: hoy afina a su dueño, no al público. Hacé sonar la cadena y devolvé el eco.',
+
   // --- Interludio de mejora de ranura (RF-088, SPEC 10 §3 / issue #41
   // --- parte 5): tarjeta de la Confitería del Molino Aéreo + línea de
   // --- Clara (el beat usa `story.interlude.confiteria.2`, tras la Válvula

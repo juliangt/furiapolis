@@ -6,8 +6,9 @@ import {
   DamageVolumeCoordinator,
   KillVolume,
   Player,
+  TriggerVolume,
 } from '@/entities';
-import { useSettingsStore, useSaveStore } from '@/core/store';
+import { useSettingsStore, useSaveStore, useStoryStore } from '@/core/store';
 import {
   LevelAmbience,
   LevelDecoration,
@@ -37,6 +38,8 @@ import {
   LEVEL_05_REFLECTOR_SHADOW_YAW,
   LEVEL_05_SIGNS,
   LEVEL_05_STATIONS,
+  LEVEL_05_STORY_BEATS,
+  LEVEL_05_TRIGGER_VOLUMES,
   LEVEL_05_TRAM_FLOORS,
   SPAWN,
 } from './level-05.data';
@@ -88,6 +91,14 @@ export function Level05() {
   const puzzleALatched = useSaveStore
     .getState()
     .puzzlesSolved.includes('PUZ-05-A');
+
+  // Narrative registry (issue #125, SPEC 10 §6): declare the level's beats on
+  // mount — the conductor re-seeds the engine from the save so latched
+  // uniques never replay. Cleared on unmount (same contract as N1/N2).
+  useEffect(() => {
+    useStoryStore.getState().setStoryLevel(LEVEL_05.id, LEVEL_05_STORY_BEATS);
+    return () => useStoryStore.getState().setStoryLevel(null, []);
+  }, []);
 
   return (
     <>
@@ -177,6 +188,12 @@ export function Level05() {
       ))}
       {/* Ten-Hour Clock face (issue #134 decision A) — cycle companion of the spawn cota. */}
       <ClockSign hour={LEVEL_05.clockHour} position={ [1.8, 0.9, 6] } rotationY={ -Math.PI / 2 } />
+
+      {/* Narrative zone trigger (issue #125): the Junta/reflectors beat fires
+          on entering the zone-1 mouth volume (excludes the spawn). */}
+      {LEVEL_05_TRIGGER_VOLUMES.map((volume) => (
+        <TriggerVolume key={volume.id} id={volume.id} position={volume.position} size={volume.size} />
+      ))}
 
       {/* Dev-only traversal aid: window.__tpLandmark(name). */}
       <LevelDevBridge landmarks={LEVEL_05_LANDMARKS} />

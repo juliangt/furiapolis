@@ -7,6 +7,7 @@ import type {
 } from '@/core/config';
 import { LEVEL_06 } from '@/core/config/levels.config';
 import type { FrequencyNodeProps } from '@/entities';
+import type { StoryBeat } from '@/core/systems/story';
 import type { DecorRun } from '../decorationInstances';
 import type { KitPiecePlacement, LevelFloorSlab, LevelLandmark, LevelSignPlacement } from '../levelFramework';
 
@@ -102,6 +103,11 @@ export const LEVEL_06_KIT: KitPiecePlacement[] = [
     [-22, 10],
     [26, 10],
   ].map(([x, z]): KitPiecePlacement => ({ asset: 'kit.lamp-monumental', position: [x, 0.1, z] })),
+  // Narrative channel prop (issue #125, SPEC 10 §2): Clara's voice tube by
+  // the hall entry (spawn side) — the N6 beat's diegetic channel (origin =
+  // wall-bracket base facing local +Y; rotated by −π/2 it reads +Z, south,
+  // toward the entry walk line).
+  { asset: 'prop.voice-tube', position: [-16, 0.1, 12], rotationY: -Math.PI / 2 },
 ];
 
 // ---------------------------------------------------------------------------
@@ -359,4 +365,33 @@ export const LEVEL_06_LANDMARKS: readonly LevelLandmark[] = [
   { name: 'boxes', position: [24, 4], hint: 'palcos móviles lane — park with media injections (rx.n6.palco1..3)' },
   { name: 'gate', position: [-20, -3], hint: 'PUZ-06-C dual receivers (media + alta in one window) — door to the alcove' },
   { name: 'valve', position: [-27.5, -3], hint: 'Válvula #6 (behind the dual gate) — decision 6 closes the level' },
+];
+
+// ---------------------------------------------------------------------------
+// Narrative (issue #125, SPEC 10 §3 row N6): the mandatory N6 beat — Clara:
+// «el Teatro era del pueblo; ahora afina a su dueño» (peso simbólico; channel
+// `clara-tube`, whose prop the kit mounts by the hall entry). The beat fires
+// on a zone trigger on the chain-arc approach (spawn far OUTSIDE the volume).
+// UNIQUE + latched like every beat; lines are catalog keys only (RF-109) —
+// the Spanish content lives in `core/i18n/es-AR.ts` (`story.n6.clara.*`).
+// ---------------------------------------------------------------------------
+
+/** Teatro zone trigger: box across the west lane toward the chain arc. */
+export const LEVEL_06_TRIGGER_VOLUMES: Array<{ id: string; position: Vec3; size: Vec3 }> = [
+  // x −17..−11, z −8..0: spans the west lane between the spawn corner and
+  // the resonator arc (watcher alpha patrols z −4, the volume is wide enough
+  // to be unavoidable on the approach); the spawn (−22, 10) stays outside.
+  { id: 'zone.n6.teatro', position: [-14, 1.2, -4], size: [6, 3, 8] },
+];
+
+/** N6 story beats (SPEC 10 §3 — peso simbólico del Teatro). */
+export const LEVEL_06_STORY_BEATS: StoryBeat[] = [
+  {
+    id: 'beat.n6.clara-teatro',
+    levelId: LEVEL_06.id,
+    channel: 'clara-tube',
+    trigger: { kind: 'zone', volumeId: 'zone.n6.teatro' },
+    lines: ['story.n6.clara.teatro.1', 'story.n6.clara.teatro.2'],
+    unique: true,
+  },
 ];

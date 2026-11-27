@@ -1,4 +1,5 @@
 import type { FrequencyNodeProps } from '@/entities';
+import type { StoryBeat } from '@/core/systems/story';
 import type { DetectionOccluderDef, LightFocusParams, RailHoundDef, TurretDef, WatcherRouteDef } from '@/core/config';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
 import { solidDiscCollider } from '../kitColliders';
@@ -100,6 +101,11 @@ export const LEVEL_04_KIT: KitPiecePlacement[] = [
   { asset: 'kit.gear-large', position: [4, 1.8, 2.8], collider: solidDiscCollider(2.5, 0.625, 0.255) }, // atrium rose window hint
   { asset: 'kit.lamp-monumental', position: [9, 0, 13] },
   { asset: 'kit.lamp-monumental', position: [9, 0, -13] },
+  // Narrative channel prop (issue #125, SPEC 10 §2): Vance's monochrome
+  // screen on the divider-1 north face (atrium side, beside the north
+  // doorway) — the N4 beat's diegetic channel (origin = center of the back
+  // face, facing local +Y; rotated by π it reads −X, west, into the atrium).
+  { asset: 'prop.vance-screen', position: [11.9, 2.5, 0], rotationY: Math.PI },
 
   // ── Galerías / sala de columnas (x 12..30): the ornamental maze — two
   //    staggered foundry-column rows. Gaps ≥ 3 m everywhere (≥ 1.2 m min
@@ -732,9 +738,35 @@ export const LEVEL_04_MECHANISMS: Record<string, string> = {
 };
 
 /** PUZ-04-A/B/C zone triggers (validator §12.1 inventory). */
-export const LEVEL_04_TRIGGER_VOLUMES = [
+export const LEVEL_04_TRIGGER_VOLUMES: Array<{ id: string; position: Vec3; size: Vec3 }> = [
   LEVEL_04_PUZZLE_A.climbTrigger,
   LEVEL_04_PUZZLE_A.passageTrigger,
   LEVEL_04_PUZZLE_B.engageTrigger,
   LEVEL_04_PUZZLE_C.solveTrigger,
+  // Narrative zone (issue #125): Vance's express-elevator offer fires in the
+  // atrium, on the approach to the north doorway (x 8..12, z −11..−5) — right
+  // in front of the divider-mounted screen. The spawn (x 4, z 8) stays
+  // outside the box.
+  { id: 'zone.n4.vance', position: [10, 1.2, -8], size: [4, 3, 6] },
+];
+
+// ---------------------------------------------------------------------------
+// Narrative (issue #125, SPEC 10 §3 row N4): the mandatory N4 beat — Vance
+// offers express elevators if Kael prioritises the towers (seeds La Balanza,
+// GDD §4.3; channel `vance-screen`, whose prop the kit mounts on the divider
+// wall). UNIQUE + latched like every beat; lines are catalog keys only
+// (RF-109) — the Spanish content lives in `core/i18n/es-AR.ts`
+// (`story.n4.vance.*`).
+// ---------------------------------------------------------------------------
+
+/** N4 story beats (SPEC 10 §3 — Vance refuerza la decisión de la Balanza). */
+export const LEVEL_04_STORY_BEATS: StoryBeat[] = [
+  {
+    id: 'beat.n4.vance-ascensores',
+    levelId: LEVEL_04.id,
+    channel: 'vance-screen',
+    trigger: { kind: 'zone', volumeId: 'zone.n4.vance' },
+    lines: ['story.n4.vance.ascensores.1', 'story.n4.vance.ascensores.2'],
+    unique: true,
+  },
 ];

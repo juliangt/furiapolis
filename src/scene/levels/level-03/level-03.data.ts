@@ -1,5 +1,6 @@
 import type { FrequencyNodeProps } from '@/entities';
 import type { RailHoundDef } from '@/core/config';
+import type { StoryBeat } from '@/core/systems/story';
 import type { KitPiecePlacement, LevelSignPlacement } from '../levelFramework';
 import { solidDiscCollider } from '../kitColliders';
 import type { DecorRun } from '../decorationInstances';
@@ -96,6 +97,11 @@ export const LEVEL_03_KIT: KitPiecePlacement[] = [
   { asset: 'kit.lamp-monumental', position: [-10, 0, 32] },
   { asset: 'kit.lamp-monumental', position: [4, 0, 36] },
   { asset: 'kit.lamp-monumental', position: [20, 0, 32] },
+  // Narrative channel prop (issue #125, SPEC 10 §2): Clara's voice tube at
+  // the muelle A west end, beside the spawn — the N3 beat's diegetic channel
+  // (bronze acoustic tube, origin = wall-bracket base facing local +Y; local
+  // +Y rotated by −π/2 reads +Z, north, toward the quay walk line).
+  { asset: 'prop.voice-tube', position: [-24, 0.1, 33], rotationY: -Math.PI / 2 },
   // Quay props (crane counterweight stand-ins + pipe runs).
   { asset: 'kit.valve-giant', position: [-34, 0, 40] },
   { asset: 'kit.pipe-straight', position: [-20, 2.6, 44] },
@@ -693,4 +699,40 @@ export const LEVEL_03_WATER_PLANES: Array<{ position: Vec3; size: [number, numbe
   { position: [0, -0.9, -18], size: [52, 16] }, // north ring
   { position: [18, -0.9, 0], size: [16, 20] }, // east ring
   { position: [-18, -0.9, 0], size: [16, 20] }, // west ring
+];
+
+// ---------------------------------------------------------------------------
+// Narrative (issue #125, SPEC 10 §3 row N3): the mandatory N3 beat — Los
+// Turnos del Vapor recognise Kael as «uno de los que no corta la luz» (the
+// GDD §4 factions enter the game text; afinador neutral). Clara relays the
+// workers' recognition through her bronze tube (channel `clara-tube`), which
+// the kit mounts beside the spawn. The beat fires on a zone trigger across
+// the muelle A walk line toward the embark zone (spawn far OUTSIDE the
+// volume). UNIQUE: latched into the save at start, never replayed on
+// re-entry, death or reload (N1/N2 semantics). Lines are catalog keys only
+// (RF-109) — the Spanish content lives in `core/i18n/es-AR.ts`
+// (`story.n3.turnos.*`).
+// ---------------------------------------------------------------------------
+
+/** Turnos del Vapor zone trigger: box across the south quay walk line. */
+export const LEVEL_03_TRIGGER_VOLUMES: Array<{ id: string; position: Vec3; size: Vec3 }> = [
+  // x −4..4, z 28..32: spans the south quay walk (z 26..48) on the direct
+  // spawn → gondola-embark line; the spawn (x −30, z 34) stays far outside.
+  { id: 'zone.n3.turnos', position: [0, 1.2, 30], size: [8, 3, 4] },
+];
+
+/** N3 story beats (SPEC 10 §3 — factions: afinador neutral). */
+export const LEVEL_03_STORY_BEATS: StoryBeat[] = [
+  {
+    id: 'beat.n3.turnos-vapor',
+    levelId: LEVEL_03.id,
+    channel: 'clara-tube',
+    trigger: { kind: 'zone', volumeId: 'zone.n3.turnos' },
+    lines: [
+      'story.n3.turnos.reconocimiento.1',
+      'story.n3.turnos.reconocimiento.2',
+      'story.n3.turnos.reconocimiento.3',
+    ],
+    unique: true,
+  },
 ];
