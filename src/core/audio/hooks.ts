@@ -33,6 +33,7 @@ import {
   subtitleLineDurationMs,
   type AudioBusId,
   type Band,
+  type MusicPresetId,
 } from '../config';
 import { gameEvents } from '../events';
 import { useCampaignStore, useHarmonyStore, useSettingsStore, useToolStore } from '../store';
@@ -154,11 +155,17 @@ export function attachAudio(
   // Tango porteño music layer (issue #172, SPEC 12 §7): per-level presets
   // from the manifest (`LevelDefinition.music`) crossfade ON TOP of the
   // stratum ambience — same store subscription, same game-clock contract.
+  // Overlay scenes (main menu, Confitería interludes, endings) override the
+  // level preset while active, in that precedence; the menu theme and the
+  // ending ids come over the event bus / phase changes, never via ui/ →
+  // scene/ imports. `applyMusic()` re-resolves the effective preset after
+  // ANY of the three sources moves.
   const music = new MusicScheduler(engine);
+  let overlayMusic: MusicPresetId | null = null;
   const pushAmbience = () => {
     const level = LEVELS.find((entry) => entry.id === useCampaignStore.getState().levelId);
     ambience.setStratum(level?.stratum ?? null);
-    music.setPreset(level?.music ?? null);
+    music.setPreset(overlayMusic ?? level?.music ?? null);
   };
   pushAmbience();
   const unsubscribeCampaign = useCampaignStore.subscribe(pushAmbience);
@@ -253,10 +260,28 @@ export function attachAudio(
       murmur.stop(); // pending syllable timers must not speak through pause
     } else if (next === 'playing') {
       paused = false;
+      overlayMusic = null; // leaving the menu: back to the level preset
       pushHeartbeat();
       ambience.resume();
       music.resume();
+      pushAmbience();
+    } else if (next === 'menu') {
+      // Main-menu bandoneón theme (issue #172): overrides the level preset
+      // while the menu is on screen; playing clears the overlay.
+      overlayMusic = 'menu';
+      pushAmbience();
     }
+  });
+  // Ending music (issue #172): each ending scene has its own preset whose id
+  // mirrors `EndingSceneId` — the mediador resolves INTO `harmonyZero`'s
+  // pure major chord. `ending:scene-finished` clears the overlay.
+  const offEndingStarted = gameEvents.on('ending:started', ({ sceneId }) => {
+    overlayMusic = sceneId;
+    pushAmbience();
+  });
+  const offEndingFinished = gameEvents.on('ending:scene-finished', () => {
+    overlayMusic = null;
+    pushAmbience();
   });
 
   const offDesync = gameEvents.on('harmony:desynced', () => {
@@ -395,12 +420,26 @@ export function attachAudio(
     gameEvents.on('story:beat-completed', () => {
       murmur.stop();
     }),
+    // Confitería del Molino Aéreo interludes (RF-088, issue #172): the
+    // milonga is diegetic to the confitería — overlay while the interlude
+    // card is active, back to the level preset on finish (either path:
+    // completed or skipped).
+    gameEvents.on('interlude:started', () => {
+      overlayMusic = 'confiteria';
+      pushAmbience();
+    }),
+    gameEvents.on('interlude:finished', () => {
+      overlayMusic = null;
+      pushAmbience();
+    }),
   ];
 
   return () => {
     for (const off of offs) off();
     offDesync();
     offPhaseChanged();
+    offEndingStarted();
+    offEndingFinished();
     unsubscribeHarmony();
     heartbeat.dispose();
     ambience.dispose();

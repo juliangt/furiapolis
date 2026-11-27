@@ -242,3 +242,49 @@ describe('music layer wiring (issue #172)', () => {
     ).toBe(true);
   });
 });
+
+describe('music overlays: menu / interludes / endings (issue #172)', () => {
+  afterEach(() => {
+    useCampaignStore.setState({ levelId: 'level-01' });
+  });
+
+  function lastPadGain(): number | undefined {
+    return engine.spatial.filter((u) => u.id === 'music:pad').at(-1)?.gain;
+  }
+
+  it('the menu phase plays the menu theme over the level preset', () => {
+    gameEvents.emit('game:phase-changed', { previous: 'playing', next: 'menu' });
+    expect(lastPadGain()).toBe(MUSIC_CONFIG.presets.menu.pad?.gain);
+    // Entering the game clears the overlay: back to the level preset (N1
+    // has none until phase 5, so silence).
+    gameEvents.emit('game:phase-changed', { previous: 'menu', next: 'playing' });
+    expect(lastPadGain()).toBe(0);
+  });
+
+  it('the Confitería interlude milonga overrides the level and restores on finish', () => {
+    useCampaignStore.setState({ levelId: 'level-03' });
+    engine.spatial.length = 0;
+    gameEvents.emit('interlude:started', { beatId: 'b', unlockedSlots: 2 });
+    expect(lastPadGain()).toBe(MUSIC_CONFIG.presets.confiteria.pad?.gain);
+    gameEvents.emit('interlude:finished', { beatId: 'b' });
+    expect(lastPadGain()).toBe(MUSIC_CONFIG.presets.docks.pad?.gain);
+  });
+
+  it('each ending plays its own preset and finishes back to silence', () => {
+    useCampaignStore.setState({ levelId: 'level-08' }); // N8: no music of its own
+    engine.spatial.length = 0;
+    gameEvents.emit('ending:started', { sceneId: 'ending-mediador' });
+    expect(lastPadGain()).toBe(MUSIC_CONFIG.presets['ending-mediador'].pad?.gain);
+    gameEvents.emit('ending:scene-finished', { sceneId: 'ending-mediador' });
+    expect(lastPadGain()).toBe(0);
+  });
+
+  it('the interlude overlay wins over the level until finished', () => {
+    useCampaignStore.setState({ levelId: 'level-03' });
+    gameEvents.emit('interlude:started', { beatId: 'b', unlockedSlots: 2 });
+    // A campaign store re-push (any level event) must NOT drop the overlay.
+    useCampaignStore.setState({ levelId: 'level-03' });
+    expect(lastPadGain()).toBe(MUSIC_CONFIG.presets.confiteria.pad?.gain);
+    gameEvents.emit('interlude:finished', { beatId: 'b' });
+  });
+});
