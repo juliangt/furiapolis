@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { REJECTION_REASON_LABELS, RETICLE_HZ_CONFIG, TOOL_HUD_LABELS } from '@/core/config';
+import {
+  REJECTION_REASON_LABELS,
+  RETICLE_HZ_CONFIG,
+  RETICLE_MAGNET_CONFIG,
+  TOOL_HUD_LABELS,
+} from '@/core/config';
 import { gameEvents } from '@/core/events';
 import {
-  getAimOffsetSnapshot,
+  getReticleMagnetSnapshot,
   getTargetingSnapshot,
-  subscribeAimOffset,
+  subscribeReticleMagnet,
   subscribeTargeting,
-  type AimOffsetSnapshot,
+  type ReticleMagnetSnapshot,
   type TargetingSnapshot,
 } from '@/core/systems/targeting';
 import './ui.css';
@@ -37,10 +42,12 @@ export function Reticle() {
   // Seeded lazily from the CURRENT runtime: updates are change-only, so a
   // state written before mount would otherwise never reach us (part 9 fix).
   const [snapshot, setSnapshot] = useState<TargetingSnapshot>(getTargetingSnapshot);
-  // Aim pitch offset mirror (issue #178): percent of viewport height from
-  // center (positive = down), updated only on CHANGE — matches the offset
-  // applied to the aim ray in `scene/TargetingSystem`.
-  const [aimOffset, setAimOffset] = useState<AimOffsetSnapshot>(getAimOffsetSnapshot);
+  // Reticle magnet mirror (issue #178 deliverable 4): blended offsets in
+  // percent of viewport height from center (resting bias + magnet pull) and
+  // the 0..1 magnet strength, updated only on CHANGE — matches the glide
+  // computed in `scene/TargetingSystem`. The magnet is presentation-feel:
+  // it never moves the aim ray.
+  const [magnet, setMagnet] = useState<ReticleMagnetSnapshot>(getReticleMagnetSnapshot);
   // Transient flash signal; a timeout ref clears it without leaking timers.
   const [flash, setFlash] = useState<'invert' | 'discard' | 'pulse' | 'pulse-failed' | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -78,8 +85,8 @@ export function Reticle() {
 
   // Subscribe to snapshot CHANGES (event rate, never frame rate).
   useEffect(() => subscribeTargeting(setSnapshot), []);
-  // Aim-offset CHANGES (only while the offset moves — issue #178).
-  useEffect(() => subscribeAimOffset(setAimOffset), []);
+  // Magnet snapshot CHANGES (only while the reticle glides — issue #178).
+  useEffect(() => subscribeReticleMagnet(setMagnet), []);
 
   const { state, reason } = snapshot;
   const bandClass =
@@ -99,12 +106,16 @@ export function Reticle() {
           ? 'reticle--pulse-failed'
           : '';
 
+  // "Attracted" visual (issue #178 deliverable 4): active above the config
+  // strength threshold — distinct from `reticle--engaged` (locked/valid).
+  const magnetActive = magnet.strength > RETICLE_MAGNET_CONFIG.minStrength;
+
   return (
     <div
-      className={`reticle ${bandClass} ${flashClass} ${toolLocked ? 'reticle--tool-locked' : ''}`}
-      // Mirrors the aim-ray pitch offset: percent of viewport height → vh
-      // (positive = below center), so the DOM reticle tracks the ray exactly.
-      style={{ transform: `translateY(${aimOffset.offsetYPercent}vh)` }}
+      className={`reticle ${bandClass} ${flashClass} ${toolLocked ? 'reticle--tool-locked' : ''} ${magnetActive ? 'reticle--magnet' : ''}`}
+      // Resting bias + magnet pull, pre-blended by the scene: percents of the
+      // viewport height from center → vh (positive = right / down).
+      style={{ transform: `translate(${magnet.offsetXPercent}vh, ${magnet.offsetYPercent}vh)` }}
       aria-hidden
     >
       <span

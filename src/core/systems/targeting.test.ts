@@ -8,22 +8,22 @@ import { resolveReticleState } from './targeting';
  */
 import {
   aimOffsetRadToScreenPercent,
-  aimOffsetRuntime,
   angularDistance,
   applyAimPitchOffset,
   clampAimOffsetRad,
   effectiveRange,
-  getAimOffsetSnapshot,
+  getReticleMagnetSnapshot,
   getTargetingSnapshot,
   isInCone,
   isInRange,
   pickBestTarget,
-  subscribeAimOffset,
+  reticleMagnetRuntime,
+  subscribeReticleMagnet,
   subscribeTargeting,
   targetingRuntime,
-  updateAimOffsetSnapshot,
+  updateReticleMagnetSnapshot,
   updateTargetingSnapshot,
-  type AimOffsetSnapshot,
+  type ReticleMagnetSnapshot,
   type TargetingNode,
   type TargetingSnapshot,
 } from './targeting';
@@ -382,21 +382,40 @@ describe('pickBestTarget with a downward aim offset (issue #178 regression)', ()
     const { pick } = pickBestTarget([lowNode], camPos, offset, toleranceDeg);
     expect(pick?.node.id).toBe('em.low');
   });
+
+  it('is deterministic with no pointer input: the ray depends only on the resting bias (deliverable 4 revert)', () => {
+    // The pointer-driven accumulation was reverted: consecutive frames with
+    // no input must produce byte-identical rays/picks (no hidden module
+    // state left to accumulate deltas).
+    const camPos: [number, number, number] = [0, 1.6, 0];
+    const aim: [number, number, number] = [0, 0, -1];
+    const lowNode = node('em.low', [0, 0.85, -6]);
+    const offset = applyAimPitchOffset(aim, AIM_OFFSET_CONFIG.defaultDownRad);
+    const first = pickBestTarget([lowNode], camPos, offset, 6);
+    const second = pickBestTarget([lowNode], camPos, offset, 6);
+    expect(first.pick?.node.id).toBe('em.low');
+    expect(second.pick).toEqual(first.pick);
+    expect(second.pick?.angularDistance).toBe(first.pick?.angularDistance);
+  });
 });
 
-describe('aim-offset snapshot (issue #178)', () => {
+describe('reticle magnet snapshot (issue #178 deliverable 4)', () => {
   it('is change-only with fresh copies, mirroring the targeting snapshot pattern', () => {
-    const seen: AimOffsetSnapshot[] = [];
-    const unsubscribe = subscribeAimOffset((snapshot) => seen.push(snapshot));
-    expect(updateAimOffsetSnapshot(3.4)).toBe(true);
-    expect(updateAimOffsetSnapshot(3.4)).toBe(false); // no change → no notify
-    updateAimOffsetSnapshot(0);
+    const seen: ReticleMagnetSnapshot[] = [];
+    const unsubscribe = subscribeReticleMagnet((snapshot) => seen.push(snapshot));
+    expect(updateReticleMagnetSnapshot(1.5, 3.4, 0.8)).toBe(true);
+    expect(updateReticleMagnetSnapshot(1.5, 3.4, 0.8)).toBe(false); // no change → no notify
+    updateReticleMagnetSnapshot(0, 0, 0);
     unsubscribe();
-    updateAimOffsetSnapshot(3.4); // unsubscribed → no notify
+    updateReticleMagnetSnapshot(1.5, 3.4, 0.8); // unsubscribed → no notify
     expect(seen).toHaveLength(2);
-    expect(seen[0]).not.toBe(aimOffsetRuntime);
-    expect(seen[0].offsetYPercent).toBe(3.4);
-    expect(getAimOffsetSnapshot().offsetYPercent).toBe(3.4);
-    updateAimOffsetSnapshot(0);
+    expect(seen[0]).not.toBe(reticleMagnetRuntime);
+    expect(seen[0]).toEqual({ offsetXPercent: 1.5, offsetYPercent: 3.4, strength: 0.8 });
+    expect(getReticleMagnetSnapshot()).toEqual({
+      offsetXPercent: 1.5,
+      offsetYPercent: 3.4,
+      strength: 0.8,
+    });
+    updateReticleMagnetSnapshot(0, 0, 0);
   });
 });

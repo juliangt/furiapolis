@@ -187,22 +187,42 @@ export const LOCK_CONFIG = {
 } as const;
 
 /**
- * Aim-offset tunables for the reticle/aim ray (issue #178, not spec-normative):
+ * Aim-offset tunable for the reticle/aim ray (issue #178, not spec-normative):
  * with mouse gameplay input disabled the camera pitch sits at 0 and the raw
  * aim ray reads high (pivots at `PLAYER_CAMERA_CONFIG.targetHeight`), so lower
  * frequency nodes fall outside the aim cone. A small downward default pitch
- * lowers the ray; while the mouse is disabled, raw pointer deltas nudge the
- * offset further (accumulated + clamped, no pointer lock / camera orbit).
- * When the mouse is enabled again the accumulated part resets to 0 and the
- * camera takes over aiming (only the default downward bias remains).
+ * lowers the ray; the DOM reticle mirrors it. This offset is a constant
+ * resting bias — the pointer NEVER moves it (deliverable 3's mouse-driven
+ * movement was reverted in deliverable 4, replaced by `RETICLE_MAGNET_CONFIG`).
  */
 export const AIM_OFFSET_CONFIG = {
   /** Default downward aim pitch in rad (≈ 4°: reticle starts slightly below center). */
   defaultDownRad: 4 * (Math.PI / 180),
-  /** Clamp for the TOTAL offset (default + accumulated), in rad each way. */
+  /** Safety clamp for the resting offset, in rad each way. */
   maxRad: 30 * (Math.PI / 180),
-  /** Sensitivity of raw pointer deltas: rad per px of vertical movement. */
-  sensitivityRadPerPx: 0.003,
+} as const;
+
+/**
+ * Reticle magnet mode (issue #178 deliverable 4, modeled on the #163
+ * interaction magnet): when the targeting system has a picked node, the
+ * DOM reticle visually eases toward the node's projected screen position —
+ * "attracted" feedback that helps players read where the acquisition cone
+ * actually points. Pure presentation-feel tuning: it NEVER moves the aim
+ * ray (the 6° cone, range, LOS and ranking are untouched) and its strength
+ * eases to 0 with no target, off-screen or behind-camera nodes.
+ */
+export const RETICLE_MAGNET_CONFIG = {
+  /**
+   * Magnet envelope in rad from the aim ray (slightly larger than the 6°
+   * acquisition cone): strength is 1 dead-on and smoothsteps to 0 here.
+   * Beyond the cone no node is picked at all, so this mostly shapes how the
+   * strength falls off across the inside of the cone.
+   */
+  snapRadiusRad: 8 * (Math.PI / 180),
+  /** Exponential approach rate for the reticle glide (1/s of the remaining offset). */
+  approachRate: 12,
+  /** Strength above which the `reticle--magnet` visual class activates. */
+  minStrength: 0.15,
 } as const;
 
 /**
@@ -307,6 +327,7 @@ export const FREQUENCY_CONFIG = {
   chain: RESONANCE_CHAIN_CONFIG,
   dualGate: RESONANCE_DUAL_GATE_CONFIG,
   aimOffset: AIM_OFFSET_CONFIG,
+  magnet: RETICLE_MAGNET_CONFIG,
 } as const;
 
 /** Tuning ranges so dev overlays / tuning tools can validate against SPEC 03. */

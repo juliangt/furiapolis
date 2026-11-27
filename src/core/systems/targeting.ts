@@ -371,47 +371,70 @@ export function getTargetingSnapshot(): TargetingSnapshot {
 }
 
 // ---------------------------------------------------------------------------
-// Aim-offset snapshot (issue #178): mirrors the aim ray offset to the DOM
+// Reticle magnet snapshot (issue #178 deliverable 4): mirrors the magnetized
+// reticle position to the DOM
 // ---------------------------------------------------------------------------
 
 /**
- * Vertical reticle offset as a percent of the viewport height from center
- * (positive = below center). Kept SEPARATE from `TargetingSnapshot` so the
- * offset can move every frame while the pointer moves without touching the
- * change-only target state (reticle only re-renders while the offset moves).
+ * Reticle magnet state, kept SEPARATE from `TargetingSnapshot` so the
+ * reticle can glide every frame without touching the change-only target
+ * state (reticle only re-renders while the magnet actually moves). Offsets
+ * are percents of the viewport height from screen center (positive x =
+ * right, positive y = down) — the resting 4° downward bias already blended
+ * in by the scene; `strength` drives the `reticle--magnet` visual class.
  */
-export interface AimOffsetSnapshot {
+export interface ReticleMagnetSnapshot {
+  offsetXPercent: number;
   offsetYPercent: number;
+  /** 0..1 magnet ease (1 = on the node, 0 = resting bias only). */
+  strength: number;
 }
 
-/** Module-level aim-offset snapshot, written by the scene frame system. */
-export const aimOffsetRuntime: AimOffsetSnapshot = { offsetYPercent: 0 };
+/** Module-level magnet snapshot, written by the scene frame system. */
+export const reticleMagnetRuntime: ReticleMagnetSnapshot = {
+  offsetXPercent: 0,
+  offsetYPercent: 0,
+  strength: 0,
+};
 
-type AimOffsetListener = (snapshot: AimOffsetSnapshot) => void;
+type ReticleMagnetListener = (snapshot: ReticleMagnetSnapshot) => void;
 
-const aimOffsetListeners = new Set<AimOffsetListener>();
+const reticleMagnetListeners = new Set<ReticleMagnetListener>();
 
 /**
- * Write the vertical reticle offset (percent, positive = down). Change-only
- * like `updateTargetingSnapshot`; returns whether anything changed.
+ * Write the reticle magnet state. Change-only like `updateTargetingSnapshot`;
+ * returns whether anything changed.
  */
-export function updateAimOffsetSnapshot(offsetYPercent: number): boolean {
-  if (aimOffsetRuntime.offsetYPercent === offsetYPercent) return false;
-  aimOffsetRuntime.offsetYPercent = offsetYPercent;
-  const copy: AimOffsetSnapshot = { offsetYPercent };
-  for (const listener of aimOffsetListeners) listener(copy);
+export function updateReticleMagnetSnapshot(
+  offsetXPercent: number,
+  offsetYPercent: number,
+  strength: number,
+): boolean {
+  const current = reticleMagnetRuntime;
+  if (
+    current.offsetXPercent === offsetXPercent &&
+    current.offsetYPercent === offsetYPercent &&
+    current.strength === strength
+  ) {
+    return false;
+  }
+  current.offsetXPercent = offsetXPercent;
+  current.offsetYPercent = offsetYPercent;
+  current.strength = strength;
+  const copy: ReticleMagnetSnapshot = { offsetXPercent, offsetYPercent, strength };
+  for (const listener of reticleMagnetListeners) listener(copy);
   return true;
 }
 
-/** Subscribe to aim-offset CHANGES (fresh copy per notification). */
-export function subscribeAimOffset(listener: AimOffsetListener): () => void {
-  aimOffsetListeners.add(listener);
+/** Subscribe to magnet snapshot CHANGES (fresh copy per notification). */
+export function subscribeReticleMagnet(listener: ReticleMagnetListener): () => void {
+  reticleMagnetListeners.add(listener);
   return () => {
-    aimOffsetListeners.delete(listener);
+    reticleMagnetListeners.delete(listener);
   };
 }
 
-/** Current aim-offset snapshot as a fresh copy (seed-on-mount like targeting). */
-export function getAimOffsetSnapshot(): AimOffsetSnapshot {
-  return { ...aimOffsetRuntime };
+/** Current magnet snapshot as a fresh copy (seed-on-mount like targeting). */
+export function getReticleMagnetSnapshot(): ReticleMagnetSnapshot {
+  return { ...reticleMagnetRuntime };
 }
