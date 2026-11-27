@@ -34,6 +34,13 @@ export interface WatcherConeFrameState {
   yaw: number;
   /** Current FSM phase — Vision maps it to the cone color. */
   state: WatcherFsmStateId;
+  /**
+   * Suspicion buildup 0..1 (issue #186): `confirmedS / hysteresisS` from the
+   * SAME hysteresis accumulator the detection used — lets every cone
+   * consumer (normal-vision lamp, Schematic fill) read the pre-confirm
+   * grace-window ramp, not just the binary FSM phase.
+   */
+  suspicion: number;
 }
 
 /** What a Watcher registers on mount. */

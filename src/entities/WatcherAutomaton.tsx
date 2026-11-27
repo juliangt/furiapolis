@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useRef } from 'react';
 import {
   AnimationMixer,
+  Color,
+  DoubleSide,
   LoopOnce,
   LoopRepeat,
+  MeshBasicMaterial,
   Quaternion,
+  SphereGeometry,
   Vector3,
+  type Material,
+  type Mesh,
+  type MeshStandardMaterial,
   type AnimationAction,
 } from 'three';
 import type { RapierRigidBody } from '@react-three/rapier';
@@ -13,6 +20,7 @@ import { BlenderAsset, useBlenderModel, type NamedNodeMap } from '@/assets-pipel
 import {
   WATCHER_DETECTION_CONFIG,
   WATCHER_FSM_CONFIG,
+  WATCHER_TELEGRAPH_CONFIG,
   type LightFocusParams,
   type WatcherRouteDef,
 } from '@/core/config';
@@ -41,9 +49,12 @@ import {
 import { gameNowMs, getGameDelta } from '@/core/time';
 import {
   registerWatcherCone,
+  suspicionRatio,
+  watcherTelegraphVisual,
   type WatcherConeFrameState,
 } from '@/core/systems';
 import { BaseActor } from './BaseActor';
+import { stepSearchYaw } from './watcherSearchMotion';
 import { playerRuntime } from './playerRuntime';
 import {
   registerDamageVolume,
@@ -98,6 +109,54 @@ const _forward = new Vector3();
 const _target = new Vector3();
 const _lamp = new Vector3();
 const _quat = new Quaternion();
+/** Telegraph colors resolved ONCE from config (lerped per frame, in place). */
+const _idleColor = new Color(WATCHER_TELEGRAPH_CONFIG.colorIdle);
+const _suspiciousColor = new Color(WATCHER_TELEGRAPH_CONFIG.colorSuspicious);
+const _alertColor = new Color(WATCHER_TELEGRAPH_CONFIG.colorAlert);
+const _coneColor = new Color();
+
+/**
+ * Collects the LampHead mesh materials, CLONED per instance (SkeletonUtils
+ * clones share materials — one watcher's alert glow must not light every
+ * other watcher). Returns null when the node is absent; empty materials are
+ * skipped. Idempotent: pass the previous array to keep the clones stable.
+ */
+function collectLampMaterials(node: Mesh | undefined, previous: Material[] | null): Material[] | null {
+  if (!node || previous) return previous;
+  const clones: Material[] = [];
+  node.traverse((child) => {
+    const mesh = child as Mesh;
+    if (!mesh.isMesh || !mesh.material) return;
+    if (Array.isArray(mesh.material)) {
+      mesh.material = mesh.material.map((source) => {
+        const clone = source.clone();
+        clones.push(clone);
+        return clone;
+      });
+    } else {
+      const clone = mesh.material.clone();
+      mesh.material = clone; // swap in the per-instance material
+      clones.push(clone);
+    }
+  });
+  return clones;
+}
+
+/**
+ * Applies the telegraph ramp to the cloned LampHead materials (issue #186):
+ * emissive color lerped idle → suspicious → alert and intensity from the
+ * telegraph values. Materials without an `emissive` property (unlit) are
+ * skipped — the ramp degrades gracefully to the cone alone.
+ */
+function applyLampEmissive(materials: Material[] | null, color: Color, intensity: number): void {
+  if (!materials) return;
+  for (const material of materials) {
+    const standard = material as MeshStandardMaterial;
+    if (!standard.emissive) continue;
+    standard.emissive.copy(color);
+    standard.emissiveIntensity = intensity;
+  }
+}
 
 /** Ring-ride orbit (boss arena F2, E16 part 4 — SPEC 08 §3): the watcher's
     world position tracks a rotating carrier ring around this axis. */
@@ -152,6 +211,8 @@ export function WatcherAutomaton({ id, route, foci = [], orbit, groundYAt }: Wat
    * no per-frame allocation (AGENTS rule 1).
    */
   const illuminationFociRef = useRef<LightFocusParams[]>([]);
+  /** Per-instance clones of the LampHead materials (emissive ramp target). */
+  const lampMaterialsRef = useRef<Material[] | null>(null);
   const waypointIndexRef = useRef(0);
   const yawRef = useRef(initialYaw);
   const pulseRef = useRef<{ origin: WatcherPoint; radius: number } | null>(null);
@@ -184,6 +245,13 @@ export function WatcherAutomaton({ id, route, foci = [], orbit, groundYAt }: Wat
   // --- Asset binding (same route as KaelModel / WatcherClipViewer) --------
   const handleNodes = (nodes: NamedNodeMap) => {
     nodesRef.current = nodes;
+    // Issue #186: clone the LampHead materials per instance so this
+    // watcher's emissive ramp never leaks into other watchers (the
+    // SkeletonUtils clone shares materials by reference).
+    lampMaterialsRef.current = collectLampMaterials(
+      nodes[LAMP_HEAD_NODE] as Mesh | undefined,
+      lampMaterialsRef.current,
+    );
     if (mixerRef.current || !nodes[WATCHER_ROOT_NODE]) return;
     mixerRef.current = new AnimationMixer(nodes[WATCHER_ROOT_NODE]);
   };
@@ -245,6 +313,7 @@ export function WatcherAutomaton({ id, route, foci = [], orbit, groundYAt }: Wat
     eyeZ: route.waypoints[0][1],
     yaw: initialYaw,
     state: initialFsm.state,
+    suspicion: 0,
   });
   useEffect(() => {
     return registerWatcherCone({
@@ -272,6 +341,44 @@ export function WatcherAutomaton({ id, route, foci = [], orbit, groundYAt }: Wat
   // --- Occlusion query (shared Rapier filter: static geometry + declared
   //     dynamic occluders; player body excluded — E09 part 3 semantics) ----
   const isBlocked = useMemo(() => createOcclusionQuery(world), [world]);
+
+  // --- Normal-vision telegraph volume (issue #186) -------------------------
+  // The SAME spherical-cap shape as the Schematic Vision cone (slant ≤ reach
+  // AND angle ≤ half angle — `isInsideCone` geometry), rendered as a subtle
+  // translucent lamp light so the cone is readable OUTSIDE Vision. Mounted
+  // as a body child at the eye height: the kinematic body rotation carries
+  // it with the yaw — the fill is mutated per frame from the telegraph
+  // values (material writes only, no React state, AGENTS.md rule 1).
+  const lampCone = useMemo(() => {
+    const geometry = new SphereGeometry(
+      WATCHER_DETECTION_CONFIG.coneDistance,
+      24,
+      6,
+      0,
+      Math.PI * 2,
+      0,
+      WATCHER_DETECTION_CONFIG.coneAngle / 2,
+    );
+    geometry.rotateX(Math.PI / 2); // cap pole +Y → +Z (opens toward +Z)
+    const material = new MeshBasicMaterial({
+      color: WATCHER_TELEGRAPH_CONFIG.colorIdle,
+      transparent: true,
+      opacity: WATCHER_TELEGRAPH_CONFIG.coneOpacityIdle,
+      side: DoubleSide,
+      depthWrite: false,
+    });
+    return { geometry, material };
+  }, []);
+  // The frame loop mutates the material THROUGH A REF (react-hooks
+  // immutability: render-scope values are never modified after render).
+  const lampConeMaterialRef = useRef(lampCone.material);
+  useEffect(
+    () => () => {
+      lampCone.geometry.dispose();
+      lampCone.material.dispose();
+    },
+    [lampCone],
+  );
 
   // --- Per-frame behavior (the SPEC 02 §2 extension point) -----------------
   const onTick = (body: RapierRigidBody) => {
@@ -417,14 +524,32 @@ export function WatcherAutomaton({ id, route, foci = [], orbit, groundYAt }: Wat
     debug.damaging = damaging;
     debug.shrieked = fsm.shrieked;
 
+    // Telegraph ramp (issue #186): suspicion buildup from the SAME hysteresis
+    // accumulator the detection confirmed against, plus the FSM phase →
+    // lamp-cone fill + LampHead emissive (frame-side material writes only).
+    const suspicion = suspicionRatio(hyst.state.confirmedS, WATCHER_DETECTION_CONFIG.hysteresisS);
+    const telegraph = watcherTelegraphVisual(fsm.state, suspicion);
+    if (telegraph.acquired) {
+      _coneColor.copy(_alertColor);
+    } else {
+      _coneColor.copy(_idleColor).lerp(_suspiciousColor, telegraph.suspicion);
+    }
+    const lampMaterial = lampConeMaterialRef.current;
+    if (lampMaterial) {
+      lampMaterial.color.copy(_coneColor);
+      lampMaterial.opacity = telegraph.coneOpacity;
+    }
+    applyLampEmissive(lampMaterialsRef.current, _coneColor, telegraph.lampIntensity);
+
     // Schematic Vision cone pose (RF-065): mirror the SAME detection inputs
-    // (eye anchor, yaw) + the FSM phase — mutated in place, no allocations.
+    // (eye anchor, yaw) + the FSM phase + suspicion — mutated in place.
     const cone = coneFrameStateRef.current;
     cone.eyeX = _eye.x;
     cone.eyeY = _eye.y;
     cone.eyeZ = _eye.z;
     cone.yaw = yawRef.current;
     cone.state = fsm.state;
+    cone.suspicion = suspicion;
   };
 
   if (import.meta.env.DEV) {
@@ -449,6 +574,14 @@ export function WatcherAutomaton({ id, route, foci = [], orbit, groundYAt }: Wat
     >
       {/* Visual only — no collider: watchers never push the player. */}
       <BlenderAsset asset="enemy.watcher" onNodesReady={handleNodes} />
+      {/* Normal-vision lamp cone (issue #186): subtle detection-volume
+          telegraph at the eye height, rotated by the kinematic body. */}
+      <mesh
+        geometry={lampCone.geometry}
+        material={lampCone.material}
+        position={[0, WATCHER_DETECTION_CONFIG.eyeHeight, 0]}
+        frustumCulled={false}
+      />
     </BaseActor>
   );
 }
@@ -593,7 +726,15 @@ function tickChase(
   }
 }
 
-/** Search: walk to the last-seen spot, then sweep the head looking around. */
+/**
+ * Search: walk to the last-seen spot, THEN sweep the head looking around.
+ * Issue #186 fix: the sweep no longer overwrites the yaw every frame while
+ * walking (that snapped the rotation on entering `search` and jittered while
+ * moving). The pure `stepSearchYaw` contract guarantees yaw continuity:
+ * turn-rate-limited facing while approaching, turn-rate-limited sweep after
+ * arrival — never more than `turnRateRadS * delta` per frame in either
+ * regime (regression-tested in `watcherSearchMotion.test.ts`).
+ */
 function tickSearch(
   body: RapierRigidBody,
   fsm: WatcherFsmState,
@@ -610,18 +751,16 @@ function tickSearch(
   const dz = seen.z - pos.z;
   const dist = Math.hypot(dx, dz);
   const baseYaw = dist > 1e-3 ? Math.atan2(dx, dz) : yawRef.current;
-  if (dist > 0.5) {
+  if (dist > WATCHER_FSM_CONFIG.searchArrivalRadiusM) {
     const speed = route.patrolSpeedMps ?? WATCHER_FSM_CONFIG.patrolSpeedMps;
-    const step = Math.min(speed * delta, dist - 0.5);
+    const step = Math.min(speed * delta, dist - WATCHER_FSM_CONFIG.searchArrivalRadiusM);
     moveAndFace(body, pos.x + (dx / dist) * step, pos.z + (dz / dist) * step, baseYaw, yawRef, delta, groundY);
+    return;
   }
-  // Look-around: triangle wave over the base yaw (config amplitude).
-  const t = fsm.stateTimeS % 2;
-  const tri = t < 1 ? t * 2 - 1 : 1 - (t - 1) * 2;
-  const sweepYaw = baseYaw + tri * WATCHER_FSM_CONFIG.searchYawAmplitudeRad;
-  _quat.setFromAxisAngle(UP, sweepYaw);
+  // Arrived: sweep smoothly (the yaw update itself is pure + tested).
+  yawRef.current = stepSearchYaw(yawRef.current, dist, baseYaw, fsm.stateTimeS, delta);
+  _quat.setFromAxisAngle(UP, yawRef.current);
   body.setNextKinematicRotation(_quat);
-  yawRef.current = sweepYaw;
 }
 
 /** Shared translate + rotate: smooth yaw at the configured turn rate. */

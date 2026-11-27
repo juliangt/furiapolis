@@ -30,6 +30,7 @@ export * from './timer';
 export * from './valveSequence';
 export * from './volumeShapes';
 export * from './watcherCones';
+export * from './watcherTelegraph';
 export * from './wadeRegistry';
 export * from './waterLevel';
 export * from './bossPhases';

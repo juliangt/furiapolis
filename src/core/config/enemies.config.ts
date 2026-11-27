@@ -40,6 +40,32 @@ export const WATCHER_DETECTION_CONFIG = {
 } as const;
 
 /**
+ * Normal-vision TELEGRAPH parameters (issue #186): the subtle lamp cone and
+ * `LampHead` emissive ramp that make the 0.3 s suspicion grace window and the
+ * FSM phase readable OUTSIDE Schematic Vision. Colors are the same language
+ * as `VISION_CONFIG.watcherCone` (neutral yellow → warning orange) so the
+ * normal-vision cue and the schematic cone read identically.
+ */
+export const WATCHER_TELEGRAPH_CONFIG = {
+  /** Lamp-cone opacity while cruising (patrol, no suspicion buildup). */
+  coneOpacityIdle: 0.07,
+  /** Lamp-cone opacity at full alert (acquired phases — clearly visible). */
+  coneOpacityMax: 0.22,
+  /** Lamp-cone opacity at FULL suspicion just before the shriek. */
+  coneOpacitySuspicious: 0.15,
+  /** Neutral lamp tone (patrol / search / stunned, no suspicion). */
+  colorIdle: '#d8b84a',
+  /** Pre-confirm suspicion ramp target (buildup readable mid-grace). */
+  colorSuspicious: '#e8a13a',
+  /** Acquired threat tone (alert / chase). */
+  colorAlert: '#e4572e',
+  /** LampHead emissive intensity while cruising. */
+  lampIntensityIdle: 0.6,
+  /** LampHead emissive intensity at full alert. */
+  lampIntensityMax: 2.4,
+} as const;
+
+/**
  * Level-data contract for a DETECTION OCCLUDER (E09 part 3, SPEC 07 §0.1
  * condition 2): a collider that legitimately blocks detection rays. Occluder
  * semantics — STATIC level geometry (fixed colliders: walls, kit placements)
@@ -104,6 +130,12 @@ export const WATCHER_FSM_CONFIG = {
   turnRateRadS: 3,
   /** Half yaw amplitude of the look-around sweep while in `search` (rad). */
   searchYawAmplitudeRad: Math.PI / 3,
+  /**
+   * Search arrival radius (m): the sweep only starts once the watcher is
+   * this close to `lastSeen` (issue #186 — sweeping while still walking
+   * snapped the yaw every frame).
+   */
+  searchArrivalRadiusM: 0.5,
   /** Chase clamp radius (m) from the route anchor: "cannot leave its zone". */
   patrolZoneRadiusM: 25,
   /** Waypoint reach radius (m): closer than this counts as arrived. */

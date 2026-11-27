@@ -172,6 +172,12 @@ export const VISION_CONFIG = {
   watcherCone: {
     /** Neutral phase (patrol / search / stunned): the accent yellow. */
     neutralColor: '#D8B84A',
+    /**
+     * Pre-confirm suspicion ramp target (issue #186): the fill lerps
+     * neutral → suspicious with `confirmedS / hysteresisS` so the 0.3 s
+     * grace window reads in Vision too, before the binary alert flip.
+     */
+    suspiciousColor: '#E88A3A',
     /** Threat phase (alert / chase — acquired, SPEC 07 §1): warning orange. */
     alertColor: '#E4572E',
     /** Solid rim (line work over the 30% fill). */

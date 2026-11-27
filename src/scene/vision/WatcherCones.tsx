@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
 import {
   BufferGeometry,
+  Color,
   Float32BufferAttribute,
   LineBasicMaterial,
   LineLoop,
@@ -48,6 +49,9 @@ import { rimCirclePoints, sphericalCapParams } from './coneVolumeMath';
  * component owns their look entirely); with an empty registry it renders
  * nothing, so scenes without Watchers carry no cost.
  */
+/** Module-level scratch color (suspicion lerp target — no per-frame alloc). */
+const _suspiciousColor = new Color();
+
 export function WatcherCones() {
   // Registration lifetime only (watcher mount/unmount fires the listener).
   // External-store subscription (`useSyncExternalStore`): the registry is
@@ -139,12 +143,16 @@ function WatcherCone({ registration }: { registration: WatcherConeRegistration }
     group.position.set(state.eyeX, state.eyeY, state.eyeZ);
     group.rotation.y = state.yaw;
 
-    // Color shifts with the FSM phase (material write, not React state).
-    fillMaterial.color.set(
-      isWatcherAcquired(state.state)
-        ? VISION_CONFIG.watcherCone.alertColor
-        : VISION_CONFIG.watcherCone.neutralColor,
-    );
+    // Color shifts with the FSM phase AND the suspicion buildup (material
+    // write, not React state; issue #186 — the 0.3 s grace window reads in
+    // Vision too via `suspicion`, lerp computed in place, no allocations).
+    if (isWatcherAcquired(state.state)) {
+      fillMaterial.color.set(VISION_CONFIG.watcherCone.alertColor);
+    } else {
+      fillMaterial.color.set(VISION_CONFIG.watcherCone.neutralColor);
+      _suspiciousColor.set(VISION_CONFIG.watcherCone.suspiciousColor);
+      fillMaterial.color.lerp(_suspiciousColor, state.suspicion);
+    }
   });
 
   return (
