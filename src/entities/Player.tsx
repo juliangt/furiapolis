@@ -397,6 +397,10 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
         JUMP_CONFIG.terminalFallSpeedMps,
         invertedRef.current,
       );
+    } else if (upwardImpulse > 0) {
+      // Boss F3 lift-off (issue #132): accumulate while still grounded so
+      // the upward impulse can unground the capsule on this tick's move.
+      verticalVelocityRef.current += upwardImpulse * delta;
     } else {
       verticalVelocityRef.current = 0;
     }

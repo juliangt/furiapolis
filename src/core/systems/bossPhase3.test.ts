@@ -4,6 +4,7 @@ import {
   creditPhase3Absorb,
   creditPhase3Invert,
   initialPhase3Sequence,
+  phase3UpwardImpulseMps2,
   isPhase3AbsorbWindowOpen,
   isPhase3BacklashActive,
   isPhase3PulseActive,
@@ -243,5 +244,28 @@ describe('resolvePhase3Projection', () => {
         expectedSourceId: HEART_EMITTER,
       }).outcome,
     ).toBe('ignored');
+  });
+});
+
+describe('phase3UpwardImpulseMps2 (issue #132 — SPEC 08 §6 rule 6)', () => {
+  const G = 20;
+  const cfg = { impulseScale: 0.5, ceilingYM: 10 };
+
+  it('publishes impulseScale × gravity while the pulse is active', () => {
+    expect(phase3UpwardImpulseMps2(true, 0.1, G, cfg)).toBe(10);
+  });
+
+  it('is zero when the pulse is off', () => {
+    expect(phase3UpwardImpulseMps2(false, 0.1, G, cfg)).toBe(0);
+  });
+
+  it('shuts off above the soft ceiling (bounded float)', () => {
+    expect(phase3UpwardImpulseMps2(true, 10, G, cfg)).toBe(10);
+    expect(phase3UpwardImpulseMps2(true, 10.01, G, cfg)).toBe(0);
+  });
+
+  it('scales linearly with the configured impulse scale', () => {
+    expect(phase3UpwardImpulseMps2(true, 1, G, { impulseScale: 0, ceilingYM: 10 })).toBe(0);
+    expect(phase3UpwardImpulseMps2(true, 1, G, { impulseScale: 1, ceilingYM: 10 })).toBe(G);
   });
 });
