@@ -74,6 +74,12 @@ export interface SavedSettings {
    * additive extension: legacy v1 saves lack it and load with `false`.
    */
   reduceFlicker?: boolean;
+  /**
+   * Gameplay mouse input master switch (issue #163). OPTIONAL additive
+   * extension: legacy v1 saves lack it and load with `false` (the default —
+   * mouse gameplay input off unless explicitly enabled).
+   */
+  mouseEnabled?: boolean;
   volumes: {
     master: number;
     ambient: number;
@@ -153,6 +159,7 @@ export function buildSaveSettings(settings: {
   subtitleSize: string;
   revealLayers: Record<string, boolean>;
   reduceFlicker: boolean;
+  mouseEnabled: boolean;
   audioVolumes: Record<'master' | 'ambient' | 'mechanics' | 'ui', number>;
 }): SavedSettings {
   return {
@@ -164,6 +171,7 @@ export function buildSaveSettings(settings: {
     subtitleSize: settings.subtitleSize,
     revealLayers: { ...settings.revealLayers },
     reduceFlicker: settings.reduceFlicker,
+    mouseEnabled: settings.mouseEnabled,
     // Schema names the bus `mechanic`; the store/audio bus is `mechanics`.
     volumes: {
       master: settings.audioVolumes.master,
@@ -264,6 +272,10 @@ export function parseSave(raw: string): ParseSaveResult {
         Object.values(data.settings.revealLayers).some((v) => typeof v !== 'boolean'))) ||
     (data.settings.reduceFlicker !== undefined &&
       typeof data.settings.reduceFlicker !== 'boolean') ||
+    // Optional additive field (issue #163): validated ONLY when present so
+    // legacy v1 saves without it still parse.
+    (data.settings.mouseEnabled !== undefined &&
+      typeof data.settings.mouseEnabled !== 'boolean') ||
     // Optional additive field (RF-094, issue #41): validated ONLY when
     // present so legacy v1 saves without it still parse.
     (data.storyBeatsFired !== undefined &&

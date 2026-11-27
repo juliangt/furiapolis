@@ -103,6 +103,7 @@ describe('saveStore round-trip', () => {
       subtitleSize: 'normal',
       revealLayers: { cables: true, pipes: true, 'vision-cone': true, 'light-volume': true },
       reduceFlicker: false,
+      mouseEnabled: false, // issue #163 additive field, default off
       volumes: { master: 0.8, ambient: 0.7, mechanic: 0.9, ui: 0.8 },
     });
 

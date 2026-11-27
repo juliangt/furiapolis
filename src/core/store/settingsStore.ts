@@ -68,6 +68,15 @@ export interface SettingsState {
    * the reflector spotlight intensity (purely visual; detection unaffected).
    */
   reduceFlicker: boolean;
+  /**
+   * Gameplay mouse input master switch (issue #163): mouse camera orbit,
+   * absorb/inject clicks, wheel slot-cycling and pointer lock are disabled
+   * unless explicitly enabled here. Default OFF — gamepad/keyboard players
+   * never get mouse-driven camera drift; UI menus stay mouse-operable
+   * regardless (they are plain DOM overlays outside this gate). Consumed
+   * via `getState()` polls in `core/input` (no re-render per frame).
+   */
+  mouseEnabled: boolean;
   setRevealLayer: (layer: RevealLayerSettingId, enabled: boolean) => void;
   /** Bulk restore (save load): replaces the whole map in one set + event-free. */
   setRevealLayers: (layers: Record<RevealLayerSettingId, boolean>) => void;
@@ -87,6 +96,8 @@ export interface SettingsState {
   setSubtitleSize: (size: SubtitleSize) => void;
   toggleSubtitles: () => void;
   setCameraSensitivity: (sensitivity: number) => void;
+  setMouseEnabled: (enabled: boolean) => void;
+  toggleMouseEnabled: () => void;
 }
 
 const QUALITY_ORDER = Object.keys(QUALITY_CONFIG) as QualityLevel[];
@@ -107,6 +118,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   cameraSensitivity: PLAYER_CAMERA_CONFIG.sensitivity,
   revealLayers: buildDefaultRevealLayers(),
   reduceFlicker: false,
+  mouseEnabled: false,
 
   setRevealLayer: (layer, enabled) => {
     const previous = get().revealLayers[layer];
@@ -222,5 +234,19 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     set({ cameraSensitivity: clamped });
     // No dedicated bus event yet: the camera reads the store per frame and
     // the save system subscribes to the whole store.
+  },
+
+  setMouseEnabled: (enabled) => {
+    const previous = get().mouseEnabled;
+    if (previous === enabled) return;
+    set({ mouseEnabled: enabled });
+    // No bus event: the input gate polls the store (`core/input` stays
+    // store-free via injected source) and the save system subscribes to the
+    // whole store. Disabling mid-pointer-lock exits the lock in the scene
+    // wiring (CameraRig), which owns the DOM lock lifecycle.
+  },
+
+  toggleMouseEnabled: () => {
+    get().setMouseEnabled(!get().mouseEnabled);
   },
 }));

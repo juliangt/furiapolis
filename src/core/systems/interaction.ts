@@ -301,3 +301,15 @@ export function subscribeInteraction(listener: InteractionListener): () => void 
 export function getInteractionSnapshot(): InteractionSnapshot {
   return { ...interactionRuntime };
 }
+
+/**
+ * The candidate currently SELECTED behind the shown prompt (issue #163
+ * interaction magnet): its world position feeds the player's magnet
+ * auto-alignment. `null` when no prompt is active or the id is stale (an
+ * unregistered candidate during teardown). Frame-rate safe: plain getter
+ * over module state, no allocation.
+ */
+export function getSelectedCandidate(): InteractionCandidate | null {
+  if (promptId === null) return null;
+  return candidates.get(promptId) ?? null;
+}

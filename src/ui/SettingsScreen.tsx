@@ -72,6 +72,7 @@ const REVEAL_LAYER_ROWS: Array<{ id: RevealLayerSettingId; labelKey: Translation
 const ROW_IDS = [
   'quality',
   'sensitivity',
+  'mouse',
   'vol-master',
   'vol-ambient',
   'vol-mechanics',
@@ -114,6 +115,9 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
   const toggleRevealLayer = useSettingsStore((state) => state.toggleRevealLayer);
   const reduceFlicker = useSettingsStore((state) => state.reduceFlicker);
   const toggleReduceFlicker = useSettingsStore((state) => state.toggleReduceFlicker);
+  // Gameplay mouse input (issue #163): off by default, opt-in here.
+  const mouseEnabled = useSettingsStore((state) => state.mouseEnabled);
+  const toggleMouseEnabled = useSettingsStore((state) => state.toggleMouseEnabled);
 
   const device = useLastInputDevice();
 
@@ -141,6 +145,15 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
                 adjustScalarValue(cameraSensitivity, delta, sensitivityMin, sensitivityMax, 0.01),
               ),
             activate: () => {},
+          },
+        ],
+        // Gameplay mouse toggle (issue #163): ←→ and A/Enter flip it; the
+        // input gate polls the store, so the change applies immediately.
+        [
+          'mouse',
+          {
+            adjust: () => toggleMouseEnabled(),
+            activate: () => toggleMouseEnabled(),
           },
         ],
         ...VOLUME_BUSES.map(
@@ -216,6 +229,7 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
     [
       quality, setQuality,
       cameraSensitivity, setCameraSensitivity, sensitivityMin, sensitivityMax,
+      mouseEnabled, toggleMouseEnabled,
       audioVolumes, setAudioVolume,
       subtitles, setSubtitles,
       subtitleSize, setSubtitleSize,
@@ -349,6 +363,23 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
                 />
                 <span className="settings-screen__value">{cameraSensitivity.toFixed(2)}</span>
               </label>
+              {/* Gameplay mouse input (issue #163): OFF by default — camera
+                  orbit, absorb/inject clicks, wheel cycling and pointer lock
+                  only work when enabled. UI menus stay mouse-operable. */}
+              <div className="settings-screen__row" {...focusProps('mouse')}>
+                <span className="settings-screen__label">{t('settings.mouse.toggle')}</span>
+                <button
+                  type="button"
+                  className="settings-screen__toggle"
+                  aria-pressed={mouseEnabled}
+                  onClick={() => toggleMouseEnabled()}
+                >
+                  <span className="settings-screen__toggle-glyph" aria-hidden="true">
+                    {mouseEnabled ? '◉' : '○'}
+                  </span>
+                  {mouseEnabled ? t('settings.toggle.on') : t('settings.toggle.off')}
+                </button>
+              </div>
             </fieldset>
 
             {/* Audio buses (RF-113). */}

@@ -15,6 +15,7 @@
  * `readOrbitInput()` once per frame.
  */
 import { GAMEPAD_RIGHT_STICK } from '../config';
+import { isMouseInputEnabled } from './mouseGate';
 import { applyRadialDeadzone, readGamepads, type InputEventTarget } from './input';
 
 /** Per-frame orbit deltas returned by `readOrbitInput()`. */
@@ -150,15 +151,23 @@ export function setOrbitPointerLocked(locked: boolean): void {
 
 // Device readers -------------------------------------------------------------
 
+// Gameplay mouse gate (issue #163): while disabled, pointer events are
+// ignored outright (no button tracking, no drag fallback, no deltas) and the
+// accumulator is dropped clean. The right stick below is NOT gated — the
+// gate covers mouse input only.
+
 function onPointerDown(event: Event): void {
+  if (!isMouseInputEnabled()) return;
   orbitPointerDown(accumulator, event as PointerLikeEvent);
 }
 
 function onPointerUp(event: Event): void {
+  if (!isMouseInputEnabled()) return;
   orbitPointerUp(accumulator, event as PointerLikeEvent);
 }
 
 function onPointerMove(event: Event): void {
+  if (!isMouseInputEnabled()) return;
   orbitPointerMove(accumulator, event as PointerLikeEvent);
 }
 
@@ -183,6 +192,14 @@ function readRightStick(): { x: number; y: number } {
 /** Polls pointer + right-stick deltas; resets the accumulator. Once per frame. */
 export function readOrbitInput(): OrbitDelta {
   const stick = readRightStick();
+  // Gameplay mouse gate (issue #163): pointer deltas read as zero while the
+  // Mouse setting is off, discarding any stale accumulated drag (a toggle
+  // mid-drag can never inject motion).
+  if (!isMouseInputEnabled()) {
+    accumulator.pendingDX = 0;
+    accumulator.pendingDY = 0;
+    return { pointerDX: 0, pointerDY: 0, stickX: stick.x, stickY: stick.y };
+  }
   const delta = orbitConsumeDelta(accumulator);
   return {
     pointerDX: delta.dx,

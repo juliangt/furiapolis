@@ -17,6 +17,7 @@
  *   are rate-limited and the game keeps running in the middle-drag fallback.
  */
 import { setOrbitPointerLocked } from './cameraOrbit';
+import { isMouseInputEnabled } from './mouseGate';
 import { isActionHeld } from './input';
 
 /** Minimum delay between lock attempts after a failure (browser cooldown ~1.25 s). */
@@ -85,9 +86,15 @@ export class PointerLockController {
   /**
    * Click/tap gesture on the canvas: locks while playing, resumes + locks
    * while paused, no-op while locked.
+   *
+   * Gameplay mouse gate (issue #163): the gesture is gameplay-scoped — with
+   * the Mouse setting off it never locks and never click-to-resumes (the
+   * player resumes with keyboard/gamepad). UI menus are DOM overlays and
+   * stay mouse-operable outside this path. Losing the lock while playing
+   * still pauses via `handleLockChange` (the Esc gesture is keyboard input).
    */
   handleCanvasClick(requester: PointerLockRequester): void {
-    if (this.locked) return;
+    if (this.locked || !isMouseInputEnabled()) return;
     const phase = this.hooks.getPhase();
     if (phase === 'paused') {
       this.hooks.onResume();

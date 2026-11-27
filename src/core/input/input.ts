@@ -21,6 +21,7 @@ import {
   clampAnalogAxis,
   type InputAction,
 } from '../config';
+import { isMouseInputEnabled } from './mouseGate';
 
 /** Per-action button state in a frame snapshot. */
 export interface ButtonState {
@@ -233,6 +234,10 @@ function readKeyboardActionHeld(action: InputAction): boolean {
 }
 
 function readMouseActionHeld(action: InputAction): boolean {
+  // Gameplay mouse gate (issue #163): LMB/RMB semantics (absorb/inject) are
+  // off unless the player enables the Mouse setting. `mouseDown` still
+  // records raw presses so UI/other consumers are unaffected.
+  if (!isMouseInputEnabled()) return false;
   const button = MOUSE_MAP[action];
   return button !== undefined && mouseDown.has(button);
 }
@@ -397,6 +402,11 @@ export function readInput(): InputState {
 
   // Wheel cycling (SPEC 03 §2 / RF-018): one accumulated notch per frame —
   // scroll down = next slot, scroll up = previous slot (wraps mod 3).
+  // Gameplay mouse gate (issue #163): while disabled, pending notches are
+  // dropped (a toggle mid-scroll can never fire a slot change).
+  if (!isMouseInputEnabled()) {
+    pendingWheelSteps = 0;
+  }
   if (pendingWheelSteps !== 0) {
     slotPressed = true;
     const step = Math.sign(pendingWheelSteps);
@@ -512,6 +522,9 @@ function onBlur(): void {
 
 function onWheel(event: Event): void {
   markInputDevice('keyboard');
+  // Gameplay mouse gate (issue #163): wheel slot-cycling is gameplay input —
+  // ignore notches while disabled (the glyph-device mark stays; cosmetic).
+  if (!isMouseInputEnabled()) return;
   const wheel = event as WheelEvent;
   if (wheel.deltaMode !== 0) return; // only pixel-mode notches count
   if (wheel.deltaY >= WHEEL_SLOT_THRESHOLD) pendingWheelSteps += 1;

@@ -160,3 +160,118 @@ describe('settingsStore reveal layers + reduce flicker (issue #124)', () => {
     expect(parsed.settings.reduceFlicker).toBe(true);
   });
 });
+
+// --- Gameplay mouse input toggle (issue #163) ------------------------------
+
+describe('settingsStore mouseEnabled (issue #163)', () => {
+  beforeEach(() => {
+    storage.clear();
+    useSettingsStore.setState({ mouseEnabled: false });
+  });
+
+  it('defaults to OFF on a fresh save (mouse gameplay input disabled)', () => {
+    // Fresh store slice: the default in the creator is false.
+    expect(useSettingsStore.getState().mouseEnabled).toBe(false);
+  });
+
+  it('setMouseEnabled flips the flag; same-value calls are no-ops', () => {
+    useSettingsStore.getState().setMouseEnabled(true);
+    expect(useSettingsStore.getState().mouseEnabled).toBe(true);
+    useSettingsStore.getState().setMouseEnabled(true);
+    expect(useSettingsStore.getState().mouseEnabled).toBe(true);
+    useSettingsStore.getState().setMouseEnabled(false);
+    expect(useSettingsStore.getState().mouseEnabled).toBe(false);
+  });
+
+  it('toggleMouseEnabled flips the flag both ways', () => {
+    useSettingsStore.getState().toggleMouseEnabled();
+    expect(useSettingsStore.getState().mouseEnabled).toBe(true);
+    useSettingsStore.getState().toggleMouseEnabled();
+    expect(useSettingsStore.getState().mouseEnabled).toBe(false);
+  });
+
+  it('persists instantly as the additive save field mouseEnabled', () => {
+    useSaveStore.setState({ lastCheckpoint: null, discardedReason: null, puzzlesSolved: [] });
+    attachSavePersistence();
+    useSettingsStore.getState().setMouseEnabled(true);
+    const parsed = JSON.parse(storage.get(SAVE_STORAGE_KEY)!) as SaveData;
+    expect(parsed.settings.mouseEnabled).toBe(true);
+  });
+
+  it('restores from a legacy save without the field as OFF', () => {
+    // A pre-#163 v1 save: no mouseEnabled anywhere. loadSave must not throw
+    // and must land on the default (off).
+    storage.set(
+      SAVE_STORAGE_KEY,
+      JSON.stringify({
+        schemaVersion: 1,
+        levelId: '',
+        checkpointId: null,
+        harmony: 100,
+        slots: [null, null, null],
+        slotsUnlocked: 3,
+        balance: [],
+        puzzlesSolved: [],
+        settings: {
+          quality: 'high',
+          subs: true,
+          colorblind: false,
+          volumes: { master: 1, ambient: 1, mechanic: 1, ui: 1 },
+        },
+      }),
+    );
+    useSaveStore.getState().loadSave();
+    expect(useSettingsStore.getState().mouseEnabled).toBe(false);
+  });
+
+  it('restores mouseEnabled=true from a #163 save', () => {
+    useSaveStore.setState({ lastCheckpoint: null, discardedReason: null, puzzlesSolved: [] });
+    storage.set(
+      SAVE_STORAGE_KEY,
+      JSON.stringify({
+        schemaVersion: 1,
+        levelId: '',
+        checkpointId: null,
+        harmony: 100,
+        slots: [null, null, null],
+        slotsUnlocked: 3,
+        balance: [],
+        puzzlesSolved: [],
+        settings: {
+          quality: 'high',
+          subs: true,
+          colorblind: false,
+          mouseEnabled: true,
+          volumes: { master: 1, ambient: 1, mechanic: 1, ui: 1 },
+        },
+      }),
+    );
+    useSaveStore.getState().loadSave();
+    expect(useSettingsStore.getState().mouseEnabled).toBe(true);
+  });
+
+  it('discards a save with a non-boolean mouseEnabled (corrupt)', () => {
+    storage.set(
+      SAVE_STORAGE_KEY,
+      JSON.stringify({
+        schemaVersion: 1,
+        levelId: '',
+        checkpointId: null,
+        harmony: 100,
+        slots: [null, null, null],
+        slotsUnlocked: 3,
+        balance: [],
+        puzzlesSolved: [],
+        settings: {
+          quality: 'high',
+          subs: true,
+          colorblind: false,
+          mouseEnabled: 'yes',
+          volumes: { master: 1, ambient: 1, mechanic: 1, ui: 1 },
+        },
+      }),
+    );
+    useSaveStore.getState().loadSave();
+    expect(useSaveStore.getState().discardedReason).toBe('corrupt');
+  });
+});
