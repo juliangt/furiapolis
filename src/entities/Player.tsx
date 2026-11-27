@@ -37,6 +37,7 @@ import {
   stepYawToward,
   substepDisplacement,
   updateJumpTimers,
+  variableJumpGravityMultiplier,
   type JumpTimers,
   type XZVector,
 } from './playerMovement';
@@ -390,9 +391,22 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
       }
       verticalVelocityRef.current = vy;
     } else if (!groundedRef.current) {
+      // Variable jump height + fall weight (issue #189): while airborne the
+      // signed gravity carries a multiplier — 1x on a held-jump ascent (the
+      // configured 1.2 m full-hop arc is untouched), jumpCutGravityMultiplier
+      // when jump is released early (short hop), fallGravityMultiplier on the
+      // descent and at the apex (weighted fall). The multiplier is stacked on
+      // top of the GravityZone-scaled signed gravity, so altered (0.3x) and
+      // inverted zones keep their proportional behavior.
+      const jumpMultiplier = variableJumpGravityMultiplier(
+        verticalVelocityRef.current,
+        input.jump.held,
+        invertedRef.current,
+        JUMP_CONFIG,
+      );
       // Signed gravity integrates both pulls (floor/ceiling); the boss F3
       // impulse stacks on top while the conductor publishes it.
-      verticalVelocityRef.current -= gravity * delta;
+      verticalVelocityRef.current -= gravity * jumpMultiplier * delta;
       verticalVelocityRef.current += upwardImpulse * delta;
       // Terminal velocity toward the current ground (SPEC 06 §1.1, signed —
       // issue #132): drift INTO the surface is bounded; the jump arc away
