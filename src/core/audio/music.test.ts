@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { AMBIENCE_CONFIG, MUSIC_CONFIG } from '../config';
+import { AMBIENCE_CONFIG, AUDIO_MUSIC_DEFAULT_VOLUME, MUSIC_CONFIG } from '../config';
 import { stepSeconds } from './musicMath';
 import { MusicScheduler, type MusicEngine } from './music';
 
@@ -36,7 +36,7 @@ function makeEngine(audioTime = 0): MusicEngine & {
       released.push('*');
     },
     playTone: (spec) => {
-      calls.push({ kind: 'note', delayS: spec.delayS ?? 0 });
+      calls.push({ kind: 'note', delayS: spec.delayS ?? 0, gain: spec.gain });
     },
     get contextTime() {
       return time;
@@ -57,6 +57,9 @@ describe('MusicScheduler (issue #172)', () => {
   beforeEach(() => {
     engine = makeEngine(10);
     scheduler = new MusicScheduler(engine);
+    // The #172 behaviors below assume the layer is ENABLED — issue #181
+    // defaults the music volume to 0 (off), so opt in here.
+    scheduler.setVolume(1);
   });
 
   it('starts silent and paused-free', () => {
@@ -238,5 +241,115 @@ describe('MusicScheduler (issue #172)', () => {
   it('uses the ambient bus and ambience priority contract from config', () => {
     expect(MUSIC_CONFIG.bus).toBe(AMBIENCE_CONFIG.bus);
     expect(MUSIC_CONFIG.priority).toBe('ambience');
+  });
+
+  // -- Music volume (issue #181): the layer defaults to OFF (volume 0) ------
+
+  describe('music volume (issue #181)', () => {
+    beforeEach(() => {
+      // Fresh scheduler at the SHIPPED default (0, off) — the outer hook
+      // enables the layer for the legacy #172 suites.
+      engine = makeEngine(10);
+      scheduler = new MusicScheduler(engine);
+    });
+
+    it('defaults to the config default (0 — music off)', () => {
+      expect(AUDIO_MUSIC_DEFAULT_VOLUME).toBe(0);
+      expect(scheduler.volumeLevel).toBe(0);
+    });
+
+    it('with volume 0, setPreset builds NO voices and schedules NO notes', () => {
+      scheduler.setPreset('menu');
+      expect(scheduler.preset).toBe('menu'); // registered, just silent
+      expect(engine.calls).toHaveLength(0);
+      tickAt(scheduler, engine, 10);
+      expect(engine.calls).toHaveLength(0);
+    });
+
+    it('raising the volume above 0 starts the current preset (pad × volume)', () => {
+      scheduler.setPreset('menu');
+      scheduler.setVolume(0.5);
+      const padCalls = engine.calls.filter((call) => call.kind === 'pad');
+      expect(padCalls).toHaveLength(1);
+      expect(padCalls[0].gain).toBe((MUSIC_CONFIG.presets.menu.pad?.gain ?? 0) * 0.5);
+      tickAt(scheduler, engine, 10);
+      const notes = engine.calls.filter((call) => call.kind === 'note');
+      expect(notes.length).toBeGreaterThan(0);
+      // Every note gain is the full-loudness gain scaled by the layer volume.
+      const reference = makeEngine(10);
+      const full = new MusicScheduler(reference);
+      full.setVolume(1);
+      full.setPreset('menu');
+      reference.setAudioTime(10);
+      full.tick();
+      const fullGains = reference.calls.filter((call) => call.kind === 'note').map((call) => call.gain);
+      expect(notes.map((call) => call.gain)).toEqual(fullGains.map((gain) => (gain ?? 0) * 0.5));
+    });
+
+    it('lowers the volume without stopping: pad re-fades and note gains scale', () => {
+      scheduler.setVolume(0.5);
+      scheduler.setPreset('menu');
+      engine.calls.length = 0;
+      scheduler.setVolume(0.2);
+      const padCalls = engine.calls.filter((call) => call.kind === 'pad');
+      expect(padCalls.at(-1)?.gain).toBe((MUSIC_CONFIG.presets.menu.pad?.gain ?? 0) * 0.2);
+      tickAt(scheduler, engine, 10);
+      const notes = engine.calls.filter((call) => call.kind === 'note');
+      expect(notes.length).toBeGreaterThan(0);
+      const reference = makeEngine(10);
+      const full = new MusicScheduler(reference);
+      full.setVolume(1);
+      full.setPreset('menu');
+      reference.setAudioTime(10);
+      full.tick();
+      const fullGains = reference.calls.filter((call) => call.kind === 'note').map((call) => call.gain);
+      expect(notes.map((call) => call.gain)).toEqual(fullGains.map((gain) => (gain ?? 0) * 0.2));
+    });
+
+    it('volume 0 silences the layer: pad ramps to 0 and no notes schedule', () => {
+      scheduler.setVolume(0.5);
+      scheduler.setPreset('menu');
+      engine.calls.length = 0;
+      scheduler.setVolume(0);
+      const padCalls = engine.calls.filter((call) => call.kind === 'pad');
+      expect(padCalls).toHaveLength(1);
+      expect(padCalls[0].gain).toBe(0);
+      tickAt(scheduler, engine, 10.5);
+      expect(engine.calls.filter((call) => call.kind === 'note')).toHaveLength(0);
+    });
+
+    it('re-enabling after 0 re-anchors the loop (no stale note burst)', () => {
+      scheduler.setVolume(0.5);
+      scheduler.setPreset('menu');
+      scheduler.setVolume(0);
+      engine.calls.length = 0;
+      // Jump the clock far ahead while muted, then re-enable: the loop must
+      // re-anchor (pad fades in, notes fire only inside the look-ahead).
+      engine.setAudioTime(500);
+      scheduler.setVolume(0.5);
+      const padCalls = engine.calls.filter((call) => call.kind === 'pad');
+      expect(padCalls.at(-1)?.gain).toBe((MUSIC_CONFIG.presets.menu.pad?.gain ?? 0) * 0.5);
+      tickAt(scheduler, engine, 500);
+      const notes = engine.calls.filter((call) => call.kind === 'note');
+      expect(notes.length).toBeGreaterThan(0);
+      expect(notes.every((note) => (note.delayS ?? 0) <= MUSIC_CONFIG.maxScheduleAheadS)).toBe(true);
+    });
+
+    it('is idempotent for the same volume and clamps out-of-range values', () => {
+      scheduler.setVolume(0.5);
+      engine.calls.length = 0;
+      scheduler.setVolume(0.5);
+      expect(engine.calls).toHaveLength(0);
+      scheduler.setVolume(-1);
+      expect(scheduler.volumeLevel).toBe(0);
+      scheduler.setVolume(2);
+      expect(scheduler.volumeLevel).toBe(1);
+    });
+
+    it('does not duck while muted', () => {
+      scheduler.setPreset('menu');
+      scheduler.duck();
+      expect(scheduler.phase).toBe('idle');
+    });
   });
 });

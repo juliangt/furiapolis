@@ -80,6 +80,14 @@ export interface SavedSettings {
    * mouse gameplay input off unless explicitly enabled).
    */
   mouseEnabled?: boolean;
+  /**
+   * Music layer volume 0..1 (issue #181). OPTIONAL additive extension:
+   * legacy v1 saves lack it and load with the config default (0 — music
+   * off). There is intentionally NO migration from older saves: before this
+   * setting existed music played unconditionally, and the new default
+   * (off unless the player opts in) applies instead.
+   */
+  musicVolume?: number;
   volumes: {
     master: number;
     ambient: number;
@@ -160,6 +168,7 @@ export function buildSaveSettings(settings: {
   revealLayers: Record<string, boolean>;
   reduceFlicker: boolean;
   mouseEnabled: boolean;
+  musicVolume: number;
   audioVolumes: Record<'master' | 'ambient' | 'mechanics' | 'ui', number>;
 }): SavedSettings {
   return {
@@ -172,6 +181,7 @@ export function buildSaveSettings(settings: {
     revealLayers: { ...settings.revealLayers },
     reduceFlicker: settings.reduceFlicker,
     mouseEnabled: settings.mouseEnabled,
+    musicVolume: settings.musicVolume,
     // Schema names the bus `mechanic`; the store/audio bus is `mechanics`.
     volumes: {
       master: settings.audioVolumes.master,
@@ -276,6 +286,12 @@ export function parseSave(raw: string): ParseSaveResult {
     // legacy v1 saves without it still parse.
     (data.settings.mouseEnabled !== undefined &&
       typeof data.settings.mouseEnabled !== 'boolean') ||
+    // Optional additive field (issue #181): validated ONLY when present so
+    // legacy v1 saves without it still parse.
+    (data.settings.musicVolume !== undefined &&
+      (!isFiniteNumber(data.settings.musicVolume) ||
+        data.settings.musicVolume < 0 ||
+        data.settings.musicVolume > 1)) ||
     // Optional additive field (RF-094, issue #41): validated ONLY when
     // present so legacy v1 saves without it still parse.
     (data.storyBeatsFired !== undefined &&

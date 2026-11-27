@@ -63,6 +63,7 @@ beforeEach(() => {
     subtitles: true,
     colorblindMode: false,
     audioVolumes: { master: 0.8, ambient: 0.7, mechanics: 0.9, ui: 0.8 },
+    musicVolume: 0,
   });
 });
 
@@ -104,6 +105,7 @@ describe('saveStore round-trip', () => {
       revealLayers: { cables: true, pipes: true, 'vision-cone': true, 'light-volume': true },
       reduceFlicker: false,
       mouseEnabled: false, // issue #163 additive field, default off
+      musicVolume: 0, // issue #181 additive field, default off
       volumes: { master: 0.8, ambient: 0.7, mechanic: 0.9, ui: 0.8 },
     });
 
@@ -276,6 +278,44 @@ describe('saveStore round-trip', () => {
     useSaveStore.getState().loadSave();
     expect(useSettingsStore.getState().reduceAberration).toBe(true);
     expect(useSettingsStore.getState().cameraSensitivity).toBe(0.2);
+  });
+
+  it('persists musicVolume and restores it (issue #181 round-trip)', () => {
+    useSettingsStore.getState().setMusicVolume(0.6);
+    useSaveStore.getState().saveSettingsPortion();
+
+    const stored = JSON.parse(storage.get(SAVE_STORAGE_KEY)!) as SaveData;
+    expect(stored.settings.musicVolume).toBe(0.6);
+
+    // Reset stores, then load: the persisted choice comes back — a saved
+    // music preference is never overwritten by the default.
+    useSettingsStore.setState({ musicVolume: 0 });
+    useSaveStore.getState().loadSave();
+    expect(useSettingsStore.getState().musicVolume).toBe(0.6);
+  });
+
+  it('loads a legacy save without musicVolume to the default (0, music off — issue #181)', () => {
+    // Legacy v1 save without the optional field (fixture has no musicVolume).
+    storage.set(SAVE_STORAGE_KEY, serializeSave(validSave));
+    useSettingsStore.getState().setMusicVolume(0.8);
+
+    useSaveStore.getState().loadSave();
+
+    expect(useSaveStore.getState().discardedReason).toBeNull();
+    expect(useSettingsStore.getState().musicVolume).toBe(0);
+  });
+
+  it('discards a save with an out-of-range musicVolume as corrupt (issue #181)', () => {
+    const corrupt: SaveData = {
+      ...validSave,
+      settings: { ...validSave.settings, musicVolume: 1.5 },
+    };
+    storage.set(SAVE_STORAGE_KEY, serializeSave(corrupt));
+
+    useSaveStore.getState().loadSave();
+
+    expect(useSaveStore.getState().discardedReason).toBe('corrupt');
+    expect(useSettingsStore.getState().musicVolume).toBe(0);
   });
 
   it('loads a legacy save without the new fields using safe defaults (issue #34)', () => {

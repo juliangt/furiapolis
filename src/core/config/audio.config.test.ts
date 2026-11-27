@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { AMBIENCE_CONFIG, MUSIC_CONFIG, STING_CONFIG } from './audio.config';
+import { AMBIENCE_CONFIG, AUDIO_CONFIG, AUDIO_MUSIC_DEFAULT_VOLUME, MUSIC_CONFIG, STING_CONFIG } from './audio.config';
 
 /** Every track of a preset that holds notes. */
 const TRACK_KEYS = ['melody', 'guitar', 'bass'] as const;
@@ -24,6 +24,11 @@ function eachNote(
 }
 
 describe('MUSIC_CONFIG (issue #172)', () => {
+  it('defaults the music volume to 0 — background music starts OFF (issue #181)', () => {
+    expect(AUDIO_MUSIC_DEFAULT_VOLUME).toBe(0);
+    expect(AUDIO_CONFIG.musicVolumeDefault).toBe(AUDIO_MUSIC_DEFAULT_VOLUME);
+  });
+
   it('declares the required scene presets', () => {
     expect(Object.keys(MUSIC_CONFIG.presets).sort()).toEqual(
       [

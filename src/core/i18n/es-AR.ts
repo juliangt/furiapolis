@@ -526,6 +526,8 @@ export const ES_AR_DICTIONARY = {
   'settings.mouse.toggle': 'Ratón (juego)',
   'settings.audio.master': 'Volumen maestro',
   'settings.audio.ambient': 'Volumen ambiente',
+  // Música (issue #181): capa aparte del bus ambiente; 0 = apagada.
+  'settings.audio.music': 'Volumen de música',
   'settings.audio.mechanic': 'Volumen mecánico',
   'settings.audio.ui': 'Volumen de interfaz',
   'settings.value.percent': '{value} %',

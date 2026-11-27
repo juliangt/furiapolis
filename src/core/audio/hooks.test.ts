@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gameEvents } from '../events';
-import { useCampaignStore, useGameStore, useToolStore } from '../store';
+import { useCampaignStore, useGameStore, useSettingsStore, useToolStore } from '../store';
 import { MUSIC_CONFIG } from '../config';
 import { attachAudio } from './hooks';
 import {
@@ -85,6 +85,9 @@ let detach: () => void;
 
 beforeEach(() => {
   engine = recordingEngine();
+  // Issue #181: music defaults to OFF (volume 0) — these suites exercise the
+  // #172 layer wiring, so enable it before attachAudio seeds the scheduler.
+  useSettingsStore.setState({ musicVolume: 1 });
   detach = attachAudio(undefined, { engine: engine as never });
 });
 

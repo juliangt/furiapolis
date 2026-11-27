@@ -75,6 +75,7 @@ const ROW_IDS = [
   'mouse',
   'vol-master',
   'vol-ambient',
+  'vol-music',
   'vol-mechanics',
   'vol-ui',
   'subtitles',
@@ -103,6 +104,9 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
   const setCameraSensitivity = useSettingsStore((state) => state.setCameraSensitivity);
   const audioVolumes = useSettingsStore((state) => state.audioVolumes);
   const setAudioVolume = useSettingsStore((state) => state.setAudioVolume);
+  // Music layer volume (issue #181): dedicated to the tango layer, default 0.
+  const musicVolume = useSettingsStore((state) => state.musicVolume);
+  const setMusicVolume = useSettingsStore((state) => state.setMusicVolume);
   const subtitles = useSettingsStore((state) => state.subtitles);
   const setSubtitles = useSettingsStore((state) => state.setSubtitles);
   const subtitleSize = useSettingsStore((state) => state.subtitleSize);
@@ -178,6 +182,24 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
             ];
           },
         ),
+        // Music layer volume (issue #181): separate from the ambient bus —
+        // 0 means the tango layer is OFF; raising it enables it live.
+        [
+          'vol-music',
+          {
+            adjust: (delta) =>
+              setMusicVolume(
+                adjustScalarValue(
+                  musicVolume,
+                  delta,
+                  AUDIO_CONFIG.volumeClamp.min,
+                  AUDIO_CONFIG.volumeClamp.max,
+                  0.05,
+                ),
+              ),
+            activate: () => {},
+          },
+        ],
         [
           'subtitles',
           {
@@ -231,6 +253,7 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
       cameraSensitivity, setCameraSensitivity, sensitivityMin, sensitivityMax,
       mouseEnabled, toggleMouseEnabled,
       audioVolumes, setAudioVolume,
+      musicVolume, setMusicVolume,
       subtitles, setSubtitles,
       subtitleSize, setSubtitleSize,
       colorblindMode, setColorblindMode,
@@ -402,6 +425,23 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
                   </span>
                 </label>
               ))}
+              {/* Music layer (issue #181): not a bus — its own settings row
+                  so muting music never silences diegetic ambience. */}
+              <label className="settings-screen__row" {...focusProps('vol-music')}>
+                <span className="settings-screen__label">{t('settings.audio.music')}</span>
+                <input
+                  type="range"
+                  className="settings-screen__range"
+                  min={AUDIO_CONFIG.volumeClamp.min}
+                  max={AUDIO_CONFIG.volumeClamp.max}
+                  step={0.05}
+                  value={musicVolume}
+                  onChange={(event) => setMusicVolume(Number(event.target.value))}
+                />
+                <span className="settings-screen__value">
+                  {t('settings.value.percent', { value: String(Math.round(musicVolume * 100)) })}
+                </span>
+              </label>
             </fieldset>
 
             {/* Subtitles: on/off + text size (RF-093). */}

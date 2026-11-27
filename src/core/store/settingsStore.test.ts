@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PLAYER_CAMERA_CONFIG } from '../config';
+import { AUDIO_MUSIC_DEFAULT_VOLUME, PLAYER_CAMERA_CONFIG } from '../config';
 import { gameEvents } from '../events';
 import { SUBTITLE_SIZES, useSettingsStore } from './settingsStore';
 import { attachSavePersistence, useSaveStore } from './saveStore';
@@ -273,5 +273,35 @@ describe('settingsStore mouseEnabled (issue #163)', () => {
     );
     useSaveStore.getState().loadSave();
     expect(useSaveStore.getState().discardedReason).toBe('corrupt');
+  });
+});
+
+// --- Music volume (issue #181): default OFF, clamped, no-op on repeat -----
+
+describe('settingsStore musicVolume (issue #181)', () => {
+  beforeEach(() => {
+    storage.clear();
+    useSettingsStore.setState({ musicVolume: AUDIO_MUSIC_DEFAULT_VOLUME });
+  });
+
+  it('defaults to 0 — background music is OFF on a fresh session', () => {
+    expect(AUDIO_MUSIC_DEFAULT_VOLUME).toBe(0);
+    // The store's TRUE initial default (not the per-test reset state).
+    expect(useSettingsStore.getInitialState().musicVolume).toBe(0);
+    expect(useSettingsStore.getState().musicVolume).toBe(0);
+  });
+
+  it('clamps to the 0..1 volume range', () => {
+    useSettingsStore.getState().setMusicVolume(-0.5);
+    expect(useSettingsStore.getState().musicVolume).toBe(0);
+    useSettingsStore.getState().setMusicVolume(1.5);
+    expect(useSettingsStore.getState().musicVolume).toBe(1);
+  });
+
+  it('is a no-op when the value does not change', () => {
+    useSettingsStore.getState().setMusicVolume(0.5);
+    expect(useSettingsStore.getState().musicVolume).toBe(0.5);
+    useSettingsStore.getState().setMusicVolume(0.5);
+    expect(useSettingsStore.getState().musicVolume).toBe(0.5);
   });
 });
