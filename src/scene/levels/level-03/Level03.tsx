@@ -11,7 +11,7 @@ import {
 } from '@/entities';
 import { MovingPlatform } from '@/scene/MovingPlatform';
 import { PortRain } from '@/scene/PortRain';
-import { useSettingsStore } from '@/core/store';
+import { useSettingsStore, useStoryStore } from '@/core/store';
 import {
   LevelAmbience,
   LevelDecoration,
@@ -39,6 +39,8 @@ import {
   LEVEL_03_RAILS,
   LEVEL_03_SIGNS,
   LEVEL_03_STATIONS,
+  LEVEL_03_STORY_BEATS,
+  LEVEL_03_TRIGGER_VOLUMES,
   LEVEL_03_WATER_PLANES,
   SPAWN,
 } from './level-03.data';
@@ -76,6 +78,14 @@ export function Level03() {
   useEffect(() => {
     setCameraModeId('orbit-player');
   }, [setCameraModeId]);
+
+  // Narrative registry (issue #125, SPEC 10 §6): declare the level's beats on
+  // mount — the conductor re-seeds the engine from the save so latched
+  // uniques never replay. Cleared on unmount (same contract as N1/N2).
+  useEffect(() => {
+    useStoryStore.getState().setStoryLevel(LEVEL_03.id, LEVEL_03_STORY_BEATS);
+    return () => useStoryStore.getState().setStoryLevel(null, []);
+  }, []);
 
   return (
     <>
@@ -210,6 +220,12 @@ export function Level03() {
       ))}
       {/* Ten-Hour Clock face (issue #134 decision A) — cycle companion of the spawn cota. */}
       <ClockSign hour={LEVEL_03.clockHour} position={ [-26, 0.9, 34] } rotationY={ -Math.PI / 2 } />
+
+      {/* Narrative zone trigger (issue #125): the Turnos del Vapor beat fires
+          on entering the muelle A walk volume (excludes the spawn). */}
+      {LEVEL_03_TRIGGER_VOLUMES.map((volume) => (
+        <TriggerVolume key={volume.id} id={volume.id} position={volume.position} size={volume.size} />
+      ))}
 
       {/* Dev-only traversal aid: window.__tpLandmark(name). */}
       <LevelDevBridge landmarks={LEVEL_03_LANDMARKS} />

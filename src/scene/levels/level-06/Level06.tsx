@@ -5,8 +5,9 @@ import {
   DamageVolumeCoordinator,
   KillVolume,
   Player,
+  TriggerVolume,
 } from '@/entities';
-import { useSettingsStore } from '@/core/store';
+import { useSettingsStore, useStoryStore } from '@/core/store';
 import { formatActionTokens } from '@/core/input';
 import { t } from '@/core/i18n';
 import {
@@ -39,6 +40,8 @@ import {
   LEVEL_06_LANDMARKS,
   LEVEL_06_SIGNS,
   LEVEL_06_STATIONS,
+  LEVEL_06_STORY_BEATS,
+  LEVEL_06_TRIGGER_VOLUMES,
   SPAWN,
 } from './level-06.data';
 
@@ -65,6 +68,14 @@ export function Level06() {
   useEffect(() => {
     setCameraModeId('orbit-player');
   }, [setCameraModeId]);
+
+  // Narrative registry (issue #125, SPEC 10 §6): declare the level's beats on
+  // mount — the conductor re-seeds the engine from the save so latched
+  // uniques never replay. Cleared on unmount (same contract as N1/N2).
+  useEffect(() => {
+    useStoryStore.getState().setStoryLevel(LEVEL_06.id, LEVEL_06_STORY_BEATS);
+    return () => useStoryStore.getState().setStoryLevel(null, []);
+  }, []);
 
   return (
     <>
@@ -131,6 +142,12 @@ export function Level06() {
       ))}
       {/* Ten-Hour Clock face (issue #134 decision A) — cycle companion of the spawn cota. */}
       <ClockSign hour={LEVEL_06.clockHour} position={ [-23.8, 0.9, 9] } rotationY={ Math.PI / 2 } />
+
+      {/* Narrative zone trigger (issue #125): Clara's teatro beat fires on
+          the chain-arc approach volume (excludes the spawn). */}
+      {LEVEL_06_TRIGGER_VOLUMES.map((volume) => (
+        <TriggerVolume key={volume.id} id={volume.id} position={volume.position} size={volume.size} />
+      ))}
 
       {/* Dev-only traversal aid: window.__tpLandmark(name). */}
       <LevelDevBridge landmarks={LEVEL_06_LANDMARKS} />

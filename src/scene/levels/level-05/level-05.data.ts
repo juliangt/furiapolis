@@ -4,6 +4,7 @@ import { LEVEL_05 } from '@/core/config/levels.config';
 import type { DecorRun } from '../decorationInstances';
 import type { KitPiecePlacement, LevelFloorSlab, LevelLandmark, LevelSignPlacement } from '../levelFramework';
 import type { ShadowCasterConfig, ShadowCasterFrequency } from '@/scene/ShadowCaster';
+import type { StoryBeat } from '@/core/systems/story';
 
 /**
  * LEVEL-05 DATA — "Las Galerías de la Avenida Colosal" (cota +60 m, SPEC 09
@@ -101,6 +102,11 @@ export const LEVEL_05_KIT: KitPiecePlacement[] = [
     asset: 'kit.lamp-monumental',
     position: [x, 0.1, x % 2 === 0 ? 6.5 : -6.5],
   })),
+  // Narrative channel prop (issue #125, SPEC 10 §2): Vance's monochrome
+  // screen on the south façade at the zone-1 mouth — the N5 beat's diegetic
+  // channel (origin = center of the back face facing local +Y; rotated by
+  // −π/2 it reads +Z, north, across the avenue).
+  { asset: 'prop.vance-screen', position: [18, 2.5, -12], rotationY: -Math.PI / 2 },
   // PROP-N5-04 tram station (E13 assets task): elevated boarding platform at
   // the avenue's east end — the PUZ-05-C disembark anchor (deck top at 4.1;
   // front = glTF +Z turned WEST toward the arriving player).
@@ -479,4 +485,33 @@ export const LEVEL_05_LANDMARKS: readonly LevelLandmark[] = [
   { name: 'zone-2-pocket', position: [60, 6.5], hint: 'ZONA 2 kiosk pocket (reflector R2 south side, aiming north)' },
   { name: 'zone-3-pocket', position: [95, -6.5], hint: 'ZONA 3 kiosk pocket (reflector R3 north side)' },
   { name: 'station', position: [118, 0], hint: 'communications station front — st-n5-02 at x 76; reserved Válvula #5 + PUZ-05-C tram' },
+];
+
+// ---------------------------------------------------------------------------
+// Narrative (issue #125, SPEC 10 §3 row N5): the mandatory N5 beat — La Junta
+// de Cristal deploys the reflectors and Vance declares «protege la belleza»
+// (the surveillance becomes explicit; channel `vance-screen`, whose prop the
+// kit mounts on the zone-1 façade). The beat fires on a zone trigger at the
+// ZONA 1 mouth (spawn far OUTSIDE the volume). UNIQUE + latched like every
+// beat; lines are catalog keys only (RF-109) — the Spanish content lives in
+// `core/i18n/es-AR.ts` (`story.n5.vance.*`).
+// ---------------------------------------------------------------------------
+
+/** Junta/reflectors zone trigger: box across the avenue at the zone-1 mouth. */
+export const LEVEL_05_TRIGGER_VOLUMES: Array<{ id: string; position: Vec3; size: Vec3 }> = [
+  // x 16..20, z −9..9: spans the full avenue width on the spawn → zone-1
+  // walk line; the spawn (x 4) stays far outside the box.
+  { id: 'zone.n5.junta', position: [18, 1.2, 0], size: [4, 3, 18] },
+];
+
+/** N5 story beats (SPEC 10 §3 — la vigilancia se vuelve explícita). */
+export const LEVEL_05_STORY_BEATS: StoryBeat[] = [
+  {
+    id: 'beat.n5.junta-reflectores',
+    levelId: LEVEL_05.id,
+    channel: 'vance-screen',
+    trigger: { kind: 'zone', volumeId: 'zone.n5.junta' },
+    lines: ['story.n5.vance.belleza.1', 'story.n5.vance.belleza.2'],
+    unique: true,
+  },
 ];
