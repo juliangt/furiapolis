@@ -23,6 +23,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { ES_AR_DICTIONARY } from './es-AR';
 
 const SCAN_ROOTS = ['src/ui', 'src/scene'];
 
@@ -100,6 +101,17 @@ describe('RF-109 guard: no hardcoded Spanish outside the i18n catalog', () => {
     expect(
       offenders,
       `Player-facing strings must live in the core/i18n catalog (RF-109):\n${offenders.join('\n')}`,
+    ).toEqual([]);
+  });
+
+  it('no catalog value carries the [PLACEHOLDER] marker (issue #126)', () => {
+    const offenders = Object.entries(ES_AR_DICTIONARY)
+      .filter(([, value]) => value.includes('[PLACEHOLDER]'))
+      .map(([key]) => key);
+
+    expect(
+      offenders,
+      `Placeholder strings must be replaced with final copy before shipping:\n${offenders.join('\n')}`,
     ).toEqual([]);
   });
 });

@@ -248,9 +248,9 @@ export const LEVEL_08_SIGNS: LevelSignPlacement[] = [
 //   3. pre-F3   — Clara guides to the central node (zone on the central
 //                 platform — reachable only once the phase bridges open).
 //   4. post-Armonía Cero — Vance closes his arc (`boss:defeated`), screen.
-// Lines are catalog keys ONLY (RF-109); the Spanish values in
-// `core/i18n/es-AR.ts` are `[PLACEHOLDER]`-marked — final text is
-// production-phase (plan's scope-creep guard).
+// Lines are catalog keys ONLY (RF-109); the Spanish values live in
+// `core/i18n/es-AR.ts` — final copy since issue #126 (a guard test fails
+// if a `[PLACEHOLDER]` marker is reintroduced).
 // ---------------------------------------------------------------------------
 
 /** Diegetic channel props (registered `prop.*` assets — no new assets). */

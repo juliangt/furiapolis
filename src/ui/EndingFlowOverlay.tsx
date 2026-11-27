@@ -24,8 +24,8 @@ import './ui.css';
  *   summary     final title (the Part-4 card text) + the 8-decision summary
  *               of the ACTUAL played run (`balanceStore.decisions` via the
  *               pure `buildEndingSummary`; RF-042/SPEC 05 §5 diegetic tally)
- *   credits     data-driven scroll (keys in `credits.config.ts`, all
- *               [PLACEHOLDER] copy) — auto-advances, skippable
+ *   credits     data-driven scroll (keys in `credits.config.ts`, final
+ *               copy since issue #126) — auto-advances, skippable
  *   postCredits "Nueva partida / Continuar" — Continue keeps the save
  *               (post-game state, decisions survive, SPEC 05 §4.3 / RF-044);
  *               New game wipes it and boots level 1 clean. NG+ is out of
