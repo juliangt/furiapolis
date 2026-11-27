@@ -23,6 +23,14 @@ export interface DecorMaterialConfig {
   emissiveIntensity?: number;
   /** Additive blending + no depth write (light shafts) — excluded from vision. */
   additive?: boolean;
+  /** Flat fragment opacity for additive volumes (default 1 for solid ones). */
+  opacity?: number;
+  /**
+   * Soft volumetric shader (issue #194): Fresnel rim + vertical end fade
+   * instead of a flat, hard-edged surface. Params come from
+   * `scene/volumetricBeamMath` (`SHAFT_BEAM`).
+   */
+  softVolumetric?: boolean;
 }
 
 /** Box (beams) or cylinder (rivets, posts, shafts) primitive dims. */
@@ -32,6 +40,8 @@ export interface DecorPrimitiveConfig {
   size: Vec3;
   /** Radial segments for cylinders (cheap silhouette). */
   segments?: number;
+  /** Open-ended cylinder (light shafts: no hard end caps — issue #194). */
+  openEnded?: boolean;
 }
 
 export interface DecorPresetConfig {
@@ -85,7 +95,9 @@ export const DECORATION_PRESETS: Record<DecorPresetId, DecorPresetConfig> = {
   },
   'light-shaft': {
     id: 'light-shaft',
-    primitive: { shape: 'cylinder', size: [0.55, 1.05, 7], segments: 10 },
+    // Issue #194: open-ended (no hard circular caps), soft Fresnel + end
+    // fade shader — edges and mouths dissolve instead of cutting off.
+    primitive: { shape: 'cylinder', size: [0.55, 1.05, 7], segments: 10, openEnded: true },
     material: {
       color: '#ffcf9a',
       emissive: '#ffcf9a',
@@ -93,6 +105,8 @@ export const DECORATION_PRESETS: Record<DecorPresetId, DecorPresetConfig> = {
       roughness: 1,
       metalness: 0,
       additive: true,
+      opacity: 0.22,
+      softVolumetric: true,
     },
     visionExcludeCategory: 'sky',
   },
