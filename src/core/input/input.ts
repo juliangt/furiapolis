@@ -234,9 +234,13 @@ function readKeyboardActionHeld(action: InputAction): boolean {
 }
 
 function readMouseActionHeld(action: InputAction): boolean {
-  // Gameplay mouse gate (issue #163): LMB/RMB semantics (absorb/inject) are
-  // off unless the player enables the Mouse setting. `mouseDown` still
-  // records raw presses so UI/other consumers are unaffected.
+  // Gameplay mouse gate (issue #163, narrowed by #178): only camera/pointer
+  // controls and wheel slot-cycling are gated. LMB absorb and RMB inject are
+  // core gameplay mechanics and must keep working with the Mouse setting
+  // off, so they bypass the gate. `mouseDown` still records raw presses.
+  if ((action === 'absorb' || action === 'inject') && MOUSE_MAP[action] !== undefined) {
+    return mouseDown.has(MOUSE_MAP[action]);
+  }
   if (!isMouseInputEnabled()) return false;
   const button = MOUSE_MAP[action];
   return button !== undefined && mouseDown.has(button);
