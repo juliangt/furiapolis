@@ -1,15 +1,34 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Bloom, ChromaticAberration, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing';
-import { ToneMappingMode } from 'postprocessing';
-import type { ChromaticAberrationEffect, VignetteEffect } from 'postprocessing';
+import { EffectComposerContext } from '@react-three/postprocessing';
+import {
+  Bloom,
+  BrightnessContrast,
+  ChromaticAberration,
+  EffectComposer,
+  HueSaturation,
+  N8AO,
+  Noise,
+  ToneMapping,
+  Vignette,
+} from '@react-three/postprocessing';
+import { BlendFunction, ToneMappingMode } from 'postprocessing';
+import type {
+  BrightnessContrastEffect,
+  ChromaticAberrationEffect,
+  HueSaturationEffect,
+  NoiseEffect,
+  VignetteEffect,
+} from 'postprocessing';
 import { Vector2 } from 'three';
 import type { QualityPreset } from '@/core/config';
 import { HARMONY_CONFIG, getPostPreset } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { useHarmonyStore, useSettingsStore, useVisionStore } from '@/core/store';
+import { grainOpacity, hueBasis, isAoActive } from '@/core/systems/postfxSettings';
 import { MolochF3Override } from '@/scene/boss/MolochF3Override';
 import { PulseRevealOutline } from '@/scene/PulseReveal';
+import { visionMixState } from '@/scene/vision/visionMix';
 import { SchematicOutline } from '@/scene/vision/SchematicOutline';
 
 /** Strong tier index in `HARMONY_FEEDBACK_TIERS` (vignette pulses there). */
@@ -43,15 +62,24 @@ const DEATH_SPIKE_PX = 2.5;
  * and aberration are attenuated to 0 (the flat B/W schematic look is the
  * whole point of vision mode and a pulsing vignette would fight it); the
  * death spike overrides vision so the disarm effect always reads.
+ *
+ * Issue #196: adds the 1927-celluloid film grain (subtle Noise, mounted once
+ * and gated per frame via `grainOpacity` under `reduceFlicker`/vision) and
+ * the per-stratum BrightnessContrast/HueSaturation grading (attenuated by
+ * the animated vision mix ramp). Both are written imperatively — no composer
+ * rebuild, no per-frame React state.
  */
 export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPresetId: string }) {
-  const { bloom, multisampling } = preset.postProcessing;
+  const { bloom, multisampling, ao } = preset.postProcessing;
   // Stratum look (E08 part 2): the quality preset caps the budget (enabled/
   // multisampling), the manifest-referenced stratum preset tunes the look.
   const look = getPostPreset(postPresetId);
   const visionActive = useVisionStore((state) => state.visionActive);
   const vignetteRef = useRef<VignetteEffect>(null);
   const aberrationRef = useRef<ChromaticAberrationEffect>(null);
+  const grainRef = useRef<NoiseEffect>(null);
+  const brightnessContrastRef = useRef<BrightnessContrastEffect>(null);
+  const hueSaturationRef = useRef<HueSaturationEffect>(null);
   // Stable offset Vector2: the driver mutates it in place per frame.
   const aberrationOffset = useMemo(() => new Vector2(0, 0), []);
 
@@ -62,16 +90,58 @@ export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPr
         // pulse reveal (issue #121); the composer manages its own clearing.
         autoClear={false}
         multisampling={multisampling}
-        enableNormalPass={visionActive}
+        // Issue #196: CONSTANT per mount (never a function of visionActive).
+        // Toggling this prop recreates the whole composer (r3f-postprocessing
+        // rebuilds it in an effect keyed on `enableNormalPass`), which hitched
+        // every Schematic Vision switch. The NormalPass is created disabled
+        // and NormalPassDriver below flips its `enabled` flag per frame, so
+        // it costs nothing while vision is off without any rebuild.
+        enableNormalPass={preset.postProcessing.enabled}
       >
+        {/* Half-res AO (issue #196): grounds architectural crevices (arches,
+            columns, riveted beams). Only on the `high` budget; N8AO renders
+            its own depth/normal buffers, so it needs no NormalPass. Mounted
+            FIRST so the occlusion darkens before bloom selects emissives. */}
+        {ao && isAoActive(preset.postProcessing) && (
+          <N8AO
+            halfRes={ao.halfRes}
+            aoRadius={ao.radius}
+            intensity={ao.intensity}
+            distanceFalloff={ao.distanceFalloff}
+            denoiseRadius={ao.denoiseRadius}
+            quality={ao.quality}
+          />
+        )}
         <Bloom
           intensity={bloom.intensity * look.bloom.intensityScale}
           luminanceThreshold={look.bloom.luminanceThreshold}
           luminanceSmoothing={look.bloom.luminanceSmoothing}
           mipmapBlur
         />
+        {/* Per-stratum color grading (issue #196): static BrightnessContrast
+            + HueSaturation from the stratum preset; the driver attenuates
+            both toward identity while Schematic Vision crossfades in. */}
+        <BrightnessContrast
+          ref={brightnessContrastRef}
+          brightness={look.grading.brightness}
+          contrast={look.grading.contrast}
+        />
+        {/* upstream quirk (issue #196): HueSaturation's default SRC blend
+            corrupts the merged effect pass (blown-out output). NORMAL at
+            opacity 1 is mathematically identical (mix(dst, src, 1) = src). */}
+        <HueSaturation
+          ref={hueSaturationRef}
+          hue={look.grading.hue}
+          saturation={look.grading.saturation}
+          blendFunction={BlendFunction.NORMAL}
+          opacity={1}
+        />
         <Vignette ref={vignetteRef} offset={look.vignette.offset} darkness={look.vignette.darkness} />
         <ChromaticAberration ref={aberrationRef} offset={aberrationOffset} />
+        {/* 1927-celluloid film grain (issue #196): mounted ONCE; the driver
+            writes its blend opacity per frame so the `reduceFlicker` /
+            vision gates never rebuild the composer (AGENTS rule 1). */}
+        <Noise ref={grainRef} premultiply opacity={look.grain.opacity} blendFunction={BlendFunction.OVERLAY} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         {/* Pulse reveal (SPEC 03 §3.4 effect ④, issue #121): selection-based
             outline of the interactables the last pulse hit; self-idles at
@@ -82,14 +152,46 @@ export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPr
             fades it out on phase exit / defeat. Zero cost otherwise. */}
         <MolochF3Override />
         {visionActive && <SchematicOutline />}
+        {/* Issue #196: keeps the NormalPass enabled only while Schematic
+            Vision needs it — read imperatively via getState(), so toggling
+            vision re-enables the pass without recreating the composer. */}
+        <NormalPassDriver />
       </EffectComposer>
       <HarmonyFeedbackDriver
         vignetteRef={vignetteRef}
         aberrationRef={aberrationRef}
         baseVignette={look.vignette}
+        grainRef={grainRef}
+        gradingRefs={{ brightnessContrast: brightnessContrastRef, hueSaturation: hueSaturationRef }}
+        grainBaseOpacity={look.grain.opacity}
+        gradingBase={look.grading}
       />
     </>
   );
+}
+
+/**
+ * Per-frame NormalPass gate (issue #196). The composer's NormalPass is now
+ * created once with a CONSTANT `enableNormalPass` (see the EffectComposer
+ * props above); this driver flips its `enabled` flag every frame from the
+ * vision store snapshot — zero subscriptions, zero rebuilds. When vision is
+ * off the pass is skipped inside `composer.render()`, so idle cost is zero.
+ */
+function NormalPassDriver() {
+  const { normalPass } = useContext(EffectComposerContext);
+  // Lint-safe alias: the context object itself must never be mutated during
+  // render, so the per-frame write goes through a ref holding the same pass.
+  const passRef = useRef(normalPass ?? null);
+  useEffect(() => {
+    passRef.current = normalPass ?? null;
+  }, [normalPass]);
+  useFrame(() => {
+    const normalPassCurrent = passRef.current;
+    if (normalPassCurrent) {
+      normalPassCurrent.enabled = useVisionStore.getState().visionActive;
+    }
+  });
+  return null;
 }
 
 interface HarmonyFeedbackDriverProps {
@@ -97,6 +199,15 @@ interface HarmonyFeedbackDriverProps {
   aberrationRef: React.RefObject<ChromaticAberrationEffect | null>;
   /** Stratum base vignette (the harmony feedback animates toward full). */
   baseVignette: { offset: number; darkness: number };
+  grainRef: React.RefObject<NoiseEffect | null>;
+  /** Stratum base grain opacity (issue #196). */
+  grainBaseOpacity: number;
+  gradingRefs: {
+    brightnessContrast: React.RefObject<BrightnessContrastEffect | null>;
+    hueSaturation: React.RefObject<HueSaturationEffect | null>;
+  };
+  /** Stratum base grading values (issue #196), attenuated by vision mix. */
+  gradingBase: { brightness: number; contrast: number; hue: number; saturation: number };
 }
 
 /**
@@ -105,8 +216,22 @@ interface HarmonyFeedbackDriverProps {
  * frame-mutable reads, zero subscriptions, zero re-renders. Also owns the
  * 1.2 s "harmonic disarm" visual spike (`harmony:desynced`): a decaying
  * vignette + aberration spike; the final Desynchronization screen is E19.
+ *
+ * Issue #196 additions: writes the film-grain blend opacity every frame
+ * (`grainOpacity` gates it to 0 under `reduceFlicker` or vision — mounted
+ * once, never rebuilt) and attenuates the per-stratum grading (brightness/
+ * contrast/hue/saturation) with the animated `visionMixState.mix` ramp so
+ * the flat B/W schematic look stays untinted during the crossfade.
  */
-function HarmonyFeedbackDriver({ vignetteRef, aberrationRef, baseVignette }: HarmonyFeedbackDriverProps) {
+function HarmonyFeedbackDriver({
+  vignetteRef,
+  aberrationRef,
+  baseVignette,
+  grainRef,
+  grainBaseOpacity,
+  gradingRefs,
+  gradingBase,
+}: HarmonyFeedbackDriverProps) {
   const size = useThree((state) => state.size);
   const deathSpikeRemainingS = useRef(0);
 
@@ -155,6 +280,42 @@ function HarmonyFeedbackDriver({ vignetteRef, aberrationRef, baseVignette }: Har
     const aberrationPx = (visionAttenuation * feedback.aberrationPx + spike * DEATH_SPIKE_PX) * aberrationScale;
     // Uniform expects UV-space offset: px over the render height.
     aberration.offset.set(aberrationPx / size.height, aberrationPx / size.height);
+
+    // Film grain (issue #196): pure-function gate — 0 under reduceFlicker or
+    // vision, the stratum base opacity otherwise. Death spike overrides so
+    // the disarm effect always reads.
+    const grain = grainRef.current;
+    if (grain) {
+      const opacity = grainOpacity(grainBaseOpacity, {
+        reduceFlicker: useSettingsStore.getState().reduceFlicker,
+        visionActive: useVisionStore.getState().visionActive,
+      });
+      grain.blendMode.opacity.value = Math.max(opacity, spike * grainBaseOpacity);
+    }
+
+    // Per-stratum grading (issue #196): attenuate toward identity (0) with
+    // the shared animated vision ramp, so the schematic crossfade stays flat.
+    const lookKeep = 1 - visionMixState.mix;
+    const bc = gradingRefs.brightnessContrast.current;
+    if (bc) {
+      const brightness = bc.uniforms.get('brightness');
+      const contrast = bc.uniforms.get('contrast');
+      if (brightness) brightness.value = gradingBase.brightness * lookKeep;
+      if (contrast) contrast.value = gradingBase.contrast * lookKeep;
+    }
+    const hs = gradingRefs.hueSaturation.current;
+    if (hs) {
+      // `hue` is a VEC3 uniform (a channel-rotation basis): it must be set as
+      // a Vector3 computed from the stratum hue (see `hueBasis`), never as a
+      // raw number — that crashed `uniform3fv` every frame (issue #196).
+      const hueUniform = hs.uniforms.get('hue');
+      if (hueUniform) {
+        const basis = hueBasis(gradingBase.hue * lookKeep);
+        hueUniform.value.set(basis.x, basis.y, basis.z);
+      }
+      const saturation = hs.uniforms.get('saturation');
+      if (saturation) saturation.value = gradingBase.saturation * lookKeep;
+    }
   });
 
   return null;
