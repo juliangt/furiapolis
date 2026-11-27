@@ -6,6 +6,7 @@ import { FOG_PULSE_CONFIG, VISION_CONFIG } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { useVisionStore } from '@/core/store';
 import { getGameDelta } from '@/core/time';
+import { hatchOverlayOpacity, planeSizeAtDistance } from './vision/visionBackdropMath';
 
 /**
  * Niebla reactiva (RF-024, E08 part 3):
@@ -20,10 +21,12 @@ import { getGameDelta } from '@/core/time';
  *
  * 2. VISIÓN ESQUEMÁTICA = TRAMA — while vision is active, the fog's real
  *    density is attenuated (`vision.densityFactor`) and the fog is drawn as
- *    a HATCH: a camera-facing screen-space overlay (diagonal-line canvas
- *    texture) whose opacity scales with the manifest fog density. The
- *    overlay + shell are tagged `visionExclude` so SchematicVision never
- *    swaps their materials (SPEC 04 §3 category opt-out).
+ *    a DOT HATCH (SPEC 04 §4, issue #128): a camera-facing screen-space
+ *    overlay (dot-grid canvas texture) whose opacity scales with the
+ *    EFFECTIVE density (manifest x pulse factor), so the area a pulse
+ *    opened reads clean for its 8 s window. The overlay + shell are tagged
+ *    `visionExclude` so SchematicVision never swaps their materials
+ *    (SPEC 04 §3 category opt-out).
  *
  * All frame work mutates refs/engine objects — no React state (AGENTS rule
  * 1). Baseline density is captured from `scene.fog` (the manifest drives
@@ -44,7 +47,8 @@ export function FogDissipator() {
      as StatsSampler / CameraRig). */
 
 
-  // Diagonal hatch texture for the vision representation (64px canvas tile).
+  // Dot-hatch texture for the vision representation (SPEC 04 §4, issue #128:
+  // fog reads as a dot grid, not diagonal lines — 64px canvas tile).
   const hatchTexture = useMemo(() => {
     const size = 64;
     const canvas = document.createElement('canvas');
@@ -52,14 +56,15 @@ export function FogDissipator() {
     canvas.height = size;
     const ctx = canvas.getContext('2d');
     if (ctx) {
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = FOG_PULSE_CONFIG.vision.hatchThicknessPx;
-      const step = FOG_PULSE_CONFIG.vision.hatchSpacingPx;
-      for (let offset = -size; offset <= size * 2; offset += step) {
-        ctx.beginPath();
-        ctx.moveTo(offset, 0);
-        ctx.lineTo(offset + size, size);
-        ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      const step = FOG_PULSE_CONFIG.vision.dotSpacingPx;
+      const radius = FOG_PULSE_CONFIG.vision.dotRadiusPx;
+      for (let x = step / 2; x < size; x += step) {
+        for (let y = step / 2; y < size; y += step) {
+          ctx.beginPath();
+          ctx.arc(x, y, radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
     const texture = new CanvasTexture(canvas);
@@ -140,24 +145,29 @@ export function FogDissipator() {
       }
     }
 
-    // Camera-facing hatch overlay (screen-space via world-sized plane).
+    // Camera-facing hatch overlay (screen-space via world-sized plane). The
+    // opacity consumes the EFFECTIVE density (base x pulse factor), so the
+    // area a pulse opened reads clean for its 8 s window (SPEC 04 §4 #128).
     const hatch = hatchRef.current;
     if (hatch) {
       const mat = hatch.material as MeshBasicMaterial;
-      const opacity = visionActive ? Math.min(1, base * 12) * cfg.vision.hatchOpacity : 0;
+      const opacity = visionActive
+        ? hatchOverlayOpacity(fog.density, cfg.vision.densityToOpacity, cfg.vision.hatchOpacity)
+        : 0;
       mat.opacity = opacity;
       hatch.visible = opacity > 0.001;
       if (hatch.visible) {
         const fov = (camera as { fov?: number }).fov ?? 60;
         const distance = 1.5;
-        const height = 2 * distance * Math.tan((fov * Math.PI) / 360);
         const aspect = (camera as { aspect?: number }).aspect ?? 1;
+        const size = planeSizeAtDistance(fov, aspect, distance);
         hatch.position.copy(camera.position);
         hatch.quaternion.copy(camera.quaternion);
         hatch.translateZ(-distance);
-        const width = height * aspect * 1.1;
-        hatch.scale.set(width, height * 1.1, 1);
-        // Keep the hatch lines at a constant screen-space density.
+        const width = size.width * 1.1;
+        const height = size.height * 1.1;
+        hatch.scale.set(width, height, 1);
+        // Keep the hatch dots at a constant screen-space density.
         hatchTexture.repeat.set(width * 5, height * 5);
       }
     }
