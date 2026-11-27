@@ -8,3 +8,4 @@ coverage
 .zcode/
 __pycache__/
 *.pyc
+tsconfig.app.tsbuildinfo
