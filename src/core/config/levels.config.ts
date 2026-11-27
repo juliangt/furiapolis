@@ -155,6 +155,9 @@ const LEVEL_01: LevelDefinition = {
   // Cycle start: deep night in the Abisal vaults (one full cycle, #134 A).
   clockHour: 0,
   stratum: 'abisal',
+  // Issue #172 (phase 5, optional flavor): the menu theme heard DISTANT and
+  // heavily filtered — a bandoneón leaking from a subnet café two levels up.
+  music: 'subte',
   ambience: {
     fog: { color: '#c2571e', density: 0.022 },
     accents: [

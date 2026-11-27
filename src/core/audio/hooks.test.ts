@@ -209,7 +209,9 @@ describe('music layer wiring (issue #172)', () => {
   });
 
   it('fades the level preset pad in on level entry and out on ambience-only levels', () => {
-    // level-03 declares `music: 'docks'` (issue #172 manifest).
+    // level-03 declares `music: 'docks'` (issue #172 manifest). Drop the
+    // attach-time push (default level-01 subte flavor) first.
+    engine.spatial.length = 0;
     useCampaignStore.setState({ levelId: 'level-03' });
     const fadeIn = engine.spatial.filter((u) => u.id === 'music:pad' && u.gain > 0);
     expect(fadeIn).toHaveLength(1);
@@ -222,6 +224,7 @@ describe('music layer wiring (issue #172)', () => {
   });
 
   it('pausing releases the music pad; resuming re-fades it', () => {
+    engine.spatial.length = 0;
     useCampaignStore.setState({ levelId: 'level-03' });
     expect(engine.spatial.some((u) => u.id === 'music:pad' && u.gain > 0)).toBe(true);
     gameEvents.emit('game:phase-changed', { previous: 'playing', next: 'paused' });
@@ -255,10 +258,10 @@ describe('music overlays: menu / interludes / endings (issue #172)', () => {
   it('the menu phase plays the menu theme over the level preset', () => {
     gameEvents.emit('game:phase-changed', { previous: 'playing', next: 'menu' });
     expect(lastPadGain()).toBe(MUSIC_CONFIG.presets.menu.pad?.gain);
-    // Entering the game clears the overlay: back to the level preset (N1
-    // has none until phase 5, so silence).
+    // Entering the game clears the overlay: back to the level preset —
+    // N1's distant 'subte' flavor (phase 5).
     gameEvents.emit('game:phase-changed', { previous: 'menu', next: 'playing' });
-    expect(lastPadGain()).toBe(0);
+    expect(lastPadGain()).toBe(MUSIC_CONFIG.presets.subte.pad?.gain);
   });
 
   it('the Confitería interlude milonga overrides the level and restores on finish', () => {
