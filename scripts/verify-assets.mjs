@@ -155,6 +155,13 @@ const ASSET_OVERRIDES = {
   // E17 part 1 — landmark prompts (docs/blender/hitos/)
   'landmark.obelisco': { tris: 30000 }, // HITO-05 prompt: 30k
   'landmark.babel-dome': { tris: 50000 }, // HITO-08 prompt: 50k (= class)
+  // Issue #131 — remaining landmark prompts (docs/blender/hitos/)
+  'landmark.kavanagh-moloch': { tris: 50000 }, // HITO-01 prompt: 50k (= class)
+  'landmark.barolo-rotwang': { tris: 50000 }, // HITO-02 prompt: 50k (= class)
+  'landmark.usina': { tris: 45000 }, // HITO-03 prompt: 45k
+  'landmark.palacio-aguas': { tris: 45000 }, // HITO-04 prompt: 45k
+  'landmark.molino-aereo': { tris: 35000 }, // HITO-06 prompt: 35k
+  'landmark.teatro-colon': { tris: 45000 }, // HITO-07 prompt: 45k
   // E16 part 3 — Boss Phase-1 prop prompts (docs/blender/props/)
   'prop.n8-pendulum': { tris: 5000 }, // PROP-N8-02 prompt: 5k
   'prop.n8-ring-regulator': { tris: 6000 }, // PROP-N8-03 prompt: 6k
@@ -506,6 +513,13 @@ const NONE_COLLIDER_EXEMPTIONS = {
   'boss.moloch.ring-d': 'walkable collision owned by KinematicCarrier rings',
   'landmark.obelisco': 'backdrop; access scene declares its own collision',
   'landmark.babel-dome': 'backdrop; arena floors own the collision',
+  // Issue #131 — background/shell landmarks; mounting levels own physics.
+  'landmark.kavanagh-moloch': 'skyline backdrop; mounting level owns physics',
+  'landmark.barolo-rotwang': 'tower shell; N7 interior composed with kit props',
+  'landmark.usina': 'shell backdrop; N2 interior composed with kit + props',
+  'landmark.palacio-aguas': 'facade backdrop; N4 tank maze composed with kit',
+  'landmark.molino-aereo': 'refuge backdrop/shell; interlude + signage dressing',
+  'landmark.teatro-colon': 'coliseum shell; N6 auditorium composed with kit',
   'prop.n5.searchlight': 'rooftop fixture; level walls/pole carry physics',
   'prop.n5.tram': 'PUZ-05-C carrier owns the deck collider',
 };
