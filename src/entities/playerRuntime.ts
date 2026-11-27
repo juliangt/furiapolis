@@ -43,6 +43,20 @@ export const playerRuntime = {
    */
   gravityScale: 1,
   /**
+   * Inverted-gravity pose factor, 0 = upright → 1 = upside down (issue
+   * #132): lerped by the controller over GRAVITY_ZONE_CONFIG.inversionFlipS
+   * whenever the resolved zone state flips. Read by the camera rig (pivot
+   * handling); frame telemetry, never React state.
+   */
+  invertedFactor: 0,
+  /**
+   * Upward acceleration applied on top of gravity this frame (m/s², issue
+   * #132 — SPEC 08 §6 rule 6: the boss F3 pulse's "−0.5× upward impulse").
+   * Written by the phase-3 conductor (0 when idle / above its soft
+   * ceiling); consumed by the controller's vertical integration each tick.
+   */
+  upwardImpulseMps2: 0,
+  /**
    * Dev-only camera-yaw request (E15 part 5 verification harness): when
    * non-null, the orbital camera rig SNAPS `yawRef` to this angle next frame
    * and clears it — deterministic aiming for automated fall-cost runs (the

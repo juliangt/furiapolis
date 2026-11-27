@@ -1,9 +1,10 @@
 import { Suspense, useEffect, useRef } from 'react';
 import { CapsuleCollider, useRapier } from '@react-three/rapier';
 import type { RapierRigidBody } from '@react-three/rapier';
-import { Quaternion, Vector3 } from 'three';
+import { Quaternion, Vector3, type Group } from 'three';
 import {
   CONTROLLER_CONFIG,
+  GRAVITY_ZONE_CONFIG,
   HARMONY_CONFIG,
   JUMP_CONFIG,
   MOVEMENT_CONFIG,
@@ -21,13 +22,17 @@ import { consumeCarrierRide, consumePlatformCarry, consumeTeleportRequest, getPl
 import { createRespawnMachine, notifyDeath, notifyFall, tickRespawn } from './respawnController';
 import {
   clampCarryDelta,
-  clampFallVelocity,
+  clampSurfacewardVelocity,
   computeDesiredVelocity,
   consumeJumpIfReady,
+  gravitySign,
   integrateHorizontal,
-  jumpVelocity,
+  invertedModelPose,
+  jumpAwayVelocity,
   resetJumpTimers,
   rotateXZ,
+  signedGravity,
+  stepInvertedPose,
   stepYawToward,
   substepDisplacement,
   updateJumpTimers,
@@ -39,7 +44,7 @@ import {
   beginGravityTransition,
   createGravityTransition,
   getGravityZones,
-  resolveGravityScale,
+  resolveGravity,
   stepGravityTransition,
 } from '@/core/systems/gravityZones';
 import { getWadeVolumes } from '@/core/systems/wadeRegistry';
@@ -91,6 +96,12 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
   // multiplier driven by the registered GravityZone volumes. Pure frame
   // state (rule 1) — the math lives in `core/systems/gravityZones.ts`.
   const gravityTransitionRef = useRef(createGravityTransition());
+  // True inversion (issue #132 — SPEC 09 PUZ-07-B): the resolved zone state
+  // flips the KCC up vector (ceiling = floor) and drives the model/camera
+  // pose. Pure frame state (rule 1) — flag snaps, pose lerps.
+  const invertedRef = useRef(false);
+  const invertedPoseRef = useRef(0);
+  const modelRef = useRef<Group>(null);
 
   // Rapier character controller lifecycle (tuned from CONTROLLER_CONFIG only).
   useEffect(() => {
@@ -189,6 +200,16 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     verticalVelocityRef.current = 0;
     groundedRef.current = true;
     gravityTransitionRef.current = createGravityTransition();
+    // Inversion reset (issue #132): respawn always lands on a normal floor —
+    // restore the KCC up vector, the pose factor and the model rig.
+    invertedRef.current = false;
+    invertedPoseRef.current = 0;
+    controllerRef.current?.setUp({ x: 0, y: 1, z: 0 });
+    if (modelRef.current) {
+      const pose = invertedModelPose(0, MODEL_FOOT_OFFSET_M);
+      modelRef.current.rotation.z = pose.rotationZ;
+      modelRef.current.position.y = pose.offsetY;
+    }
     yawRef.current = snapshot?.yaw ?? yaw;
     timersRef.current = resetJumpTimers();
     // SPEC 03 §7 case 5: slots keep their checkpoint content after death
@@ -301,19 +322,52 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     // toward it within GRAVITY_ZONE_CONFIG.transitionS (≤ 0.5 s). Air
     // control below is NOT scaled: horizontal acceleration stays absolute,
     // so steering authority is preserved in low gravity (RF-054).
+    //
+    // TRUE INVERSION (issue #132 — SPEC 09 PUZ-07-B): when the winning zone
+    // is inverted, gravity pulls UP. The KCC up vector flips so the
+    // character controller treats the ceiling as the floor (grounding, snap
+    // and slope logic follow), the jump impulse points away from the
+    // ceiling, and the model/camera pose roll over inversionFlipS. The
+    // config switch `GRAVITY_ZONE_CONFIG.invertedFallbackEnabled` maps
+    // inverted zones back to strong-low gravity without code changes.
     const capsuleCenter = body.translation();
-    const gravityTarget = resolveGravityScale(
+    const gravityResolution = resolveGravity(
       getGravityZones()
         .filter((volume) => volume.contains(capsuleCenter))
         .map((volume) => volume.def),
     );
-    beginGravityTransition(gravityTransitionRef.current, gravityTarget);
+    beginGravityTransition(gravityTransitionRef.current, gravityResolution.scale);
     const gravityScale = stepGravityTransition(gravityTransitionRef.current, delta);
-    const gravity = JUMP_CONFIG.gravity * gravityScale;
+    if (gravityResolution.inverted !== invertedRef.current) {
+      invertedRef.current = gravityResolution.inverted;
+      controller.setUp({ x: 0, y: gravitySign(invertedRef.current), z: 0 });
+    }
+    invertedPoseRef.current = stepInvertedPose(
+      invertedPoseRef.current,
+      invertedRef.current ? 1 : 0,
+      delta,
+      GRAVITY_ZONE_CONFIG.inversionFlipS,
+    );
+    const model = modelRef.current;
+    if (model) {
+      const pose = invertedModelPose(invertedPoseRef.current, MODEL_FOOT_OFFSET_M);
+      model.rotation.z = pose.rotationZ;
+      model.position.y = pose.offsetY;
+    }
+    playerRuntime.invertedFactor = invertedPoseRef.current;
+    const gravity = signedGravity(JUMP_CONFIG.gravity * gravityScale, invertedRef.current);
+    // Boss F3 upward impulse (SPEC 08 §6 rule 6, issue #132): the phase-3
+    // conductor publishes an upward acceleration (soft-ceiling gated);
+    // stacked on top of the signed gravity below.
+    const upwardImpulse = playerRuntime.upwardImpulseMps2;
 
     // --- Vertical velocity ----------------------------------------------
     if (jumpRequested) {
-      let vy = jumpVelocity(gravity, JUMP_CONFIG.jumpHeight);
+      let vy = jumpAwayVelocity(
+        JUMP_CONFIG.gravity * gravityScale,
+        JUMP_CONFIG.jumpHeight,
+        invertedRef.current,
+      );
       let vxz: XZVector = velocityRef.current;
       // Velocity inheritance on jump (SPEC 13 §5.1 req 2): a jump off a
       // moving carrier adds its instantaneous velocity, capped
@@ -331,12 +385,17 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
       }
       verticalVelocityRef.current = vy;
     } else if (!groundedRef.current) {
+      // Signed gravity integrates both pulls (floor/ceiling); the boss F3
+      // impulse stacks on top while the conductor publishes it.
       verticalVelocityRef.current -= gravity * delta;
-      // Terminal velocity (SPEC 06 §1.1): bound long falls; upward motion
-      // (jump impulse / rising arc) is never clamped.
-      verticalVelocityRef.current = clampFallVelocity(
+      verticalVelocityRef.current += upwardImpulse * delta;
+      // Terminal velocity toward the current ground (SPEC 06 §1.1, signed —
+      // issue #132): drift INTO the surface is bounded; the jump arc away
+      // from it is never clamped.
+      verticalVelocityRef.current = clampSurfacewardVelocity(
         verticalVelocityRef.current,
         JUMP_CONFIG.terminalFallSpeedMps,
+        invertedRef.current,
       );
     } else {
       verticalVelocityRef.current = 0;
@@ -441,8 +500,11 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
       y: current.y + correctedY,
       z: current.z + correctedZ,
     });
-    // Landing kills downward velocity; snap-to-ground keeps contact on ramps.
-    if (grounded && verticalVelocityRef.current < 0) verticalVelocityRef.current = 0;
+    // Landing kills the drift INTO the current ground (floor: downward;
+    // ceiling, issue #132: upward); snap-to-ground keeps contact on ramps.
+    if (grounded && verticalVelocityRef.current * gravitySign(invertedRef.current) < 0) {
+      verticalVelocityRef.current = 0;
+    }
     groundedRef.current = grounded;
 
     // --- Yaw toward movement direction (MOVEMENT_CONFIG.rotationSpeed) ---
@@ -492,8 +554,13 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
         }
       >
         {/* Feet-at-origin GLB (issue #90): shift down from the capsule
-            center so the model's feet meet the collider's bottom. */}
-        <KaelModel position={[0, MODEL_FOOT_OFFSET_M, 0]} />
+            center so the model's feet meet the collider's bottom. The
+            wrapper group is the inversion flip rig (issue #132): the
+            controller rolls it π about Z while ceiling-walking so the model's
+            feet point at the ceiling and the foot offset mirrors. */}
+        <group ref={modelRef} position={[0, MODEL_FOOT_OFFSET_M, 0]}>
+          <KaelModel />
+        </group>
       </Suspense>
       <CapsuleCollider args={[CAPSULE_HALF_HEIGHT, CAPSULE_RADIUS]} />
     </BaseActor>
