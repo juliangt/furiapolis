@@ -25,7 +25,7 @@ import type { QualityPreset } from '@/core/config';
 import { HARMONY_CONFIG, getPostPreset } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { useHarmonyStore, useSettingsStore, useVisionStore } from '@/core/store';
-import { grainOpacity, isAoActive } from '@/core/systems/postfxSettings';
+import { grainOpacity, hueBasis, isAoActive } from '@/core/systems/postfxSettings';
 import { MolochF3Override } from '@/scene/boss/MolochF3Override';
 import { PulseRevealOutline } from '@/scene/PulseReveal';
 import { visionMixState } from '@/scene/vision/visionMix';
@@ -126,10 +126,15 @@ export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPr
           brightness={look.grading.brightness}
           contrast={look.grading.contrast}
         />
+        {/* upstream quirk (issue #196): HueSaturation's default SRC blend
+            corrupts the merged effect pass (blown-out output). NORMAL at
+            opacity 1 is mathematically identical (mix(dst, src, 1) = src). */}
         <HueSaturation
           ref={hueSaturationRef}
           hue={look.grading.hue}
           saturation={look.grading.saturation}
+          blendFunction={BlendFunction.NORMAL}
+          opacity={1}
         />
         <Vignette ref={vignetteRef} offset={look.vignette.offset} darkness={look.vignette.darkness} />
         <ChromaticAberration ref={aberrationRef} offset={aberrationOffset} />
@@ -177,7 +182,9 @@ function NormalPassDriver() {
   // Lint-safe alias: the context object itself must never be mutated during
   // render, so the per-frame write goes through a ref holding the same pass.
   const passRef = useRef(normalPass ?? null);
-  passRef.current = normalPass ?? null;
+  useEffect(() => {
+    passRef.current = normalPass ?? null;
+  }, [normalPass]);
   useFrame(() => {
     const normalPassCurrent = passRef.current;
     if (normalPassCurrent) {
@@ -298,9 +305,15 @@ function HarmonyFeedbackDriver({
     }
     const hs = gradingRefs.hueSaturation.current;
     if (hs) {
-      const hue = hs.uniforms.get('hue');
+      // `hue` is a VEC3 uniform (a channel-rotation basis): it must be set as
+      // a Vector3 computed from the stratum hue (see `hueBasis`), never as a
+      // raw number — that crashed `uniform3fv` every frame (issue #196).
+      const hueUniform = hs.uniforms.get('hue');
+      if (hueUniform) {
+        const basis = hueBasis(gradingBase.hue * lookKeep);
+        hueUniform.value.set(basis.x, basis.y, basis.z);
+      }
       const saturation = hs.uniforms.get('saturation');
-      if (hue) hue.value = gradingBase.hue * lookKeep;
       if (saturation) saturation.value = gradingBase.saturation * lookKeep;
     }
   });

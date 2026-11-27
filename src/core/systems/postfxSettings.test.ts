@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PostProcessingConfig } from '@/core/config';
-import { grainOpacity, isAoActive } from './postfxSettings';
+import { grainOpacity, hueBasis, isAoActive } from './postfxSettings';
 
 describe('grainOpacity (issue #196 accessibility gating)', () => {
   const base = 0.03;
@@ -46,5 +46,33 @@ describe('isAoActive (issue #196 half-res AO budget)', () => {
 
   it('is on for the high preset with halfRes enabled', () => {
     expect(isAoActive(config({ enabled: true }))).toBe(true);
+  });
+});
+
+describe('hueBasis (issue #196 HueSaturation vec3 uniform)', () => {
+  it('is the identity basis at hue 0 (no rotation)', () => {
+    expect(hueBasis(0)).toEqual({ x: 1, y: 0, z: 0 });
+  });
+
+  it('matches the library accessor formula for arbitrary hues', () => {
+    // Mirrors postprocessing HueSaturationEffect `set hue` exactly.
+    for (const hue of [0.05, -0.04, 0.5, Math.PI / 2, -Math.PI]) {
+      const s = Math.sin(hue);
+      const c2 = Math.cos(hue);
+      expect(hueBasis(hue)).toEqual({
+        x: (2 * c2 + 1) / 3,
+        y: (-Math.sqrt(3) * s - c2 + 1) / 3,
+        z: (Math.sqrt(3) * s - c2 + 1) / 3,
+      });
+    }
+  });
+
+  it('keeps the basis components bounded (stable uniform writes)', () => {
+    for (let i = 0; i < 64; i += 1) {
+      const basis = hueBasis((i / 64) * Math.PI * 2 - Math.PI);
+      for (const value of [basis.x, basis.y, basis.z]) {
+        expect(Math.abs(value)).toBeLessThanOrEqual(1.0001);
+      }
+    }
   });
 });

@@ -77,7 +77,7 @@ export const QUALITY_CONFIG: Record<QualityLevel, QualityPreset> = {
         enabled: true,
         halfRes: true,
         radius: 8,
-        intensity: 2.4,
+        intensity: 1.2,
         distanceFalloff: 1,
         denoiseRadius: 4,
         quality: 'medium',

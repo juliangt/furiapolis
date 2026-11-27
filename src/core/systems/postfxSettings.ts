@@ -29,3 +29,20 @@ export function grainOpacity(
 export function isAoActive(postProcessing: PostProcessingConfig): boolean {
   return postProcessing.ao?.enabled ?? false;
 }
+
+/**
+ * Hue-rotation basis for the `HueSaturationEffect` `hue` VEC3 uniform
+ * (issue #196). The shader rotates RGB channels by dot products against this
+ * basis; the effect's radians accessor fills it exactly like this. Extracted
+ * so the frame driver can write the uniform directly (its accessor property
+ * is lint-hostile for ref-derived writes) with testable pure math.
+ */
+export function hueBasis(hueRadians: number): { x: number; y: number; z: number } {
+  const sin = Math.sin(hueRadians);
+  const cos = Math.cos(hueRadians);
+  return {
+    x: (2 * cos + 1) / 3,
+    y: (-Math.sqrt(3) * sin - cos + 1) / 3,
+    z: (Math.sqrt(3) * sin - cos + 1) / 3,
+  };
+}

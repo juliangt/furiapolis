@@ -56,7 +56,7 @@ export const POST_PRESETS: Record<string, PostPresetConfig> = {
   abisal: {
     bloom: { intensityScale: 1.35, luminanceThreshold: 0.55, luminanceSmoothing: 0.28 },
     vignette: { offset: 0.3, darkness: 0.95 },
-    grading: { brightness: -0.04, contrast: 0.22, hue: 0.05, saturation: 0.1 },
+    grading: { brightness: -0.02, contrast: 0.16, hue: 0.05, saturation: 0.08 },
     grain: { opacity: 0.04 },
   },
   /** Portuario (SPEC 09 N3): foggy exterior port — softer bloom than the
