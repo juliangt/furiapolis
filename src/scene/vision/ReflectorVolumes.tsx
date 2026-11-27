@@ -12,7 +12,8 @@ import {
   Vector3,
 } from 'three';
 import { VISION_CONFIG } from '@/core/config';
-import { useVisionStore } from '@/core/store';
+import { useSettingsStore, useVisionStore } from '@/core/store';
+import { revealLayerVisible } from '@/core/systems';
 import {
   getReflectorFocusRegistrations,
   subscribeReflectorFoci,
@@ -119,7 +120,14 @@ function ReflectorVolume({ registration }: { registration: ReflectorFocusRegistr
     const { visionActive } = useVisionStore.getState();
     const group = groupRef.current;
     if (!group) return;
-    if (!visionActive || !focus.active) {
+    // Light-volume reveal toggle (RF-022, issue #124): a disabled layer stays
+    // hidden even while Vision is active (applied live, per frame compare).
+    const layerEnabled = revealLayerVisible(
+      visionActive,
+      useSettingsStore.getState().revealLayers,
+      'light-volume',
+    );
+    if (!layerEnabled || !focus.active) {
       if (group.visible) group.visible = false;
       return;
     }

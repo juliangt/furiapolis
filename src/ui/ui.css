@@ -2389,3 +2389,15 @@
   color: var(--deco-ivory-dim);
   font-family: var(--font-mono);
 }
+
+/* Double-channel toggle glyph (SPEC 04 §4, issue #124): filled/hollow dot +
+   text label so the toggle state reads without relying on color alone. */
+.settings-screen__toggle {
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.settings-screen__toggle-glyph {
+  font-size: var(--font-size-sm);
+  line-height: 1;
+}

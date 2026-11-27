@@ -502,6 +502,15 @@ export const ES_AR_DICTIONARY = {
   'settings.colorblind.band.baja': 'Banda baja',
   'settings.colorblind.band.media': 'Banda media',
   'settings.colorblind.band.alta': 'Banda alta',
+  // --- Visión Esquemática (SPEC 04 §4 / RF-022 · RF-106, issue #124):
+  // --- un interruptor por capa de revelado + «reducir parpadeo». ---------
+  'settings.section.vision': 'Visión esquemática',
+  'settings.vision.revealLayers': 'Capas de revelado',
+  'settings.vision.layer.cables': 'Cables',
+  'settings.vision.layer.pipes': 'Tuberías',
+  'settings.vision.layer.vision-cone': 'Conos de visión',
+  'settings.vision.layer.light-volume': 'Volúmenes de luz',
+  'settings.accessibility.reduceFlicker': 'Reducir parpadeo',
   // --- Desincronización (RF-108, SPEC 11 §3 / issue #20 parte 5) ----------
   'desync.title': 'DESINCRONIZACIÓN',
   'desync.subtitle': 'Desarme armónico… recalibrando desde el último punto de control',

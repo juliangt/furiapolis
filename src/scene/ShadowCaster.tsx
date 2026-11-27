@@ -5,12 +5,14 @@ import { BlenderAsset, type NamedNodeMap } from '@/assets-pipeline';
 import { FrequencyNode, type FrequencyNodeProps } from '@/entities/FrequencyNode';
 import { getFrequencyNode } from '@/entities/frequencyNodeRuntime';
 import type { Band, LightFocusParams } from '@/core/config';
+import { useSettingsStore } from '@/core/store';
 import {
   reflectorAimDirection,
   reflectorCastsShadow,
   registerReflectorFocus,
   stepReflectorRotor,
 } from '@/core/systems/reflectorFocus';
+import { reflectorLightIntensity } from '@/core/systems/visionSettings';
 
 /**
  * Generic REFLECTOR with a real shadow-casting spotlight (SPEC 02 §2 family
@@ -82,6 +84,8 @@ const POLE_COLOR = '#2a2620';
 const TARGET_AHEAD_M = 5;
 /** PROP-N5-01 joint node the game yaw is written onto (asset task, E13). */
 const YAW_JOINT_NODE = 'YawJoint';
+/** Base spotlight intensity (reduced ×0.5 by the reduce-flicker setting). */
+const BASE_LIGHT_INTENSITY = 200;
 
 export interface ShadowCasterProps {
   config: ShadowCasterConfig;
@@ -163,6 +167,18 @@ export function ShadowCaster({ config, frequency }: ShadowCasterProps) {
     const light = lightRef.current;
     if (light && light.castShadow !== near) light.castShadow = near;
 
+    // 5. Reduce-flicker accessibility (SPEC 04 §4 — RF-106, issue #124): the
+    //    sweeping reflector spotlight is the game's strobe-like light source;
+    //    with the setting on its intensity is halved (purely visual —
+    //    detection is geometric and never reads the real light).
+    if (light) {
+      const intensity = reflectorLightIntensity(
+        BASE_LIGHT_INTENSITY,
+        useSettingsStore.getState().reduceFlicker,
+      );
+      if (light.intensity !== intensity) light.intensity = intensity;
+    }
+
     debugRef.current.yaw = yaw;
     debugRef.current.governed = governed;
     debugRef.current.castShadow = near;
@@ -233,7 +249,7 @@ export function ShadowCaster({ config, frequency }: ShadowCasterProps) {
         position={config.origin}
         angle={config.focusAngleRad / 2}
         distance={config.focusDistanceM * 1.2}
-        intensity={200}
+        intensity={BASE_LIGHT_INTENSITY}
         color={color}
         penumbra={0.4}
         shadow-mapSize-width={1024}

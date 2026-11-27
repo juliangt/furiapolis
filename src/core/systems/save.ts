@@ -62,6 +62,18 @@ export interface SavedSettings {
   sensitivity?: number;
   /** Subtitle text size (RF-093, issue #20 part 4): 'small' | 'normal' | 'large'. */
   subtitleSize?: string;
+  /**
+   * Per-reveal-layer visibility toggles (SPEC 04 §4 — RF-022, issue #124).
+   * OPTIONAL additive extension: legacy v1 saves lack it and load with every
+   * layer enabled. Keys are `RevealLayerSettingId` strings, values booleans;
+   * absent entries mean enabled.
+   */
+  revealLayers?: Record<string, boolean>;
+  /**
+   * Accessibility "reduce flicker" (SPEC 04 §4 — RF-106, issue #124). OPTIONAL
+   * additive extension: legacy v1 saves lack it and load with `false`.
+   */
+  reduceFlicker?: boolean;
   volumes: {
     master: number;
     ambient: number;
@@ -139,6 +151,8 @@ export function buildSaveSettings(settings: {
   reduceAberration: boolean;
   cameraSensitivity: number;
   subtitleSize: string;
+  revealLayers: Record<string, boolean>;
+  reduceFlicker: boolean;
   audioVolumes: Record<'master' | 'ambient' | 'mechanics' | 'ui', number>;
 }): SavedSettings {
   return {
@@ -148,6 +162,8 @@ export function buildSaveSettings(settings: {
     reduceAberration: settings.reduceAberration,
     sensitivity: settings.cameraSensitivity,
     subtitleSize: settings.subtitleSize,
+    revealLayers: { ...settings.revealLayers },
+    reduceFlicker: settings.reduceFlicker,
     // Schema names the bus `mechanic`; the store/audio bus is `mechanics`.
     volumes: {
       master: settings.audioVolumes.master,
@@ -240,6 +256,14 @@ export function parseSave(raw: string): ParseSaveResult {
     (data.settings.sensitivity !== undefined && !isFiniteNumber(data.settings.sensitivity)) ||
     (data.settings.subtitleSize !== undefined &&
       typeof data.settings.subtitleSize !== 'string') ||
+    // Optional additive fields (issue #124): validated ONLY when present so
+    // legacy v1 saves without them still parse. `revealLayers` entries must
+    // all be booleans (a non-boolean entry = corrupt).
+    (data.settings.revealLayers !== undefined &&
+      (!isRecord(data.settings.revealLayers) ||
+        Object.values(data.settings.revealLayers).some((v) => typeof v !== 'boolean'))) ||
+    (data.settings.reduceFlicker !== undefined &&
+      typeof data.settings.reduceFlicker !== 'boolean') ||
     // Optional additive field (RF-094, issue #41): validated ONLY when
     // present so legacy v1 saves without it still parse.
     (data.storyBeatsFired !== undefined &&

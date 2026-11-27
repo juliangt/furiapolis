@@ -226,6 +226,30 @@ export const VISION_CONFIG = {
 export type RevealLayerId = 'cables' | 'pipes' | 'vision-cone';
 
 /**
+ * Reveal layers the player can toggle in Settings (SPEC 04 §4 — RF-022,
+ * issue #124): the three mesh reveal layers PLUS the reflector light-volume
+ * layer (drawn by `scene/vision/ReflectorVolumes`, not a `revealLayer` tag).
+ */
+export type RevealLayerSettingId = RevealLayerId | 'light-volume';
+
+/** Display/config order of the toggleable reveal layers. */
+export const REVEAL_LAYER_SETTING_IDS = [
+  'cables',
+  'pipes',
+  'vision-cone',
+  'light-volume',
+] as const satisfies readonly RevealLayerSettingId[];
+
+/**
+ * Accessibility "reduce flicker" (SPEC 04 §4 — RF-106, issue #124): the
+ * sweeping reflector spotlight is the game's strobe-like light source.
+ * Purely VISUAL dampening — detection is geometric (raycast + cone math) and
+ * never reads the real light, so halving the spotlight intensity changes no
+ * gameplay outcome.
+ */
+export const REDUCE_FLICKER_LIGHT_SCALE = 0.5;
+
+/**
  * Pure parameters for building/placing a vision-cone mesh (scene code turns
  * these into geometry; the reveal API stays free of entity/level imports).
  */
