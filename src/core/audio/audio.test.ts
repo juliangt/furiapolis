@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUDIO_CONFIG, MUSIC_CONFIG, AMBIENCE_CONFIG, BAND_TONES, LEVELS, type AmbienceStratumId } from '../config';
 import { gameEvents } from '../events';
-import { useCampaignStore, useSettingsStore, useToolStore } from '../store';
+import { useCampaignStore, useGameStore, useSettingsStore, useToolStore } from '../store';
 import { AudioEngine, type AudioEventTarget } from './engine';
 import { attachAudio } from './hooks';
 import {
@@ -731,6 +731,8 @@ describe('attachAudio event routing', () => {
     const engine = recordingEngine();
     const detach = attachAudio(undefined, { engine: engine as never });
     try {
+      // In-game: the attach-time menu overlay must not mask level presets.
+      useGameStore.getState().setPhase('playing');
       expect(LEVELS).toHaveLength(8);
       const canonical: AmbienceStratumId[] = ['abisal', 'portuario', 'civico', 'celeste'];
       for (const level of LEVELS) {

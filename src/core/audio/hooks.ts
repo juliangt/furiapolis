@@ -36,7 +36,7 @@ import {
   type MusicPresetId,
 } from '../config';
 import { gameEvents } from '../events';
-import { useCampaignStore, useHarmonyStore, useSettingsStore, useToolStore } from '../store';
+import { useCampaignStore, useGameStore, useHarmonyStore, useSettingsStore, useToolStore } from '../store';
 import { AmbienceScheduler } from './ambience';
 import { audioEngine, type AudioEventTarget } from './engine';
 import { HeartbeatScheduler, heartbeatIntensity } from './heartbeat';
@@ -161,7 +161,11 @@ export function attachAudio(
   // scene/ imports. `applyMusic()` re-resolves the effective preset after
   // ANY of the three sources moves.
   const music = new MusicScheduler(engine);
-  let overlayMusic: MusicPresetId | null = null;
+  // Seed the overlay from the CURRENT phase: on a fresh boot the game is
+  // already in 'menu' with no `game:phase-changed` edge (the store's initial
+  // state), so the menu theme must be resolved here, not only on the event.
+  let overlayMusic: MusicPresetId | null =
+    useGameStore.getState().phase === 'menu' ? 'menu' : null;
   const pushAmbience = () => {
     const level = LEVELS.find((entry) => entry.id === useCampaignStore.getState().levelId);
     ambience.setStratum(level?.stratum ?? null);

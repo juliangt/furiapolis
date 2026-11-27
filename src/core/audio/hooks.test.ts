@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gameEvents } from '../events';
-import { useCampaignStore, useToolStore } from '../store';
+import { useCampaignStore, useGameStore, useToolStore } from '../store';
 import { MUSIC_CONFIG } from '../config';
 import { attachAudio } from './hooks';
 import {
@@ -204,8 +204,13 @@ describe('dev-only __audioProbe', () => {
 });
 
 describe('music layer wiring (issue #172)', () => {
+  beforeEach(() => {
+    // In-game: the menu overlay must not override the level presets.
+    useGameStore.getState().setPhase('playing');
+  });
   afterEach(() => {
     useCampaignStore.setState({ levelId: 'level-01' });
+    useGameStore.getState().setPhase('menu');
   });
 
   it('fades the level preset pad in on level entry and out on ambience-only levels', () => {
@@ -247,8 +252,12 @@ describe('music layer wiring (issue #172)', () => {
 });
 
 describe('music overlays: menu / interludes / endings (issue #172)', () => {
+  beforeEach(() => {
+    useGameStore.getState().setPhase('playing');
+  });
   afterEach(() => {
     useCampaignStore.setState({ levelId: 'level-01' });
+    useGameStore.getState().setPhase('menu');
   });
 
   function lastPadGain(): number | undefined {
