@@ -127,7 +127,9 @@ const BACKDROP_01: BackdropConfig = {
   ground: { kind: 'plane', y: -3, extent: 220, color: '#170d08' },
   walls: {
     center: [10, 0, 0],
-    radius: 90,
+    // Inside the N1 fog read band (0.022 density ≈ 69 m) so the vault
+    // enclosure actually reads (issue #170 fog pairing).
+    radius: 68,
     height: 18,
     segmentLength: 24,
     yBase: -3,
