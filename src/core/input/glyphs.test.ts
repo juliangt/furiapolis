@@ -24,6 +24,11 @@ describe('actionGlyph', () => {
     expect(actionGlyph('jump', 'keyboard')).toBe('SPACE');
   });
 
+  it('returns the issue #178 keyboard alternates for absorb/inject', () => {
+    expect(actionGlyph('absorb', 'keyboard')).toBe('Z');
+    expect(actionGlyph('inject', 'keyboard')).toBe('C');
+  });
+
   it('returns the standard gamepad button label (SPEC 11 §6)', () => {
     expect(actionGlyph('invertPhase', 'gamepad')).toBe('LB');
     expect(actionGlyph('interact', 'gamepad')).toBe('X');
@@ -32,9 +37,16 @@ describe('actionGlyph', () => {
     expect(actionGlyph('pulse', 'gamepad')).toBe('RB');
   });
 
-  it('returns null for actions without a binding on the device', () => {
-    expect(actionGlyph('absorb', 'keyboard')).toBeNull(); // mouse-only
-    expect(actionGlyph('inject', 'keyboard')).toBeNull();
+  it('absorb/inject keyboard alternates (Z / C) collide with no other binding (#178)', () => {
+    const taken = new Map<string, string>();
+    for (const [action, codes] of Object.entries(KEYBOARD_MAP)) {
+      for (const code of codes) {
+        expect(taken.has(code), `${code} bound to both ${taken.get(code)} and ${action}`).toBe(false);
+        taken.set(code, action);
+      }
+    }
+    expect(taken.get('KeyZ')).toBe('absorb');
+    expect(taken.get('KeyC')).toBe('inject');
   });
 });
 
@@ -99,7 +111,7 @@ describe('formatActionTokens', () => {
 
   it('keeps unknown or unresolvable tokens literal (never blank)', () => {
     expect(formatActionTokens('{action:nope}')).toBe('{action:nope}');
-    expect(formatActionTokens('{action:absorb}')).toBe('{action:absorb}'); // no keyboard binding
+    expect(formatActionTokens('{action:absorb}')).toBe('Z'); // issue #178 keyboard binding
   });
 
   it('leaves plain strings untouched', () => {

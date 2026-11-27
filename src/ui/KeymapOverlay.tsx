@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { KEYBOARD_KEYMAP_TOGGLE, KEYBOARD_MOVE_MAP, MOUSE_MAP } from '@/core/config';
+import { KEYBOARD_KEYMAP_TOGGLE, KEYBOARD_MAP, KEYBOARD_MOVE_MAP, MOUSE_MAP } from '@/core/config';
 import { t } from '@/core/i18n';
 import {
   actionGlyph,
@@ -120,9 +120,12 @@ export function KeymapOverlay() {
         return t('keymap.camera.kb');
       case 'absorb':
       case 'inject': {
-        // Derive from MOUSE_MAP (single source in core/config), never hardcode.
+        // Mouse glyph from MOUSE_MAP + keyboard glyph from KEYBOARD_MAP
+        // (issue #178: Z / C alternates), both single-sourced in core/config.
         const button = MOUSE_MAP[row];
-        return (button !== undefined && MOUSE_BUTTON_GLYPHS[button]) || '—';
+        const mouse = (button !== undefined && MOUSE_BUTTON_GLYPHS[button]) || null;
+        const keys = KEYBOARD_MAP[row].map((code) => keyboardKeyLabel(code));
+        return [...(mouse ? [mouse] : []), ...keys].join(' / ') || '—';
       }
       default:
         return actionGlyph(row, 'keyboard') ?? '—';

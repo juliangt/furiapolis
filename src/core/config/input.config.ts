@@ -22,8 +22,10 @@ export const KEYBOARD_MAP: Record<InputAction, readonly string[]> = {
   run: ['ShiftLeft', 'ShiftRight'],
   jump: ['Space'],
   interact: ['KeyE'],
-  absorb: [], // mouse-only: LMB (see MOUSE_MAP)
-  inject: [], // mouse-only: RMB
+  // Issue #178: Z / C are alternate keyboard bindings alongside LMB / RMB
+  // (MOUSE_MAP). They work regardless of the gameplay mouse gate.
+  absorb: ['KeyZ'],
+  inject: ['KeyC'],
   invertPhase: ['KeyQ'],
   discardSample: ['KeyX'], // RF-058: discard the active slot's sample
   pulse: ['KeyR'],

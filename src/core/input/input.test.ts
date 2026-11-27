@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { INPUT_DEADZONE } from '../config';
+import { INPUT_DEADZONE, KEYBOARD_MAP } from '../config';
 import {
   applyRadialDeadzone,
   attachInput,
   detachInput,
+  isActionHeld,
   normalizeAxis,
   readInput,
   resetInput,
@@ -12,6 +13,7 @@ import {
   type GamepadLike,
   type InputEventTarget,
 } from './input';
+import { setMouseGateSource } from './mouseGate';
 
 /** Builds a fake standard-mapping Gamepad (never a real device). */
 function fakeGamepad(
@@ -396,5 +398,90 @@ describe('suppressActionEdge (issue #98: modal consumes ESC)', () => {
     readInput();
     dispatchKey(target, 'keydown', 'Escape');
     expect(readInput().pause.pressed).toBe(true);
+  });
+});
+
+describe('absorb/inject keyboard alternates (issue #178)', () => {
+  let target: InputEventTarget;
+
+  beforeEach(() => {
+    resetInput();
+    setGamepadSource(() => []);
+    setMouseGateSource(() => false); // mouse gameplay input disabled
+    target = new EventTarget() as InputEventTarget;
+    attachInput(target);
+  });
+
+  afterEach(() => {
+    detachInput();
+    setGamepadSource(null);
+    setMouseGateSource(null);
+  });
+
+  it('KeyZ holds absorb in the readInput() snapshot with edge semantics', () => {
+    dispatchKey(target, 'keydown', 'KeyZ');
+    const first = readInput();
+    expect(first.absorb.held).toBe(true);
+    expect(first.absorb.pressed).toBe(true);
+
+    const second = readInput();
+    expect(second.absorb.held).toBe(true);
+    expect(second.absorb.pressed).toBe(false);
+
+    dispatchKey(target, 'keyup', 'KeyZ');
+    const released = readInput();
+    expect(released.absorb.held).toBe(false);
+    expect(released.absorb.pressed).toBe(false);
+  });
+
+  it('KeyC holds inject in the readInput() snapshot with edge semantics', () => {
+    dispatchKey(target, 'keydown', 'KeyC');
+    const first = readInput();
+    expect(first.inject.held).toBe(true);
+    expect(first.inject.pressed).toBe(true);
+
+    const second = readInput();
+    expect(second.inject.held).toBe(true);
+    expect(second.inject.pressed).toBe(false);
+
+    dispatchKey(target, 'keyup', 'KeyC');
+    expect(readInput().inject.held).toBe(false);
+  });
+
+  it('works while the gameplay mouse gate is disabled (independent channel)', () => {
+    dispatchKey(target, 'keydown', 'KeyZ');
+    dispatchKey(target, 'keydown', 'KeyC');
+    const snapshot = readInput();
+    expect(snapshot.absorb.held).toBe(true);
+    expect(snapshot.inject.held).toBe(true);
+    expect(isActionHeld('absorb')).toBe(true);
+    expect(isActionHeld('inject')).toBe(true);
+  });
+
+  it('isActionHeld sees the keys without consuming readInput() edges', () => {
+    dispatchKey(target, 'keydown', 'KeyZ');
+    expect(isActionHeld('absorb')).toBe(true);
+    // Edge history untouched: the first readInput() still reports pressed.
+    expect(readInput().absorb.pressed).toBe(true);
+
+    dispatchKey(target, 'keydown', 'KeyC');
+    expect(isActionHeld('inject')).toBe(true);
+    expect(readInput().inject.pressed).toBe(true);
+  });
+
+  it('Z / C do not collide with any other keyboard action binding', () => {
+    const taken = new Map<string, string>();
+    for (const [action, codes] of Object.entries(KEYBOARD_MAP)) {
+      for (const code of codes) taken.set(code, action);
+    }
+    expect(taken.get('KeyZ')).toBe('absorb');
+    expect(taken.get('KeyC')).toBe('inject');
+  });
+
+  it('Z / C are not slot keys and do not fire slot selection', () => {
+    dispatchKey(target, 'keydown', 'KeyZ');
+    dispatchKey(target, 'keydown', 'KeyC');
+    const snapshot = readInput();
+    expect(snapshot.slot).toEqual({ pressed: false, index: null });
   });
 });
