@@ -7,6 +7,7 @@ import { useVisionStore } from '@/core/store';
 import { getGameDelta } from '@/core/time';
 import { visionMixState } from './visionMix';
 import { collectSchematicCandidates, type VisionTagNames } from './schematicCandidates';
+import { shadowBudgetAction } from './schematicShadowBudget';
 
 /**
  * Saved material state per eligible mesh, so deactivation restores the
@@ -232,10 +233,21 @@ function buildInkShell(mesh: Mesh, shellMaterial: Material): Mesh {
  */
 export function SchematicVision() {
   const scene = useThree((state) => state.scene);
+  const gl = useThree((state) => state.gl);
   const savedRef = useRef(new Map<Mesh, SavedMaterial>());
   const swappedRef = useRef(false);
   /** GAME-delta accumulator for the throttled mid-vision re-scan. */
   const rescanTimerRef = useRef(0);
+  /** Shadow-map freeze state (issue #199 draw-call budget, see below). */
+  const shadowFrozenRef = useRef(false);
+
+  // Safety net: never leave the renderer with frozen shadow maps on unmount.
+  useEffect(
+    () => () => {
+      gl.shadowMap.autoUpdate = true;
+    },
+    [gl],
+  );
 
   // The two injected uniforms, kept in stable refs so onBeforeCompile and
   // onBeforeRender share them and useFrame writes `uVisionMix` each frame.
@@ -342,7 +354,7 @@ export function SchematicVision() {
     [schematicMaterial, inkMaterial, inkShellMaterial],
   );
 
-  useFrame((_state) => {
+  useFrame((state) => {
     // NOTE: the `vision` toggle edge is consumed in the Player tick (the only
     // place the per-frame input snapshot is read — `readInput()` is stateful
     // and its edge flags are cleared by the next call, so it must be called
@@ -400,6 +412,25 @@ export function SchematicVision() {
 
     if (swappedRef.current) {
       mixUniformRef.current.value = visionMixState.mix;
+    }
+
+    // --- Draw-call budget (issue #199): freeze shadow maps at full vision ---
+    // The shadow pass is the dominant vision-spike cost (every castShadow
+    // mesh re-renders into the light maps each frame). Under fully saturated
+    // Schematic Vision the fills are 2-tone quantized grays and the line work
+    // belongs to the outline pass, so one final shadow update on entry keeps
+    // the static architecture shaded and per-frame re-renders stop. The pure
+    // `shadowBudgetAction` state machine fires exactly once per edge; the
+    // fade-out (mix < 1) resumes live shadows. Detection is geometric, so no
+    // gameplay outcome changes.
+    const shadowAction = shadowBudgetAction(visionMixState.mix, shadowFrozenRef.current);
+    if (shadowAction === 'freeze') {
+      state.gl.shadowMap.needsUpdate = true;
+      state.gl.shadowMap.autoUpdate = false;
+      shadowFrozenRef.current = true;
+    } else if (shadowAction === 'resume') {
+      state.gl.shadowMap.autoUpdate = true;
+      shadowFrozenRef.current = false;
     }
   });
 
