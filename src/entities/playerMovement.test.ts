@@ -541,3 +541,115 @@ describe('variable jump arcs (issue #189 integration)', () => {
     expect(t).toBeCloseTo(Math.sqrt((2 * JUMP_CONFIG.jumpHeight) / g0), 2);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Issue #180 regressions: ground sinking (mechanism A) + jump eating (B)
+// ---------------------------------------------------------------------------
+
+import {
+  GROUND_DETECTION_MARGIN_M,
+  jumpGroundGraceS,
+  shouldZeroVerticalOnGround,
+  substepSnapPlan,
+  type JumpTimers,
+} from './playerMovement';
+
+describe('issue #180 mechanism A: snap-to-ground fires once per tick', () => {
+  it('enables snap ONLY on the last substep, however many substeps there are', () => {
+    // Walking down stairs at the 0.1 s dt ceiling with a ~1 m displacement
+    // splits into 5 substeps; the old per-substep snap pulled the capsule
+    // down up to 5 × snapToGroundDistance in one tick.
+    for (const total of [1, 2, 3, 5, 8]) {
+      const plan = substepSnapPlan(total);
+      expect(plan).toHaveLength(total);
+      expect(plan.filter(Boolean)).toHaveLength(1);
+      expect(plan[total - 1]).toBe(true);
+    }
+  });
+
+  it('always returns a plan, even for a degenerate zero substep count', () => {
+    const plan = substepSnapPlan(0);
+    expect(plan).toEqual([true]);
+  });
+
+  it('single-substep ticks keep the exact single-call semantics', () => {
+    expect(substepSnapPlan(1)).toEqual([true]);
+  });
+
+  it('the snap distance is not multiplied by the substep count per tick', () => {
+    // Contract: per-tick snap pull ≤ snapToGroundDistance. The plan grants
+    // exactly one snap pass per tick, so N substeps cannot accumulate
+    // N × snapToGroundDistance of downward pull anymore.
+    const total = Math.ceil(1.1 / CONTROLLER_CONFIG.maxControllerStepM); // worst-case tick
+    const passes = substepSnapPlan(total).filter(Boolean).length;
+    expect(passes * CONTROLLER_CONFIG.snapToGroundDistance).toBeLessThanOrEqual(
+      CONTROLLER_CONFIG.snapToGroundDistance,
+    );
+  });
+});
+
+describe('issue #180 mechanism B: jump ground-grace window', () => {
+  // Rapier reports grounded when ground sits within collisionOffset + margin.
+  const groundWindowM = CONTROLLER_CONFIG.collisionOffset + GROUND_DETECTION_MARGIN_M;
+  const jumpSpeed = jumpVelocity(JUMP_CONFIG.gravity, JUMP_CONFIG.jumpHeight);
+  const graceS = jumpGroundGraceS({
+    groundWindowM,
+    jumpSpeedMps: jumpSpeed,
+    safetyFactor: 2.5,
+  });
+
+  it('the window covers the time the capsule needs to exit the ground-detection window', () => {
+    // Exact exit time (floor case): window / takeoff speed.
+    expect(graceS).toBeGreaterThanOrEqual(groundWindowM / jumpSpeed);
+    // But it stays a short grace (tens of ms), not a movement change.
+    expect(graceS).toBeLessThan(0.1);
+  });
+
+  it('does NOT zero the vertical velocity on the tick right after a jump (240 Hz)', () => {
+    // The reported bug: at 240 Hz the first jump frame rises ~0.03 m < the
+    // 0.07 m ground window, the KCC still says "grounded", and the old
+    // unguarded `verticalVelocityRef = 0` ate the jump. The grace keeps vy.
+    const dt = 1 / 240;
+    const timers: JumpTimers = resetJumpTimers();
+    updateJumpTimers(timers, { grounded: true, jumpPressed: true, dt });
+    expect(consumeJumpIfReady(timers, JUMP_CONFIG.coyoteTime, JUMP_CONFIG.jumpBuffer)).toBe(true);
+    // Next tick: KCC still reports grounded (rise 6.93 * 4.17 ms ≈ 0.03 m).
+    updateJumpTimers(timers, { grounded: true, jumpPressed: false, dt });
+    expect(shouldZeroVerticalOnGround(timers.sinceJump, graceS)).toBe(false);
+  });
+
+  it('keeps the grace across the first frames at 60, 120 and 144 Hz', () => {
+    for (const hz of [60, 120, 144]) {
+      const dt = 1 / hz;
+      const timers = resetJumpTimers();
+      updateJumpTimers(timers, { grounded: true, jumpPressed: true, dt });
+      expect(consumeJumpIfReady(timers, JUMP_CONFIG.coyoteTime, JUMP_CONFIG.jumpBuffer)).toBe(true);
+      // The next frame (KCC still reports grounded) must not zero vy: at
+      // 144 Hz the one-frame rise (~0.048 m) is below the 0.07 m window.
+      updateJumpTimers(timers, { grounded: true, jumpPressed: false, dt });
+      expect(shouldZeroVerticalOnGround(timers.sinceJump, graceS)).toBe(false);
+    }
+  });
+
+  it('zeroes again once the jump arc has actually left the ground window', () => {
+    const timers = resetJumpTimers();
+    updateJumpTimers(timers, { grounded: true, jumpPressed: true, dt: 1 / 240 });
+    expect(consumeJumpIfReady(timers, JUMP_CONFIG.coyoteTime, JUMP_CONFIG.jumpBuffer)).toBe(true);
+    // Long after the grace (e.g. landing later in the arc): zeroing allowed.
+    updateJumpTimers(timers, { grounded: true, jumpPressed: false, dt: 0.5 });
+    expect(shouldZeroVerticalOnGround(timers.sinceJump, graceS)).toBe(true);
+  });
+
+  it('zeroes immediately when no jump fired recently', () => {
+    expect(shouldZeroVerticalOnGround(null, graceS)).toBe(true);
+  });
+
+  it('works for inverted ceilings and altered gravity (slower takeoff covered by the safety factor)', () => {
+    // Inverted zone: same magnitudes, mirrored sign — the grace is
+    // sign-agnostic (time-based only).
+    const lowGravitySpeed = jumpVelocity(JUMP_CONFIG.gravity * 0.3, JUMP_CONFIG.jumpHeight);
+    // The 0.3× zone launches slower, so the exit takes longer; the safety
+    // factor must still cover it.
+    expect(graceS).toBeGreaterThanOrEqual(groundWindowM / lowGravitySpeed);
+  });
+});
