@@ -29,6 +29,17 @@ export interface GameEventMap {
   /** Accessibility subtitles toggled (SPEC 02 §4 `settings.subs`). */
   'settings:subtitles-changed': { previous: boolean; next: boolean };
   /**
+   * A per-reveal-layer toggle flipped (SPEC 04 §4 — RF-022, issue #124).
+   * Emitted by `settingsStore`; `layer` mirrors `RevealLayerSettingId` (kept
+   * as a plain string so `core/events` stays structural).
+   */
+  'settings:reveal-layer-changed': { layer: string; previous: boolean; next: boolean };
+  /**
+   * Accessibility "reduce flicker" toggled (SPEC 04 §4 — RF-106, issue #124).
+   * Emitted by `settingsStore`; the reflector spotlight scales ×0.5.
+   */
+  'settings:reduce-flicker-changed': { previous: boolean; next: boolean };
+  /**
    * Absorb channel loop tick (SPEC 03 §3.1, issue #4 part 8 audio hook).
    * Emitted by `AbsorbSystem` at most every `AUDIO_CONFIG.channelTick.intervalS`
    * while channeling; `core/audio` pitches a blip by `progress`.

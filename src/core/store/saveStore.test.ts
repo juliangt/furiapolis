@@ -101,6 +101,8 @@ describe('saveStore round-trip', () => {
       reduceAberration: false,
       sensitivity: PLAYER_CAMERA_CONFIG.sensitivity,
       subtitleSize: 'normal',
+      revealLayers: { cables: true, pipes: true, 'vision-cone': true, 'light-volume': true },
+      reduceFlicker: false,
       volumes: { master: 0.8, ambient: 0.7, mechanic: 0.9, ui: 0.8 },
     });
 
@@ -517,5 +519,64 @@ describe('save pure restoreSlots', () => {
     const slots = restoreSlots({ slots: [null, null, null, null], slotsUnlocked: 99 }, FREQUENCY_CONFIG.slots.count);
     expect(slots).toHaveLength(FREQUENCY_CONFIG.slots.count);
     expect(slots.every((slot) => slot.kind === 'empty')).toBe(true);
+  });
+});
+
+// --- Reveal-layer toggles + reduce flicker persistence (RF-022/RF-106, #124)
+
+describe('saveStore reveal toggles + reduce flicker (issue #124)', () => {
+  it('round-trips the reveal-layer toggles and reduce flicker', () => {
+    useSettingsStore.getState().setRevealLayer('pipes', false);
+    useSettingsStore.getState().toggleReduceFlicker();
+    useSaveStore.getState().requestCheckpoint('level-01', 'station-alpha');
+
+    const stored = JSON.parse(storage.get(SAVE_STORAGE_KEY)!) as SaveData;
+    expect(stored.settings.revealLayers).toEqual({
+      cables: true,
+      pipes: false,
+      'vision-cone': true,
+      'light-volume': true,
+    });
+    expect(stored.settings.reduceFlicker).toBe(true);
+
+    // Reset, then load: toggles come back.
+    useSettingsStore.getState().setRevealLayers({
+      cables: true, pipes: true, 'vision-cone': true, 'light-volume': true,
+    });
+    useSettingsStore.getState().setReduceFlicker(false);
+    useSaveStore.getState().loadSave();
+    expect(useSettingsStore.getState().revealLayers.pipes).toBe(false);
+    expect(useSettingsStore.getState().reduceFlicker).toBe(true);
+  });
+
+  it('legacy v1 saves without the new fields load with safe defaults', () => {
+    storage.set(SAVE_STORAGE_KEY, serializeSave(validSave)); // fixture lacks the fields
+    useSaveStore.getState().loadSave();
+    expect(useSettingsStore.getState().revealLayers).toEqual({
+      cables: true, pipes: true, 'vision-cone': true, 'light-volume': true,
+    });
+    expect(useSettingsStore.getState().reduceFlicker).toBe(false);
+  });
+
+  it('discards a save whose revealLayers carry non-boolean entries (corrupt guard)', () => {
+    const corrupt = {
+      ...validSave,
+      settings: { ...validSave.settings, revealLayers: { cables: 'yes' } as unknown as SaveData['settings']['revealLayers'] },
+    };
+    storage.set(SAVE_STORAGE_KEY, serializeSave(corrupt));
+    useSaveStore.getState().loadSave();
+    expect(useSaveStore.getState().discardedReason).toBe('corrupt');
+  });
+
+  it('ignores unknown layer ids in a saved revealLayers map', () => {
+    const saved = {
+      ...validSave,
+      settings: { ...validSave.settings, revealLayers: { cables: false, bogus: false } },
+    };
+    storage.set(SAVE_STORAGE_KEY, serializeSave(saved));
+    useSaveStore.getState().loadSave();
+    const layers = useSettingsStore.getState().revealLayers;
+    expect(layers.cables).toBe(false);
+    expect(layers.pipes).toBe(true); // absent key → enabled default
   });
 });

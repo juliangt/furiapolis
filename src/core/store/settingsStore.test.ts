@@ -76,3 +76,87 @@ describe('settingsStore instant-apply setters', () => {
     expect(useSettingsStore.getState().subtitles).toBe(false);
   });
 });
+
+// --- Per-layer reveal toggles + reduce flicker (RF-022 / RF-106, #124) ----
+
+describe('settingsStore reveal layers + reduce flicker (issue #124)', () => {
+  beforeEach(() => {
+    storage.clear();
+    useSettingsStore.setState({
+      revealLayers: {
+        cables: true,
+        pipes: true,
+        'vision-cone': true,
+        'light-volume': true,
+      },
+      reduceFlicker: false,
+    });
+  });
+
+  it('defaults to every reveal layer on and reduce flicker off', () => {
+    expect(useSettingsStore.getState().revealLayers).toEqual({
+      cables: true,
+      pipes: true,
+      'vision-cone': true,
+      'light-volume': true,
+    });
+    expect(useSettingsStore.getState().reduceFlicker).toBe(false);
+  });
+
+  it('setRevealLayer flips one layer without touching the others', () => {
+    useSettingsStore.getState().setRevealLayer('pipes', false);
+    const layers = useSettingsStore.getState().revealLayers;
+    expect(layers.pipes).toBe(false);
+    expect(layers.cables).toBe(true);
+    expect(layers['light-volume']).toBe(true);
+  });
+
+  it('setRevealLayer is a no-op when the value does not change', () => {
+    const before = useSettingsStore.getState().revealLayers;
+    useSettingsStore.getState().setRevealLayer('cables', true);
+    expect(useSettingsStore.getState().revealLayers).toBe(before);
+  });
+
+  it('toggleRevealLayer flips the layer and emits the bus event', () => {
+    const events: unknown[] = [];
+    const off = gameEvents.on('settings:reveal-layer-changed', (payload) => events.push(payload));
+    useSettingsStore.getState().toggleRevealLayer('cables');
+    off();
+    expect(useSettingsStore.getState().revealLayers.cables).toBe(false);
+    expect(events).toEqual([{ layer: 'cables', previous: true, next: false }]);
+  });
+
+  it('setRevealLayers bulk-replaces the map (save restore path)', () => {
+    useSettingsStore.getState().setRevealLayers({
+      cables: false,
+      pipes: true,
+      'vision-cone': false,
+      'light-volume': true,
+    });
+    expect(useSettingsStore.getState().revealLayers).toEqual({
+      cables: false,
+      pipes: true,
+      'vision-cone': false,
+      'light-volume': true,
+    });
+  });
+
+  it('reduce flicker toggles and emits the bus event', () => {
+    const events: unknown[] = [];
+    const off = gameEvents.on('settings:reduce-flicker-changed', (payload) => events.push(payload));
+    useSettingsStore.getState().toggleReduceFlicker();
+    off();
+    expect(useSettingsStore.getState().reduceFlicker).toBe(true);
+    expect(events).toEqual([{ previous: false, next: true }]);
+  });
+
+  it('persists the new fields instantly through the save system', () => {
+    useSaveStore.setState({ lastCheckpoint: null, discardedReason: null, puzzlesSolved: [] });
+    attachSavePersistence();
+    useSettingsStore.getState().setRevealLayer('cables', false);
+    useSettingsStore.getState().toggleReduceFlicker();
+    const parsed = JSON.parse(storage.get(SAVE_STORAGE_KEY)!) as SaveData;
+    expect(parsed.settings.revealLayers?.cables).toBe(false);
+    expect(parsed.settings.reduceFlicker).toBe(true);
+  });
+});

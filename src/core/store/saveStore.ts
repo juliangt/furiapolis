@@ -5,7 +5,12 @@ import { buildSaveBalance, restoreBalanceDecisions } from '../systems/balance';
 import { useBalanceStore } from './balanceStore';
 import { useEndingStore } from './endingStore';
 import { useHarmonyStore } from './harmonyStore';
-import { SUBTITLE_SIZES, useSettingsStore } from './settingsStore';
+import {
+  SUBTITLE_SIZES,
+  buildDefaultRevealLayers,
+  isRevealLayerSettingId,
+  useSettingsStore,
+} from './settingsStore';
 
 /** Lookup set for the valid subtitle-size ids (save-load guard). */
 const SUBTITLE_SIZE_SET = new Set<string>(SUBTITLE_SIZES);
@@ -205,6 +210,16 @@ function applySettings(settings: SavedSettings): void {
       ? (settings.subtitleSize as Parameters<typeof store.setSubtitleSize>[0])
       : 'normal',
   );
+  // Optional additive fields (issue #124, SPEC 04 §4 — RF-022/RF-106):
+  // legacy v1 saves lack them — fall back to every layer enabled / off.
+  const revealLayers = buildDefaultRevealLayers();
+  if (settings.revealLayers) {
+    for (const [key, value] of Object.entries(settings.revealLayers)) {
+      if (isRevealLayerSettingId(key)) revealLayers[key] = value;
+    }
+  }
+  store.setRevealLayers(revealLayers);
+  store.setReduceFlicker(settings.reduceFlicker ?? false);
   store.setAudioVolume('master', settings.volumes.master);
   store.setAudioVolume('ambient', settings.volumes.ambient);
   store.setAudioVolume('mechanics', settings.volumes.mechanic);

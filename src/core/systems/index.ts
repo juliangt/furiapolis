@@ -23,6 +23,7 @@ export * from './reflectorAlignment';
 export * from './resonanceChain';
 export * from './resonanceConduits';
 export * from './reflectorFocus';
+export * from './visionSettings';
 export * from './story';
 export * from './targeting';
 export * from './timer';

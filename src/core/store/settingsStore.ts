@@ -3,12 +3,34 @@ import { AUDIO_CONFIG, type AudioBusId } from '@/core/config/audio.config';
 import { CAMERA_CONFIG, type CameraModeId } from '@/core/config/camera.config';
 import { PLAYER_CAMERA_CONFIG } from '@/core/config/player.config';
 import { DEFAULT_QUALITY, QUALITY_CONFIG, type QualityLevel } from '@/core/config/quality.config';
+import {
+  REVEAL_LAYER_SETTING_IDS,
+  type RevealLayerSettingId,
+} from '@/core/config/vision.config';
 import { gameEvents } from '@/core/events';
 
 /** Subtitle text size (RF-093: configurable size, issue #20 part 4). */
 export type SubtitleSize = 'small' | 'normal' | 'large';
 
 export const SUBTITLE_SIZES: readonly SubtitleSize[] = ['small', 'normal', 'large'];
+
+/** Default per-layer reveal visibility: every layer on (SPEC 04 §4). */
+export const DEFAULT_REVEAL_LAYERS: Record<RevealLayerSettingId, boolean> = {
+  cables: true,
+  pipes: true,
+  'vision-cone': true,
+  'light-volume': true,
+};
+
+/** Fresh copy of the default reveal-layer map (store/reset safety). */
+export function buildDefaultRevealLayers(): Record<RevealLayerSettingId, boolean> {
+  return { ...DEFAULT_REVEAL_LAYERS };
+}
+
+/** Type guard: is `id` one of the known toggleable reveal layers? */
+export function isRevealLayerSettingId(id: string): id is RevealLayerSettingId {
+  return (REVEAL_LAYER_SETTING_IDS as readonly string[]).includes(id);
+}
 
 export interface SettingsState {
   /** Subtitle text size (RF-093, SPEC 02 §4 `settings.subtitleSize`). */
@@ -36,6 +58,22 @@ export interface SettingsState {
    * consumed per-frame via `getState()` (no re-render per frame).
    */
   cameraSensitivity: number;
+  /**
+   * Per-reveal-layer visibility toggles (SPEC 04 §4 — RF-022, issue #124).
+   * Every layer on by default; applied live by the scene vision layers.
+   */
+  revealLayers: Record<RevealLayerSettingId, boolean>;
+  /**
+   * Accessibility "reduce flicker" (SPEC 04 §4 — RF-106, issue #124): halve
+   * the reflector spotlight intensity (purely visual; detection unaffected).
+   */
+  reduceFlicker: boolean;
+  setRevealLayer: (layer: RevealLayerSettingId, enabled: boolean) => void;
+  /** Bulk restore (save load): replaces the whole map in one set + event-free. */
+  setRevealLayers: (layers: Record<RevealLayerSettingId, boolean>) => void;
+  toggleRevealLayer: (layer: RevealLayerSettingId) => void;
+  setReduceFlicker: (enabled: boolean) => void;
+  toggleReduceFlicker: () => void;
   setQuality: (quality: QualityLevel) => void;
   cycleQuality: () => void;
   setCameraModeId: (modeId: CameraModeId) => void;
@@ -67,6 +105,36 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   subtitles: true,
   subtitleSize: 'normal',
   cameraSensitivity: PLAYER_CAMERA_CONFIG.sensitivity,
+  revealLayers: buildDefaultRevealLayers(),
+  reduceFlicker: false,
+
+  setRevealLayer: (layer, enabled) => {
+    const previous = get().revealLayers[layer];
+    if (previous === enabled) return;
+    set({ revealLayers: { ...get().revealLayers, [layer]: enabled } });
+    gameEvents.emit('settings:reveal-layer-changed', { layer, previous, next: enabled });
+  },
+
+  toggleRevealLayer: (layer) => {
+    get().setRevealLayer(layer, !get().revealLayers[layer]);
+  },
+
+  setRevealLayers: (layers) => {
+    // Bulk restore path: no per-layer bus events (one save-load apply, not a
+    // settings-screen interaction); the save system subscribes to the store.
+    set({ revealLayers: { ...layers } });
+  },
+
+  setReduceFlicker: (enabled) => {
+    const previous = get().reduceFlicker;
+    if (previous === enabled) return;
+    set({ reduceFlicker: enabled });
+    gameEvents.emit('settings:reduce-flicker-changed', { previous, next: enabled });
+  },
+
+  toggleReduceFlicker: () => {
+    get().setReduceFlicker(!get().reduceFlicker);
+  },
 
   setQuality: (quality) => {
     const previous = get().quality;

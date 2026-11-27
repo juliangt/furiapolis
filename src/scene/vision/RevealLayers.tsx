@@ -3,7 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber';
 import type { Material, Object3D, Scene } from 'three';
 import { Matrix4, Mesh, MeshBasicMaterial } from 'three';
 import { VISION_CONFIG } from '@/core/config';
-import { useVisionStore } from '@/core/store';
+import { useSettingsStore, useVisionStore } from '@/core/store';
+import { revealLayerVisible } from '@/core/systems';
 import { mergeStaticByMaterial, type StaticMeshSpec } from '@/assets-pipeline/staticMeshMerge';
 
 /**
@@ -47,6 +48,9 @@ function revealLayerOf(mesh: Mesh, scene: Scene): string | null {
  */
 const DYNAMIC_LAYERS: ReadonlySet<string> = new Set(['vision-cone']);
 
+/** Layer toggle ids compared per frame for live re-application (RF-022). */
+const REVEAL_TOGGLE_IDS = ['cables', 'pipes', 'vision-cone', 'light-volume'] as const;
+
 /**
  * Ghost reveal layers (SPEC 04 §2 pass 3, E04 phase 4).
  *
@@ -83,6 +87,8 @@ export function RevealLayers() {
   const scene = useThree((state) => state.scene);
   const savedRef = useRef(new Map<Mesh, SavedRevealMesh>());
   const activeRef = useRef(false);
+  /** Last applied per-layer toggle map (live re-application on change). */
+  const lastTogglesRef = useRef<Record<string, boolean>>({});
   /** Per-layer merged ghost meshes (added at the scene root; 1+ per layer —
       `mergeStaticByMaterial` may split on attribute-layout variants). */
   const mergedRef = useRef(new Map<string, Mesh[]>());
@@ -164,7 +170,11 @@ export function RevealLayers() {
       });
       if (dynamic) {
         mesh.material = ghostMaterialFor(layer);
-        mesh.visible = activeRef.current;
+        mesh.visible = revealLayerVisible(
+          activeRef.current,
+          useSettingsStore.getState().revealLayers,
+          layer,
+        );
       } else {
         // Static: hidden outright; the per-layer merged mesh renders for it.
         mesh.visible = false;
@@ -217,7 +227,11 @@ export function RevealLayers() {
         if (!state || !state.individual) {
           if (state) state.individual = true;
           spec.mesh.material = ghostMaterialFor(layer);
-          spec.mesh.visible = activeRef.current;
+          spec.mesh.visible = revealLayerVisible(
+            activeRef.current,
+            useSettingsStore.getState().revealLayers,
+            layer,
+          );
         }
       }
       if (groups.length === 0) {
@@ -246,19 +260,32 @@ export function RevealLayers() {
 
   useFrame(() => {
     const { visionActive } = useVisionStore.getState();
+    const { revealLayers } = useSettingsStore.getState();
     if (visionActive && !activeRef.current) {
       // Re-walk + rebuild on activation: catches meshes mounted since the
       // last scan (lazy/conditional levels).
       scan();
     }
-    if (visionActive !== activeRef.current) {
+    // Reveal toggles (RF-022, issue #124) are applied live: any change to the
+    // vision flag OR any layer toggle re-applies visibility (per-layer merged
+    // meshes keep their layer id in the mesh name; dynamic meshes carry it in
+    // their saved state). Cheap: one boolean compare per merged mesh / dynamic
+    // mesh per frame.
+    const togglesChanged = REVEAL_TOGGLE_IDS.some(
+      (id) => revealLayers[id] !== lastTogglesRef.current[id],
+    );
+    if (visionActive !== activeRef.current || togglesChanged) {
       activeRef.current = visionActive;
+      lastTogglesRef.current = { ...revealLayers };
       // Per-frame toggle: one write per merged layer + per dynamic mesh.
-      for (const meshes of mergedRef.current.values()) {
-        for (const mesh of meshes) mesh.visible = visionActive;
+      for (const [layer, meshes] of mergedRef.current.entries()) {
+        const visible = revealLayerVisible(visionActive, revealLayers, layer);
+        for (const mesh of meshes) mesh.visible = visible;
       }
       savedRef.current.forEach((state, mesh) => {
-        if (state.individual) mesh.visible = visionActive;
+        if (state.individual) {
+          mesh.visible = revealLayerVisible(visionActive, revealLayers, state.layer);
+        }
       });
     }
   });

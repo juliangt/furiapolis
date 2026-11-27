@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { t, type TranslationKey } from '@/core/i18n';
 import { FREQUENCY_BANDS } from '@/core/config/frequency.config';
+import {
+  REVEAL_LAYER_SETTING_IDS,
+  type RevealLayerSettingId,
+} from '@/core/config/vision.config';
 import { QUALITY_CONFIG, type QualityLevel } from '@/core/config/quality.config';
 import { PLAYER_CAMERA_CONFIG } from '@/core/config/player.config';
 import { AUDIO_CONFIG, type AudioBusId } from '@/core/config/audio.config';
@@ -57,6 +61,13 @@ const SUBTITLE_SIZE_LABEL_KEYS: Record<SubtitleSize, TranslationKey> = {
 
 const QUALITY_LEVELS = Object.keys(QUALITY_CONFIG) as QualityLevel[];
 
+/** Reveal-layer toggle rows (RF-022) with their i18n label keys. */
+const REVEAL_LAYER_ROWS: Array<{ id: RevealLayerSettingId; labelKey: TranslationKey }> =
+  REVEAL_LAYER_SETTING_IDS.map((id) => ({
+    id,
+    labelKey: `settings.vision.layer.${id}` as TranslationKey,
+  }));
+
 /** Stable focus order of every focusable control on the screen. */
 const ROW_IDS = [
   'quality',
@@ -69,6 +80,11 @@ const ROW_IDS = [
   'subtitleSize',
   'colorblind',
   'reduceAberration',
+  'reveal-cables',
+  'reveal-pipes',
+  'reveal-vision-cone',
+  'reveal-light-volume',
+  'reduceFlicker',
   'back',
 ] as const;
 
@@ -94,6 +110,10 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
   const setColorblindMode = useSettingsStore((state) => state.setColorblindMode);
   const reduceAberration = useSettingsStore((state) => state.reduceAberration);
   const setReduceAberration = useSettingsStore((state) => state.setReduceAberration);
+  const revealLayers = useSettingsStore((state) => state.revealLayers);
+  const toggleRevealLayer = useSettingsStore((state) => state.toggleRevealLayer);
+  const reduceFlicker = useSettingsStore((state) => state.reduceFlicker);
+  const toggleReduceFlicker = useSettingsStore((state) => state.toggleReduceFlicker);
 
   const device = useLastInputDevice();
 
@@ -173,6 +193,24 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
             activate: () => setReduceAberration(!reduceAberration),
           },
         ],
+        // Reveal-layer toggles (RF-022, issue #124): ←→ and A/Enter flip the
+        // focused layer; applied live by the scene vision layers.
+        ...REVEAL_LAYER_ROWS.map(
+          ({ id }): [RowId, { adjust: (delta: 1 | -1) => void; activate: () => void }] => [
+            `reveal-${id}` as RowId,
+            {
+              adjust: () => toggleRevealLayer(id),
+              activate: () => toggleRevealLayer(id),
+            },
+          ],
+        ),
+        [
+          'reduceFlicker',
+          {
+            adjust: () => toggleReduceFlicker(),
+            activate: () => toggleReduceFlicker(),
+          },
+        ],
         ['back', { adjust: () => {}, activate: onClose }],
       ]),
     [
@@ -183,6 +221,8 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
       subtitleSize, setSubtitleSize,
       colorblindMode, setColorblindMode,
       reduceAberration, setReduceAberration,
+      toggleRevealLayer,
+      toggleReduceFlicker,
       onClose,
     ],
   );
@@ -405,6 +445,44 @@ export function SettingsScreen({ onClose }: SettingsScreenProps) {
                   onClick={() => setReduceAberration(!reduceAberration)}
                 >
                   {reduceAberration ? t('settings.toggle.on') : t('settings.toggle.off')}
+                </button>
+              </div>
+            </fieldset>
+
+            {/* Schematic Vision (SPEC 04 §4 / RF-022 · RF-106, issue #124):
+                one toggle per reveal layer + "reduce flicker" — all applied
+                live by the scene vision layers and persisted instantly. */}
+            <fieldset className="settings-screen__section">
+              <legend className="settings-screen__legend">{t('settings.section.vision')}</legend>
+              <p className="settings-screen__label">{t('settings.vision.revealLayers')}</p>
+              {REVEAL_LAYER_ROWS.map(({ id, labelKey }) => (
+                <div key={id} className="settings-screen__row" {...focusProps(`reveal-${id}` as RowId)}>
+                  <span className="settings-screen__label">{t(labelKey)}</span>
+                  <button
+                    type="button"
+                    className="settings-screen__toggle"
+                    aria-pressed={revealLayers[id]}
+                    onClick={() => toggleRevealLayer(id)}
+                  >
+                    <span className="settings-screen__toggle-glyph" aria-hidden="true">
+                      {revealLayers[id] ? '◉' : '○'}
+                    </span>
+                    {revealLayers[id] ? t('settings.toggle.on') : t('settings.toggle.off')}
+                  </button>
+                </div>
+              ))}
+              <div className="settings-screen__row" {...focusProps('reduceFlicker')}>
+                <span className="settings-screen__label">{t('settings.accessibility.reduceFlicker')}</span>
+                <button
+                  type="button"
+                  className="settings-screen__toggle"
+                  aria-pressed={reduceFlicker}
+                  onClick={() => toggleReduceFlicker()}
+                >
+                  <span className="settings-screen__toggle-glyph" aria-hidden="true">
+                    {reduceFlicker ? '◉' : '○'}
+                  </span>
+                  {reduceFlicker ? t('settings.toggle.on') : t('settings.toggle.off')}
                 </button>
               </div>
             </fieldset>
