@@ -44,9 +44,10 @@ export function InteractionMarkers() {
           key={marker.id}
           role="listitem"
           className={
-            marker.onScreen
+            (marker.onScreen
               ? 'interaction-marker'
-              : 'interaction-marker interaction-marker--edge'
+              : 'interaction-marker interaction-marker--edge')
+            + (marker.labelSide === 'left' ? ' interaction-marker--label-left' : '')
           }
           style={{ left: marker.screenX, top: marker.screenY }}
         >

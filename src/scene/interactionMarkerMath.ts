@@ -31,6 +31,28 @@ export interface MarkerProjection {
    * clockwise, CSS `rotate()` convention). 0 for on-screen markers.
    */
   readonly rotationDeg: number;
+  /**
+   * Which side of the diamond the text label renders on (issue #190):
+   * 'right' by default, 'left' when the label would clip past the right
+   * viewport edge or overlap the top-left HUD strip.
+   */
+  readonly labelSide: 'right' | 'left';
+}
+
+/**
+ * Optional viewport safe-areas for marker clamping (issue #190). All values
+ * default to 0 (pure border-margin behavior); the scene writer passes the
+ * `MARKER_CONFIG` values.
+ */
+export interface MarkerSafeAreas {
+  /** Approximate rendered label width in px (name + distance readout). */
+  labelWidthPx?: number;
+  /** Width of the top-left HUD strip (PAUSA / CONTROLES buttons) in px. */
+  topLeftSafeWidthPx?: number;
+  /** Height of the top-left HUD strip in px. */
+  topLeftSafeHeightPx?: number;
+  /** Height of the bottom HUD bar (Diapasón slot bar) in px. */
+  bottomSafePx?: number;
 }
 
 /** XZ distance in meters between two world points (matches radius semantics). */
@@ -80,10 +102,15 @@ export function projectToScreen(
 }
 
 /**
- * Clamp an off-screen projected point onto the border of the margin-inset
- * viewport rectangle, along the ray from the viewport center; return the CSS
- * rotation (0 = up) of that ray so the edge diamond can point outward.
- * On-screen points pass through with rotation 0.
+ * Clamp a projected point for HUD display (issue #190).
+ *
+ * Off-screen points are clamped onto the border of the margin-inset
+ * viewport rectangle along the ray from the viewport center, with the CSS
+ * rotation (0 = up) of that ray for the outward diamond. On top of that:
+ * - the point is kept clear of the top-left HUD strip (PAUSA / CONTROLES)
+ *   and of the bottom slot bar when safe areas are supplied;
+ * - `labelSide` flips to 'left' whenever the text label would extend past
+ *   the right viewport edge, so the marker stays fully readable.
  */
 export function clampToEdge(
   screenX: number,
@@ -92,29 +119,50 @@ export function clampToEdge(
   viewportW: number,
   viewportH: number,
   marginPx: number,
+  safe: MarkerSafeAreas = {},
 ): MarkerProjection {
-  if (onScreen) {
-    return { screenX, screenY, onScreen: true, rotationDeg: 0 };
+  const labelWidthPx = safe.labelWidthPx ?? 0;
+  let x = screenX;
+  let y = screenY;
+
+  if (!onScreen) {
+    const centerX = viewportW / 2;
+    const centerY = viewportH / 2;
+    const dx = screenX - centerX;
+    const dy = screenY - centerY;
+    // Ray-direction parameter t so the point sits exactly on the inset border.
+    const limitX = Math.max(viewportW / 2 - marginPx, 1);
+    const limitY = Math.max(viewportH / 2 - marginPx, 1);
+    const tX = Math.abs(dx) > Number.EPSILON ? limitX / Math.abs(dx) : Infinity;
+    const tY = Math.abs(dy) > Number.EPSILON ? limitY / Math.abs(dy) : Infinity;
+    const t = Math.min(tX, tY);
+    x = centerX + dx * t;
+    y = centerY + dy * t;
+    // Bottom slot bar: keep edge-clamped markers above it.
+    if (safe.bottomSafePx) y = Math.min(y, viewportH - safe.bottomSafePx);
+    // Top-left HUD strip: push markers below it inside the strip's column.
+    if (safe.topLeftSafeHeightPx && safe.topLeftSafeWidthPx
+      && x < safe.topLeftSafeWidthPx && y < safe.topLeftSafeHeightPx) {
+      y = safe.topLeftSafeHeightPx;
+    }
   }
-  const centerX = viewportW / 2;
-  const centerY = viewportH / 2;
-  const dx = screenX - centerX;
-  const dy = screenY - centerY;
-  // Ray-direction parameter t so the point sits exactly on the inset border.
-  const limitX = Math.max(viewportW / 2 - marginPx, 1);
-  const limitY = Math.max(viewportH / 2 - marginPx, 1);
-  const tX = Math.abs(dx) > Number.EPSILON ? limitX / Math.abs(dx) : Infinity;
-  const tY = Math.abs(dy) > Number.EPSILON ? limitY / Math.abs(dy) : Infinity;
-  const t = Math.min(tX, tY);
-  const clampedX = centerX + dx * t;
-  const clampedY = centerY + dy * t;
+
+  // Issue #190: flip the label to the diamond's LEFT when it would render
+  // past the right viewport edge (label extends rightward by default).
+  const labelSide: 'right' | 'left' =
+    x + labelWidthPx > viewportW - marginPx ? 'left' : 'right';
+
+  if (onScreen) {
+    return { screenX, screenY, onScreen: true, rotationDeg: 0, labelSide };
+  }
   // CSS rotation where 0 = pointing up, positive clockwise: atan2(dx, -dy).
-  const rotationDeg = (Math.atan2(dx, -dy) * 180) / Math.PI;
+  const rotationDeg = (Math.atan2(screenX - viewportW / 2, -(screenY - viewportH / 2)) * 180) / Math.PI;
   return {
-    screenX: clampedX,
-    screenY: clampedY,
+    screenX: x,
+    screenY: y,
     onScreen: false,
     rotationDeg,
+    labelSide,
   };
 }
 
