@@ -141,6 +141,30 @@ export function reflectorCastsShadow(
 }
 
 /**
+ * Full shadow-budget gate (issue #194): the proximity rule above AND the
+ * active quality preset's `shadows` toggle. A reflector never pays a shadow
+ * map on the `low` quality preset, even inside the camera radius. Pure so
+ * ShadowCaster applies the result per frame as a plain property write.
+ */
+export function reflectorShadowBudget(
+  origin: readonly [number, number, number],
+  camera: Vec3Like,
+  radiusM: number,
+  shadowsEnabled: boolean,
+): boolean {
+  return shadowsEnabled && reflectorCastsShadow(origin, camera, radiusM);
+}
+
+/**
+ * Shadow-map resolution budget (issue #194): the preset's `shadowMapSize`
+ * capped at 1024 px — reflectors are one of several shadow lights in a view,
+ * so they never consume a whole 2048 map. Pure.
+ */
+export function reflectorShadowMapSize(presetShadowMapSize: number, cap = 1024): number {
+  return Math.min(Math.max(0, presetShadowMapSize), cap);
+}
+
+/**
  * Rotor step (pure): advances the aim yaw while the reflector is GOVERNED
  * (a receiver injection is in effect — receiver-controlled rotor, same
  * governance discipline as the crane rotors). Yaw wraps into [-π, π) so the

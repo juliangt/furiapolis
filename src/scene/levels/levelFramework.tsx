@@ -27,6 +27,8 @@ import { classifyBand } from '@/core/systems/frequency';
 import { targetingRuntime } from '@/core/systems/targeting';
 import { getGameDelta } from '@/core/time';
 import { shadowFollowTransform } from '../shadowFollowMath';
+import { makeSoftVolumetricMaterial } from '../softVolumetricMaterial';
+import { SHAFT_BEAM } from '../volumetricBeamMath';
 import { countPhysicsWorld, physicsBudgetSample } from '../physicsBudget';
 import { playerRuntime, requestTeleport } from '@/entities/playerRuntime';
 import { TargetingSystem } from '../TargetingSystem';
@@ -347,18 +349,26 @@ function DecorInstancedMesh({
     const geo =
       preset.primitive.shape === 'box'
         ? new BoxGeometry(a, b, c)
-        : new CylinderGeometry(a, b, c, preset.primitive.segments ?? 8);
-    const mat = new MeshStandardMaterial({
-      color: preset.material.color,
-      roughness: preset.material.roughness,
-      metalness: preset.material.metalness,
-      emissive: preset.material.emissive ?? '#000000',
-      emissiveIntensity: (preset.material.emissiveIntensity ?? 0) * emissiveIntensityScale,
-      transparent: preset.material.additive === true,
-      blending: preset.material.additive ? AdditiveBlending : NormalBlending,
-      depthWrite: !preset.material.additive,
-      opacity: preset.material.additive ? 0.16 : 1,
-    });
+        : new CylinderGeometry(a, b, c, preset.primitive.segments ?? 8, 1, preset.primitive.openEnded === true);
+    // Issue #194: soft volumetric presets (light shafts) render with the
+    // shared Fresnel + end-fade additive shader instead of a flat surface.
+    const mat = preset.material.softVolumetric
+      ? makeSoftVolumetricMaterial({
+          color: preset.material.color,
+          opacity: preset.material.opacity ?? 0.2,
+          ...SHAFT_BEAM,
+        })
+      : new MeshStandardMaterial({
+          color: preset.material.color,
+          roughness: preset.material.roughness,
+          metalness: preset.material.metalness,
+          emissive: preset.material.emissive ?? '#000000',
+          emissiveIntensity: (preset.material.emissiveIntensity ?? 0) * emissiveIntensityScale,
+          transparent: preset.material.additive === true,
+          blending: preset.material.additive ? AdditiveBlending : NormalBlending,
+          depthWrite: !preset.material.additive,
+          opacity: preset.material.additive ? 0.16 : 1,
+        });
     return { geometry: geo, material: mat };
   }, [preset, emissiveIntensityScale]);
 
