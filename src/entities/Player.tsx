@@ -28,6 +28,7 @@ import {
   gravitySign,
   integrateHorizontal,
   invertedModelPose,
+  isChanneling,
   jumpAwayVelocity,
   resetJumpTimers,
   rotateXZ,
@@ -292,11 +293,12 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
 
     // --- State resolution (SPEC 06 §1.2) --------------------------------
     // External pin (interacting/dead/channeling, set by the absorb system)
-    // wins; otherwise channeling comes from the held absorb action, and
-    // grounded/airborne from the controller.
+    // wins; grounded/airborne come from the controller. Issue #183: LMB
+    // holds with no active channel no longer slow movement or block jump —
+    // `AbsorbSystem` pins `channeling` only when an actual channel starts.
     const pinned = getPlayerControllerStatePin();
     const movementLocked = pinned === 'interacting' || pinned === 'dead';
-    const channeling = pinned === 'channeling' || (!pinned && input.absorb.held);
+    const channeling = isChanneling(pinned, input.absorb.held);
 
     // --- Jump timers (coyote 0.1 s, buffer 0.15 s) -----------------------
     updateJumpTimers(timersRef.current, {
