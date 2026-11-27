@@ -209,6 +209,11 @@ export function readOrbitInput(): OrbitDelta {
   };
 }
 
+// Aim pointer reader — REMOVED (issue #178 deliverable 4): the mouse-driven
+// reticle aim movement was reverted in favor of the reticle magnet mode
+// (`core/systems/reticleMagnetMath`); the aim ray no longer depends on any
+// pointer delta.
+
 /** Clears drag state and accumulators (tests, scene teardown). */
 export function resetOrbitInput(): void {
   accumulator.buttons = 0;

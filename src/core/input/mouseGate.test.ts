@@ -20,11 +20,12 @@ import {
 import { PointerLockController, type PointerLockHooks } from './pointerLock';
 
 /**
- * Gameplay mouse gate coverage (issue #163): with the gate CLOSED, LMB/RMB
- * actions, wheel slot-cycling, pointer orbit deltas and canvas-click pointer
- * lock (including click-to-resume) all no-op. Keyboard and gamepad input is
- * untouched. Without an injected source the gate reads OPEN (historical
- * behavior for pure tests/headless consumers).
+ * Gameplay mouse gate coverage (issue #163, narrowed by #178): with the gate
+ * CLOSED, wheel slot-cycling, pointer orbit deltas and canvas-click pointer
+ * lock (including click-to-resume) all no-op. LMB absorb / RMB inject are
+ * NOT gated (core gameplay mechanics, #178) — they keep working. Keyboard
+ * and gamepad input is untouched. Without an injected source the gate reads
+ * OPEN (historical behavior for pure tests/headless consumers).
  */
 
 function dispatchMouse(target: InputEventTarget, type: 'mousedown' | 'mouseup', button: number): void {
@@ -86,13 +87,18 @@ describe('mouseGate × input.ts (actions + wheel)', () => {
     setMouseGateSource(null);
   });
 
-  it('LMB (absorb) and RMB (inject) read released while the gate is closed', () => {
+  it('LMB (absorb) and RMB (inject) are NOT gated — they read held while the gate is closed (#178)', () => {
     dispatchMouse(target, 'mousedown', 0);
     dispatchMouse(target, 'mousedown', 2);
     const state = readInput();
-    expect(state.absorb.held).toBe(false);
-    expect(state.inject.held).toBe(false);
-    expect(state.absorb.pressed).toBe(false);
+    expect(state.absorb.held).toBe(true);
+    expect(state.inject.held).toBe(true);
+    expect(state.absorb.pressed).toBe(true);
+    dispatchMouse(target, 'mouseup', 0);
+    dispatchMouse(target, 'mouseup', 2);
+    const released = readInput();
+    expect(released.absorb.held).toBe(false);
+    expect(released.inject.held).toBe(false);
   });
 
   it('keyboard absorb/inject keys still work while the gate is closed', () => {
@@ -116,20 +122,17 @@ describe('mouseGate × input.ts (actions + wheel)', () => {
     expect(readInput().slot).toEqual({ pressed: false, index: null });
   });
 
-  it('opening the gate restores mouse actions and wheel immediately', () => {
+  it('opening the gate restores wheel slot-cycling immediately (absorb was never gated)', () => {
     setMouseGateSource(() => true);
-    dispatchMouse(target, 'mousedown', 0);
-    expect(readInput().absorb.held).toBe(true);
     dispatchWheel(target, 120);
     expect(readInput().slot).toEqual({ pressed: true, index: 1 });
   });
 
-  it('gate closing mid-press releases the action without a stuck hold', () => {
-    setMouseGateSource(() => true);
+  it('gate closing mid-press does not release absorb (not gated, #178)', () => {
     dispatchMouse(target, 'mousedown', 0);
     expect(readInput().absorb.held).toBe(true);
     setMouseGateSource(() => false);
-    expect(readInput().absorb.held).toBe(false);
+    expect(readInput().absorb.held).toBe(true);
   });
 });
 

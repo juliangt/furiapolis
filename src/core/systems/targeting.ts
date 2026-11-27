@@ -208,6 +208,83 @@ export function resolveReticleState(input: ReticleInput): ReticleResolution {
 }
 
 // ---------------------------------------------------------------------------
+// Aim pitch offset (issue #178): pure math for the mouse-disabled reticle
+// ---------------------------------------------------------------------------
+
+/**
+ * Clamp the TOTAL aim pitch offset (default + accumulated, positive =
+ * downward) to ±`maxAbsRad`. Pure; unit-testable without DOM.
+ */
+export function clampAimOffsetRad(offsetRad: number, maxAbsRad: number): number {
+  return Math.min(maxAbsRad, Math.max(-maxAbsRad, offsetRad));
+}
+
+/**
+ * Rotate an aim direction DOWNWARD by `pitchDownRad` (positive = down)
+ * around the horizontal camera-right axis implied by the direction itself
+ * (Rodrigues rotation; the axis is perpendicular to the direction, so the
+ * formula reduces to `dir·cosθ − up-part·sinθ`). Zero-allocation: writes
+ * into `out` and returns it. Degenerate vertical directions (looking
+ * straight up/down, where the implied right axis collapses) fall back to
+ * the +X axis so the rotation stays well-defined.
+ */
+export function applyAimPitchOffset(
+  dir: Vec3,
+  pitchDownRad: number,
+  out: Vec3 = [0, 0, 0],
+): Vec3 {
+  const len = Math.hypot(dir[0], dir[1], dir[2]);
+  if (len === 0) {
+    out[0] = 0;
+    out[1] = 0;
+    out[2] = 0;
+    return out;
+  }
+  const fx = dir[0] / len;
+  const fy = dir[1] / len;
+  const fz = dir[2] / len;
+  // Camera-right = normalize(forward × up). For a vertical forward this
+  // degenerates; fall back to +X.
+  let rx = fy * 0 - fz * 1;
+  let ry = fz * 0 - fx * 0;
+  let rz = fx * 1 - fy * 0;
+  const rLen = Math.hypot(rx, ry, rz);
+  if (rLen < Number.EPSILON) {
+    rx = 1;
+    ry = 0;
+    rz = 0;
+  } else {
+    rx /= rLen;
+    ry /= rLen;
+    rz /= rLen;
+  }
+  // k × v with k = right: the component that pitches the direction down
+  // (for forward -Z, right +X → k×v = +Y; subtracting it lowers the ray).
+  const kxvX = ry * fz - rz * fy;
+  const kxvY = rz * fx - rx * fz;
+  const kxvZ = rx * fy - ry * fx;
+  const cos = Math.cos(pitchDownRad);
+  const sin = Math.sin(pitchDownRad);
+  out[0] = fx * cos - kxvX * sin;
+  out[1] = fy * cos - kxvY * sin;
+  out[2] = fz * cos - kxvZ * sin;
+  return out;
+}
+
+/**
+ * Convert a downward aim pitch (rad, positive = down) into the reticle's
+ * vertical screen offset as a PERCENT of the viewport height from center
+ * (positive = below center), using the pinhole-camera approximation
+ * `tan(offset) / (2·tan(fov/2))`. This is exact for the ray through the
+ * screen center plane; the DOM reticle mirrors it via `translateY(vh)`.
+ */
+export function aimOffsetRadToScreenPercent(offsetRad: number, fovRad: number): number {
+  const halfFov = fovRad / 2;
+  if (halfFov <= 0 || halfFov >= Math.PI / 2) return 0;
+  return (Math.tan(offsetRad) / (2 * Math.tan(halfFov))) * 100;
+}
+
+// ---------------------------------------------------------------------------
 // Runtime snapshot (module-level, mutated in place — no per-frame React)
 // ---------------------------------------------------------------------------
 
@@ -291,4 +368,73 @@ export function subscribeTargeting(listener: TargetingListener): () => void {
  */
 export function getTargetingSnapshot(): TargetingSnapshot {
   return { ...targetingRuntime };
+}
+
+// ---------------------------------------------------------------------------
+// Reticle magnet snapshot (issue #178 deliverable 4): mirrors the magnetized
+// reticle position to the DOM
+// ---------------------------------------------------------------------------
+
+/**
+ * Reticle magnet state, kept SEPARATE from `TargetingSnapshot` so the
+ * reticle can glide every frame without touching the change-only target
+ * state (reticle only re-renders while the magnet actually moves). Offsets
+ * are percents of the viewport height from screen center (positive x =
+ * right, positive y = down) — the resting 4° downward bias already blended
+ * in by the scene; `strength` drives the `reticle--magnet` visual class.
+ */
+export interface ReticleMagnetSnapshot {
+  offsetXPercent: number;
+  offsetYPercent: number;
+  /** 0..1 magnet ease (1 = on the node, 0 = resting bias only). */
+  strength: number;
+}
+
+/** Module-level magnet snapshot, written by the scene frame system. */
+export const reticleMagnetRuntime: ReticleMagnetSnapshot = {
+  offsetXPercent: 0,
+  offsetYPercent: 0,
+  strength: 0,
+};
+
+type ReticleMagnetListener = (snapshot: ReticleMagnetSnapshot) => void;
+
+const reticleMagnetListeners = new Set<ReticleMagnetListener>();
+
+/**
+ * Write the reticle magnet state. Change-only like `updateTargetingSnapshot`;
+ * returns whether anything changed.
+ */
+export function updateReticleMagnetSnapshot(
+  offsetXPercent: number,
+  offsetYPercent: number,
+  strength: number,
+): boolean {
+  const current = reticleMagnetRuntime;
+  if (
+    current.offsetXPercent === offsetXPercent &&
+    current.offsetYPercent === offsetYPercent &&
+    current.strength === strength
+  ) {
+    return false;
+  }
+  current.offsetXPercent = offsetXPercent;
+  current.offsetYPercent = offsetYPercent;
+  current.strength = strength;
+  const copy: ReticleMagnetSnapshot = { offsetXPercent, offsetYPercent, strength };
+  for (const listener of reticleMagnetListeners) listener(copy);
+  return true;
+}
+
+/** Subscribe to magnet snapshot CHANGES (fresh copy per notification). */
+export function subscribeReticleMagnet(listener: ReticleMagnetListener): () => void {
+  reticleMagnetListeners.add(listener);
+  return () => {
+    reticleMagnetListeners.delete(listener);
+  };
+}
+
+/** Current magnet snapshot as a fresh copy (seed-on-mount like targeting). */
+export function getReticleMagnetSnapshot(): ReticleMagnetSnapshot {
+  return { ...reticleMagnetRuntime };
 }

@@ -148,4 +148,18 @@ describe('orbit input DOM wiring', () => {
     dispatch('pointermove', { movementX: 5, movementY: 5 });
     expect(readOrbitInput().pointerDX).toBe(0);
   });
+
+  it('pointerup releases the held button so the drag stops', () => {
+    dispatch('pointerdown', { button: 1, buttons: 2, clientX: 0, clientY: 0 });
+    dispatch('pointermove', { movementX: 2, movementY: 2 });
+    expect(readOrbitInput().pointerDX).toBe(2);
+    dispatch('pointerup', { button: 1, buttons: 0 });
+    dispatch('pointermove', { movementX: 9, movementY: 9 });
+    expect(readOrbitInput().pointerDX).toBe(0);
+  });
 });
+
+// ---------------------------------------------------------------------------
+// Raw aim pointer reader — REMOVED (issue #178 deliverable 4): the reticle
+// aim ray no longer depends on pointer deltas (revert + reticle magnet mode).
+// ---------------------------------------------------------------------------

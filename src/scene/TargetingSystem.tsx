@@ -3,16 +3,32 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useRapier } from '@react-three/rapier';
 import { Ray } from '@dimforge/rapier3d-compat';
 import type { PerspectiveCamera } from 'three';
-import { Vector3 } from 'three';
-import { FREQUENCY_CONFIG, bandColor, SPECIAL_SAMPLE_COLOR } from '@/core/config';
+import { Matrix4, Vector3 } from 'three';
 import {
+  FREQUENCY_CONFIG,
+  RETICLE_MAGNET_CONFIG,
+  bandColor,
+  SPECIAL_SAMPLE_COLOR,
+  type Vec3,
+} from '@/core/config';
+import {
+  aimOffsetRadToScreenPercent,
+  applyAimPitchOffset,
+  clampAimOffsetRad,
   effectiveRange,
   isInRange,
   pickBestTarget,
   resolveReticleState,
+  updateReticleMagnetSnapshot,
   updateTargetingSnapshot,
   type TargetingNode,
 } from '@/core/systems/targeting';
+import {
+  approachReticleOffset,
+  blendReticleOffset,
+  reticleMagnetStrength,
+} from '@/core/systems/reticleMagnetMath';
+import { projectToScreen } from './interactionMarkerMath';
 import {
   validateCapture,
   validateInject,
@@ -44,21 +60,53 @@ import { playerRuntime } from '@/entities/playerRuntime';
  * raycast (same player-exclusion pattern as the CameraRig boom) rejects
  * candidates without line of sight — the pure system receives both via
  * injected parameters, keeping `core/systems/targeting` Rapier-free.
+ *
+ * Issue #178: the aim ray carries a small constant downward resting pitch
+ * (mouse-disabled cameras sit at pitch 0 and read high). Deliverable 4
+ * replaced the pointer-driven aim movement with a reticle MAGNET (modeled on
+ * the #163 interaction magnet): when a node is picked, the DOM reticle
+ * eases toward the node's projected screen position with an exponential
+ * approach; strength smoothsteps to 0 outside the magnet radius, with no
+ * target, off-screen or behind-camera nodes. Pure presentation-feel — the
+ * magnet NEVER moves the aim ray. Zero React state — module runtime mutated
+ * per frame.
  */
+
+/** Current smoothed magnet offset (percent of viewport height from center). */
+let magnetOffsetXPct = 0;
+let magnetOffsetYPct = 0;
+/** First-frame latch: snap to the blended target instead of gliding from 0. */
+let magnetInitialized = false;
+
 export function TargetingSystem() {
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
+  const viewport = useThree((state) => state.size);
   const { world } = useRapier();
   // Scratch aim direction (three.js interop mutation, per CameraRig).
   const aimDir = useMemo(() => new Vector3(), []);
+  // Scratch offset ray (pure targeting math writes here, zero allocation).
+  const offsetRay = useMemo<Vec3>(() => [0, 0, 0], []);
+  // Scratch view-projection matrix for the magnet projection (per
+  // InteractionMarkers).
+  const viewProjection = useMemo(() => new Matrix4(), []);
 
-  useFrame(() => {
+  useFrame((_, delta) => {
     camera.getWorldDirection(aimDir);
+
+    // Aim pitch offset (issue #178): a CONSTANT downward resting bias — the
+    // pointer never moves it (deliverable 3's mouse-driven movement reverted).
+    const aimOffsetRad = clampAimOffsetRad(
+      FREQUENCY_CONFIG.aimOffset.defaultDownRad,
+      FREQUENCY_CONFIG.aimOffset.maxRad,
+    );
+    applyAimPitchOffset([aimDir.x, aimDir.y, aimDir.z], aimOffsetRad, offsetRay);
+    const restYPct = aimOffsetRadToScreenPercent(aimOffsetRad, (camera.fov * Math.PI) / 180);
+
     const camPos: [number, number, number] = [
       camera.position.x,
       camera.position.y,
       camera.position.z,
     ];
-    const aim: [number, number, number] = [aimDir.x, aimDir.y, aimDir.z];
     const playerPos: [number, number, number] = [
       playerRuntime.position.x,
       playerRuntime.position.y,
@@ -85,10 +133,51 @@ export function TargetingSystem() {
     const { pick, losBlocked } = pickBestTarget(
       frequencyNodeRegistry.values() as Iterable<TargetingNode>,
       camPos,
-      aim,
+      offsetRay,
       FREQUENCY_CONFIG.absorb.aimToleranceDeg,
       { playerPos, hasLineOfSight },
     );
+
+    // Reticle magnet (issue #178 deliverable 4): ease the DOM reticle toward
+    // the picked node's projected screen position. Strength 0 whenever there
+    // is no pick or the node projects off-screen / behind the camera; the
+    // angular distance already computed for picking feeds the smoothstep.
+    let targetXPct = 0;
+    let targetYPct = restYPct;
+    let strength = 0;
+    if (pick) {
+      viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      const width = viewport.width;
+      const height = viewport.height;
+      const node = pick.node;
+      const projected = projectToScreen(node.position[0], node.position[1], node.position[2], viewProjection.elements, width, height);
+      if (projected.onScreen) {
+        // Percents of the viewport HEIGHT from center (1:1 with the vh unit
+        // the reticle translates by), positive = right / down.
+        targetXPct = ((projected.screenX - width / 2) / height) * 100;
+        targetYPct = ((projected.screenY - height / 2) / height) * 100;
+        strength = reticleMagnetStrength(pick.angularDistance, RETICLE_MAGNET_CONFIG.snapRadiusRad);
+      }
+    }
+    const blended = blendReticleOffset(0, restYPct, targetXPct, targetYPct, strength);
+    if (!magnetInitialized) {
+      magnetOffsetXPct = blended.offsetXPercent;
+      magnetOffsetYPct = blended.offsetYPercent;
+      magnetInitialized = true;
+    } else {
+      const approached = approachReticleOffset(
+        magnetOffsetXPct,
+        magnetOffsetYPct,
+        blended.offsetXPercent,
+        blended.offsetYPercent,
+        RETICLE_MAGNET_CONFIG.approachRate,
+        delta,
+      );
+      magnetOffsetXPct = approached.offsetXPercent;
+      magnetOffsetYPct = approached.offsetYPercent;
+    }
+    updateReticleMagnetSnapshot(magnetOffsetXPct, magnetOffsetYPct, strength);
+
     if (!pick) {
       if (losBlocked) {
         // Something is in the cone but walled: rejected, not idle (RF-057).

@@ -99,7 +99,7 @@ Convención de ids: `em.n1.turbina`, `rx.n1.motor`. El grupo `<FrequencyNode>` s
 
 Cada operación tiene su botón y se dispara directamente (D-06). No existe un «modo actual» que haya que elegir: `toolStore.mode` y `tool:mode-changed` son solo una etiqueta informativa para HUD y audio.
 
-### 3.1 Absorber (`LMB` / `LT`, mantener)
+### 3.1 Absorber (`LMB` / `Z` / `LT`, mantener)
 
 | Parámetro | Valor inicial | Rango tunable |
 | --- | --- | --- |
@@ -110,7 +110,7 @@ Cada operación tiene su botón y se dispara directamente (D-06). No existe un �
 
 Flujo: mantener pulsado sobre un emisor activo apuntado → canalización con anillo de progreso en la retícula y tono ascendente → al completar, la muestra entra en la ranura activa. **Cancelan** (sin costo, sin commit): soltar el botón, perder el objetivo (sale del cono o del alcance), que el emisor se detenga, o morir. Mientras canaliza, Kael va al 40 % de velocidad y **no puede saltar**. No se absorbe de receptores ni de mecanismos inactivos.
 
-### 3.2 Inyectar (`RMB` / `RT`, mantener 0.3 s)
+### 3.2 Inyectar (`RMB` / `C` / `RT`, mantener 0.3 s)
 
 | Parámetro | Valor inicial | Rango tunable |
 | --- | --- | --- |

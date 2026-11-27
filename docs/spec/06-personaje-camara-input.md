@@ -130,8 +130,8 @@
 | Correr | `Shift` (mantener) | **`B` (mantener)** |
 | Saltar | `Espacio` | `A` |
 | Interactuar | `E` | `X` |
-| Absorber | `LMB` (mantener) | `LT` (mantener) |
-| Inyectar | `RMB` (mantener) | `RT` (mantener) |
+| Absorber | `LMB` o `Z` (mantener) | `LT` (mantener) |
+| Inyectar | `RMB` o `C` (mantener) | `RT` (mantener) |
 | Invertir fase | `Q` | `LB` |
 | Pulso de Resonancia | `R` (mantener 0.6 s) | `RB` (mantener) |
 | Ranura activa | `1` / `2` / `3` o rueda | `D-pad ←/→`, `Y` cicla |
@@ -140,6 +140,7 @@
 | Pausa | `Esc` | `Start` |
 | Controles (overlay) | `H` | — (solo teclado) |
 
+- **Alternativas de teclado para Absorber/Inyectar (issue #178):** `Z` y `C` son canales alternativos a `LMB`/`RMB` y funcionan siempre — incluso con la opción de ratón desactivada (el *gate* de gameplay de ratón solo afecta a cámara, *pointer lock* y rueda; ver `core/input/mouseGate.ts`).
 - **Cambio respecto a v1.0 (D-05, corregido en E07b):** Correr pasaba por «`L3` o `RT`», pero `L3` ya era Visión y `RT` es Inyectar. El código heredó el conflicto (`RT` dispara Correr e Inyectar a la vez). `B` queda para Correr y `RT` solo para Inyectar.
 - **Rebinds anti-navegador (issue #70):** `Tab` dejaba de ser utilizable como input (el navegador lo consume para el recorrido de foco y bajo *pointer lock* el evento es poco fiable): `V` queda como única tecla de Visión Esquemática. Las ranuras directas `1`/`2`/`3` pasan a **`Z`/`C`/`B`** (dígitos incómodos en combate y dependientes del layout; `X` ya es Descartar, así que el set elegido evita todo conflicto con `Q`/`E`/`R`/`X`). La rueda del ratón sigue siendo el mecanismo primario de ciclado de ranura. Todas las teclas de acción viven en la fila de letras y funcionan con el *pointer lock* activo.
 - **Revert de ranuras (issue #74):** las ranuras directas vuelven a **`1`/`2`/`3`** (el rebind a `Z`/`C`/`B` del issue #70 no convenció en playtests); el resto de rebinds de #70 (`V`, `H`, `X`) y la rueda como mecanismo primario quedan intactos.

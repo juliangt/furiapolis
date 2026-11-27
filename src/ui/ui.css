@@ -391,6 +391,10 @@
   height: 0;
   pointer-events: none;
   z-index: 5;
+  /* Issue #178 deliverable 4: the root translates with the magnet glide;
+     the short token transition smooths the last fractional steps after the
+     frame-loop approach converges. */
+  transition: transform var(--transition-fast) var(--ease-deco);
 }
 
 /* Déco cross ticks: hairline horizontal + vertical, shorter than the ring
@@ -450,6 +454,16 @@
 .reticle--rejected .reticle__ring {
   border-color: var(--deco-crimson);
   box-shadow: 0 0 8px 0 var(--deco-crimson);
+}
+
+/* Issue #178 deliverable 4: reticle magnet — the ring reads as "attracted"
+   toward a nearby node (soft gold pull), deliberately quieter than the
+   locked/valid `reticle--engaged` state: slight scale, no rotation. */
+.reticle--magnet .reticle__ring {
+  transform: scale(1.06);
+  border-color: var(--deco-gold);
+  box-shadow: 0 0 6px 0 var(--deco-gold);
+  opacity: 0.9;
 }
 
 .reticle__reason {
