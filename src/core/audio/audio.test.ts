@@ -5,7 +5,7 @@
  * minimal fake AudioContext; hook routing runs against a recording engine.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AUDIO_CONFIG, AMBIENCE_CONFIG, BAND_TONES, LEVELS, type AmbienceStratumId } from '../config';
+import { AUDIO_CONFIG, MUSIC_CONFIG, AMBIENCE_CONFIG, BAND_TONES, LEVELS, type AmbienceStratumId } from '../config';
 import { gameEvents } from '../events';
 import { useCampaignStore, useSettingsStore, useToolStore } from '../store';
 import { AudioEngine, type AudioEventTarget } from './engine';
@@ -543,6 +543,7 @@ describe('attachAudio event routing', () => {
       ) => spatialUpdates.push({ id, gain, pan, smoothingS: options?.smoothingS, bus: options?.bus }),
       releaseSpatialEmitter: (id: string) => released.push(id),
       releaseAllSpatialEmitters: releasedAll,
+      contextTime: 0,
     };
   }
 
@@ -747,6 +748,13 @@ describe('attachAudio event routing', () => {
           engine.spatialUpdates.filter((u) => u.gain > 0 && u.bus === 'ambient').map((u) => u.id),
         );
         const expected = AMBIENCE_CONFIG[level.stratum].layers.map((l) => `ambience:${l.id}`);
+        // Issue #172: levels with a `music` preset also fade in the music
+        // pad (`music:pad`) on the ambient bus; ambience-only levels must
+        // not.
+        if (level.music) {
+          expected.push('music:pad');
+          expect(MUSIC_CONFIG.presets[level.music]).toBeDefined();
+        }
         expect([...fadedIn].sort()).toEqual([...expected].sort());
       }
     } finally {

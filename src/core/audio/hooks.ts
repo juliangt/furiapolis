@@ -40,6 +40,7 @@ import { AmbienceScheduler } from './ambience';
 import { audioEngine, type AudioEventTarget } from './engine';
 import { HeartbeatScheduler, heartbeatIntensity } from './heartbeat';
 import { MurmurScheduler } from './murmur';
+import { MusicScheduler } from './music';
 import {
   balanceConfirmedSpec,
   calibrationBellSpec,
@@ -150,9 +151,14 @@ export function attachAudio(
   // GAME time: pausing releases every ambience voice and stops the event
   // scheduler; resuming re-fades the current stratum in.
   const ambience = new AmbienceScheduler(engine);
+  // Tango porteño music layer (issue #172, SPEC 12 §7): per-level presets
+  // from the manifest (`LevelDefinition.music`) crossfade ON TOP of the
+  // stratum ambience — same store subscription, same game-clock contract.
+  const music = new MusicScheduler(engine);
   const pushAmbience = () => {
     const level = LEVELS.find((entry) => entry.id === useCampaignStore.getState().levelId);
     ambience.setStratum(level?.stratum ?? null);
+    music.setPreset(level?.music ?? null);
   };
   pushAmbience();
   const unsubscribeCampaign = useCampaignStore.subscribe(pushAmbience);
@@ -162,12 +168,18 @@ export function attachAudio(
   // start begins the duck (ramp-in 0.1 s + silence 0.5 s = `PULSE_CONFIG
   // .holdTime`, so the silence ends exactly on the boom) and the charge
   // ending — hit (`cancelPulseCharge` before `pulse:released`) or early
-  // release — restores the ambience at `pulseDuck.rampOutS` speed. Pause
-  // drops the duck with the rest of the ambience voices (`ambience.stop`).
+  // release — restores the ambience at `pulseDuck.rampOutS` speed. The music
+  // layer ducks WITH the ambience (issue #172) — same edges, same timings.
+  // Pause drops the duck with the rest of the ambience voices (`ambience.stop`).
   const unsubscribePulseCharge = useToolStore.subscribe((state, previous) => {
     if (state.pulseCharge.active === previous.pulseCharge.active) return;
-    if (state.pulseCharge.active) ambience.duck();
-    else ambience.cancelDuck();
+    if (state.pulseCharge.active) {
+      ambience.duck();
+      music.duck();
+    } else {
+      ambience.cancelDuck();
+      music.cancelDuck();
+    }
   });
   // Dev-only audio probe (RenderPerfProbe precedent): lets browser smoke
   // checks and ear tests read the ambience state / drive a preset change
@@ -178,7 +190,13 @@ export function attachAudio(
     const stressIds: string[] = [];
     (globalThis as {
       __audioProbe?: {
-        info(): { stratum: string | null; ambienceVoices: number; contextState: string };
+        info(): {
+          stratum: string | null;
+          ambienceVoices: number;
+          contextState: string;
+          music: string | null;
+          musicPhase: string;
+        };
         setStratum(stratum: Parameters<typeof ambience.setStratum>[0]): void;
         budget(): { used: number; capacity: number; spatialVoices: number; contextState: string };
         /** Spawn `n` sustained probe voices (spatial priority, 1 voice each). */
@@ -192,6 +210,8 @@ export function attachAudio(
         stratum: ambience.stratum,
         ambienceVoices: engine.spatialVoiceCount,
         contextState: engine.contextState,
+        music: music.preset,
+        musicPhase: music.phase,
       }),
       setStratum: (stratum) => ambience.setStratum(stratum),
       budget: () => ({
@@ -229,11 +249,13 @@ export function attachAudio(
       paused = true;
       heartbeat.stop();
       ambience.stop();
+      music.stop(); // the music layer follows the same game-clock gate
       murmur.stop(); // pending syllable timers must not speak through pause
     } else if (next === 'playing') {
       paused = false;
       pushHeartbeat();
       ambience.resume();
+      music.resume();
     }
   });
 
@@ -382,6 +404,7 @@ export function attachAudio(
     unsubscribeHarmony();
     heartbeat.dispose();
     ambience.dispose();
+    music.dispose();
     unsubscribeCampaign();
     unsubscribePulseCharge();
     murmur.dispose();

@@ -63,7 +63,7 @@ export interface MusicEngine {
   releaseAllSpatialEmitters(): void;
   playTone(spec: ToneSpec, bus?: AudioBusId, priority?: VoicePriority): void;
   /** Audio-clock seconds (Web Audio `currentTime`, 0 pre-gesture). */
-  contextTime(): number;
+  readonly contextTime: number;
 }
 
 /** Engine voice key of the sustained pad. */
@@ -249,7 +249,7 @@ export class MusicScheduler {
     if (this.paused || this.currentPreset === null || this.duckPhase !== 'idle') return;
     const preset = MUSIC_CONFIG.presets[this.currentPreset];
     const loopS = loopSeconds(preset);
-    const now = this.engine.contextTime();
+    const now = this.engine.contextTime;
     for (const event of this.events) {
       while (event.nextTimeS <= now + MUSIC_TIMING.lookaheadS) {
         const spec: ToneSpec = {
@@ -277,7 +277,7 @@ export class MusicScheduler {
     if (preset === null || this.paused) return;
     const def = MUSIC_CONFIG.presets[preset];
     const stepS = stepSeconds(def.tempoBpm);
-    const anchor = this.engine.contextTime();
+    const anchor = this.engine.contextTime;
     for (const event of buildLoopSchedule(def)) {
       this.events.push({
         step: event.step,

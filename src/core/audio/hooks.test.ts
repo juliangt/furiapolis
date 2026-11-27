@@ -6,6 +6,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gameEvents } from '../events';
+import { useCampaignStore, useToolStore } from '../store';
+import { MUSIC_CONFIG } from '../config';
 import { attachAudio } from './hooks';
 import {
   chainOpenChordSpec,
@@ -50,6 +52,7 @@ function recordingEngine(): FakeEngine & Record<string, unknown> {
       if (usedCounter > 0) usedCounter--;
     },
     releaseAllSpatialEmitters: () => {},
+    contextTime: 0,
     spatialVoiceCount: 0,
     contextState: 'uninitialized' as const,
     get voiceBudgetUsage() {
@@ -59,7 +62,13 @@ function recordingEngine(): FakeEngine & Record<string, unknown> {
 }
 
 interface AudioProbe {
-  info(): { stratum: string | null; ambienceVoices: number; contextState: string };
+  info(): {
+    stratum: string | null;
+    ambienceVoices: number;
+    contextState: string;
+    music: string | null;
+    musicPhase: string;
+  };
   budget(): { used: number; capacity: number; spatialVoices: number; contextState: string };
   stress(n: number): { requested: number; spawned: number };
   releaseStress(): void;
@@ -191,5 +200,45 @@ describe('dev-only __audioProbe', () => {
     expect(engine.played.at(-1)?.spec).toEqual(channelTickSpec('media', 45, 0.5));
     probe().shot(); // default priority argument is spatial, bus stays ui
     expect(engine.played.at(-1)?.bus).toBe('ui');
+  });
+});
+
+describe('music layer wiring (issue #172)', () => {
+  afterEach(() => {
+    useCampaignStore.setState({ levelId: 'level-01' });
+  });
+
+  it('fades the level preset pad in on level entry and out on ambience-only levels', () => {
+    // level-03 declares `music: 'docks'` (issue #172 manifest).
+    useCampaignStore.setState({ levelId: 'level-03' });
+    const fadeIn = engine.spatial.filter((u) => u.id === 'music:pad' && u.gain > 0);
+    expect(fadeIn).toHaveLength(1);
+    expect(fadeIn[0]?.gain).toBe(MUSIC_CONFIG.presets.docks.pad?.gain);
+    // Ambience-only level (N2): the pad ramps to 0 (crossfade out).
+    engine.spatial.length = 0;
+    useCampaignStore.setState({ levelId: 'level-02' });
+    const fadeOut = engine.spatial.filter((u) => u.id === 'music:pad');
+    expect(fadeOut.some((u) => u.gain === 0)).toBe(true);
+  });
+
+  it('pausing releases the music pad; resuming re-fades it', () => {
+    useCampaignStore.setState({ levelId: 'level-03' });
+    expect(engine.spatial.some((u) => u.id === 'music:pad' && u.gain > 0)).toBe(true);
+    gameEvents.emit('game:phase-changed', { previous: 'playing', next: 'paused' });
+    expect(engine.released).toContain('music:pad');
+    engine.spatial.length = 0;
+    gameEvents.emit('game:phase-changed', { previous: 'paused', next: 'playing' });
+    expect(engine.spatial.some((u) => u.id === 'music:pad' && u.gain > 0)).toBe(true);
+  });
+
+  it('ducks the music with the ambience on the pulse-charge edges', () => {
+    useCampaignStore.setState({ levelId: 'level-03' });
+    engine.spatial.length = 0;
+    useToolStore.setState({ pulseCharge: { ...useToolStore.getState().pulseCharge, active: true } });
+    expect(engine.spatial.some((u) => u.id === 'music:pad' && u.gain === 0)).toBe(true);
+    useToolStore.setState({ pulseCharge: { ...useToolStore.getState().pulseCharge, active: false } });
+    expect(
+      engine.spatial.some((u) => u.id === 'music:pad' && u.gain === MUSIC_CONFIG.presets.docks.pad?.gain),
+    ).toBe(true);
   });
 });

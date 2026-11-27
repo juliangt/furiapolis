@@ -38,7 +38,9 @@ function makeEngine(audioTime = 0): MusicEngine & {
     playTone: (spec) => {
       calls.push({ kind: 'note', delayS: spec.delayS ?? 0 });
     },
-    contextTime: () => time,
+    get contextTime() {
+      return time;
+    },
   };
 }
 
