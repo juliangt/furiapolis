@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import type { Mesh, MeshStandardMaterial } from 'three';
+import type { Mesh, ShaderMaterial } from 'three';
 import { gameEvents } from '@/core/events';
-import { BOSS_CONFIG } from '@/core/config';
+import { BOSS_CONFIG, VISION_CONFIG } from '@/core/config';
 import { getGameDelta } from '@/core/time';
 import {
   createHeatWave,
@@ -14,6 +14,7 @@ import {
 import { registerDamageVolume, setDamageVolumeInside, unregisterDamageVolume } from './damageVolumeRuntime';
 import { playerRuntime } from './playerRuntime';
 import { InteractiveNode } from './InteractiveNode';
+import { makeHeatWaveMaterial } from './heatWaveMaterial';
 
 /**
  * Boss Phase-1 heat-wave attack (RF-070, SPEC 08 §2 + §6 rule 5 — E16 part
@@ -46,10 +47,27 @@ const DECK_TOP_Y = 0.3;
 export function HeatWave() {
   const poolSize = BOSS_CONFIG.phase1.heatWavePoolSize;
   const meshRefs = useRef<Array<Mesh | null>>([]);
-  const materialRefs = useRef<Array<MeshStandardMaterial | null>>([]);
+  // Additive radial-gradient shader surfaces (issue #197): white-hot leading
+  // rim over an amber-red trailing wake. One per pooled slot (per-slot life
+  // fade + flicker seed); disposed on unmount.
+  const materials = useMemo(
+    () =>
+      Array.from({ length: poolSize }, (_, i) =>
+        makeHeatWaveMaterial('#fff3d6', '#ff5a26', (i * Math.PI) / 3),
+      ),
+    [poolSize],
+  );
+  useEffect(
+    () => () => {
+      for (const mat of materials) mat.dispose();
+    },
+    [materials],
+  );
   const wavesRef = useRef<HeatWaveState[]>(
     Array.from({ length: poolSize }, () => createHeatWave(CFG)),
   );
+  /** Accumulated GAME seconds driving the shader shimmer (RF-137). */
+  const gameTimeRef = useRef(0);
 
   useEffect(() => {
     registerDamageVolume('boss.heat-wave', 'heat-wave');
@@ -74,6 +92,10 @@ export function HeatWave() {
     const half = heatWaveBandHalfWidth(CFG);
     let anyHit = false;
 
+    // Shader clock: game time (RF-137 — the shimmer freezes while paused);
+    // written through the mesh's material per slot below (rule 1).
+    gameTimeRef.current += delta;
+
     for (let i = 0; i < waves.length; i++) {
       const wave = waves[i];
       tickHeatWave(wave, CFG, delta);
@@ -87,9 +109,16 @@ export function HeatWave() {
           // X/Y scale = the wave radius, Z (tube axis) = the band half
           // width — plan-view band width matches the hit test exactly.
           mesh.scale.set(wave.radiusM, wave.radiusM, half);
-          // Opacity fades near the end of the run for a readable dissipate.
-          const mat = materialRefs.current[i];
-          if (mat) mat.opacity = 0.5 * Math.min(1, (CFG.maxRadiusM - wave.radiusM) / 4 + 0.25);
+          // Shader uniforms through the mesh's material (rule-1 frame
+          // mutation): shimmer clock + life fade near the end of the run.
+          const mat = mesh.material as ShaderMaterial | undefined;
+          if (mat) {
+            mat.uniforms.uTime.value = gameTimeRef.current;
+            mat.uniforms.uLifeFade.value = Math.min(
+              1,
+              (CFG.maxRadiusM - wave.radiusM) / 4 + 0.25,
+            );
+          }
         }
       }
 
@@ -118,18 +147,12 @@ export function HeatWave() {
           }}
           rotation-x={-Math.PI / 2}
           visible={false}
+          userData={{ [VISION_CONFIG.excludeTag]: true }}
         >
           <torusGeometry args={[1, 1, 8, 96]} />
-          <meshStandardMaterial
-            ref={(node) => {
-              materialRefs.current[i] = node;
-            }}
-            color="#ff7a3d"
-            emissive="#ff7a3d"
-            emissiveIntensity={1.6}
-            transparent
-            opacity={0.5}
-            depthWrite={false}
+          <primitive
+            object={materials[i]}
+            attach="material"
           />
         </mesh>
       ))}
