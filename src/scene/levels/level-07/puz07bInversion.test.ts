@@ -44,7 +44,7 @@ describe('PUZ-07-B inverted walkway (issue #132)', () => {
   });
 
   it('keeps the zone inside the slab span so exits always fall DOWN', () => {
-    const [zx, , zz] = zone!.position;
+    const [zx] = zone!.position;
     const [zsx, , zsz] = zone!.size;
     const x0 = zx - zsx / 2;
     const x1 = zx + zsx / 2;
