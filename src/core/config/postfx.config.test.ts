@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POST_PRESETS, getPostPreset, type PostPresetConfig } from './postfx.config';
 import { LEVELS } from './levels.config';
 
@@ -15,8 +15,14 @@ function expectValidPreset(preset: PostPresetConfig) {
 }
 
 describe('POST_PRESETS (E08 part 2 — per-stratum post-processing)', () => {
-  it('defines the three strata consumed by level manifests', () => {
-    expect(Object.keys(POST_PRESETS).sort()).toEqual(['abisal', 'neutral', 'portuario']);
+  it('defines the four strata consumed by level manifests', () => {
+    expect(Object.keys(POST_PRESETS).sort()).toEqual([
+      'abisal',
+      'celeste',
+      'civico',
+      'neutral',
+      'portuario',
+    ]);
   });
 
   it('keeps every preset structurally valid', () => {
@@ -37,13 +43,41 @@ describe('POST_PRESETS (E08 part 2 — per-stratum post-processing)', () => {
     expect(POST_PRESETS.portuario.bloom.luminanceThreshold).toBeGreaterThan(
       POST_PRESETS.abisal.bloom.luminanceThreshold,
     );
-    // The Abisal interior closes the vignette hardest of all three strata.
+    // The Abisal interior closes the vignette hardest of all strata.
     expect(POST_PRESETS.abisal.vignette.offset).toBeGreaterThan(POST_PRESETS.neutral.vignette.offset);
     expect(POST_PRESETS.abisal.vignette.darkness).toBeGreaterThan(POST_PRESETS.portuario.vignette.darkness);
+  });
+
+  it('gives civico a warmer-bleed, tighter chiaroscuro look than portuario (issue #127)', () => {
+    // Sodium façades + Colón brass accents bleed more than the port fog.
+    expect(POST_PRESETS.civico.bloom.intensityScale).toBeGreaterThan(
+      POST_PRESETS.portuario.bloom.intensityScale,
+    );
+    // Art Déco "lit vs shadow" readability: vignette closes harder.
+    expect(POST_PRESETS.civico.vignette.offset).toBeGreaterThan(
+      POST_PRESETS.portuario.vignette.offset,
+    );
+    expect(POST_PRESETS.civico.vignette.darkness).toBeGreaterThan(
+      POST_PRESETS.portuario.vignette.darkness,
+    );
+  });
+
+  it('keeps celeste the most open, selective look (storm-sky heights, issue #127)', () => {
+    // The blinding white-gold key: only the brightest emissives bloom.
+    expect(POST_PRESETS.celeste.bloom.luminanceThreshold).toBeGreaterThan(
+      POST_PRESETS.civico.bloom.luminanceThreshold,
+    );
+    // Open vignette for vertigo vistas over the cloud sea.
+    expect(POST_PRESETS.celeste.vignette.offset).toBeLessThan(POST_PRESETS.civico.vignette.offset);
+    expect(POST_PRESETS.celeste.vignette.darkness).toBeLessThan(POST_PRESETS.civico.vignette.darkness);
   });
 });
 
 describe('getPostPreset (manifest reference resolution)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('resolves every postPreset referenced by the LEVELS manifest', () => {
     for (const level of LEVELS) {
       expect(getPostPreset(level.ambience.postPreset), level.id).toBe(
@@ -52,8 +86,28 @@ describe('getPostPreset (manifest reference resolution)', () => {
     }
   });
 
-  it('falls back to neutral for unknown ids', () => {
+  it('resolves N5/N6 to civico and N7/N8 to celeste (issue #127)', () => {
+    const byId = Object.fromEntries(LEVELS.map((level) => [level.id, level.ambience.postPreset]));
+    expect(byId['level-05']).toBe('civico');
+    expect(byId['level-06']).toBe('civico');
+    expect(byId['level-07']).toBe('celeste');
+    expect(byId['level-08']).toBe('celeste');
+    // N1/N2 stay abisal; N3/N4 stay portuario.
+    expect(byId['level-01']).toBe('abisal');
+    expect(byId['level-02']).toBe('abisal');
+    expect(byId['level-03']).toBe('portuario');
+    expect(byId['level-04']).toBe('portuario');
+  });
+
+  it('falls back to neutral for unknown ids outside DEV', () => {
+    vi.stubEnv('DEV', false);
     expect(getPostPreset('nope')).toBe(POST_PRESETS.neutral);
     expect(getPostPreset('')).toBe(POST_PRESETS.neutral);
+  });
+
+  it('fails loudly in DEV for unknown ids (issue #127)', () => {
+    vi.stubEnv('DEV', true);
+    expect(() => getPostPreset('nope')).toThrowError(/\[postfx\].*"nope"/);
+    expect(() => getPostPreset('')).toThrowError();
   });
 });
