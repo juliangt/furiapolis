@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { EffectComposerContext } from '@react-three/postprocessing';
 import {
   Bloom,
   BrightnessContrast,
@@ -89,7 +90,13 @@ export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPr
         // pulse reveal (issue #121); the composer manages its own clearing.
         autoClear={false}
         multisampling={multisampling}
-        enableNormalPass={visionActive}
+        // Issue #196: CONSTANT per mount (never a function of visionActive).
+        // Toggling this prop recreates the whole composer (r3f-postprocessing
+        // rebuilds it in an effect keyed on `enableNormalPass`), which hitched
+        // every Schematic Vision switch. The NormalPass is created disabled
+        // and NormalPassDriver below flips its `enabled` flag per frame, so
+        // it costs nothing while vision is off without any rebuild.
+        enableNormalPass={preset.postProcessing.enabled}
       >
         {/* Half-res AO (issue #196): grounds architectural crevices (arches,
             columns, riveted beams). Only on the `high` budget; N8AO renders
@@ -140,6 +147,10 @@ export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPr
             fades it out on phase exit / defeat. Zero cost otherwise. */}
         <MolochF3Override />
         {visionActive && <SchematicOutline />}
+        {/* Issue #196: keeps the NormalPass enabled only while Schematic
+            Vision needs it — read imperatively via getState(), so toggling
+            vision re-enables the pass without recreating the composer. */}
+        <NormalPassDriver />
       </EffectComposer>
       <HarmonyFeedbackDriver
         vignetteRef={vignetteRef}
@@ -152,6 +163,21 @@ export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPr
       />
     </>
   );
+}
+
+/**
+ * Per-frame NormalPass gate (issue #196). The composer's NormalPass is now
+ * created once with a CONSTANT `enableNormalPass` (see the EffectComposer
+ * props above); this driver flips its `enabled` flag every frame from the
+ * vision store snapshot — zero subscriptions, zero rebuilds. When vision is
+ * off the pass is skipped inside `composer.render()`, so idle cost is zero.
+ */
+function NormalPassDriver() {
+  const { normalPass } = useContext(EffectComposerContext);
+  useFrame(() => {
+    if (normalPass) normalPass.enabled = useVisionStore.getState().visionActive;
+  });
+  return null;
 }
 
 interface HarmonyFeedbackDriverProps {

@@ -52,7 +52,15 @@ export default function App() {
         <Canvas
           shadows={preset.shadows ? 'soft' : false}
           dpr={preset.dpr}
-          gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
+          gl={{
+            // Issue #196: the default backbuffer MSAA is WASTED bandwidth
+            // when the EffectComposer owns rendering (medium/high): it draws
+            // to its own offscreen FBO. Keep hardware AA only on `low`,
+            // where post-processing is disabled entirely.
+            antialias: !preset.postProcessing.enabled,
+            alpha: false,
+            powerPreference: 'high-performance',
+          }}
           camera={{
             fov: initialMode.fov,
             near: CAMERA_CONFIG.near,
