@@ -34,8 +34,8 @@ import {
   integrateAngle,
   invertedPivotLift,
   movementYaw,
+  approachBoomDistance,
   smoothingAlpha,
-  smoothDistance,
 } from './orbitalCameraMath';
 
 interface ScriptedPose {
@@ -311,7 +311,15 @@ function OrbitPlayerCamera() {
       ORBIT_COLLISION_MARGIN,
       cam.collisionFloor,
     );
-    distanceRef.current = smoothDistance(distanceRef.current, targetDistance, alpha);
+    // Issue #184: asymmetric smoothing — near-instant pull-in on occlusion
+    // (no multi-frame wall clipping), smooth ease-out when clear.
+    distanceRef.current = approachBoomDistance(
+      distanceRef.current,
+      targetDistance,
+      delta,
+      cam.boomPullInRate,
+      cam.smoothing,
+    );
 
     // --- Final pose + camera-relative basis for the Player ---------------
     offsetVec.multiplyScalar(distanceRef.current);

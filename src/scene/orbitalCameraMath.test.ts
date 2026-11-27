@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PLAYER_CAMERA_CONFIG } from '../core/config';
 import {
   invertedPivotLift,
+  approachBoomDistance,
   approachYaw,
   boomDistance,
   boomOffset,
@@ -95,6 +96,60 @@ describe('smoothDistance', () => {
 
   it('smoothingAlpha tends to 1 for large dt', () => {
     expect(smoothingAlpha(12, 10)).toBeGreaterThan(0.999999);
+  });
+});
+
+describe('approachBoomDistance', () => {
+  it('pull-in uses the fast rate: nearly snaps to the target in one frame', () => {
+    // target < current → occlusion pull-in at 45/s: 1/60 s frame covers ~53%.
+    const next = approachBoomDistance(4.5, 2.5, 1 / 60, 45, 12);
+    expect(next).toBeCloseTo(4.5 + (2.5 - 4.5) * (1 - Math.exp(-45 / 60)), 10);
+    expect(next).toBeLessThan(3.5);
+  });
+
+  it('pull-out uses the gentle rate', () => {
+    const next = approachBoomDistance(2.5, 4.5, 1 / 60, 45, 12);
+    expect(next).toBeCloseTo(2.5 + (4.5 - 2.5) * (1 - Math.exp(-12 / 60)), 10);
+    expect(next).toBeLessThan(3);
+  });
+
+  it('is monotonic and never overshoots the target', () => {
+    let d = 4.5;
+    for (let i = 0; i < 60; i++) {
+      const next = approachBoomDistance(d, 2.5, 1 / 60, 45, 12);
+      expect(next).toBeGreaterThanOrEqual(2.5);
+      expect(next).toBeLessThanOrEqual(d);
+      d = next;
+    }
+    expect(d).toBeCloseTo(2.5, 2);
+  });
+
+  it('pull-out is monotonic upward and converges', () => {
+    let d = 1;
+    for (let i = 0; i < 120; i++) {
+      const next = approachBoomDistance(d, 4.5, 1 / 60, 45, 12);
+      expect(next).toBeGreaterThanOrEqual(d);
+      d = next;
+    }
+    expect(d).toBeCloseTo(4.5, 2);
+  });
+
+  it('is framerate-independent for equal rate·dt products', () => {
+    const a = approachBoomDistance(4.5, 2.5, 1 / 60, 45, 12);
+    const b = approachBoomDistance(4.5, 2.5, 1 / 30, 45 / 2, 12 / 2);
+    expect(a).toBeCloseTo(b, 10);
+  });
+
+  it('holds still at dt = 0', () => {
+    expect(approachBoomDistance(4.5, 2.5, 0, 45, 12)).toBe(4.5);
+  });
+
+  it('equal rates degenerate to symmetric smoothing', () => {
+    const r = 12;
+    expect(approachBoomDistance(4, 2, 1 / 60, r, r)).toBeCloseTo(
+      smoothDistance(4, 2, smoothingAlpha(r, 1 / 60)),
+      10,
+    );
   });
 });
 

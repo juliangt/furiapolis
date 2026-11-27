@@ -145,6 +145,13 @@ export const PLAYER_CAMERA_CONFIG = {
   /** Exponential smoothing: α = 12/s (SPEC 06 §2). */
   smoothing: 12,
   /**
+   * Boom pull-in rate when an occlusion hit forces the camera closer
+   * (issue #184, 1/s): near-instant so fast orbit sweeps never leave the
+   * camera inside a wall for several frames. Recovery pull-out keeps the
+   * gentle `smoothing` rate (tuning 30–60).
+   */
+  boomPullInRate: 45,
+  /**
    * Soft auto-follow (issue #91 AC2, not spec-normative — new tuning): when
    * the player moves with meaningful speed and there has been no manual orbit
    * input for `idleDelayS`, the yaw eases toward "behind the movement
