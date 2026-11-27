@@ -220,6 +220,9 @@ function applySettings(settings: SavedSettings): void {
   }
   store.setRevealLayers(revealLayers);
   store.setReduceFlicker(settings.reduceFlicker ?? false);
+  // Optional additive field (issue #163): legacy v1 saves lack it — the
+  // default (mouse gameplay input off) applies.
+  store.setMouseEnabled(settings.mouseEnabled ?? false);
   store.setAudioVolume('master', settings.volumes.master);
   store.setAudioVolume('ambient', settings.volumes.ambient);
   store.setAudioVolume('mechanics', settings.volumes.mechanic);

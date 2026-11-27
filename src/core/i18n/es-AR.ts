@@ -514,6 +514,8 @@ export const ES_AR_DICTIONARY = {
   'settings.section.subtitles': 'Subtítulos',
   'settings.section.accessibility': 'Accesibilidad',
   'settings.camera.sensitivity': 'Sensibilidad del ratón',
+  // --- Entrada de ratón (issue #163): off por defecto, opt-in aquí. --------
+  'settings.mouse.toggle': 'Ratón (juego)',
   'settings.audio.master': 'Volumen maestro',
   'settings.audio.ambient': 'Volumen ambiente',
   'settings.audio.mechanic': 'Volumen mecánico',
