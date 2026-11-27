@@ -17,7 +17,13 @@ import { gameEvents } from '@/core/events';
 import { useGameStore, useSettingsStore } from '@/core/store';
 import { bandPatternTexture } from './bandPatternTexture';
 import type { ReceptorEffect } from '@/core/systems/frequency';
+import { targetingRuntime } from '@/core/systems/targeting';
+import { nodeProximityScale } from '../scene/frequencyVfxMath';
 import { frequencyNodeRegistry, type FrequencyNodeRuntime } from './frequencyNodeRuntime';
+
+/** Issue #195: proximity-fade floor — the indicator never shrinks below
+    this scale (35% readable) no matter how close the camera gets. */
+const NODE_PROXIMITY_FLOOR = 0.35;
 
 /** FrequencyNode declarative props (SPEC 03, issue #4 part 3). */
 /**
@@ -129,10 +135,13 @@ export function FrequencyNode({
     if (!tilt) return;
     tilt.lookAt(state.camera.position);
     // Proximity fade: a camera-facing plate right at the player's feet fills
-    // the whole view. Shrink it smoothly once the camera is within ~2.5 m.
+    // the whole view. Shrink it smoothly once the camera is within ~2.5 m,
+    // but never below a readable FLOOR — issue #195: the old clamp hit
+    // scale 0 within 1.2 m, so the indicator vanished exactly when the
+    // player stood on the node. Math in `frequencyVfxMath`.
     tilt.getWorldPosition(worldPosRef.current);
     const d = worldPosRef.current.distanceTo(state.camera.position);
-    const s = Math.min(1, Math.max(0, (d - 1.2) / 1.3));
+    const s = nodeProximityScale(d, 1.2, 2.5, NODE_PROXIMITY_FLOOR);
     if (tilt.scale.x !== s) tilt.scale.setScalar(s);
   });
   useEffect(() => {
@@ -159,6 +168,18 @@ export function FrequencyNode({
     if (poweredRef.current) {
       // Solid powered state (settles the visual; stable, no per-frame math).
       if (ring.emissiveIntensity !== 1.1) ring.emissiveIntensity = 1.1;
+      return;
+    }
+    // Issue #195: differentiate BUSY (inject animation in flight — the §7
+    // case 2 reject state) from ready/hovered so the ring state teaches the
+    // receiver's availability instead of latching ambiguous.
+    if (frequencyNodeRegistry.get(id)?.busy) {
+      if (ring.emissiveIntensity !== 0.25) ring.emissiveIntensity = 0.25;
+      return;
+    }
+    if (targetingRuntime.targetId === id) {
+      // Hovered (aimed + in range): fast bright pulse.
+      ring.emissiveIntensity = 1.0 + 0.5 * Math.sin(state.clock.elapsedTime * 9);
       return;
     }
     // Slow breathing pulse, phase-free per node (world clock, no allocation).

@@ -40,6 +40,7 @@ import { PulseSystem } from '../PulseSystem';
 import { SpatialAudioSystem } from '../SpatialAudioSystem';
 import { FogDissipator } from '../FogDissipator';
 import { ProceduralIBL } from '../ProceduralIBL';
+import { FrequencyVfx } from '../FrequencyVfx';
 
 /**
  * ===========================================================================
@@ -834,6 +835,8 @@ export function LevelFrequencySystems() {
       <InvertSystem />
       <DiscardSystem />
       <PulseSystem />
+      {/* Issue #195: diegetic 3D VFX for the Tuning Fork verbs. */}
+      <FrequencyVfx />
     </>
   );
 }

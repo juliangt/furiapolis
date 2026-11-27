@@ -54,6 +54,10 @@ const GLOW_DARK = 0.12;
 const GLOW_LIT = 1.4;
 /** Failed-flash duration, s (matches the door placeholder flash window). */
 const FAIL_FLASH_S = 0.9;
+/** Issue #195: traveling pulse speed (chain sweeps per second). */
+const TRAVEL_TURNS_PER_S = 0.5;
+/** Issue #195: emissive boost at the traveling wave crest. */
+const TRAVEL_BOOST = 1.2;
 
 export function ResonanceConduits({ chainId, points, rise = 1.6, radius = 0.06 }: ResonanceConduitsProps) {
   if (points.length < 2) {
@@ -63,6 +67,8 @@ export function ResonanceConduits({ chainId, points, rise = 1.6, radius = 0.06 }
   // Pure conduit state (mount-static: the chain order never changes live).
   const stateRef = useRef(createResonanceConduits(points.length - 1));
   const flashRemainingRef = useRef(0);
+  // Issue #195: traveling wave position (wraps in [0, 1)).
+  const travelRef = useRef(0);
   // Per-segment materials (each arc owns one — per-segment emissive needs
   // its own material; the RevealLayers ghost shares one per LAYER instead).
   const materialsRef = useRef<Array<MeshStandardMaterial | null>>([]);
@@ -122,14 +128,24 @@ export function ResonanceConduits({ chainId, points, rise = 1.6, radius = 0.06 }
     }
     const failing = flashRemainingRef.current > 0;
     const levels = conduitGlowLevels(state);
+    // Issue #195: traveling energy pulse along the chain — a brightness
+    // wave sweeps segment-to-segment on LIT conduits so the ORDER reads
+    // kinetically, not just as static brightness. Failed runs stay dark.
+    travelRef.current = (travelRef.current + delta * TRAVEL_TURNS_PER_S) % 1;
     for (let i = 0; i < levels.length; i += 1) {
       const material = materialsRef.current[i];
       if (!material) continue;
-      const target = failing
-        ? GLOW_DARK // the run collapses dark over the flash window
-        : levels[i]
-          ? GLOW_LIT
-          : GLOW_DARK;
+      let target: number;
+      if (failing) {
+        target = GLOW_DARK; // the run collapses dark over the flash window
+      } else if (levels[i]) {
+        // Segment phase from its index; the wave wraps across the chain.
+        const phase = (travelRef.current * levels.length - i) % 1;
+        const wave = Math.max(0, Math.sin(phase * Math.PI * 2));
+        target = GLOW_LIT + TRAVEL_BOOST * wave;
+      } else {
+        target = GLOW_DARK;
+      }
       material.emissiveIntensity += (target - material.emissiveIntensity) * Math.min(1, delta * 6);
     }
   });
