@@ -71,6 +71,14 @@ export function InteractionMarkers() {
         width,
         height,
         MARKER_CONFIG.edgeMarginPx,
+        {
+          // Issue #190: keep labels inside the viewport and clear of the
+          // top-left HUD strip / bottom slot bar.
+          labelWidthPx: MARKER_CONFIG.labelWidthPx,
+          topLeftSafeWidthPx: MARKER_CONFIG.topLeftSafeWidthPx,
+          topLeftSafeHeightPx: MARKER_CONFIG.topLeftSafeHeightPx,
+          bottomSafePx: MARKER_CONFIG.bottomSafePx,
+        },
       );
       return {
         id: source.id,
@@ -80,6 +88,7 @@ export function InteractionMarkers() {
         screenY: clamped.screenY,
         onScreen: clamped.onScreen,
         rotationDeg: clamped.rotationDeg,
+        labelSide: clamped.labelSide,
         distanceM: distanceXZM(source.x, source.z, playerX, playerZ),
       };
     });

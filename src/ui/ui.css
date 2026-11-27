@@ -2379,6 +2379,14 @@
   gap: 1px;
 }
 
+/* Issue #190: near the right viewport edge the label flips to the LEFT of
+   the diamond so the text cannot clip off-screen: the whole marker anchors
+   by its right edge instead of its center. */
+.interaction-marker--label-left {
+  flex-direction: row-reverse;
+  transform: translate(-100%, -50%);
+}
+
 .interaction-marker__name {
   color: var(--deco-gold);
   font-weight: 600;

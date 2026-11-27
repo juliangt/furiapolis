@@ -76,6 +76,14 @@ export const MARKER_CONFIG = {
   maxDistanceM: 30,
   /** Inset (px) the edge-clamped indicators keep from the viewport border. */
   edgeMarginPx: 48,
+  /** Approximate marker label width in px (issue #190 label-side flip). */
+  labelWidthPx: 150,
+  /** Top-left HUD strip width (PAUSA / CONTROLES buttons) kept clear (px). */
+  topLeftSafeWidthPx: 220,
+  /** Top-left HUD strip height kept clear (px). */
+  topLeftSafeHeightPx: 56,
+  /** Bottom slot-bar height kept clear for edge-clamped markers (px). */
+  bottomSafePx: 96,
   /** UI poll cadence (ms) — marker positions refresh at ~12 Hz, not frame rate. */
   uiPollMs: 80,
 } as const;

@@ -29,6 +29,8 @@ export interface InteractionMarkerSnapshot {
   readonly onScreen: boolean;
   /** CSS rotation (deg, 0 = up) pointing outward for edge markers. */
   readonly rotationDeg: number;
+  /** Which side of the diamond the label renders on (issue #190). */
+  readonly labelSide: 'right' | 'left';
   /** XZ distance player → interactable, in meters. */
   readonly distanceM: number;
 }
