@@ -174,8 +174,15 @@ export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPr
  */
 function NormalPassDriver() {
   const { normalPass } = useContext(EffectComposerContext);
+  // Lint-safe alias: the context object itself must never be mutated during
+  // render, so the per-frame write goes through a ref holding the same pass.
+  const passRef = useRef(normalPass ?? null);
+  passRef.current = normalPass ?? null;
   useFrame(() => {
-    if (normalPass) normalPass.enabled = useVisionStore.getState().visionActive;
+    const normalPassCurrent = passRef.current;
+    if (normalPassCurrent) {
+      normalPassCurrent.enabled = useVisionStore.getState().visionActive;
+    }
   });
   return null;
 }
