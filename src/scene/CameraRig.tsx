@@ -10,11 +10,14 @@ import {
   ORBIT_STICK_SPEED,
   PLAYER_CAMERA_CONFIG,
   SPAWN_CONFIG,
+  VISION_CONFIG,
 } from '@/core/config';
 import type { CameraModeDefinition, CameraModeId } from '@/core/config/camera.config';
 import { attachOrbitInput, attachPointerLock, detachOrbitInput, readOrbitInput } from '@/core/input';
 import { useGameStore, useSettingsStore } from '@/core/store';
 import { playerRuntime } from '@/entities/playerRuntime';
+import { visionMixState } from './vision/visionMix';
+import { blendFov } from './vision/visionBackdropMath';
 import {
   approachYaw,
   boomDistance,
@@ -311,6 +314,22 @@ export function CameraRig() {
     camera.far = CAMERA_CONFIG.far;
     camera.updateProjectionMatrix();
   }, [camera, mode]);
+
+  // FOV blend in Schematic Vision (SPEC 04 §4, P2 — issue #128): the mode FOV
+  // lerps toward `VISION_CONFIG.camera.fovDegrees` along the shared
+  // `visionMixState` ramp, so the 55° transition is smooth and reversible
+  // mid-ramp. Runs AFTER the child rigs' useFrame (parent subscribes last) so
+  // the blended value wins; `updateProjectionMatrix` is only called when the
+  // value actually changes.
+  const lastFovRef = useRef(camera.fov);
+  useFrame(() => {
+    const fov = blendFov(mode.fov, VISION_CONFIG.camera.fovDegrees, visionMixState.mix);
+    if (fov !== lastFovRef.current) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+      lastFovRef.current = fov;
+    }
+  });
   /* eslint-enable react-hooks/immutability */
 
   if (modeId === 'orbit-player') {

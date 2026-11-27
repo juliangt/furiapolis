@@ -27,6 +27,7 @@ import { LabRoom } from './sandbox/LabRoom';
 import { BaroloRoom } from './sandbox/BaroloRoom';
 import { CampaignScene } from './CampaignScene';
 import { SchematicVision } from './vision/SchematicVision';
+import { VisionBackground } from './vision/VisionBackground';
 import { RenderPerfProbe } from './RenderPerfProbe';
 import { forceInputDevice } from '@/core/input';
 
@@ -232,6 +233,11 @@ export function Experience() {
         meshes into the shared B/W schematic material (see file docstring).
       */}
       <SchematicVision />
+      {/*
+        Technical grid background (SPEC 04 §3, issue #128): camera-following
+        backdrop visible only while Vision is active.
+      */}
+      <VisionBackground />
       {PERF_PROBE_ACTIVE && <RenderPerfProbe />}
 
       {/*

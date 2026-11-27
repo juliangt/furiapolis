@@ -194,6 +194,32 @@ export const VISION_CONFIG = {
     rimColor: '#141414',
     rimOpacity: 0.7,
   },
+
+  /**
+   * Camera FOV override while Vision is active (SPEC 04 §4, P2 — issue
+   * #128): the gameplay camera blends its mode FOV toward this value with
+   * the shared `visionMixState` ramp (no snap; reversible mid-ramp).
+   */
+  camera: {
+    /** FOV in degrees during Vision. */
+    fovDegrees: 55,
+  },
+
+  /**
+   * Technical grid background (SPEC 04 §3, issue #128): deep black backdrop
+   * with a subtle technical-plan grid, visible only while Vision is active.
+   * Rendered as a camera-following additive backdrop plane; scene code
+   * (`scene/vision/VisionBackground`) derives sizes/repeats from these with
+   * `visionBackdropMath.ts`.
+   */
+  background: {
+    /** Grid cell size in meters at the backdrop depth (SPEC 04: 2 m). */
+    gridCellM: 2,
+    /** Grid line opacity multiplier over the mix ramp (subtle). */
+    lineOpacity: 0.35,
+    /** Backdrop plane distance from the camera (m); geometry closer hides it. */
+    depthM: 40,
+  },
 } as const;
 
 /** Known reveal layers (E04 phase 4). E09 reuses 'vision-cone' for FSM cones. */

@@ -23,16 +23,20 @@ export const FOG_PULSE_CONFIG = {
     /** Tiempo de expansión del domo hasta el radio del pulso. */
     expandS: 0.35,
   },
-  /** Visión Esquemática: la niebla se representa como trama (RF-024) —
-      se atenua la densidad real y se dibuja un tramado en pantalla cuya
-      opacidad escala con la densidad del manifiesto. */
+  /** Schematic Vision: fog is drawn as a DOT hatch (RF-024, SPEC 04 §4 —
+      issue #128): the real density is attenuated while vision is active and a
+      screen-space dot hatch is drawn whose opacity scales with the EFFECTIVE
+      density (manifest x pulse factor), so the area opened by a pulse reads
+      clean during its 8 s window. */
   vision: {
-    /** Densidad residual de niebla mientras la Visión está activa. */
+    /** Residual fog density while Vision is active. */
     densityFactor: 0.25,
-    /** Opacidad del tramado (escala además con la densidad del nivel). */
+    /** Hatch opacity cap (further scales with the effective density). */
     hatchOpacity: 0.4,
-    /** Tramado diagonal: paso y grosor de línea en px (canvas 64×64). */
-    hatchSpacingPx: 9,
-    hatchThicknessPx: 2,
+    /** Density that saturates the hatch: opacity = min(1, d x k) x hatchOpacity. */
+    densityToOpacity: 12,
+    /** Dot hatch: grid spacing and dot radius in px (64x64 canvas tile). */
+    dotSpacingPx: 9,
+    dotRadiusPx: 1.5,
   },
 } as const;
