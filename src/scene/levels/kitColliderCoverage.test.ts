@@ -79,6 +79,30 @@ const NONE_ALLOWLIST: Record<string, { reason: string; owner: string }> = {
     reason: 'Rooftop dressing, never within player reach.',
     owner: 'none needed (SPEC 13 §2.1)',
   },
+  // Issue #131 — RF-086 landmark shells/backdrops mounted via LevelKit:
+  // registry collider is 'none' BY DESIGN (backdrop composition far outside
+  // the playable volume; the mounting level's own floors/walls own physics).
+  'landmark.usina': {
+    reason: 'HITO-03 shell backdrop 80+ m north of the N2 hall, over the walls.',
+    owner: 'hall walls + LevelFloors slabs (level-02.data)',
+  },
+  'landmark.molino-aereo': {
+    reason:
+      'HITO-06 Confitería backdrop at the fixed interlude camera composition point (RF-088); never walked (outside the avenue slab in N5, 200 m from the N2 hall).',
+    owner: 'LEVEL_05_FLOORS slab + façade colliders own the playable physics',
+  },
+  'landmark.palacio-aguas': {
+    reason: 'HITO-04 facade backdrop 40+ m east of the tank-hall wall.',
+    owner: 'hall perimeter walls (level-04.data)',
+  },
+  'landmark.kavanagh-moloch': {
+    reason: 'HITO-01 skyline colossus 100+ m beyond the N5/N6 backdrop lines.',
+    owner: 'façade rows / perimeter walls own the playable physics',
+  },
+  'landmark.teatro-colon': {
+    reason: 'HITO-07 coliseum shell 70+ m north of the N6 auditorium.',
+    owner: 'auditorium perimeter walls (level-06.data)',
+  },
 };
 
 /**

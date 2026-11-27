@@ -47,10 +47,12 @@ import type { StoryBeat } from '@/core/systems/story';
  * zones are independent; any rotation order works. PUZ-05-A latches on
  * "all 3 rotors parked within tolerance of their shadow yaw" (RF-087).
  *
- * Landmarks (SPEC 09 RF-086): `landmark.obelisco` closes the EAST
- * perspective down the avenue and `landmark.kavanagh-moloch` rises over the
- * north skyline — NEITHER asset is produced yet (docs/blender/ASSET-IDS.md),
- * documented placeholder convention (N2 part 1 / N4). Nothing to mount.
+ * Landmarks (SPEC 09 RF-086, issue #131): `landmark.kavanagh-moloch` rises
+ * over the north skyline (mounted at the end of LEVEL_05_KIT) and the
+ * `landmark.molino-aereo` Confitería sits just north of the west mouth as
+ * the interlude composition point (RF-088). `landmark.obelisco` (already
+ * produced, issue #18) is reserved for the EAST perspective closure —
+ * not part of #131's six missing assets.
  */
 
 export { LEVEL_05 };
@@ -115,6 +117,21 @@ export const LEVEL_05_KIT: KitPiecePlacement[] = [
     position: [118, 0.1, 0],
     rotationY: -Math.PI / 2,
   },
+
+  // ── HITO-01 skyline (issue #131, RF-086): the Coloso Kavanagh-Moloch —
+  //    120 m of stepped concrete-prow mass closing the north skyline behind
+  //    the façade rows (towering over the 8 m KIT-19 modules). Registry
+  //    collider 'none' — pure backdrop (NONE_ALLOWLIST + verifier
+  //    exemption).
+  { asset: 'landmark.kavanagh-moloch', position: [50, 0, -130] },
+
+  // ── HITO-06 interlude backdrop (issue #131): the Confitería del Molino
+  //    Aéreo at the fixed `confiteria` camera composition point, just
+  //    beyond the west-mouth façade row (footprint z −31..−13, clear of
+  //    the x −6..126 / z ±9 avenue slab and the z −12.3 façade line).
+  //    Front (glTF -Z) turned south toward the avenue and the interlude
+  //    drift camera (rotationY π).
+  { asset: 'landmark.molino-aereo', position: [0, 0, -22], rotationY: Math.PI },
 ];
 
 // ---------------------------------------------------------------------------

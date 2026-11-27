@@ -176,6 +176,14 @@ const noProxyAllowedIds = new Set([
   'prop.n1.turntable', // PROP-N1-05: pit-floor dressing BELOW kv.n1.foso (E08)
   'prop.n2.boiler', // PROP-N2-01: hall BACKDROP sunk into the north wall (E10 part 7, walk-through sliver)
   'enemy.railhound', // ENM-02: N1 inactive DECORATIVE hound (issue #120, SPEC 07 §5) — no FSM/detection; the real entity mounts its own kinematic body (RF-131)
+  // Issue #131 — RF-086 landmark shells/backdrops mounted via LevelKit:
+  // registry collider is 'none' BY DESIGN (backdrop composition far outside
+  // the playable volume; the mounting level's own walls/floors own physics).
+  'landmark.usina',
+  'landmark.molino-aereo',
+  'landmark.palacio-aguas',
+  'landmark.kavanagh-moloch',
+  'landmark.teatro-colon',
 ]);
 const bands = FREQUENCY_BANDS.map((band) => ({ id: band.id, minHz: band.minHz, maxHz: band.maxHz }));
 

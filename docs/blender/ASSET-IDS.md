@@ -70,14 +70,14 @@ Each prompt may set a stricter per-asset budget (always ≤ class budget); the p
 
 | Prompt id | Registry id | Source prompt file | Budget class | Status |
 | --- | --- | --- | --- | --- |
-| HITO-01 | `landmark.kavanagh-moloch` | hitos/HITO-01-kavanagh-moloch.md | Architectural landmark | pending |
-| HITO-02 | `landmark.barolo-rotwang` | hitos/HITO-02-barolo-rotwang.md | Architectural landmark | pending |
-| HITO-03 | `landmark.usina` | hitos/HITO-03-usina.md | Architectural landmark | pending |
-| HITO-04 | `landmark.palacio-aguas` | hitos/HITO-04-palacio-aguas.md | Architectural landmark | pending |
-| HITO-05 | `landmark.obelisco` | hitos/HITO-05-obelisco.md | Architectural landmark | pending |
-| HITO-06 | `landmark.molino-aereo` | hitos/HITO-06-molino-aereo.md | Architectural landmark | pending |
-| HITO-07 | `landmark.teatro-colon` | hitos/HITO-07-teatro-colon.md | Architectural landmark | pending |
-| HITO-08 | `landmark.babel-dome` | hitos/HITO-08-babel.md | Architectural landmark | pending |
+| HITO-01 | `landmark.kavanagh-moloch` | hitos/HITO-01-kavanagh-moloch.md | Architectural landmark | registered |
+| HITO-02 | `landmark.barolo-rotwang` | hitos/HITO-02-barolo-rotwang.md | Architectural landmark | registered |
+| HITO-03 | `landmark.usina` | hitos/HITO-03-usina.md | Architectural landmark | registered |
+| HITO-04 | `landmark.palacio-aguas` | hitos/HITO-04-palacio-aguas.md | Architectural landmark | registered |
+| HITO-05 | `landmark.obelisco` | hitos/HITO-05-obelisco.md | Architectural landmark | registered |
+| HITO-06 | `landmark.molino-aereo` | hitos/HITO-06-molino-aereo.md | Architectural landmark | registered |
+| HITO-07 | `landmark.teatro-colon` | hitos/HITO-07-teatro-colon.md | Architectural landmark | registered |
+| HITO-08 | `landmark.babel-dome` | hitos/HITO-08-babel.md | Architectural landmark | registered |
 
 ## Level props (31) → `prop.*`
 

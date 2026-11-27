@@ -70,9 +70,9 @@ import { LevelExit05 } from './LevelExit05';
  * from this layout commit on. PUZ-05-B's two puzzle turrets render with the
  * puzzle; `Garrison05` adds the Balanza-surviving ambient mounts.
  *
- * Landmarks: `landmark.obelisco` (east perspective close) and
- * `landmark.kavanagh-moloch` (north skyline) are documented placeholders —
- * no assets yet (see level-05.data).
+ * Landmarks (issue #131): `landmark.kavanagh-moloch` rises over the north
+ * skyline and `landmark.molino-aereo` sits by the west mouth as the
+ * interlude composition point (see level-05.data).
  *
  * Reached via the campaign flow (N4's Válvula advances through the manifest)
  * or the dev `?level=level-05` bridge (main.tsx).

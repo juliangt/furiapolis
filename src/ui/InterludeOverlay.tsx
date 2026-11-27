@@ -3,10 +3,11 @@ import { useInterludeStore } from '@/core/store';
 import './ui.css';
 
 /**
- * Slot-upgrade interlude card (RF-088 / SPEC 10 §3, issue #41 part 5): the
- * Confitería del Molino Aéreo as a catalog-text CARD over the scripted
- * camera drift — `landmark.molino-aereo` has no asset yet (SPEC 09), so the
- * plan's "card" option stands in until the landmark lands.
+ * Slot-upgrade interlude HUD (RF-088 / SPEC 10 §3, issue #41 part 5): a
+ * minimal slot-grant strip over the scripted `confiteria` camera drift —
+ * the drift itself now frames the REAL `landmark.molino-aereo` backdrop
+ * (issue #131: the landmark replaced the former catalog-text card, per the
+ * acceptance criteria; the slot list and skip hint stay as UI).
  *
  * UI reads the conductor store ONLY (reactive `active` flag — no per-frame
  * work, no bus subscription needed: `interludeStore` already translated the
@@ -21,8 +22,6 @@ export function InterludeOverlay() {
     <div className="interlude" role="status">
       <div className="interlude__panel">
         <span className="interlude__kicker">{t('interlude.card.kicker')}</span>
-        <h2 className="interlude__title">{t('interlude.card.title')}</h2>
-        <p className="interlude__detail">{t('interlude.card.detail')}</p>
         <ul className="interlude__slots">
           {active.grantedSlots.map((slot) => (
             <li key={slot} className="interlude__slot">

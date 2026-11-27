@@ -143,6 +143,15 @@ export const LEVEL_04_KIT: KitPiecePlacement[] = [
   { asset: 'kit.gear-medium', position: [33, 1.2, -12], collider: solidDiscCollider(1, 0.23) },
   { asset: 'kit.column-foundry', position: [44, 0, -12] },
   { asset: 'kit.lamp-monumental', position: [37, 0, -13] },
+
+  // ── HITO-04 backdrop (issue #131, RF-086): the REAL `landmark.palacio-
+  //    aguas` facade rises east beyond the tank-hall wall — ceramic palace
+  //    front (glTF -Z) turned WEST toward the level (rotationY π/2); the
+  //    four Ø1.5 m functional conduits stay on its far (east) face, per the
+  //    "cerámica al frente, tuberías expuestas atrás" reading. Registry
+  //    collider 'none' — pure backdrop; the hall perimeter owns physics
+  //    (NONE_ALLOWLIST + verifier exemption).
+  { asset: 'landmark.palacio-aguas', position: [90, 0.1, -8], rotationY: Math.PI / 2 },
 ];
 
 // ---------------------------------------------------------------------------
@@ -298,13 +307,13 @@ export const LEVEL_04_LANDMARKS: readonly LevelLandmark[] = [
 ];
 
 /**
- * HITO-04 placeholder note (SPEC 09 §N4 / docs/blender/ASSET-IDS.md):
- * `landmark.palacio-aguas` (the palace facade/backdrop) is NOT produced yet.
- * This part ships the kit-composed INTERIOR only — the same documented
- * placeholder convention as N2 part 1 (`landmark.usina`); the landmark lands
- * with the E12 art pass. Nothing to mount here yet.
+ * HITO-04 note (SPEC 09 §N4 / issue #131): `landmark.palacio-aguas` is
+ * PRODUCED and mounted east beyond the tank-hall wall (end of
+ * LEVEL_04_KIT) — the kit-composed interior plus the real palace shell.
+ * The former `HITO_04_PENDING` placeholder flag is gone: nothing is
+ * pending anymore.
  */
-export const HITO_04_PENDING = true;
+export const HITO_04_PENDING = false;
 
 // ---------------------------------------------------------------------------
 // PUZ-04-A (E12 part 4, SPEC 09 §N4): the SEALED LEVEL CHAMBER — float a

@@ -823,6 +823,47 @@ export const MODEL_ASSETS = {
     source: 'blender-export',
     collider: { kind: 'none' },
   },
+  // Issue #131 (RF-086) — the six remaining SPEC-09 landmarks (HITO-01/02/
+  // 03/04/06/07), see docs/blender/hitos/. All are background/shell
+  // composition (exteriors and skylines): no proxy colliders — the levels
+  // that mount them declare their own physics (same convention as the
+  // obelisco/babel-dome pair above).
+  'landmark.kavanagh-moloch': {
+    url: '/models/landmarks/kavanagh-moloch.glb',
+    draco: true,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
+  'landmark.barolo-rotwang': {
+    url: '/models/landmarks/barolo-rotwang.glb',
+    draco: true,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
+  'landmark.usina': {
+    url: '/models/landmarks/usina.glb',
+    draco: true,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
+  'landmark.palacio-aguas': {
+    url: '/models/landmarks/palacio-aguas.glb',
+    draco: true,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
+  'landmark.molino-aereo': {
+    url: '/models/landmarks/molino-aereo.glb',
+    draco: true,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
+  'landmark.teatro-colon': {
+    url: '/models/landmarks/teatro-colon.glb',
+    draco: true,
+    source: 'blender-export',
+    collider: { kind: 'none' },
+  },
   // E15 part 5 — N7 vertigo-art props (PROP-N7-01..04), see docs/blender/props/.
   'prop.n7.spiral-stairs': {
     url: '/models/props/n7-spiral-stairs.glb',

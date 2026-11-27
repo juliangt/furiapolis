@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
+import { BlenderAsset } from '@/assets-pipeline';
 import { GravityZone } from '@/scene/GravityZone';
 import {
   BalanceValve,
@@ -135,6 +136,23 @@ export function Level07() {
 
       {/* Vertigo spine: stair/walkway/coil Blender modules + fog sheets. */}
       <TowerSpine07 />
+
+      {/*
+       * HITO-02 shell (issue #131, RF-086): the REAL Barolo-Rotwang tower
+       * (100 m: oven base, geared shaft, copper dome + amber beacon)
+       * anchored off the vertigo course as the level's skyline — visible
+       * from the course hops and, especially, from the top platform/lab
+       * shell (y ~32) looking out over the fog. Registry collider 'none'
+       * (pure backdrop — the course platforms own the physics); mounted
+       * raw (single placement, no kit batching need).
+       */}
+      <BlenderAsset
+        asset="landmark.barolo-rotwang"
+        position={[-40, -20, -150]}
+        rotation-y={0.6}
+        castShadow={false}
+        receiveShadow={false}
+      />
 
       {/* Ten-Hour Clock face (issue #134 decision A) — at the base cota
           plate: the cycle's last stretch reads while ascending. */}

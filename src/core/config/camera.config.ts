@@ -131,15 +131,18 @@ export const CAMERA_CONFIG = {
       },
     },
     // Slot-upgrade interlude (RF-088, issue #41 part 5): slow scripted drift
-    // over the city while the Confitería card shows. NOT offered in the HUD
-    // mode buttons — `interludeModeIds` below filters it out; the interlude
-    // conductor switches to it and restores the player's previous mode.
+    // around the Confitería del Molino Aéreo backdrop — issue #131 mounts
+    // the real `landmark.molino-aereo` at the composition point this pose
+    // frames ([0,0,-22] in the N2/N5 scenes; front turned south). NOT
+    // offered in the HUD mode buttons — `interludeModeIds` below filters it
+    // out; the interlude conductor switches to it and restores the player's
+    // previous mode.
     confiteria: {
       id: 'confiteria',
       label: t('camera.mode.confiteria'),
       fov: 40,
-      position: [12, 6.5, 14],
-      target: [0, 4.5, 0],
+      position: [16, 9, 6],
+      target: [0, 10, -22],
       damping: 1.6,
       drift: {
         radius: 14,
