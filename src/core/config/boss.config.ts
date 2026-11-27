@@ -234,11 +234,12 @@ export const BOSS_CONFIG = {
       /**
        * NEUTRALIZATION CO-CONDITION (SPEC 08 §3 apertura: "2 reguladores
        * secundarios + 3 Vigías neutralizados/cegados ≥ 10 s"): ALL THREE
-       * watchers must be simultaneously stunned for this long before the
-       * phase-3 transition may fire. A Diapasón pulse stuns 5 s
-       * (`WATCHER_FSM_CONFIG.stunDurationS`) and a pulse DURING stun
-       * re-arms the window, so the hold is chainable by re-pulsing each
-       * watcher. The diegetic entry plate (`level-08.sign.vigias`) teaches
+       * watchers must be simultaneously neutralized for this long before
+       * the phase-3 transition may fire. Two routes count (issue #129): a
+       * Diapasón pulse stun (5 s, `WATCHER_FSM_CONFIG.stunDurationS`,
+       * chainable) and the DOME REFLECTOR blind (`phase2.reflectors` —
+       * both reflectors flaring blinds all three at once, the intended
+       * route). The diegetic entry plate (`level-08.sign.vigias`) teaches
        * it — no tutorial text.
        */
       neutralizeHoldS: 10,
@@ -286,6 +287,33 @@ export const BOSS_CONFIG = {
         [12, 0.3, -12],
         [-12, 0.3, 12],
       ] as [number, number, number][],
+    },
+    /**
+     * DOME REFLECTORS (issue #129 — SPEC 08 §3 / GDD §8: "cegar a los
+     * autómatas manipulando los reflectores de la cúpula"): 2 reused
+     * `prop.n5.searchlight` reflectors mounted on opposed dome columns over
+     * the OUTER walkway (ring D band) — graybox static mounts (same
+     * frequency-targeting decision as regulators/coils). Each accepts an
+     * ALTA injection (sample from the side coils) and flares for
+     * `flareDurationS`; while at least `requiredLit` flare at once, ALL
+     * THREE watchers are BLINDED — which feeds the SAME neutralization hold
+     * as a Diapasón stun (SPEC 08 §3 apertura: "neutralizados/CEGADOS
+     * ≥ 10 s"). The store tracks the flares; the pure decay/cover rules
+     * live in `core/systems/bossReflectors.ts`. Feasibility (replaces the
+     * unreachable simultaneous-stun hold, issue #129): inject reflector A,
+     * cross ~half the arena (≤ 8 s at run speed), inject B — the 16 s flare
+     * window comfortably covers the 10 s hold; re-injection re-arms (the
+     * coil sample is reusable). The entry plate (`level-08.sign.vigias`)
+     * teaches it diegetically.
+     */
+    reflectors: {
+      radiusM: 27, // over the outer walkway (ring D inner edge)
+      baseYM: 1.1, // pedestal top; receiver node rides higher
+      anglesDeg: [45, 225],
+      /** Seconds one injection keeps a reflector flaring (blind window). */
+      flareDurationS: 16,
+      /** Reflectors that must flare SIMULTANEOUSLY to blind the watchers. */
+      requiredLit: 2,
     },
   },
 
