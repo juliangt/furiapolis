@@ -270,6 +270,56 @@ describe('capture channeling state', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Inject cast feedback state (issue #182)
+// ---------------------------------------------------------------------------
+
+describe('injectCast feedback state (issue #182)', () => {
+  beforeEach(() => useToolStore.getState().clearInjectCast());
+
+  it('beginInjectCast activates at progress 0 and tracks the receiver', () => {
+    useToolStore.getState().beginInjectCast('rx-1');
+    expect(useToolStore.getState().injectCast).toEqual({
+      active: true,
+      progress: 0,
+      sourceId: 'rx-1',
+    });
+  });
+
+  it('updateInjectCastProgress writes per-frame progress while casting', () => {
+    useToolStore.getState().beginInjectCast('rx-1');
+    useToolStore.getState().updateInjectCastProgress(0.5);
+    expect(useToolStore.getState().injectCast.progress).toBe(0.5);
+  });
+
+  it('updateInjectCastProgress is a no-op when no cast is active', () => {
+    useToolStore.getState().updateInjectCastProgress(0.5);
+    expect(useToolStore.getState().injectCast).toEqual({
+      active: false,
+      progress: 0,
+      sourceId: null,
+    });
+  });
+
+  it('clearInjectCast resets to idle after completion or cancellation', () => {
+    useToolStore.getState().beginInjectCast('rx-1');
+    useToolStore.getState().updateInjectCastProgress(0.9);
+    useToolStore.getState().clearInjectCast();
+    expect(useToolStore.getState().injectCast).toEqual({
+      active: false,
+      progress: 0,
+      sourceId: null,
+    });
+  });
+
+  it('checkpoint restore clears an in-flight inject cast', () => {
+    useToolStore.getState().saveCheckpoint();
+    useToolStore.getState().beginInjectCast('rx-1');
+    useToolStore.getState().restoreCheckpoint();
+    expect(useToolStore.getState().injectCast.active).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Checkpoint restore (death/respawn, SPEC 03 §7 case 5)
 // ---------------------------------------------------------------------------
 

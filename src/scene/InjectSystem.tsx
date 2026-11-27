@@ -101,7 +101,6 @@ export function InjectSystem() {
         cast,
         delta,
         {
-          held: isActionHeld('inject'),
           sameTarget: targetingRuntime.targetId === cast.receiverId,
           busy: !!node && node.busy,
         },
@@ -109,7 +108,15 @@ export function InjectSystem() {
       );
       castRef.current = result.cast;
 
-      if (result.step.kind === 'casting') return;
+      if (result.step.kind === 'casting') {
+        // Issue #182: expose cast progress so the reticle lock, HUD ring
+        // and any subscriber can render feedback during the 0.3 s cast.
+        useToolStore.getState().updateInjectCastProgress(result.step.progress);
+        return;
+      }
+
+      // Cast finished (completed or cancelled): clear the feedback state.
+      useToolStore.getState().clearInjectCast();
 
       if (result.step.kind === 'completed') {
         // §7 case 2: re-run the pure validator BEFORE any effect call. Its
@@ -175,11 +182,17 @@ export function InjectSystem() {
       return;
     }
     castRef.current = startInjectCast(node.id);
+    // Issue #182: the cast commits on press — emit the start event and
+    // publish the in-flight state immediately so reticle lock, HUD progress
+    // and Kael's `inject` clip respond on the same frame as the click.
+    useToolStore.getState().beginInjectCast(node.id);
+    gameEvents.emit('frequency:inject-start', { nodeId: node.id });
   });
 
-  // Unmount safety: drop any in-flight cast.
+  // Unmount safety: drop any in-flight cast and its feedback state.
   useEffect(() => () => {
     castRef.current = null;
+    useToolStore.getState().clearInjectCast();
   }, []);
 
   return null;

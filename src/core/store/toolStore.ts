@@ -58,6 +58,12 @@ export interface ToolState {
   lock: ToolLock;
   capture: CaptureState;
   /**
+   * Inject cast-in-progress (SPEC 03 §3.2, issue #182). Same data-only /
+   * per-frame-write pattern as `capture` — the reticle, HUD progress ring
+   * and Kael's cast animation subscribe via opt-in selectors.
+   */
+  injectCast: CaptureState;
+  /**
    * Pulse hold-in-progress (SPEC 03 §3.4). Data-only, mutated per frame via
    * `updatePulseProgress` — subscribers are opt-in selectors, so per-frame
    * writes cause no React churn (same pattern as `capture`).
@@ -93,6 +99,14 @@ export interface ToolState {
   /** Per-frame progress write (0..1). No-op when no charge is active. */
   updatePulseProgress: (progress: number) => void;
   cancelPulseCharge: () => void;
+
+  // -- Inject cast (SPEC 03 §3.2, issue #182 feedback) ---------------------
+  /** Mark a cast as in-flight on `receiverId` (progress 0). */
+  beginInjectCast: (receiverId: string) => void;
+  /** Per-frame progress write (0..1). No-op when no cast is active. */
+  updateInjectCastProgress: (progress: number) => void;
+  /** Clear the cast (completed or cancelled — same idle shape either way). */
+  clearInjectCast: () => void;
 
   // -- Shriek lock (injectable time; no real timers) -----------------------
   lockTool: (now: number) => void;
@@ -133,6 +147,7 @@ export const useToolStore = create<ToolState>()((set, get) => ({
   lock: { locked: false, lockedAt: null },
   capture: { active: false, progress: 0, sourceId: null },
   pulseCharge: { active: false, progress: 0, sourceId: null },
+  injectCast: { active: false, progress: 0, sourceId: null },
   checkpoint: null,
 
   // -- Mode / slot selection ----------------------------------------------
@@ -219,6 +234,19 @@ export const useToolStore = create<ToolState>()((set, get) => ({
   cancelPulseCharge: () =>
     set({ pulseCharge: { active: false, progress: 0, sourceId: null } }),
 
+  // -- Inject cast (issue #182) ---------------------------------------------
+
+  beginInjectCast: (receiverId) =>
+    set({ injectCast: { active: true, progress: 0, sourceId: receiverId } }),
+
+  updateInjectCastProgress: (progress) => {
+    if (!get().injectCast.active) return;
+    set({ injectCast: { ...get().injectCast, progress } });
+  },
+
+  clearInjectCast: () =>
+    set({ injectCast: { active: false, progress: 0, sourceId: null } }),
+
   // -- Shriek lock -----------------------------------------------------------
 
   lockTool: (now) => {
@@ -266,6 +294,7 @@ export const useToolStore = create<ToolState>()((set, get) => ({
       activeSlotIndex: checkpoint.activeSlotIndex,
       capture: { active: false, progress: 0, sourceId: null },
       pulseCharge: { active: false, progress: 0, sourceId: null },
+      injectCast: { active: false, progress: 0, sourceId: null },
     });
   },
 }));
