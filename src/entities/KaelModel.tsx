@@ -138,10 +138,18 @@ export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
       }),
     [],
   );
-  // NOTE: SPEC 06 §1.3 places `inject` on "cast in progress", but no cast
-  // start event reaches the bus (InjectSystem casts in refs). The clip is
-  // latched on `frequency:injected` (cast completion) and lasts the clip
-  // length — documented deviation in the E07d plan notes.
+  // SPEC 06 §1.3 places `inject` on "cast in progress": issue #182 added
+  // `frequency:inject-start`, so the clip now latches on cast START. The
+  // `frequency:injected` latch is kept as a fallback (e.g. effects applied
+  // by other systems) — a second latch within the clip's window is a no-op
+  // because the frame loop consumes the pending flag once.
+  useEffect(
+    () =>
+      gameEvents.on('frequency:inject-start', () => {
+        injectPendingRef.current = true;
+      }),
+    [],
+  );
   useEffect(
     () =>
       gameEvents.on('frequency:injected', () => {

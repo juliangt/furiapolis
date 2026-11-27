@@ -12,7 +12,6 @@ const CAST_TIME = 0.3; // SPEC 03 §3.2 initial cast time.
 const COOLDOWN = 0.5; // SPEC 03 §3.2 initial cooldown.
 
 const input = (overrides: Partial<InjectFrameInput> = {}): InjectFrameInput => ({
-  held: true,
   sameTarget: true,
   busy: false,
   ...overrides,
@@ -64,9 +63,14 @@ describe('inject cast (SPEC 03 §3.2)', () => {
     expect(result.step).toEqual({ kind: 'completed' });
   });
 
-  it('cancels on button release mid-cast', () => {
-    const result = advanceInjectCast(startInjectCast('rx.1'), 0.1, input({ held: false }), CAST_TIME);
-    expect(result).toEqual({ cast: null, step: { kind: 'cancelled', reason: 'released' } });
+  it('commits on press: releasing the button mid-cast does NOT cancel (issue #182 short click)', () => {
+    // A normal mouse click (~80–150 ms) is far shorter than the 0.3 s cast:
+    // the cast must complete even though `held` went false (commit-on-click).
+    const shortClick = advanceInjectCast(startInjectCast('rx.1'), 0.1, input(), CAST_TIME);
+    const released = advanceInjectCast(shortClick.cast!, 0.1, input(), CAST_TIME);
+    expect(released.step.kind).toBe('casting');
+    const done = advanceInjectCast(released.cast!, 0.1, input(), CAST_TIME);
+    expect(done.step).toEqual({ kind: 'completed' });
   });
 
   it('cancels when the aim leaves the receiver (target lost)', () => {
@@ -79,11 +83,11 @@ describe('inject cast (SPEC 03 §3.2)', () => {
     expect(result).toEqual({ cast: null, step: { kind: 'cancelled', reason: 'busy' } });
   });
 
-  it('ranks busy above release: a busy receiver is never injected even releasing the same frame (§7 case 2)', () => {
+  it('ranks busy above completion: a busy receiver is never injected even on the completing frame (§7 case 2)', () => {
     const result = advanceInjectCast(
       startInjectCast('rx.1'),
       CAST_TIME, // would complete this frame if not busy
-      input({ busy: true, held: false }),
+      input({ busy: true }),
       CAST_TIME,
     );
     expect(result.step).toEqual({ kind: 'cancelled', reason: 'busy' });

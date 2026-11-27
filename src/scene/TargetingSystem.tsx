@@ -196,7 +196,11 @@ export function TargetingSystem() {
     // Declarative def snapshot for the pure system (role derived from kind).
     const def = toFrequencyNodeDef(runtime);
     const inRange = isInRange(distanceM, effectiveRange(node));
-    const channeling = tool.capture.active && tool.capture.sourceId === node.id;
+    // Issue #182: an active inject cast on this node also locks the reticle
+    // (`locked-in-range`), mirroring the absorb channel.
+    const channeling =
+      (tool.capture.active && tool.capture.sourceId === node.id) ||
+      (tool.injectCast.active && tool.injectCast.sourceId === node.id);
 
     // Reticle validation follows the TARGET KIND, not the tool mode: SPEC 03
     // §3 binds the four operations directly to their inputs (LMB/RMB/Q/R),

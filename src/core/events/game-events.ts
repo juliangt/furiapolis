@@ -79,6 +79,15 @@ export interface GameEventMap {
    */
   'frequency:absorb-start': { nodeId: string; hz: number; band: Band | null };
   /**
+   * Inject cast STARTED (SPEC 03 §3.2, issue #182). Emitted once per cast
+   * start by `InjectSystem` so the reticle, HUD progress and Kael's `inject`
+   * animation clip respond immediately on press — the cast commits on
+   * click, so waiting for `frequency:injected` is too late for feedback.
+   * Payload is structural (config-level types only) per the dependency
+   * invariant.
+   */
+  'frequency:inject-start': { nodeId: string };
+  /**
    * Diapasón capture committed into a slot (SPEC 02 §2.3 `frequency:absorbed`
    * / SPEC 03 §3.1, issue #4 part 7). Emitted by `AbsorbSystem` at commit
    * time only. `sourceId` is an extra field beyond the spec payload (kept
