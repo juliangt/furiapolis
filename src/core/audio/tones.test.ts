@@ -4,7 +4,7 @@
  * harmonic-disarm stings and the sustained-voice recipes.
  */
 import { describe, expect, it } from 'vitest';
-import { BAND_TONES, STING_CONFIG } from '../config';
+import { BAND_TONES, LOCOMOTION_AUDIO_CONFIG, STING_CONFIG } from '../config';
 import {
   calibrationBellSpec,
   chainOpenChordSpec,
@@ -13,7 +13,10 @@ import {
   dualGateOpenSpec,
   dualGateProgressSpec,
   dualGateResetStingSpec,
+  footstepSpec,
   harmonicDisarmStingSpec,
+  jumpTakeoffSpec,
+  landingSpec,
   resonatorEchoSpec,
   sustainedAmbienceLayerSpec,
   sustainedBandVoiceSpec,
@@ -191,5 +194,61 @@ describe('dual-gate stings (E14 part 4)', () => {
       cfg.ratios.map((r) => cfg.baseHz * r),
     );
     expect(spec.voices.map((v) => v.gain)).toEqual([1, 0.75, 0.5]);
+  });
+});
+
+describe('locomotion cues (issue #188)', () => {
+  const cfg = LOCOMOTION_AUDIO_CONFIG;
+
+  it('footstepSpec walk step: noise heel + low dropping thump at walk params', () => {
+    const spec = footstepSpec(false, false);
+    expect(spec.voices).toHaveLength(2);
+    expect(spec.voices[0]).toMatchObject({ type: 'noise', gain: cfg.footstep.walk.noiseGain });
+    expect(spec.voices[1]).toMatchObject({
+      type: 'sine',
+      freqHz: cfg.footstep.walk.thumpHz,
+      glideToHz: cfg.footstep.walk.thumpEndHz,
+    });
+    expect(spec.durationS).toBe(cfg.footstep.walk.durationS);
+    expect(spec.gain).toBe(cfg.footstep.walk.gain);
+  });
+
+  it('run step is louder and lower than the walk step', () => {
+    const walk = footstepSpec(false, false);
+    const run = footstepSpec(true, false);
+    expect(run.gain).toBeGreaterThan(walk.gain);
+    expect(run.voices[1]?.freqHz).toBeLessThan(walk.voices[1]?.freqHz ?? 0);
+  });
+
+  it('wading step is splash-dominant: louder noise, brighter filter', () => {
+    const dry = footstepSpec(false, false);
+    const wade = footstepSpec(false, true);
+    expect(wade.voices[0]?.gain).toBeGreaterThan(dry.voices[0]?.gain ?? 0);
+    expect(wade.filterHz).toBeGreaterThan(dry.filterHz ?? 0);
+    expect(wade.durationS).toBe(cfg.footstep.wade.durationS);
+  });
+
+  it('jump takeoff is a short scuff with a rising thump', () => {
+    const spec = jumpTakeoffSpec();
+    expect(spec.voices[0]).toMatchObject({ type: 'noise', gain: cfg.jump.noiseGain });
+    expect(spec.voices[1]).toMatchObject({
+      type: 'sine',
+      freqHz: cfg.jump.startHz,
+      glideToHz: cfg.jump.endHz,
+    });
+    expect(cfg.jump.endHz).toBeGreaterThan(cfg.jump.startHz);
+    expect(spec.durationS).toBe(cfg.jump.durationS);
+  });
+
+  it('landing scales noise and gain with impact, clamped to 0..1', () => {
+    const soft = landingSpec(0.2);
+    const hard = landingSpec(1);
+    expect(soft.voices[0]?.gain).toBeCloseTo(cfg.land.noiseGain * 0.2, 10);
+    expect(hard.gain).toBe(cfg.land.gain);
+    expect(hard.voices[0]?.gain).toBe(cfg.land.noiseGain);
+    // Over-range impact clamps; tiny impact floors the gain at 0.3 so the
+    // landing never becomes inaudible.
+    expect(landingSpec(5).gain).toBe(cfg.land.gain);
+    expect(landingSpec(0).gain).toBeCloseTo(cfg.land.gain * 0.3, 10);
   });
 });

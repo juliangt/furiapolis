@@ -322,6 +322,24 @@ export interface GameEventMap {
    */
   'player:died': { sourceId: string };
   /**
+   * One footfall (issue #188): emitted per stride-distance step while the
+   * player moves on the ground. `running` mirrors the resolved gait
+   * (walk-to-run threshold with hysteresis); `wading` is true while the
+   * feet are submerged in a registered water sheet (SPEC 09 §N4), so the
+   * audio layer plays a splash instead of a dry step. Payload is structural
+   * (booleans only) — `core/events` must not import from `core/systems`.
+   */
+  'player:footstep': { running: boolean; wading: boolean };
+  /** Player jump takeoff (issue #188): grounded → airborne while rising. Deliberate jumps only — walking off a ledge does NOT emit. */
+  'player:jumped': Record<string, never>;
+  /**
+   * Player landed (issue #188): airborne → grounded while descending.
+   * `impact01` normalizes the landing's vertical speed against the
+   * controller's terminal fall speed, clamped 0..1, so the audio scales the
+   * thump with how hard the ground was hit.
+   */
+  'player:landed': { impact01: number };
+  /**
    * A loaded save was discarded (corrupt payload or `schemaVersion`
    * mismatch, SPEC 02 §4). The game starts clean; the on-screen notice is
    * E19 — consumers react to the state flag + this event for now.

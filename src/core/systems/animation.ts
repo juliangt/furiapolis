@@ -89,6 +89,20 @@ export interface AnimationInput {
   /** Active one-shot action still playing (caller tracks its timer). */
   pulseActive: boolean;
   injectActive: boolean;
+  /**
+   * Gait state from the PREVIOUS frame (`resolveGait` output — issue #188):
+   * drives the walk→run threshold's hysteresis. Optional (defaults to false)
+   * so tests / early callers omit it.
+   */
+  running?: boolean;
+  /**
+   * True while the caller's land-hold window (`ANIMATION_CONFIG.landHoldS`,
+   * issue #188) is still open. Keeps `land` resolved on the frames AFTER the
+   * one-frame `landed` edge while the player stands still, so the 0.2 s
+   * crossfade completes and the landing recovery reads. Moving overrides it
+   * — the hold never blocks movement.
+   */
+  landHold?: boolean;
   /** This frame's edges. */
   events: AnimationEvents;
 }
@@ -141,8 +155,19 @@ export function strideSyncSpeed(speedMps: number, referenceMps: number): number 
 // Resolver
 // ---------------------------------------------------------------------------
 
-/** Locomotion speed threshold: at/above run speed the run clip wins. */
-const RUN_THRESHOLD_MPS = ANIMATION_CONFIG.runReferenceSpeedMps;
+/**
+ * Walk-to-run gait threshold WITH hysteresis (issue #188, supersedes the old
+ * `RUN_THRESHOLD_MPS = runReferenceSpeedMps` rule): a walker switches to the
+ * run gait AT `runThresholdMps`; an existing runner holds the gait until the
+ * speed drops a further `runThresholdHysteresisMps` below it, so speeds that
+ * oscillate near the threshold cannot flip the gait (and clip) every frame.
+ * Pure: same inputs, same output.
+ */
+export function resolveGait(speedMps: number, running: boolean): boolean {
+  const { runThresholdMps, runThresholdHysteresisMps } = ANIMATION_CONFIG;
+  if (running) return speedMps >= runThresholdMps - runThresholdHysteresisMps;
+  return speedMps >= runThresholdMps;
+}
 
 /**
  * Resolves the current animation decision from the controller state and
@@ -180,7 +205,7 @@ export function resolveAnimation(input: AnimationInput): AnimationDecision {
   // §1.3 table). While channeling AND moving, the stride-synced locomotion
   // clip plays instead; the stationary channel keeps `absorb`.
   if (controllerState === 'channeling') {
-    if (horizontalSpeedMps >= RUN_THRESHOLD_MPS) {
+    if (resolveGait(horizontalSpeedMps, input.running ?? false)) {
       return {
         ...decision('run', 'loop', 6, crossfade, input),
         speed: strideSyncSpeed(horizontalSpeedMps, ANIMATION_CONFIG.runStrideReferenceMps),
@@ -215,10 +240,17 @@ export function resolveAnimation(input: AnimationInput): AnimationDecision {
 
   // Grounded: the landing edge (priority 7) beats walk/run/idle for one
   // frame; the spec says it never blocks movement, hence an event and not
-  // a state.
+  // a state. Issue #188: while the caller's land-hold window is open AND the
+  // player stands still, `land` keeps resolving so its 0.2 s crossfade
+  // completes (previously the very next frame overrode it with idle/walk,
+  // making the landing recovery invisible). Any movement overrides the hold
+  // immediately — walking away from a landing is never blocked.
   if (controllerState === 'grounded') {
     if (events.landed) return decision('land', 'once', 7, crossfade, input);
-    if (horizontalSpeedMps >= RUN_THRESHOLD_MPS) {
+    if (input.landHold && horizontalSpeedMps <= 0) {
+      return decision('land', 'once', 7, crossfade, input);
+    }
+    if (resolveGait(horizontalSpeedMps, input.running ?? false)) {
       return {
         ...decision('run', 'loop', 10, crossfade, input),
         speed: strideSyncSpeed(horizontalSpeedMps, ANIMATION_CONFIG.runStrideReferenceMps),

@@ -10,11 +10,13 @@ import {
 import { BlenderAsset, useBlenderModel, type NamedNodeMap } from '@/assets-pipeline';
 import {
   ANIMATION_CONFIG,
+  LOCOMOTION_AUDIO_CONFIG,
   VISION_CONFIG,
   type PlayerControllerState,
 } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { resolveAnimation, type KaelClipName } from '@/core/systems/animation';
+import { advanceStride, detectLocomotionEdges } from '@/core/systems/footsteps';
 import { getGameDelta } from '@/core/time';
 import { DiapasonTool } from '@/scene/DiapasonTool';
 import { playerRuntime } from './playerRuntime';
@@ -77,8 +79,22 @@ export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
   // One-shot action timers (s; > 0 = the resolver should hold the clip).
   const pulseTimerRef = useRef(0);
   const injectTimerRef = useRef(0);
+  // Land-clip hold timer (issue #188, s): armed on the `landed` edge with
+  // `ANIMATION_CONFIG.landHoldS`, decremented per frame. While > 0 AND the
+  // player stands still, the resolver keeps `land` so its crossfade completes.
+  const landHoldTimerRef = useRef(0);
+  // Gait state fed back into the resolver for the walk→run threshold
+  // hysteresis (issue #188): `resolveGait`'s previous-frame output.
+  const gaitRunningRef = useRef(false);
   // Event latches (one frame): landing edge + bus edges.
   const prevAirborneRef = useRef(false);
+  // Previous frame's vertical velocity (issue #188): the landing impact is
+  // read from the LAST airborne frame (the landing frame is already grounded
+  // and zeroed by the controller).
+  const prevVyRef = useRef(0);
+  // Stride accumulator (issue #188, m): traveled distance toward the next
+  // footfall; reset on stop / airborne (no phantom steps from stale distance).
+  const strideAccumRef = useRef(0);
   const hurtEdgeRef = useRef(false);
   const pulsePendingRef = useRef(false);
   const injectPendingRef = useRef(false);
@@ -210,10 +226,40 @@ export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
 
     // --- Snapshot + edges (one frame lag behind the Player tick: fine) -----
     const rt = playerRuntime;
-    const landed = prevAirborneRef.current && rt.grounded && rt.velocity.y <= 0;
+    // Jump/landing edges via the pure detector (issue #188): the landing
+    // predicate matches the animation edge below (airborne → grounded while
+    // descending), `jumped` only fires on a deliberate takeoff (rising).
+    const edges = detectLocomotionEdges(
+      { grounded: !prevAirborneRef.current, verticalVelocityMps: prevVyRef.current },
+      { grounded: rt.grounded, verticalVelocityMps: rt.velocity.y },
+    );
+    const landed = edges.landed;
     prevAirborneRef.current = !rt.grounded;
+    prevVyRef.current = rt.velocity.y;
+    // Locomotion audio events (issue #188): jump takeoff + impact landing.
+    if (edges.jumped) gameEvents.emit('player:jumped', {});
+    if (edges.landed) gameEvents.emit('player:landed', { impact01: edges.impact01 });
+    // Stride-distance footsteps: accumulate ground distance while moving;
+    // reset when stopped or airborne so stale distance never ticks steps.
+    const horizontalSpeed = Math.hypot(rt.velocity.x, rt.velocity.z);
+    const footstepCfg = LOCOMOTION_AUDIO_CONFIG.footstep;
+    if (rt.grounded && horizontalSpeed >= footstepCfg.minSpeedMps && rt.state !== 'dead') {
+      const running = gaitRunningRef.current;
+      const stride = advanceStride(strideAccumRef.current, horizontalSpeed * delta, running);
+      strideAccumRef.current = stride.accumM;
+      for (let i = 0; i < stride.steps; i++) {
+        gameEvents.emit('player:footstep', { running, wading: rt.wading });
+      }
+    } else {
+      strideAccumRef.current = 0;
+    }
     const hurtEdge = hurtEdgeRef.current;
     hurtEdgeRef.current = false;
+    // Land hold (issue #188): arm on the landing edge, tick down per frame.
+    if (landed) landHoldTimerRef.current = ANIMATION_CONFIG.landHoldS;
+    else if (landHoldTimerRef.current > 0) {
+      landHoldTimerRef.current = Math.max(0, landHoldTimerRef.current - delta);
+    }
 
     // Respawn edge (issue #54): leaving the dead pin must guarantee a fresh
     // `reset().play()` on the next decision, even when the clip is unchanged
@@ -228,11 +274,20 @@ export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
       controllerState: rt.state,
       deadCause: rt.deadCause,
       rising: rt.velocity.y > 0,
-      horizontalSpeedMps: Math.hypot(rt.velocity.x, rt.velocity.z),
+      horizontalSpeedMps: horizontalSpeed,
       pulseActive: pulseTimerRef.current > 0,
       injectActive: injectTimerRef.current > 0,
+      // Issue #188: hysteresis state + land-hold window (frames after the
+      // `landed` edge, standing still).
+      running: gaitRunningRef.current,
+      landHold: landHoldTimerRef.current > 0,
       events: { landed, hurt: hurtEdge, pulse: false, inject: false },
     });
+    // Track the gait so the NEXT frame's threshold uses hysteresis. The
+    // resolver only re-decides the gait on walk/run frames; on other clips
+    // (land, one-shots, airborne) the previous state carries over.
+    gaitRunningRef.current =
+      decision.clip === 'run' ? true : decision.clip === 'walk' ? false : gaitRunningRef.current;
 
     // --- Cross-fade to the resolved clip -----------------------------------
     const action = ensureAction(decision.clip);
@@ -241,8 +296,13 @@ export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
         decision.clip !== currentClipRef.current ||
         forceRestartRef.current ||
         // A finished one-shot re-triggered under the same clip (e.g. two
-        // pulses back to back): replay it instead of staying clamped.
-        (decision.mode === 'once' && !action.isRunning());
+        // pulses back to back): replay it instead of staying clamped. The
+        // land-hold frames (issue #188) are the exception: the clip was
+        // chosen by the HOLD, not a fresh edge, so a finished/clamped `land`
+        // keeps its last pose instead of replaying from frame 0 every frame.
+        (decision.mode === 'once' &&
+          !action.isRunning() &&
+          !(decision.clip === 'land' && !landed));
       if (needsRestart) {
         forceRestartRef.current = false;
         // Same-clip forced restart (respawn edge): `prev` IS `action`, so a

@@ -14,6 +14,7 @@ import {
   BAND_TONES,
   CHANNEL_TICK_CONFIG,
   HEARTBEAT_CONFIG,
+  LOCOMOTION_AUDIO_CONFIG,
   STING_CONFIG,
   TONE_ENVELOPE,
   type BandToneDef,
@@ -625,5 +626,81 @@ export function diapasonUnlockSpec(): ToneSpec {
     attackS: 0.003,
     releaseS: durationS - 0.004,
     gain,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Locomotion cues (issue #188)
+// ---------------------------------------------------------------------------
+
+/** Shared step builder: a noise heel strike over a low pitch-dropping thump. */
+function stepSpec(
+  def:
+    | typeof LOCOMOTION_AUDIO_CONFIG.footstep.walk
+    | typeof LOCOMOTION_AUDIO_CONFIG.footstep.run
+    | typeof LOCOMOTION_AUDIO_CONFIG.footstep.wade,
+): ToneSpec {
+  return {
+    voices: [
+      { type: 'noise', freqHz: 0, gain: def.noiseGain },
+      { type: 'sine', freqHz: def.thumpHz, gain: 1, glideToHz: def.thumpEndHz },
+    ],
+    durationS: def.durationS,
+    attackS: 0.004,
+    releaseS: def.durationS - 0.006,
+    filterHz: def.filterHz,
+    gain: def.gain,
+  };
+}
+
+/**
+ * Footstep (issue #188): one footfall on a hard surface. `running` picks the
+ * heavier run step; `wading` (SPEC 09 §N4 water rule) replaces it with a
+ * splash-dominant step — brighter noise, wetter tail — so metal walkways and
+ * shallow water are told apart by ear alone. Plays on the mechanics bus
+ * (diegetic world sound) from `player:footstep`.
+ */
+export function footstepSpec(running: boolean, wading: boolean): ToneSpec {
+  const cfg = LOCOMOTION_AUDIO_CONFIG.footstep;
+  return stepSpec(wading ? cfg.wade : running ? cfg.run : cfg.walk);
+}
+
+/**
+ * Jump takeoff (issue #188): a short filtered scuff with a rising low thump —
+ * effort read, not a sting. Once per `player:jumped`.
+ */
+export function jumpTakeoffSpec(): ToneSpec {
+  const { durationS, startHz, endHz, noiseGain, filterHz, gain } = LOCOMOTION_AUDIO_CONFIG.jump;
+  return {
+    voices: [
+      { type: 'noise', freqHz: 0, gain: noiseGain },
+      { type: 'sine', freqHz: startHz, gain: 1, glideToHz: endHz },
+    ],
+    durationS,
+    attackS: 0.004,
+    releaseS: durationS - 0.006,
+    filterHz,
+    gain,
+  };
+}
+
+/**
+ * Landing (issue #188): a low thump with a fast pitch drop plus a ground
+ * debris burst, scaled by `impact01` (0..1, the normalized fall speed from
+ * the `player:landed` payload) — a hop lands soft, a long fall lands heavy.
+ */
+export function landingSpec(impact01: number): ToneSpec {
+  const { durationS, startHz, endHz, noiseGain, filterHz, gain } = LOCOMOTION_AUDIO_CONFIG.land;
+  const impact = clamp01(impact01);
+  return {
+    voices: [
+      { type: 'noise', freqHz: 0, gain: noiseGain * impact },
+      { type: 'sine', freqHz: startHz, gain: 1, glideToHz: endHz },
+    ],
+    durationS,
+    attackS: 0.004,
+    releaseS: durationS - 0.006,
+    filterHz,
+    gain: gain * Math.max(0.3, impact),
   };
 }

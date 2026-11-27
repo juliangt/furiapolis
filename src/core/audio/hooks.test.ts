@@ -18,7 +18,10 @@ import {
   dualGateOpenSpec,
   dualGateProgressSpec,
   dualGateResetStingSpec,
+  footstepSpec,
   invertBlipSpec,
+  jumpTakeoffSpec,
+  landingSpec,
   sustainedBandVoiceSpec,
   watcherShriekSpec,
   type ToneSpec,
@@ -132,6 +135,25 @@ describe('remaining event routing (issue #99)', () => {
     expect(played.spec).toEqual(
       expect.objectContaining({ durationS: invertBlipSpec('media', 45).durationS }),
     );
+  });
+});
+
+describe('locomotion cue routing (issue #188)', () => {
+  it('routes footstep (gait + wading), jump and landing cues to the mechanics bus', () => {
+    gameEvents.emit('player:footstep', { running: true, wading: false });
+    gameEvents.emit('player:footstep', { running: false, wading: true });
+    gameEvents.emit('player:jumped', {});
+    gameEvents.emit('player:landed', { impact01: 0.5 });
+    expect(engine.played.map((p) => p.bus)).toEqual([
+      'mechanics',
+      'mechanics',
+      'mechanics',
+      'mechanics',
+    ]);
+    expect(engine.played[0]?.spec).toEqual(footstepSpec(true, false));
+    expect(engine.played[1]?.spec).toEqual(footstepSpec(false, true));
+    expect(engine.played[2]?.spec).toEqual(jumpTakeoffSpec());
+    expect(engine.played[3]?.spec).toEqual(landingSpec(0.5));
   });
 });
 
