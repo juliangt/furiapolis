@@ -13,7 +13,7 @@ function makeRegistration(id: string): WatcherConeRegistration {
     id,
     angle: 1,
     distance: 20,
-    state: { eyeX: 0, eyeY: 2.2, eyeZ: 0, yaw: 0, state: 'patrol' },
+    state: { eyeX: 0, eyeY: 2.2, eyeZ: 0, yaw: 0, state: 'patrol', suspicion: 0 },
   };
 }
 
