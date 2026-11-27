@@ -6,6 +6,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gameEvents } from '../events';
+import { useCampaignStore, useGameStore, useToolStore } from '../store';
+import { MUSIC_CONFIG } from '../config';
 import { attachAudio } from './hooks';
 import {
   chainOpenChordSpec,
@@ -50,6 +52,7 @@ function recordingEngine(): FakeEngine & Record<string, unknown> {
       if (usedCounter > 0) usedCounter--;
     },
     releaseAllSpatialEmitters: () => {},
+    contextTime: 0,
     spatialVoiceCount: 0,
     contextState: 'uninitialized' as const,
     get voiceBudgetUsage() {
@@ -59,7 +62,13 @@ function recordingEngine(): FakeEngine & Record<string, unknown> {
 }
 
 interface AudioProbe {
-  info(): { stratum: string | null; ambienceVoices: number; contextState: string };
+  info(): {
+    stratum: string | null;
+    ambienceVoices: number;
+    contextState: string;
+    music: string | null;
+    musicPhase: string;
+  };
   budget(): { used: number; capacity: number; spatialVoices: number; contextState: string };
   stress(n: number): { requested: number; spawned: number };
   releaseStress(): void;
@@ -191,5 +200,103 @@ describe('dev-only __audioProbe', () => {
     expect(engine.played.at(-1)?.spec).toEqual(channelTickSpec('media', 45, 0.5));
     probe().shot(); // default priority argument is spatial, bus stays ui
     expect(engine.played.at(-1)?.bus).toBe('ui');
+  });
+});
+
+describe('music layer wiring (issue #172)', () => {
+  beforeEach(() => {
+    // In-game: the menu overlay must not override the level presets.
+    useGameStore.getState().setPhase('playing');
+  });
+  afterEach(() => {
+    useCampaignStore.setState({ levelId: 'level-01' });
+    useGameStore.getState().setPhase('menu');
+  });
+
+  it('fades the level preset pad in on level entry and out on ambience-only levels', () => {
+    // level-03 declares `music: 'docks'` (issue #172 manifest). Drop the
+    // attach-time push (default level-01 subte flavor) first.
+    engine.spatial.length = 0;
+    useCampaignStore.setState({ levelId: 'level-03' });
+    const fadeIn = engine.spatial.filter((u) => u.id === 'music:pad' && u.gain > 0);
+    expect(fadeIn).toHaveLength(1);
+    expect(fadeIn[0]?.gain).toBe(MUSIC_CONFIG.presets.docks.pad?.gain);
+    // Ambience-only level (N2): the pad ramps to 0 (crossfade out).
+    engine.spatial.length = 0;
+    useCampaignStore.setState({ levelId: 'level-02' });
+    const fadeOut = engine.spatial.filter((u) => u.id === 'music:pad');
+    expect(fadeOut.some((u) => u.gain === 0)).toBe(true);
+  });
+
+  it('pausing releases the music pad; resuming re-fades it', () => {
+    engine.spatial.length = 0;
+    useCampaignStore.setState({ levelId: 'level-03' });
+    expect(engine.spatial.some((u) => u.id === 'music:pad' && u.gain > 0)).toBe(true);
+    gameEvents.emit('game:phase-changed', { previous: 'playing', next: 'paused' });
+    expect(engine.released).toContain('music:pad');
+    engine.spatial.length = 0;
+    gameEvents.emit('game:phase-changed', { previous: 'paused', next: 'playing' });
+    expect(engine.spatial.some((u) => u.id === 'music:pad' && u.gain > 0)).toBe(true);
+  });
+
+  it('ducks the music with the ambience on the pulse-charge edges', () => {
+    useCampaignStore.setState({ levelId: 'level-03' });
+    engine.spatial.length = 0;
+    useToolStore.setState({ pulseCharge: { ...useToolStore.getState().pulseCharge, active: true } });
+    expect(engine.spatial.some((u) => u.id === 'music:pad' && u.gain === 0)).toBe(true);
+    useToolStore.setState({ pulseCharge: { ...useToolStore.getState().pulseCharge, active: false } });
+    expect(
+      engine.spatial.some((u) => u.id === 'music:pad' && u.gain === MUSIC_CONFIG.presets.docks.pad?.gain),
+    ).toBe(true);
+  });
+});
+
+describe('music overlays: menu / interludes / endings (issue #172)', () => {
+  beforeEach(() => {
+    useGameStore.getState().setPhase('playing');
+  });
+  afterEach(() => {
+    useCampaignStore.setState({ levelId: 'level-01' });
+    useGameStore.getState().setPhase('menu');
+  });
+
+  function lastPadGain(): number | undefined {
+    return engine.spatial.filter((u) => u.id === 'music:pad').at(-1)?.gain;
+  }
+
+  it('the menu phase plays the menu theme over the level preset', () => {
+    gameEvents.emit('game:phase-changed', { previous: 'playing', next: 'menu' });
+    expect(lastPadGain()).toBe(MUSIC_CONFIG.presets.menu.pad?.gain);
+    // Entering the game clears the overlay: back to the level preset —
+    // N1's distant 'subte' flavor (phase 5).
+    gameEvents.emit('game:phase-changed', { previous: 'menu', next: 'playing' });
+    expect(lastPadGain()).toBe(MUSIC_CONFIG.presets.subte.pad?.gain);
+  });
+
+  it('the Confitería interlude milonga overrides the level and restores on finish', () => {
+    useCampaignStore.setState({ levelId: 'level-03' });
+    engine.spatial.length = 0;
+    gameEvents.emit('interlude:started', { beatId: 'b', unlockedSlots: 2 });
+    expect(lastPadGain()).toBe(MUSIC_CONFIG.presets.confiteria.pad?.gain);
+    gameEvents.emit('interlude:finished', { beatId: 'b' });
+    expect(lastPadGain()).toBe(MUSIC_CONFIG.presets.docks.pad?.gain);
+  });
+
+  it('each ending plays its own preset and finishes back to silence', () => {
+    useCampaignStore.setState({ levelId: 'level-08' }); // N8: no music of its own
+    engine.spatial.length = 0;
+    gameEvents.emit('ending:started', { sceneId: 'ending-mediador' });
+    expect(lastPadGain()).toBe(MUSIC_CONFIG.presets['ending-mediador'].pad?.gain);
+    gameEvents.emit('ending:scene-finished', { sceneId: 'ending-mediador' });
+    expect(lastPadGain()).toBe(0);
+  });
+
+  it('the interlude overlay wins over the level until finished', () => {
+    useCampaignStore.setState({ levelId: 'level-03' });
+    gameEvents.emit('interlude:started', { beatId: 'b', unlockedSlots: 2 });
+    // A campaign store re-push (any level event) must NOT drop the overlay.
+    useCampaignStore.setState({ levelId: 'level-03' });
+    expect(lastPadGain()).toBe(MUSIC_CONFIG.presets.confiteria.pad?.gain);
+    gameEvents.emit('interlude:finished', { beatId: 'b' });
   });
 });

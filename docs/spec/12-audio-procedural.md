@@ -99,3 +99,15 @@ Ids canónicos de estrato: `abisal`, `portuario`, `civico`, `celeste` (E18/#19 r
 - Volúmenes por bus y maestro leídos de `settingsStore` y aplicados en vivo con `setTargetAtTime` (constante `AUDIO_VOLUME_SMOOTHING_S`): cambios de ajustes sin clics (RF-113; la pantalla de ajustes es E19, el cableado motor es E18).
 - Todo parámetro (ganancias, filtros, alcances) en `audio.config.ts`.
 - Sin muestras en v1; si un sting requiere una textura irreproducible, se admite una muestra ≤ 200 KB (presupuesto global de audio < 2 MB, RF-115).
+
+---
+
+## 7. Capa de música (tango porteño, issue #172)
+
+Decisión de enmienda: la música es **100 % procedural (cero muestras)** — RF-115 y el presupuesto < 2 MB quedan intactos; NO se añaden archivos de audio. La calidad bandoneónica se alcanza con timbres de diente de sierra filtrados (cañas) sobre secuencias de 2×4.
+
+- **Qué es:** una capa melódica de tango porteño (bandoneón protagonista + guitarras marcato + contrabajo), con tempo de 60–140 bpm y compás de 2×4 (rejilla de corcheas: 1 compás = 4 pasos, loop = 32 pasos = 8 compases).
+- **Dónde suena:** menú principal (tema identidad), interludios de la Confitería del Molino Aéreo (RF-088, milonga), N3 (docks), N5 (avenida, lamento), N6 (Teatro Colón, arreglo completo), los tres finales (`ending-mediador` / `ending-torre-cristal` / `ending-subsuelo-hierro`) y, como sabor opcional, N1 (bandoneón lejano y filtrado desde un café de la subred). NO en N2/N4/N7/N8.
+- **Capa, no reemplazo (D-16 intacto):** suena ENCIMA del ambiente de estrato en el bus `ambient`, con prioridad `ambience` en el presupuesto de voces (cuenta dentro del límite de 24) y se duckea bajo el latido y el Pulso de Resonancia con los mismos tiempos del §3 (RF-114).
+- **Armonía:** todas las presets usan raíz 220 Hz (La 3); los finales resuelven EN el acorde mayor puro de Armonía Cero (`harmonyZero`, §5) — el pad del final mediador es exactamente ese acorde.
+- **Implementación:** presets como datos puros en `MUSIC_CONFIG` (`core/config/audio.config.ts`: tempo, raíz, loop, pistas `melody|guitar|bass` + pad sostenido, ganancias, filtro por escena); scheduler `MusicScheduler` (`core/audio/music.ts`) junto a `ambience.ts`, con matemática de agendado pura en `musicMath.ts` (beat/frecuencia/delay). Selección por nivel vía campo `music` en `LevelDefinition`; menú/interludios/finales vía bus de eventos o store (sin imports ui/ ↔ scene/). Pausa por `game:phase-changed` y `AudioContext` por gesto, igual que el resto.

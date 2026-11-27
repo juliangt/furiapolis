@@ -170,6 +170,15 @@ export class AudioEngine {
   }
 
   /**
+   * Audio-clock time in s (`context.currentTime`), or 0 pre-gesture. The
+   * music scheduler (issue #172) uses it to schedule notes with musical
+   * timing (`ToneSpec.delayS`), not wall-clock intervals.
+   */
+  get contextTime(): number {
+    return this.context?.currentTime ?? 0;
+  }
+
+  /**
    * Registers gesture listeners that lazily create/resume the context.
    * Idempotent per target. Does NOT create the context synchronously.
    */

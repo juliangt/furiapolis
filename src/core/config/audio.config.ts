@@ -823,6 +823,655 @@ export const AMBIENCE_CONFIG = {
   },
 } as const;
 
+// ---------------------------------------------------------------------------
+// Tango porteño music layer (issue #172 — SPEC 12 §7)
+// ---------------------------------------------------------------------------
+
+/**
+ * Canonical music preset ids. Levels reference them via the `music` field on
+ * `LevelDefinition` (`levels.config.ts`); menu/interludes/endings map to
+ * presets in `core/audio/hooks.ts` over the event bus (no ui/ ↔ scene/
+ * imports). `ending-*` ids intentionally mirror `EndingSceneId`.
+ */
+export type MusicPresetId =
+  | 'menu'
+  | 'confiteria'
+  | 'docks'
+  | 'avenue'
+  | 'theater'
+  | 'ending-mediador'
+  | 'ending-torre-cristal'
+  | 'ending-subsuelo-hierro'
+  | 'subte';
+
+/**
+ * One scheduled note of a music track, in 2×4 (milonga/tango) meter: the
+ * loop is a grid of EIGHTH-note steps (`loopSteps` per preset, one bar =
+ * 4 steps). `semitones` is the interval over the preset root (just as
+ * sounding pitch: freq = rootHz × 2^(semitones/12), computed in
+ * `core/audio/musicMath.ts`). Pure data — zero logic.
+ */
+export interface MusicNoteDef {
+  /** Eighth-note step inside the loop (0-based, wrapped at `loopSteps`). */
+  step: number;
+  /** Semitones over the preset root (12 = octave). */
+  semitones: number;
+  /** Note length in eighth-note steps (staccato marcato = 1). */
+  durationSteps: number;
+  /** Optional per-note gain multiplier over the track gain (default 1). */
+  gain?: number;
+}
+
+/** One instrument track of a preset (bandoneón / guitars / double bass). */
+export interface MusicTrackDef {
+  notes: readonly MusicNoteDef[];
+  /** Track loudness multiplier over the preset gain. */
+  gain: number;
+}
+
+/**
+ * Sustained harmonic bed of a preset (faded chord pad): what actually
+ * crossfades when the music scene changes — the one-shot tracks above ring
+ * out naturally, the pad ramps like an ambience layer. Rendered by the
+ * engine as a sustained voice keyed `music:pad` (ambient bus).
+ */
+export interface MusicPadDef {
+  /** Chord voicing, semitones over the preset root. */
+  semitones: readonly number[];
+  /** Bed loudness (the crossfade target gain). */
+  gain: number;
+}
+
+/** One scene's music preset (issue #172): a procedural tango porteño loop. */
+export interface MusicPresetDef {
+  /** Tempo in BPM (quarter note). */
+  tempoBpm: number;
+  /** Root pitch in Hz. Ending presets sit on 220 Hz — `harmonyZero`'s pure
+   * major chord — so the ending music harmonically extends Armonía Cero. */
+  rootHz: number;
+  /** Loop length in eighth-note steps (8 bars × 4 steps = 32 by default). */
+  loopSteps: number;
+  /** Bandoneón lead (melodic identity of the scene). */
+  melody: MusicTrackDef;
+  /** Guitar marcato (2×4 staccato chord stabs). */
+  guitar: MusicTrackDef;
+  /** Double bass pulse (one note per bar). */
+  bass: MusicTrackDef;
+  /** Optional sustained pad (crossfade bed — see `MusicPadDef`). */
+  pad?: MusicPadDef;
+  /** Overall preset loudness before the bus volume. */
+  gain: number;
+  /** Scene color lowpass in Hz (the distant `subte` flavor is very dark). */
+  filterHz: number;
+}
+
+/**
+ * Music scheduler tunables (SPEC 12 §7, issue #172). All presets play on the
+ * AMBIENT bus (diegetic world music layered ON TOP of the stratum ambience —
+ * D-16 stays intact) with priority `ambience`: heartbeat/stings/murmur steal
+ * from music first, distant spatial emitters are still stolen before it.
+ */
+export const MUSIC_CONFIG = {
+  /** Bus the music layer plays on (layered over the stratum ambience). */
+  bus: 'ambient' as const,
+  /** Voice-budget tier of every music voice (see `VoicePriority`). */
+  priority: 'ambience' as const,
+  /** Scene crossfade in s (pad ramp time constant = crossfade / 3). */
+  crossfadeS: 2,
+  /** Look-ahead in s: notes scheduled this far ahead of audio time. */
+  lookaheadS: 0.3,
+  /** Scheduler poll interval in ms (granularity of note scheduling). */
+  schedulerIntervalMs: 60,
+  /** Never schedule a one-shot further than this in the future (s) — keeps
+   * pause/resume gaps from queueing stale notes. */
+  maxScheduleAheadS: 0.75,
+  /**
+   * Pulse duck: music ducks under the Resonance Pulse exactly like the
+   * ambience (RF-114) — same timings, driven by the same pulse-charge store
+   * edges, so the whole soundscape breathes as one.
+   */
+  duckWithAmbience: true,
+
+  /**
+   * Scene presets. Melodies are A-minor/A-major tango phrases over 220 Hz
+   * (A3) so every scene shares the game's harmonic identity and the ending
+   * presets resolve INTO `harmonyZero`'s pure A-major chord (220 Hz).
+   */
+  presets: {
+    /** Main menu — solo bandoneón theme: the game's identity motif, slow
+     * (84 bpm) and sparse (no bass pulse; just reed + guitar sighs). */
+    menu: {
+      tempoBpm: 84,
+      rootHz: 220,
+      loopSteps: 32,
+      gain: 0.5,
+      filterHz: 1800,
+      melody: {
+        gain: 0.9,
+        notes: [
+          { step: 0, semitones: 0, durationSteps: 1 },
+          { step: 1, semitones: 2, durationSteps: 1 },
+          { step: 2, semitones: 3, durationSteps: 2 },
+          { step: 4, semitones: 7, durationSteps: 2 },
+          { step: 6, semitones: 12, durationSteps: 2 },
+          { step: 8, semitones: 11, durationSteps: 3 },
+          { step: 11, semitones: 7, durationSteps: 1 },
+          { step: 12, semitones: 8, durationSteps: 1 },
+          { step: 13, semitones: 7, durationSteps: 3 },
+          { step: 16, semitones: 5, durationSteps: 1 },
+          { step: 17, semitones: 7, durationSteps: 1 },
+          { step: 18, semitones: 8, durationSteps: 2 },
+          { step: 20, semitones: 3, durationSteps: 2 },
+          { step: 22, semitones: 2, durationSteps: 1 },
+          { step: 23, semitones: 3, durationSteps: 1 },
+          { step: 24, semitones: 0, durationSteps: 4 },
+          { step: 28, semitones: 10, durationSteps: 2 },
+          { step: 30, semitones: 0, durationSteps: 2 },
+        ],
+      },
+      guitar: {
+        gain: 0.35,
+        notes: [
+          { step: 0, semitones: 0, durationSteps: 1 },
+          { step: 2, semitones: 7, durationSteps: 1 },
+          { step: 8, semitones: 0, durationSteps: 1 },
+          { step: 10, semitones: 8, durationSteps: 1 },
+          { step: 16, semitones: 5, durationSteps: 1 },
+          { step: 18, semitones: 0, durationSteps: 1 },
+          { step: 24, semitones: 7, durationSteps: 1 },
+          { step: 26, semitones: 12, durationSteps: 1 },
+        ],
+      },
+      bass: { gain: 0.5, notes: [{ step: 0, semitones: -12, durationSteps: 3 }] },
+      pad: { semitones: [0, 12, 15], gain: 0.16 },
+    },
+
+    /** Confitería del Molino Aéreo interludes (RF-088) — milonga: quick
+     * (116 bpm), bright, syncopated marcato; diegetic to the confitería. */
+    confiteria: {
+      tempoBpm: 116,
+      rootHz: 220,
+      loopSteps: 32,
+      gain: 0.55,
+      filterHz: 2200,
+      melody: {
+        gain: 0.85,
+        notes: [
+          { step: 0, semitones: 12, durationSteps: 1 },
+          { step: 1, semitones: 10, durationSteps: 1 },
+          { step: 2, semitones: 12, durationSteps: 1 },
+          { step: 3, semitones: 15, durationSteps: 1 },
+          { step: 4, semitones: 12, durationSteps: 2 },
+          { step: 6, semitones: 7, durationSteps: 2 },
+          { step: 8, semitones: 8, durationSteps: 1 },
+          { step: 9, semitones: 10, durationSteps: 1 },
+          { step: 10, semitones: 11, durationSteps: 2 },
+          { step: 12, semitones: 12, durationSteps: 2 },
+          { step: 14, semitones: 7, durationSteps: 2 },
+          { step: 16, semitones: 5, durationSteps: 1 },
+          { step: 17, semitones: 8, durationSteps: 1 },
+          { step: 18, semitones: 12, durationSteps: 2 },
+          { step: 20, semitones: 10, durationSteps: 1 },
+          { step: 21, semitones: 8, durationSteps: 1 },
+          { step: 22, semitones: 7, durationSteps: 2 },
+          { step: 24, semitones: 3, durationSteps: 1 },
+          { step: 25, semitones: 5, durationSteps: 1 },
+          { step: 26, semitones: 7, durationSteps: 2 },
+          { step: 28, semitones: 0, durationSteps: 4 },
+        ],
+      },
+      guitar: {
+        gain: 0.45,
+        notes: [
+          // Marcato 2×4: staccato chord stabs on every quarter (steps 0/2 per
+          // bar), Am — Am — Dm — Dm — E7 — E7 — Am — Am.
+          { step: 0, semitones: 0, durationSteps: 1 },
+          { step: 0, semitones: 12, durationSteps: 1 },
+          { step: 2, semitones: 8, durationSteps: 1 },
+          { step: 4, semitones: 0, durationSteps: 1 },
+          { step: 4, semitones: 12, durationSteps: 1 },
+          { step: 6, semitones: 8, durationSteps: 1 },
+          { step: 8, semitones: 5, durationSteps: 1 },
+          { step: 8, semitones: 17, durationSteps: 1 },
+          { step: 10, semitones: 12, durationSteps: 1 },
+          { step: 12, semitones: 5, durationSteps: 1 },
+          { step: 12, semitones: 17, durationSteps: 1 },
+          { step: 14, semitones: 12, durationSteps: 1 },
+          { step: 16, semitones: 7, durationSteps: 1 },
+          { step: 16, semitones: 19, durationSteps: 1 },
+          { step: 18, semitones: 16, durationSteps: 1 },
+          { step: 20, semitones: 7, durationSteps: 1 },
+          { step: 20, semitones: 19, durationSteps: 1 },
+          { step: 22, semitones: 16, durationSteps: 1 },
+          { step: 24, semitones: 0, durationSteps: 1 },
+          { step: 24, semitones: 12, durationSteps: 1 },
+          { step: 26, semitones: 8, durationSteps: 1 },
+          { step: 28, semitones: 0, durationSteps: 1 },
+          { step: 30, semitones: 7, durationSteps: 1 },
+        ],
+      },
+      bass: {
+        gain: 0.55,
+        notes: [
+          { step: 0, semitones: -12, durationSteps: 3 },
+          { step: 8, semitones: -7, durationSteps: 3 },
+          { step: 16, semitones: -5, durationSteps: 3 },
+          { step: 24, semitones: -12, durationSteps: 3 },
+        ],
+      },
+      pad: { semitones: [0, 12, 16], gain: 0.14 },
+    },
+
+    /** N3 — Los Diques y el Puente Transbordador: dawn at the docks, bandoneón
+     * + guitar 2×4 over the `portuario` ambience (which stays audible). */
+    docks: {
+      tempoBpm: 92,
+      rootHz: 220,
+      loopSteps: 32,
+      gain: 0.45,
+      filterHz: 1400,
+      melody: {
+        gain: 0.8,
+        notes: [
+          { step: 0, semitones: 7, durationSteps: 1 },
+          { step: 1, semitones: 8, durationSteps: 1 },
+          { step: 2, semitones: 7, durationSteps: 2 },
+          { step: 4, semitones: 3, durationSteps: 2 },
+          { step: 6, semitones: 0, durationSteps: 2 },
+          { step: 8, semitones: 2, durationSteps: 1 },
+          { step: 9, semitones: 3, durationSteps: 1 },
+          { step: 10, semitones: 7, durationSteps: 2 },
+          { step: 12, semitones: 8, durationSteps: 1 },
+          { step: 13, semitones: 7, durationSteps: 3 },
+          { step: 16, semitones: 12, durationSteps: 2 },
+          { step: 18, semitones: 11, durationSteps: 2 },
+          { step: 20, semitones: 8, durationSteps: 2 },
+          { step: 22, semitones: 7, durationSteps: 2 },
+          { step: 24, semitones: 5, durationSteps: 3 },
+          { step: 27, semitones: 3, durationSteps: 1 },
+          { step: 28, semitones: 0, durationSteps: 4 },
+        ],
+      },
+      guitar: {
+        gain: 0.4,
+        notes: [
+          { step: 0, semitones: 0, durationSteps: 1 },
+          { step: 2, semitones: 7, durationSteps: 1 },
+          { step: 4, semitones: 0, durationSteps: 1 },
+          { step: 6, semitones: 3, durationSteps: 1 },
+          { step: 8, semitones: 5, durationSteps: 1 },
+          { step: 10, semitones: 12, durationSteps: 1 },
+          { step: 12, semitones: 5, durationSteps: 1 },
+          { step: 14, semitones: 8, durationSteps: 1 },
+          { step: 16, semitones: 7, durationSteps: 1 },
+          { step: 18, semitones: 16, durationSteps: 1 },
+          { step: 20, semitones: 7, durationSteps: 1 },
+          { step: 22, semitones: 12, durationSteps: 1 },
+          { step: 24, semitones: 5, durationSteps: 1 },
+          { step: 26, semitones: 12, durationSteps: 1 },
+          { step: 28, semitones: 0, durationSteps: 1 },
+          { step: 30, semitones: 7, durationSteps: 1 },
+        ],
+      },
+      bass: {
+        gain: 0.5,
+        notes: [
+          { step: 0, semitones: -12, durationSteps: 3 },
+          { step: 8, semitones: -7, durationSteps: 3 },
+          { step: 16, semitones: -5, durationSteps: 3 },
+          { step: 24, semitones: -12, durationSteps: 3 },
+        ],
+      },
+      pad: { semitones: [0, 7, 12], gain: 0.12 },
+    },
+
+    /** N5 — Las Galerías de la Avenida Colosal: night street-bandoneón
+     * lament under the Obelisco backdrop (slow, harmonic-minor color). */
+    avenue: {
+      tempoBpm: 76,
+      rootHz: 220,
+      loopSteps: 32,
+      gain: 0.42,
+      filterHz: 1500,
+      melody: {
+        gain: 0.85,
+        notes: [
+          { step: 0, semitones: 3, durationSteps: 3 },
+          { step: 3, semitones: 2, durationSteps: 1 },
+          { step: 4, semitones: 0, durationSteps: 4 },
+          { step: 8, semitones: 8, durationSteps: 3 },
+          { step: 11, semitones: 7, durationSteps: 1 },
+          { step: 12, semitones: 8, durationSteps: 2 },
+          { step: 14, semitones: 10, durationSteps: 2 },
+          { step: 16, semitones: 11, durationSteps: 4 },
+          { step: 20, semitones: 8, durationSteps: 2 },
+          { step: 22, semitones: 7, durationSteps: 2 },
+          { step: 24, semitones: 5, durationSteps: 3 },
+          { step: 27, semitones: 4, durationSteps: 1 },
+          { step: 28, semitones: 0, durationSteps: 4 },
+        ],
+      },
+      guitar: {
+        gain: 0.3,
+        notes: [
+          { step: 0, semitones: 0, durationSteps: 1 },
+          { step: 2, semitones: 7, durationSteps: 1 },
+          { step: 8, semitones: 3, durationSteps: 1 },
+          { step: 10, semitones: 10, durationSteps: 1 },
+          { step: 16, semitones: 4, durationSteps: 1 },
+          { step: 18, semitones: 11, durationSteps: 1 },
+          { step: 24, semitones: 5, durationSteps: 1 },
+          { step: 26, semitones: 0, durationSteps: 1 },
+        ],
+      },
+      bass: {
+        gain: 0.45,
+        notes: [
+          { step: 0, semitones: -12, durationSteps: 7 },
+          { step: 8, semitones: -9, durationSteps: 7 },
+          { step: 16, semitones: -8, durationSteps: 7 },
+          { step: 24, semitones: -12, durationSteps: 7 },
+        ],
+      },
+      pad: { semitones: [0, 7, 12, 15], gain: 0.15 },
+    },
+
+    /** N6 — El Teatro Colón Mecánico: the fullest arrangement (melody +
+     * dense marcato + bass + wide pad), tempo tied to the auditorium's
+     * momentum; the `chainOpen` triad resolves inside this harmony. */
+    theater: {
+      tempoBpm: 104,
+      rootHz: 220,
+      loopSteps: 32,
+      gain: 0.55,
+      filterHz: 2600,
+      melody: {
+        gain: 0.9,
+        notes: [
+          { step: 0, semitones: 0, durationSteps: 1 },
+          { step: 1, semitones: 4, durationSteps: 1 },
+          { step: 2, semitones: 7, durationSteps: 1 },
+          { step: 3, semitones: 12, durationSteps: 1 },
+          { step: 4, semitones: 16, durationSteps: 3 },
+          { step: 7, semitones: 15, durationSteps: 1 },
+          { step: 8, semitones: 16, durationSteps: 2 },
+          { step: 10, semitones: 19, durationSteps: 2 },
+          { step: 12, semitones: 16, durationSteps: 2 },
+          { step: 14, semitones: 12, durationSteps: 2 },
+          { step: 16, semitones: 11, durationSteps: 1 },
+          { step: 17, semitones: 12, durationSteps: 1 },
+          { step: 18, semitones: 14, durationSteps: 1 },
+          { step: 19, semitones: 16, durationSteps: 1 },
+          { step: 20, semitones: 19, durationSteps: 3 },
+          { step: 23, semitones: 16, durationSteps: 1 },
+          { step: 24, semitones: 12, durationSteps: 2 },
+          { step: 26, semitones: 8, durationSteps: 2 },
+          { step: 28, semitones: 7, durationSteps: 4 },
+        ],
+      },
+      guitar: {
+        gain: 0.5,
+        notes: [
+          // Marcato on every quarter, A — A — D — D — E — E — A — A.
+          { step: 0, semitones: 0, durationSteps: 1 },
+          { step: 0, semitones: 12, durationSteps: 1 },
+          { step: 2, semitones: 8, durationSteps: 1 },
+          { step: 4, semitones: 0, durationSteps: 1 },
+          { step: 4, semitones: 12, durationSteps: 1 },
+          { step: 6, semitones: 8, durationSteps: 1 },
+          { step: 8, semitones: 5, durationSteps: 1 },
+          { step: 8, semitones: 17, durationSteps: 1 },
+          { step: 10, semitones: 12, durationSteps: 1 },
+          { step: 12, semitones: 5, durationSteps: 1 },
+          { step: 12, semitones: 17, durationSteps: 1 },
+          { step: 14, semitones: 12, durationSteps: 1 },
+          { step: 16, semitones: 7, durationSteps: 1 },
+          { step: 16, semitones: 19, durationSteps: 1 },
+          { step: 18, semitones: 16, durationSteps: 1 },
+          { step: 20, semitones: 7, durationSteps: 1 },
+          { step: 20, semitones: 19, durationSteps: 1 },
+          { step: 22, semitones: 16, durationSteps: 1 },
+          { step: 24, semitones: 0, durationSteps: 1 },
+          { step: 24, semitones: 12, durationSteps: 1 },
+          { step: 26, semitones: 8, durationSteps: 1 },
+          { step: 28, semitones: 0, durationSteps: 1 },
+          { step: 30, semitones: 7, durationSteps: 1 },
+        ],
+      },
+      bass: {
+        gain: 0.6,
+        notes: [
+          { step: 0, semitones: -12, durationSteps: 3 },
+          { step: 4, semitones: -12, durationSteps: 3 },
+          { step: 8, semitones: -7, durationSteps: 3 },
+          { step: 12, semitones: -7, durationSteps: 3 },
+          { step: 16, semitones: -5, durationSteps: 3 },
+          { step: 20, semitones: -5, durationSteps: 3 },
+          { step: 24, semitones: -12, durationSteps: 3 },
+          { step: 28, semitones: -12, durationSteps: 3 },
+        ],
+      },
+      pad: { semitones: [0, 12, 16, 19], gain: 0.18 },
+    },
+
+    /** Ending — El Mediador ("Amanecer en el Obelisco"): bittersweet A-major
+     * resolution extending `harmonyZero`'s pure major chord (same 220 Hz
+     * root, same just-intonation triad as the pad voicing). */
+    'ending-mediador': {
+      tempoBpm: 88,
+      rootHz: 220,
+      loopSteps: 32,
+      gain: 0.5,
+      filterHz: 2000,
+      melody: {
+        gain: 0.85,
+        notes: [
+          { step: 0, semitones: 16, durationSteps: 3 },
+          { step: 3, semitones: 12, durationSteps: 1 },
+          { step: 4, semitones: 16, durationSteps: 4 },
+          { step: 8, semitones: 19, durationSteps: 2 },
+          { step: 10, semitones: 16, durationSteps: 2 },
+          { step: 12, semitones: 12, durationSteps: 4 },
+          { step: 16, semitones: 14, durationSteps: 2 },
+          { step: 18, semitones: 16, durationSteps: 2 },
+          { step: 20, semitones: 12, durationSteps: 2 },
+          { step: 22, semitones: 9, durationSteps: 2 },
+          { step: 24, semitones: 7, durationSteps: 4 },
+          { step: 28, semitones: 9, durationSteps: 2 },
+          { step: 30, semitones: 12, durationSteps: 2 },
+        ],
+      },
+      guitar: {
+        gain: 0.4,
+        notes: [
+          { step: 0, semitones: 0, durationSteps: 1 },
+          { step: 2, semitones: 16, durationSteps: 1 },
+          { step: 8, semitones: 7, durationSteps: 1 },
+          { step: 10, semitones: 19, durationSteps: 1 },
+          { step: 16, semitones: 5, durationSteps: 1 },
+          { step: 18, semitones: 17, durationSteps: 1 },
+          { step: 24, semitones: 0, durationSteps: 1 },
+          { step: 26, semitones: 16, durationSteps: 1 },
+        ],
+      },
+      bass: {
+        gain: 0.5,
+        notes: [
+          { step: 0, semitones: -12, durationSteps: 7 },
+          { step: 8, semitones: -5, durationSteps: 7 },
+          { step: 16, semitones: -7, durationSteps: 7 },
+          { step: 24, semitones: -12, durationSteps: 7 },
+        ],
+      },
+      // The harmonyZero chord itself: [1, 1.25, 1.5, 2] over 220 Hz
+      // = semitones [0, 4, 7, 12] (+ octave) — the ending resolves into it.
+      pad: { semitones: [0, 4, 7, 12], gain: 0.18 },
+    },
+
+    /** Ending — La Torre de Cristal: brighter major milonga (glassy,
+     * forward motion). */
+    'ending-torre-cristal': {
+      tempoBpm: 100,
+      rootHz: 220,
+      loopSteps: 32,
+      gain: 0.5,
+      filterHz: 2400,
+      melody: {
+        gain: 0.85,
+        notes: [
+          { step: 0, semitones: 12, durationSteps: 1 },
+          { step: 1, semitones: 16, durationSteps: 1 },
+          { step: 2, semitones: 19, durationSteps: 2 },
+          { step: 4, semitones: 21, durationSteps: 2 },
+          { step: 6, semitones: 19, durationSteps: 2 },
+          { step: 8, semitones: 16, durationSteps: 4 },
+          { step: 12, semitones: 14, durationSteps: 2 },
+          { step: 14, semitones: 12, durationSteps: 2 },
+          { step: 16, semitones: 9, durationSteps: 2 },
+          { step: 18, semitones: 12, durationSteps: 2 },
+          { step: 20, semitones: 16, durationSteps: 2 },
+          { step: 22, semitones: 19, durationSteps: 2 },
+          { step: 24, semitones: 21, durationSteps: 4 },
+          { step: 28, semitones: 19, durationSteps: 2 },
+          { step: 30, semitones: 16, durationSteps: 2 },
+        ],
+      },
+      guitar: {
+        gain: 0.45,
+        notes: [
+          { step: 0, semitones: 0, durationSteps: 1 },
+          { step: 0, semitones: 16, durationSteps: 1 },
+          { step: 2, semitones: 12, durationSteps: 1 },
+          { step: 4, semitones: 0, durationSteps: 1 },
+          { step: 4, semitones: 16, durationSteps: 1 },
+          { step: 6, semitones: 12, durationSteps: 1 },
+          { step: 8, semitones: 5, durationSteps: 1 },
+          { step: 8, semitones: 21, durationSteps: 1 },
+          { step: 10, semitones: 17, durationSteps: 1 },
+          { step: 12, semitones: 5, durationSteps: 1 },
+          { step: 12, semitones: 21, durationSteps: 1 },
+          { step: 14, semitones: 17, durationSteps: 1 },
+          { step: 16, semitones: 7, durationSteps: 1 },
+          { step: 16, semitones: 23, durationSteps: 1 },
+          { step: 18, semitones: 19, durationSteps: 1 },
+          { step: 20, semitones: 7, durationSteps: 1 },
+          { step: 20, semitones: 23, durationSteps: 1 },
+          { step: 22, semitones: 19, durationSteps: 1 },
+          { step: 24, semitones: 0, durationSteps: 1 },
+          { step: 24, semitones: 16, durationSteps: 1 },
+          { step: 26, semitones: 12, durationSteps: 1 },
+          { step: 28, semitones: 0, durationSteps: 1 },
+          { step: 30, semitones: 12, durationSteps: 1 },
+        ],
+      },
+      bass: {
+        gain: 0.55,
+        notes: [
+          { step: 0, semitones: -12, durationSteps: 3 },
+          { step: 8, semitones: -7, durationSteps: 3 },
+          { step: 16, semitones: -9, durationSteps: 3 },
+          { step: 24, semitones: -12, durationSteps: 3 },
+        ],
+      },
+      pad: { semitones: [0, 4, 7, 12], gain: 0.16 },
+    },
+
+    /** Ending — El Subsuelo de Hierro: minor milonga variant (dark resolve,
+     * harmonic minor over A). */
+    'ending-subsuelo-hierro': {
+      tempoBpm: 96,
+      rootHz: 220,
+      loopSteps: 32,
+      gain: 0.45,
+      filterHz: 1600,
+      melody: {
+        gain: 0.85,
+        notes: [
+          { step: 0, semitones: 12, durationSteps: 2 },
+          { step: 2, semitones: 11, durationSteps: 2 },
+          { step: 4, semitones: 8, durationSteps: 4 },
+          { step: 8, semitones: 7, durationSteps: 2 },
+          { step: 10, semitones: 8, durationSteps: 2 },
+          { step: 12, semitones: 11, durationSteps: 4 },
+          { step: 16, semitones: 12, durationSteps: 2 },
+          { step: 18, semitones: 15, durationSteps: 2 },
+          { step: 20, semitones: 14, durationSteps: 2 },
+          { step: 22, semitones: 12, durationSteps: 2 },
+          { step: 24, semitones: 11, durationSteps: 3 },
+          { step: 27, semitones: 8, durationSteps: 1 },
+          { step: 28, semitones: 7, durationSteps: 4 },
+        ],
+      },
+      guitar: {
+        gain: 0.4,
+        notes: [
+          { step: 0, semitones: 0, durationSteps: 1 },
+          { step: 2, semitones: 12, durationSteps: 1 },
+          { step: 8, semitones: 3, durationSteps: 1 },
+          { step: 10, semitones: 15, durationSteps: 1 },
+          { step: 16, semitones: 5, durationSteps: 1 },
+          { step: 18, semitones: 17, durationSteps: 1 },
+          { step: 24, semitones: 0, durationSteps: 1 },
+          { step: 26, semitones: 12, durationSteps: 1 },
+        ],
+      },
+      bass: {
+        gain: 0.55,
+        notes: [
+          { step: 0, semitones: -12, durationSteps: 7 },
+          { step: 8, semitones: -9, durationSteps: 7 },
+          { step: 16, semitones: -7, durationSteps: 7 },
+          { step: 24, semitones: -12, durationSteps: 7 },
+        ],
+      },
+      pad: { semitones: [0, 3, 7, 12], gain: 0.16 },
+    },
+
+    /** N1 (optional flavor) — Las Bóvedas del Subte Profundo: the menu
+     * theme heard DISTANT and heavily filtered, as if leaking from a subnet
+     * café two levels up. Same melody, darker filter, quieter. */
+    subte: {
+      tempoBpm: 84,
+      rootHz: 220,
+      loopSteps: 32,
+      gain: 0.22,
+      filterHz: 520,
+      melody: {
+        gain: 0.7,
+        notes: [
+          { step: 0, semitones: 0, durationSteps: 1 },
+          { step: 1, semitones: 2, durationSteps: 1 },
+          { step: 2, semitones: 3, durationSteps: 2 },
+          { step: 4, semitones: 7, durationSteps: 2 },
+          { step: 6, semitones: 12, durationSteps: 2 },
+          { step: 8, semitones: 11, durationSteps: 3 },
+          { step: 11, semitones: 7, durationSteps: 1 },
+          { step: 12, semitones: 8, durationSteps: 1 },
+          { step: 13, semitones: 7, durationSteps: 3 },
+          { step: 16, semitones: 5, durationSteps: 1 },
+          { step: 17, semitones: 7, durationSteps: 1 },
+          { step: 18, semitones: 8, durationSteps: 2 },
+          { step: 20, semitones: 3, durationSteps: 2 },
+          { step: 22, semitones: 2, durationSteps: 1 },
+          { step: 23, semitones: 3, durationSteps: 1 },
+          { step: 24, semitones: 0, durationSteps: 4 },
+        ],
+      },
+      guitar: {
+        gain: 0.25,
+        notes: [
+          { step: 0, semitones: 0, durationSteps: 1 },
+          { step: 2, semitones: 7, durationSteps: 1 },
+          { step: 16, semitones: 5, durationSteps: 1 },
+          { step: 18, semitones: 0, durationSteps: 1 },
+        ],
+      },
+      bass: { gain: 0.3, notes: [{ step: 0, semitones: -12, durationSteps: 3 }] },
+      pad: { semitones: [0, 7, 12], gain: 0.08 },
+    },
+  },
+} as const;
+
 /** Aggregate audio config, exported via the config barrel. */
 export const AUDIO_CONFIG = {
   defaultVolumes: AUDIO_DEFAULT_VOLUMES,
@@ -835,6 +1484,7 @@ export const AUDIO_CONFIG = {
   voiceMurmur: VOICE_MURMUR_CONFIG,
   spatialEmitters: SPATIAL_EMITTERS_CONFIG,
   ambience: AMBIENCE_CONFIG,
+  music: MUSIC_CONFIG,
   voiceBudget: VOICE_BUDGET_CONFIG,
   volumeSmoothingS: AUDIO_VOLUME_SMOOTHING_S,
 } as const;

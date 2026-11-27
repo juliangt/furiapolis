@@ -1,4 +1,5 @@
 import { t } from '@/core/i18n';
+import type { MusicPresetId } from './audio.config';
 import type { Vec3 } from './game.config';
 
 /**
@@ -125,6 +126,13 @@ export interface LevelDefinition {
    */
   clockHour: number;
   stratum: StratumId;
+  /**
+   * Tango porteño music layer for this level (issue #172, SPEC 12 §7):
+   * layered ON TOP of the `stratum` ambience (D-16 intact). `undefined`
+   * = no music (ambience-only scenes: N2, N4, N7, N8). Crossfaded by the
+   * MusicScheduler on level entry (`core/audio/hooks.ts`).
+   */
+  music?: MusicPresetId;
   ambience: LevelAmbience;
   /** Player spawn (XZ ground position + yaw; Y is capsule-derived). */
   spawn: { position: [number, number]; yaw: number };
@@ -147,6 +155,9 @@ const LEVEL_01: LevelDefinition = {
   // Cycle start: deep night in the Abisal vaults (one full cycle, #134 A).
   clockHour: 0,
   stratum: 'abisal',
+  // Issue #172 (phase 5, optional flavor): the menu theme heard DISTANT and
+  // heavily filtered — a bandoneón leaking from a subnet café two levels up.
+  music: 'subte',
   ambience: {
     fog: { color: '#c2571e', density: 0.022 },
     accents: [
@@ -251,6 +262,9 @@ const LEVEL_03: LevelDefinition = {
   // Dawn breaks over the estuary (first exterior, open air).
   clockHour: 3,
   stratum: 'portuario',
+  // Issue #172: bandoneón + guitar 2×4 over the dock ambience — rioplatense
+  // dawn-at-the-docks.
+  music: 'docks',
   ambience: {
     // Portuario (SPEC 09 N3): blue-grey foggy port, visibly thinner than the
     // Abisal interiors (open air) but still foggy — the silhouettes of the
@@ -376,6 +390,8 @@ export const LEVEL_05: LevelDefinition = {
   // Mid-cycle: the avenue's night equals the clock's half turn.
   clockHour: 5,
   stratum: 'civico',
+  // Issue #172: night street-bandoneón lament under the Obelisco backdrop.
+  music: 'avenue',
   ambience: {
     // Cívico (SPEC 09 N5): open monumental avenue at night — the thinnest
     // fog so far (the Obelisco backdrop must read down the whole avenue),
@@ -439,6 +455,9 @@ export const LEVEL_06: LevelDefinition = {
   // SPEC 09 §N6's "Estrato Cívico" IS the manifest stratum (canonical ids,
   // SPEC 12 §3 / D-16 — renamed from the provisional `colosal` in E18).
   stratum: 'civico',
+  // Issue #172: the fullest arrangement — the auditorium's own tango (the
+  // chainOpen triad resolves inside this harmony).
+  music: 'theater',
   ambience: {
     // Cívico INTERIOR (the auditorium): a touch thicker than the N5 avenue
     // fog (sealed hall), warm brass/gold accent base — the acoustic machinery
