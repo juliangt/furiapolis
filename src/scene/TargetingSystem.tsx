@@ -79,10 +79,13 @@ export function TargetingSystem() {
   useFrame(() => {
     camera.getWorldDirection(aimDir);
 
-    // Aim pitch offset (issue #178): the raw deltas are read only while the
-    // mouse is disabled (the gate-open path resets any stale accumulation).
+    // Aim pitch offset (issue #178): the raw deltas are consumed only while
+    // the mouse is disabled. The gate-open path resets the accumulated offset
+    // AND drains the reader every frame, so stale deltas queued while the
+    // mouse was enabled never burst into the aim on re-disable.
     if (isMouseInputEnabled()) {
       accumulatedAimOffsetRad = 0;
+      readAimPointerDelta();
     } else {
       const delta = readAimPointerDelta();
       accumulatedAimOffsetRad += delta.dy * FREQUENCY_CONFIG.aimOffset.sensitivityRadPerPx;
