@@ -4,12 +4,11 @@ import { LEVEL_07_WALKWAY } from './level-07.data';
 /**
  * PUZ-07-B INVERTED WALKWAY visuals (E15 part 6, issue #16). The glass
  * walkway is rendered INVERTED overhead — slab + hanging ribs + underside
- * light strip read as a ceiling walkway from below — while the zone below
- * is declared `inverted: true` (resolved to the documented 0.3× fallback;
- * art carries the inversion, the camera stays +Y — part-2 decision, issue
- * #16 Risks). Collision for the pads UNDER it comes from LEVEL_07_FLOORS;
- * the walkway itself has no walkable role in the fallback (it is the
- * inversion's visual anchor and a head-clearance ceiling).
+ * light strip read as a ceiling walkway from below. Since #132 the
+ * `gz.n7.puz07b` zone resolves to TRUE inversion: the player rises from the
+ * pads, lands on the slab's UNDERSIDE (fixed collider in LEVEL_07_FLOORS)
+ * and walks the ceiling to the landing ledge; the KCC up-vector flip and
+ * the pose/camera roll come from the controller (issue #132).
  */
 export function GravityCourse07() {
   const w = LEVEL_07_WALKWAY;

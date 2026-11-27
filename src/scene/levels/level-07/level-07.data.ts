@@ -44,7 +44,7 @@ import {
  *
  *   x −94..−2    GRAVITY COURSE (entry, y 0.5 → 5.4, 0.3× zones):
  *                start pedestal (−86) → PUZ-07-A rising hops → summit latch
- *                → PUZ-07-B flat hops UNDER the inverted walkway → ledge
+ *                → PUZ-07-B ceiling walk ON the inverted walkway underside → ledge
  *                latch → 2 floaty step-down pads → tower base.
  *   x −4..67     BAROLO SPINE (y 0 → 31.8): st-n7-01 base → helical stack 1
  *                (2 modules, +15.9) → crystal walkway run A (3 m hop gaps in
@@ -58,8 +58,8 @@ import {
  * ===========================================================================
  *
  * INTENDED RUN: spawn (course entry) → PUZ-07-A (run the 0.3× hops; falls
- * respawn at the last pad checkpoint — measured ≤ 60 s) → PUZ-07-B (floaty
- * hops under the flipped walkway) → descend to st-n7-01 → climb stack 1 →
+ * respawn at the last pad checkpoint — measured ≤ 60 s) → PUZ-07-B (true inversion:
+ * step under the slab, rise to its underside and walk the ceiling) → descend to st-n7-01 → climb stack 1 →
  * cross the crystal walkways (watch the hop gaps; keep high slots DISCARDED
  * or swarms hunt you) → stack 2 → PUZ-07-C corridor (rods dissipate swarms —
  * RF-064) → lab door latches PUZ-07-C + Varga's entrada beat → pull the 3
@@ -89,6 +89,24 @@ export const COURSE_X = -86;
 export const COURSE_SUMMIT_Y = summitTopY();
 /** World X of the stretch-B landing ledge (tested math). */
 export const COURSE_LEDGE_X = stretchBLandingX() + COURSE_X;
+
+// ---------------------------------------------------------------------------
+// PUZ-07-B INVERTED WALKWAY: overhead slab + hanging ribs + light strip —
+// same shape as the validated sandbox room. Since #132 the slab is
+// WALKABLE on its underside (true inversion): it carries both the visual
+// and the fixed collider the ceiling-walk route lands on.
+// ---------------------------------------------------------------------------
+
+export const LEVEL_07_WALKWAY = {
+  x0: (PUZ07_HOP.aHops - 0.5) * PUZ07_A_PITCH_M + COURSE_X,
+  x1: stretchBLandingX() - 1 + COURSE_X,
+  /** Bottom face 3.8 m above the pad tops (head clearance + apex margin). */
+  bottomY: COURSE_SUMMIT_Y + 3.8,
+  thickness: 0.6,
+} as const;
+
+/** Slab span (world X) shared by the zone, the collider and the visuals. */
+const WALKWAY_LENGTH = LEVEL_07_WALKWAY.x1 - LEVEL_07_WALKWAY.x0;
 
 // ---------------------------------------------------------------------------
 // Helical stair stacks (pure part-5 math; the floors below consume them).
@@ -135,6 +153,18 @@ export const LEVEL_07_FLOORS: LevelFloorSlab[] = [
   {
     position: [COURSE_LEDGE_X, COURSE_SUMMIT_Y - SLAB_T / 2, 0],
     size: [SLAB_FOOT + 1, SLAB_T, SLAB_FOOT],
+  },
+  // PUZ-07-B inverted walkway slab (issue #132): INVISIBLE collider — the
+  // visuals come from GravityCourse07 — walkable on its UNDERSIDE while the
+  // gz.n7.puz07b inversion holds (ceiling walk).
+  {
+    position: [
+      (LEVEL_07_WALKWAY.x0 + LEVEL_07_WALKWAY.x1) / 2,
+      LEVEL_07_WALKWAY.bottomY + LEVEL_07_WALKWAY.thickness / 2,
+      0,
+    ],
+    size: [WALKWAY_LENGTH, LEVEL_07_WALKWAY.thickness, 4.8],
+    visible: false,
   },
   // Floaty step-down pads: ledge → tower base (0.3× zone; falls land in the
   // course kill volume and respawn at cp.n7.b-ledge — seconds, not minutes).
@@ -204,32 +234,33 @@ export interface Level07GravityZone {
   priority: number;
 }
 
+/**
+ * PUZ-07-B zone (issue #132 — true inversion): spans the walkway slab
+ * exactly (a 0.5 m west approach margin; the east edge sits exactly at the
+ * the landing ledge) and is only as deep as the slab in Z, so a player who
+ * steps off the underside leaves the zone and falls DOWN to the pads/kill
+ * volume instead of drifting into the sky. Entering on the first B pad
+ * pulls the player up onto the underside at 0.3×.
+ */
 export const LEVEL_07_GRAVITY_ZONES: Level07GravityZone[] = [
   // PUZ-07-A column over the whole climb.
   { id: 'gz.n7.puz07a', position: [-63, 5, 0], size: [52, 14, 12], scale: 0.3, priority: 5 },
-  // PUZ-07-B: declared INVERTED — resolves to the documented 0.3× fallback
-  // while `GRAVITY_ZONE_CONFIG.invertedFallbackEnabled` holds (part-2
-  // decision, issue #16): art carries the inversion, camera stays +Y.
-  { id: 'gz.n7.puz07b', position: [-26.5, 6, 0], size: [32, 16, 12], inverted: true, priority: 6 },
+  // PUZ-07-B: TRUE inverted gravity since #132 (ceiling walk on the slab
+  // underside); `GRAVITY_ZONE_CONFIG.invertedFallbackEnabled` still maps it
+  // to the legacy strong-low fallback if ever needed.
+  {
+    id: 'gz.n7.puz07b',
+    position: [(LEVEL_07_WALKWAY.x0 - 0.5 + LEVEL_07_WALKWAY.x1) / 2, 6, 0],
+    size: [WALKWAY_LENGTH + 0.5, 16, 4.8],
+    inverted: true,
+    priority: 6,
+  },
   // Floaty descent ledge → base.
   { id: 'gz.n7.descent', position: [-4, 3.5, 0], size: [10, 9, 8], scale: 0.3, priority: 5 },
   // Walkway hop gaps (bridge-a mid run A, bridge-b at the corridor lip).
   { id: 'gz.n7.bridge-a', position: [30, 17, 0], size: [10, 10, 9], scale: 0.3, priority: 5 },
   { id: 'gz.n7.bridge-b', position: [43.5, 33, 0], size: [10, 10, 9], scale: 0.3, priority: 5 },
 ];
-
-// ---------------------------------------------------------------------------
-// PUZ-07-B INVERTED WALKWAY (visual): overhead slab + hanging ribs + light
-// strip — same shape as the validated sandbox room.
-// ---------------------------------------------------------------------------
-
-export const LEVEL_07_WALKWAY = {
-  x0: (PUZ07_HOP.aHops - 0.5) * PUZ07_A_PITCH_M + COURSE_X,
-  x1: stretchBLandingX() - 1 + COURSE_X,
-  /** Bottom face 3.8 m above the pad tops (head clearance + apex margin). */
-  bottomY: COURSE_SUMMIT_Y + 3.8,
-  thickness: 0.6,
-} as const;
 
 // ---------------------------------------------------------------------------
 // PUZ-07-C — COIL CORRIDOR (top platform, x 32..44): 2 alta coil emitters
@@ -409,7 +440,14 @@ export const LEVEL_07_CHECKPOINTS: Level07Checkpoint[] = [
     position: [A_PADS[A_PADS.length - 1].position[0], A_PADS[A_PADS.length - 1].topY, 0],
     latch: LEVEL_07_PUZ07_A,
   },
-  { triggerId: 'tv.n7.b-mid', stationId: 'cp.n7.b-mid', position: [B_PADS[2].position[0], B_PADS[2].topY, 0] },
+  // PUZ-07-B mid (issue #132): mounted on the walkway UNDERSIDE — the
+  // ceiling-walk route passes through its trigger; a respawn here drops the
+  // player back onto the pads below (gravity resets to normal on respawn).
+  {
+    triggerId: 'tv.n7.b-mid',
+    stationId: 'cp.n7.b-mid',
+    position: [B_PADS[2].position[0], LEVEL_07_WALKWAY.bottomY - 1.5, 0],
+  },
   {
     triggerId: 'tv.n7.b-ledge',
     stationId: 'cp.n7.b-ledge',
