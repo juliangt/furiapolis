@@ -50,6 +50,18 @@ describe('bossStore (E16 part 2 — SPEC 08 §5)', () => {
     expect(fired).toEqual(['vapor-jets', 'heat-wave', 'vapor-jets', 'heat-wave']);
   });
 
+  it('tick(0) (paused game clock, issue #187) advances nothing and fires nothing', () => {
+    const fired: string[] = [];
+    const onAttack = ({ timerId }: { timerId: string }) => fired.push(timerId);
+    gameEvents.on('boss:attack-fired', onAttack);
+    const s = useBossStore.getState();
+    for (let i = 0; i < 20; i++) s.tick(0);
+    gameEvents.off('boss:attack-fired', onAttack);
+    expect(useBossStore.getState().phaseElapsedS).toBe(0);
+    expect(useBossStore.getState().attackElapsedS['heat-wave']).toBe(0);
+    expect(fired).toEqual([]);
+  });
+
   it('advances F1 → F2 at the 4th regulator and resets per-phase counters', () => {
     const transitions: Array<{ previous: BossPhaseId | null; next: BossPhaseId }> = [];
     const onPhase = (p: { previous: BossPhaseId | null; next: BossPhaseId }) => transitions.push(p);

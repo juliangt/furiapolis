@@ -5,6 +5,7 @@ import { BlenderAsset } from '@/assets-pipeline';
 import type { ModelAssetId } from '@/assets-pipeline/registry';
 import { BOSS_CONFIG } from '@/core/config';
 import { useBossStore } from '@/core/store';
+import { getGameDelta } from '@/core/time';
 import type { Vec3 } from '@/core/config';
 import { BaseActor } from './BaseActor';
 import { RingWalkway } from './RingWalkway';
@@ -83,8 +84,13 @@ export function BossMoloch({
   const coreRef = useRef<Group>(null);
   const coreSpin = useRef<CoreSpinState>({ current: 0, target: 0, rampLeftS: 0 });
 
-  useFrame((_, rawDelta) => {
-    const dt = Math.min(rawDelta, 0.1); // clamp tab-refocus spikes
+  useFrame(() => {
+    // Issue #187: consume the SIMULATION clock (RF-137), not the raw R3F
+    // delta — attack timers, phase clocks and Phase 2 reflector windows
+    // must freeze while the Pause menu / Keymap overlay is open. `dt` is 0
+    // while paused (and clamped to 0.1 s on tab refocus).
+    const dt = getGameDelta();
+    if (dt === 0) return;
     const boss = useBossStore.getState();
 
     // Drive the boss state machine (phase clock + attack timers). Attacks

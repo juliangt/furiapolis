@@ -4,6 +4,7 @@ import { MathUtils, type Object3D } from 'three';
 import type { ThreeElements } from '@react-three/fiber';
 import { BlenderAsset, type NamedNodeMap } from '@/assets-pipeline';
 import { useToolStore } from '@/core/store';
+import { getGameDelta } from '@/core/time';
 import {
   ACTIVE_FLAG_ROTATION_Z,
   INDICATOR_DAMP_LAMBDA,
@@ -35,7 +36,11 @@ export function DiapasonTool(props: ThreeElements['group']) {
     targetsRef.current = indicatorTargetRotations(activeSlotIndex);
   }, [activeSlotIndex]);
 
-  useFrame((_, delta) => {
+  useFrame(() => {
+    // Issue #187: indicator damping runs on the SIMULATION clock — frozen
+    // (0) while paused, clamped to 0.1 s on tab refocus.
+    const delta = getGameDelta();
+    if (delta === 0) return;
     const nodes = nodesRef.current;
     if (!nodes || Object.keys(nodes).length === 0) return;
     INDICATOR_NODES.forEach((name, i) => {

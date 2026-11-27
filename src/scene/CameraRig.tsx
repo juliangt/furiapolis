@@ -21,6 +21,7 @@ import {
   setMouseGateSource,
 } from '@/core/input';
 import { useGameStore, useSettingsStore } from '@/core/store';
+import { getGameDelta } from '@/core/time';
 import { playerRuntime } from '@/entities/playerRuntime';
 import { visionMixState } from './vision/visionMix';
 import { blendFov } from './vision/visionBackdropMath';
@@ -224,7 +225,12 @@ function OrbitPlayerCamera() {
     };
   }, [gl]);
 
-  useFrame((_, delta) => {
+  useFrame(() => {
+    // Issue #187: gate on the SIMULATION clock — while paused/hidden
+    // `getGameDelta()` is 0 and the whole rig freezes (auto-follow idle,
+    // pivot smoothing, boom damping), instead of advancing on raw delta.
+    const delta = getGameDelta();
+    if (delta === 0) return;
     // --- Orbit input: pointer drag (rad/px) + right stick (rad/s) --------
     // Sensitivity is a persisted setting (issue #34): read via getState()
     // inside the frame — no React re-render per frame.
