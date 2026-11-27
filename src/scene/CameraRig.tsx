@@ -13,7 +13,13 @@ import {
   VISION_CONFIG,
 } from '@/core/config';
 import type { CameraModeDefinition, CameraModeId } from '@/core/config/camera.config';
-import { attachOrbitInput, attachPointerLock, detachOrbitInput, readOrbitInput } from '@/core/input';
+import {
+  attachOrbitInput,
+  attachPointerLock,
+  detachOrbitInput,
+  readOrbitInput,
+  setMouseGateSource,
+} from '@/core/input';
 import { useGameStore, useSettingsStore } from '@/core/store';
 import { playerRuntime } from '@/entities/playerRuntime';
 import { visionMixState } from './vision/visionMix';
@@ -188,6 +194,13 @@ function OrbitPlayerCamera() {
 
   useEffect(() => {
     attachOrbitInput(window);
+    // Gameplay mouse gate (issue #163): the whole core/input layer polls this
+    // injected source (core/input stays store-free). Disabling the Mouse
+    // setting mid-pointer-lock exits the lock immediately — the controller
+    // resyncs via its own pointerlockchange path (losing the lock while
+    // playing follows the standard Esc-pause semantics; toggling happens
+    // from a menu, where the phase is paused anyway).
+    setMouseGateSource(() => useSettingsStore.getState().mouseEnabled);
     // Pointer lock (D-04): click on the canvas locks while playing; losing
     // the lock while playing pauses (Esc gesture); clicking while paused
     // resumes and re-locks. Fallback: middle-button drag.
@@ -198,7 +211,14 @@ function OrbitPlayerCamera() {
         useGameStore.getState().setPhase('playing');
       },
     });
+    const unsubscribeMouseGate = useSettingsStore.subscribe((state) => {
+      if (!state.mouseEnabled && document.pointerLockElement) {
+        document.exitPointerLock();
+      }
+    });
     return () => {
+      unsubscribeMouseGate();
+      setMouseGateSource(null);
       lock.dispose();
       detachOrbitInput();
     };

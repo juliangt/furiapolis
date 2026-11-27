@@ -4,7 +4,7 @@ import type { ThreeEvent } from '@react-three/fiber';
 import type { Group } from 'three';
 import { WORLD_PALETTE, type Vec3 } from '@/core/config';
 import { gameEvents } from '@/core/events';
-import { useGameStore } from '@/core/store';
+import { useGameStore, useSettingsStore } from '@/core/store';
 
 export interface InteractiveNodeProps {
   id: string;
@@ -88,6 +88,12 @@ export function InteractiveNode({
   const handleActivate = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
     if (disabled) return;
+    // Gameplay mouse gate (issue #163): direct R3F click activation is mouse
+    // gameplay input — off unless the Mouse setting is enabled (gameplay
+    // activation runs through the interaction system's keyboard/gamepad `E`
+    // edge instead). Hover/cursor stays ungated: it is a cosmetic DOM
+    // affordance, in the same scope as the always-mouse-operable UI menus.
+    if (!useSettingsStore.getState().mouseEnabled) return;
     gameEvents.emit('interaction:activated', { nodeId: id });
   };
 
