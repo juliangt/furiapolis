@@ -40,6 +40,14 @@ export interface SettingsState {
   /** Per-bus audio volumes, 0..1 (SPEC 12 §1 / RF-113). */
   audioVolumes: Record<AudioBusId | 'master', number>;
   /**
+   * Music layer volume, 0..1 (issue #181): dedicated to the tango porteño
+   * layer only — 0 means music OFF. Separate from the ambient bus so the
+   * stratum ambience / heartbeat / emitters keep sounding. Default 0
+   * (`AUDIO_CONFIG.musicVolumeDefault`): background music never plays
+   * unless the player explicitly raises this slider.
+   */
+  musicVolume: number;
+  /**
    * Colorblind band patterns (SPEC 04 §6). Persisted independently by the
    * E05 save system (`saveStore`); the UI toggle lands in E19.
    */
@@ -88,6 +96,8 @@ export interface SettingsState {
   setCameraModeId: (modeId: CameraModeId) => void;
   cycleCameraModeId: () => void;
   setAudioVolume: (bus: AudioBusId | 'master', volume: number) => void;
+  /** Music layer volume (issue #181): clamped 0..1; 0 stops the layer. */
+  setMusicVolume: (volume: number) => void;
   setColorblindMode: (enabled: boolean) => void;
   toggleColorblindMode: () => void;
   setReduceAberration: (enabled: boolean) => void;
@@ -111,6 +121,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   quality: DEFAULT_QUALITY,
   cameraModeId: CAMERA_CONFIG.defaultModeId,
   audioVolumes: { ...AUDIO_CONFIG.defaultVolumes },
+  musicVolume: AUDIO_CONFIG.musicVolumeDefault,
   colorblindMode: false,
   reduceAberration: false,
   subtitles: true,
@@ -183,6 +194,16 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     if (bus !== 'master') {
       gameEvents.emit('settings:volume-changed', { bus, previous, next: clamped });
     }
+  },
+
+  setMusicVolume: (volume) => {
+    const { min, max } = AUDIO_CONFIG.volumeClamp;
+    const clamped = Math.min(max, Math.max(min, volume));
+    const previous = get().musicVolume;
+    if (previous === clamped) return;
+    set({ musicVolume: clamped });
+    // No bus event: the music scheduler follows the store via the audio
+    // hooks subscription; the save system subscribes to the whole store.
   },
 
   setColorblindMode: (enabled) => {

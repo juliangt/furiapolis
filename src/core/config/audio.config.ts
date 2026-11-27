@@ -38,6 +38,14 @@ export const AUDIO_DEFAULT_VOLUMES: Record<AudioBusId | 'master', number> = {
 /** Hard clamp applied to any volume value (settings sliders, math safety). */
 export const AUDIO_VOLUME_CLAMP: { min: number; max: number } = { min: 0, max: 1 };
 
+/**
+ * Default MUSIC volume (issue #181): the tango porteño layer starts OFF —
+ * the player only hears it after explicitly raising the music slider in
+ * settings. Separate from the ambient bus so muting music never silences
+ * diegetic ambience.
+ */
+export const AUDIO_MUSIC_DEFAULT_VOLUME = 0;
+
 /** Per-band synthesis table (SPEC 12 §2). Distinct timbre per band. */
 export interface BandToneDef {
   id: 'baja' | 'media' | 'alta';
@@ -1532,6 +1540,7 @@ export const MUSIC_CONFIG = {
 export const AUDIO_CONFIG = {
   defaultVolumes: AUDIO_DEFAULT_VOLUMES,
   volumeClamp: AUDIO_VOLUME_CLAMP,
+  musicVolumeDefault: AUDIO_MUSIC_DEFAULT_VOLUME,
   bandTones: BAND_TONES,
   envelope: TONE_ENVELOPE,
   channelTick: CHANNEL_TICK_CONFIG,

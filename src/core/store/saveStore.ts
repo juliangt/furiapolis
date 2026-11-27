@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { DEFAULT_QUALITY, FREQUENCY_CONFIG, PLAYER_CAMERA_CONFIG, QUALITY_CONFIG } from '../config';
+import { AUDIO_CONFIG, DEFAULT_QUALITY, FREQUENCY_CONFIG, PLAYER_CAMERA_CONFIG, QUALITY_CONFIG } from '../config';
 import { gameEvents } from '../events';
 import { buildSaveBalance, restoreBalanceDecisions } from '../systems/balance';
 import { useBalanceStore } from './balanceStore';
@@ -223,6 +223,9 @@ function applySettings(settings: SavedSettings): void {
   // Optional additive field (issue #163): legacy v1 saves lack it — the
   // default (mouse gameplay input off) applies.
   store.setMouseEnabled(settings.mouseEnabled ?? false);
+  // Optional additive field (issue #181): legacy v1 saves lack it — music
+  // stays at the config default (0, off) unless the save carries a value.
+  store.setMusicVolume(settings.musicVolume ?? AUDIO_CONFIG.musicVolumeDefault);
   store.setAudioVolume('master', settings.volumes.master);
   store.setAudioVolume('ambient', settings.volumes.ambient);
   store.setAudioVolume('mechanics', settings.volumes.mechanic);

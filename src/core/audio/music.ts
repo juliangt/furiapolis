@@ -26,7 +26,13 @@
  * audio time. `null` preset = silence.
  */
 
-import { AMBIENCE_CONFIG, MUSIC_CONFIG, type MusicPresetId, type AudioBusId } from '../config';
+import {
+  AMBIENCE_CONFIG,
+  AUDIO_MUSIC_DEFAULT_VOLUME,
+  MUSIC_CONFIG,
+  type MusicPresetId,
+  type AudioBusId,
+} from '../config';
 import {
   advanceLoop,
   buildLoopSchedule,
@@ -75,6 +81,13 @@ export class MusicScheduler {
   private events: ScheduledEvent[] = [];
   private currentPreset: MusicPresetId | null = null;
   private paused = false;
+  /**
+   * Per-layer music volume from settings (issue #181), 0..1. 0 = music OFF:
+   * no pad voice, no note scheduling — regardless of the preset in play.
+   * Loudness multiplies every pad fade and scheduled note gain on top of
+   * the ambient bus volume, which still applies once enabled.
+   */
+  private volume = AUDIO_MUSIC_DEFAULT_VOLUME;
   /** Pending fade-out release of the outgoing pad (crossfade tail). */
   private releaseTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -98,6 +111,49 @@ export class MusicScheduler {
   /** Whether the tick loop is halted by pause (diagnostics / tests). */
   get isPaused(): boolean {
     return this.paused;
+  }
+
+  /** Current music volume (diagnostics / tests). */
+  get volumeLevel(): number {
+    return this.volume;
+  }
+
+  /**
+   * Apply the settings music volume (issue #181). Going to 0 silences the
+   * layer (pad ramps down, tick loop stops scheduling) while the preset
+   * stays registered — raising it back above 0 re-anchors the loop and
+   * fades the pad in, so no stale note burst plays on re-enable. Clamped
+   * 0..1; idempotent for the same value.
+   */
+  setVolume(volume: number): void {
+    const clamped = Math.min(1, Math.max(0, volume));
+    if (clamped === this.volume) return;
+    const wasAudible = this.volume > 0;
+    this.volume = clamped;
+    if (wasAudible && clamped <= 0) {
+      // Music OFF: ramp the pad to silence (padSpec unchanged so re-enabling
+      // can rebuild from it). While paused the pad is already released.
+      if (this.padSpec !== null && !this.paused) {
+        this.engine.updateSpatialEmitter(PAD_VOICE_ID, this.padSpec, 0, 0, {
+          bus: MUSIC_CONFIG.bus,
+          smoothingS: MUSIC_CONFIG.crossfadeS / 3,
+        });
+      }
+    } else if (!wasAudible && clamped > 0 && this.currentPreset !== null && !this.paused) {
+      // Music ON: re-run setPreset so the pad fades to gain×volume and the
+      // loop re-anchors at the current audio time (no catch-up note burst).
+      const preset = this.currentPreset;
+      this.currentPreset = null;
+      this.setPreset(preset);
+    } else if (wasAudible && clamped > 0 && this.padSpec !== null &&
+      this.currentPreset !== null && !this.paused) {
+      // Volume change while audible: re-ramp the pad to gain × new volume.
+      const gain = (MUSIC_CONFIG.presets[this.currentPreset].pad?.gain ?? 0) * clamped;
+      this.engine.updateSpatialEmitter(PAD_VOICE_ID, this.padSpec, gain, 0, {
+        bus: MUSIC_CONFIG.bus,
+        smoothingS: MUSIC_CONFIG.crossfadeS / 3,
+      });
+    }
   }
 
   /**
@@ -138,10 +194,10 @@ export class MusicScheduler {
 
     // Incoming pad: fade in from silence (built at gain 0 by the engine on
     // first update). While paused it is NOT built — resume() re-runs this.
-    if (preset !== null && !this.paused) {
+    if (preset !== null && !this.paused && this.volume > 0) {
       const def = MUSIC_CONFIG.presets[preset];
       this.padSpec = buildPadSpec(def);
-      this.engine.updateSpatialEmitter(PAD_VOICE_ID, this.padSpec, def.pad?.gain ?? 0, 0, {
+      this.engine.updateSpatialEmitter(PAD_VOICE_ID, this.padSpec, (def.pad?.gain ?? 0) * this.volume, 0, {
         bus: MUSIC_CONFIG.bus,
         smoothingS: fade,
         priority: MUSIC_CONFIG.priority,
@@ -156,7 +212,7 @@ export class MusicScheduler {
    * No-op while paused, without a preset, or if a duck is already in flight.
    */
   duck(): void {
-    if (this.paused || this.currentPreset === null || this.duckPhase !== 'idle') return;
+    if (this.paused || this.currentPreset === null || this.volume <= 0 || this.duckPhase !== 'idle') return;
     const { rampInS, silenceS } = AMBIENCE_CONFIG.pulseDuck;
     if (this.padSpec !== null) {
       this.engine.updateSpatialEmitter(PAD_VOICE_ID, this.padSpec, 0, 0, {
@@ -187,7 +243,7 @@ export class MusicScheduler {
     const { rampOutS } = AMBIENCE_CONFIG.pulseDuck;
     const preset = this.currentPreset;
     if (this.padSpec !== null && preset !== null && !this.paused) {
-      const gain = MUSIC_CONFIG.presets[preset].pad?.gain ?? 0;
+      const gain = (MUSIC_CONFIG.presets[preset].pad?.gain ?? 0) * this.volume;
       this.engine.updateSpatialEmitter(PAD_VOICE_ID, this.padSpec, gain, 0, {
         bus: MUSIC_CONFIG.bus,
         smoothingS: rampOutS,
@@ -246,7 +302,7 @@ export class MusicScheduler {
    * (the music dips under the pulse, RF-114).
    */
   tick = (): void => {
-    if (this.paused || this.currentPreset === null || this.duckPhase !== 'idle') return;
+    if (this.paused || this.currentPreset === null || this.volume <= 0 || this.duckPhase !== 'idle') return;
     const preset = MUSIC_CONFIG.presets[this.currentPreset];
     const loopS = loopSeconds(preset);
     const now = this.engine.contextTime;
@@ -254,6 +310,9 @@ export class MusicScheduler {
       while (event.nextTimeS <= now + MUSIC_TIMING.lookaheadS) {
         const spec: ToneSpec = {
           ...event.spec,
+          // Per-layer music volume (issue #181) multiplies the note gain;
+          // master + ambient bus volumes still apply in the engine.
+          gain: event.spec.gain * this.volume,
           delayS: scheduleDelayS(event.nextTimeS, now, MUSIC_TIMING.maxScheduleAheadS),
         };
         this.engine.playTone(spec, MUSIC_CONFIG.bus, MUSIC_CONFIG.priority);
@@ -274,7 +333,7 @@ export class MusicScheduler {
       this.timer = null;
     }
     this.events = [];
-    if (preset === null || this.paused) return;
+    if (preset === null || this.paused || this.volume <= 0) return;
     const def = MUSIC_CONFIG.presets[preset];
     const stepS = stepSeconds(def.tempoBpm);
     const anchor = this.engine.contextTime;

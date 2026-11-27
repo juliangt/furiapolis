@@ -729,6 +729,8 @@ describe('attachAudio event routing', () => {
 
   it('campaign levelId maps every manifest level to its stratum ambience', () => {
     const engine = recordingEngine();
+    // Issue #181: music defaults to off — enable the layer for this #172 map.
+    useSettingsStore.setState({ musicVolume: 1 });
     const detach = attachAudio(undefined, { engine: engine as never });
     try {
       // In-game: the attach-time menu overlay must not mask level presets.

@@ -164,6 +164,15 @@ export function attachAudio(
   // scene/ imports. `applyMusic()` re-resolves the effective preset after
   // ANY of the three sources moves.
   const music = new MusicScheduler(engine);
+  // Music volume (issue #181): the layer defaults to OFF (volume 0); the
+  // scheduler follows the settings store here so the slider applies live
+  // (0 stops the layer, >0 re-anchors it on the current preset).
+  music.setVolume(settings.getState().musicVolume);
+  const unsubscribeMusicVolume = settings.subscribe((state, previous) => {
+    if (state.musicVolume !== previous.musicVolume) {
+      music.setVolume(state.musicVolume);
+    }
+  });
   // Seed the overlay from the CURRENT phase: on a fresh boot the game is
   // already in 'menu' with no `game:phase-changed` edge (the store's initial
   // state), so the menu theme must be resolved here, not only on the event.
@@ -466,6 +475,7 @@ export function attachAudio(
     music.dispose();
     unsubscribeCampaign();
     unsubscribePulseCharge();
+    unsubscribeMusicVolume();
     murmur.dispose();
     unsubscribeStore();
     engine.detachGesture();
