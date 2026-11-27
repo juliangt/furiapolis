@@ -13,10 +13,11 @@ import type { StoryBeat } from './story';
  * the real story-beat machinery (subtitles + murmur + debounce), then the
  * grant persists via the save's `slotsUnlocked` field.
  *
- * Backdrop: `landmark.molino-aereo` has no asset yet (SPEC 09 table), so
- * the Confitería shows as a CARD (catalog text over the scripted camera
- * drift) — the plan's "landmark or card" option. When the landmark lands,
- * swap the card for the composed backdrop; the flow stays.
+ * Backdrop (issue #131): the REAL `landmark.molino-aereo` Confitería is
+ * mounted in the N2/N5 scenes at the fixed composition point the scripted
+ * `confiteria` camera drift frames (camera.config pose + level kit
+ * placements) — the former "landmark or card" card option is retired; the
+ * HUD keeps only the slot strip. The flow stays.
  */
 
 /** One slot-upgrade interlude, declared entirely in data. */

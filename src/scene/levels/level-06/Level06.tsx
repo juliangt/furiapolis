@@ -50,7 +50,8 @@ import {
  * issue #15).
  *
  * THIN composition per the level framework pattern: the colossal mechanical
- * auditorium (graybox + Art Déco colonnade; HITO-07 interior pending) built
+ * auditorium (graybox + Art Déco colonnade; the HITO-07 coliseum shell
+ * rises beyond the north wall, issue #131) built
  * around the parts 1–4 mechanics — the PUZ-06-A resonance chain with its
  * conduit order hints, the PUZ-06-B desynced mobile boxes up to the
  * rotating stage (chained to the chain latch) and the PUZ-06-C dual-band

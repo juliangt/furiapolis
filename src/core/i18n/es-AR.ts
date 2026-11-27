@@ -173,14 +173,13 @@ export const ES_AR_DICTIONARY = {
     'Ahora la Junta de Cristal lo usa de cámara de resonancia: hoy afina a su dueño, no al público. Hacé sonar la cadena y devolvé el eco.',
 
   // --- Interludio de mejora de ranura (RF-088, SPEC 10 §3 / issue #41
-  // --- parte 5): tarjeta de la Confitería del Molino Aéreo + línea de
-  // --- Clara (el beat usa `story.interlude.confiteria.2`, tras la Válvula
-  // --- #2 de N2 — E10 parte 5; la entrada demo de N1 ya no existe) ---------
+  // --- parte 5): interludio de la Confitería del Molino Aéreo (issue #131:
+  // --- el hito real reemplaza la tarjeta de texto; queda el rótulo, la
+  // --- línea de Clara y la lista de ranuras; el beat usa
+  // --- `story.interlude.confiteria.2`, tras la Válvula #2 de N2 — E10
+  // --- parte 5; la entrada demo de N1 ya no existe) ---------
   'camera.mode.confiteria': 'Confitería',
   'interlude.card.kicker': 'INTERLUDIO — EL GREMIO INVITA',
-  'interlude.card.title': 'CONFITERÍA DEL MOLINO AÉREO',
-  'interlude.card.detail':
-    'Bajo las aspas del viejo molino, el Gremio afina el Diapasón de Kael: las válvulas nuevas quedan a su nombre.',
   'interlude.card.slotGranted': 'Ranura {slot} desbloqueada',
   'story.interlude.confiteria.2':
     'La Usina respira otra vez, Kael. El Molino te abre su segunda ala: una ranura más en el Diapasón. Que la presión no te la llene de óxido.',

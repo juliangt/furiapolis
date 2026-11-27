@@ -203,16 +203,18 @@ Las 20 piezas están producidas y registradas (E06, [PR #27](https://github.com/
 
 ### Hitos arquitectónicos (8) → `public/models/landmarks/` · `landmark.*`
 
+Los 8 hitos están producidos y registrados (HITO-05/08 en el E17 part 1, PR #18; los seis restantes en el issue #131): cada uno por un script de Python reproducible en Blender headless (`scripts/blender/hitoNN_*.py`, helpers compartidos en `hito_common.py`), Draco nivel 7, muy por debajo del presupuesto de tris del prompt.
+
 | # | Asset | Prompt | Hecho |
 | --- | --- | --- | --- |
-| HITO-01 | Coloso Kavanagh-Moloch | [hitos/HITO-01-kavanagh-moloch.md](hitos/HITO-01-kavanagh-moloch.md) | ☐ |
-| HITO-02 | Torre Barolo-Rotwang | [hitos/HITO-02-barolo-rotwang.md](hitos/HITO-02-barolo-rotwang.md) | ☐ |
-| HITO-03 | Usina del Riachuelo | [hitos/HITO-03-usina.md](hitos/HITO-03-usina.md) | ☐ |
-| HITO-04 | Palacio de las Aguas Corrientes | [hitos/HITO-04-palacio-aguas.md](hitos/HITO-04-palacio-aguas.md) | ☐ |
-| HITO-05 | Obelisco Cronométrico | [hitos/HITO-05-obelisco.md](hitos/HITO-05-obelisco.md) | ☐ |
-| HITO-06 | Confitería del Molino Aéreo | [hitos/HITO-06-molino-aereo.md](hitos/HITO-06-molino-aereo.md) | ☐ |
-| HITO-07 | Teatro Colón Mecánico | [hitos/HITO-07-teatro-colon.md](hitos/HITO-07-teatro-colon.md) | ☐ |
-| HITO-08 | Cúpula de Babel (arena) | [hitos/HITO-08-babel.md](hitos/HITO-08-babel.md) | ☐ |
+| HITO-01 | Coloso Kavanagh-Moloch | [hitos/HITO-01-kavanagh-moloch.md](hitos/HITO-01-kavanagh-moloch.md) | ☑ |
+| HITO-02 | Torre Barolo-Rotwang | [hitos/HITO-02-barolo-rotwang.md](hitos/HITO-02-barolo-rotwang.md) | ☑ |
+| HITO-03 | Usina del Riachuelo | [hitos/HITO-03-usina.md](hitos/HITO-03-usina.md) | ☑ |
+| HITO-04 | Palacio de las Aguas Corrientes | [hitos/HITO-04-palacio-aguas.md](hitos/HITO-04-palacio-aguas.md) | ☑ |
+| HITO-05 | Obelisco Cronométrico | [hitos/HITO-05-obelisco.md](hitos/HITO-05-obelisco.md) | ☑ |
+| HITO-06 | Confitería del Molino Aéreo | [hitos/HITO-06-molino-aereo.md](hitos/HITO-06-molino-aereo.md) | ☑ |
+| HITO-07 | Teatro Colón Mecánico | [hitos/HITO-07-teatro-colon.md](hitos/HITO-07-teatro-colon.md) | ☑ |
+| HITO-08 | Cúpula de Babel (arena) | [hitos/HITO-08-babel.md](hitos/HITO-08-babel.md) | ☑ |
 
 ### Props por nivel (31) → `public/models/props/` · `prop.nX.*`
 

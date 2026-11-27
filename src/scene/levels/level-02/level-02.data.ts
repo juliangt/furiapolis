@@ -49,12 +49,14 @@ import { LEVELS, SPAWN_CONFIG, type Vec3 } from '@/core/config';
  * edge lands on the ground ring or (pit edges, deliberately open) respawns
  * at the checkpoint.
  *
- * HITO-03 backdrop: `landmark.usina` is NOT produced yet (docs/blender/
- * ASSET-IDS.md: pending). The hall interior is kit-composed per the plan
- * ("el interior se compone con kit; el hito es la cáscara exterior"); since
- * E10 part 7 the monumental-caldera silhouettes along the north wall are the
- * REAL PROP-N2-01 boilers + the PROP-N2-02 turbine wheel (hero props, see
- * the end of LEVEL_02_KIT) instead of the old placeholder card.
+ * HITO-03 backdrop (issue #131, RF-086): `landmark.usina` is produced and
+ * mounted north beyond the hall walls (end of LEVEL_02_KIT) — "el interior
+ * se compone con kit; el hito es la cáscara exterior". Since E10 part 7 the
+ * monumental-caldera silhouettes along the north wall are the REAL
+ * PROP-N2-01 boilers + the PROP-N2-02 turbine wheel (hero props, see the
+ * end of LEVEL_02_KIT). The same kit list also mounts the HITO-06
+ * Confitería del Molino Aéreo at the fixed interlude camera composition
+ * point (world origin area — invisible during N2 gameplay).
  *
  * Gameplay rules (puzzles, valve, interlude) live in the E10 part blocks
  * below (parts 2-5).
@@ -189,6 +191,22 @@ export const LEVEL_02_KIT: KitPiecePlacement[] = [
   { asset: 'prop.n2.boiler', position: [209, 0.1, -12.5], collider: solidDiscCollider(3.2, 4.4, 4.5) },
   { asset: 'prop.n2.boiler', position: [214.5, 0.1, -12.5], collider: solidDiscCollider(3.2, 4.4, 4.5) },
   { asset: 'prop.n2.turbine', position: [227.5, 10.6, -12.5] },
+
+  // ── HITO-03 backdrop (issue #131, RF-086): the REAL `landmark.usina`
+  //    shell now rises north beyond the hall's 8 m walls (chimneys to
+  //    60 m — the cathedral silhouette reads over the brickwork). Front
+  //    facade (glTF -Z after export) turned SOUTH toward the hall
+  //    (rotationY π). Registry collider 'none' — pure backdrop; the hall
+  //    walls own the physics (NONE_ALLOWLIST + verifier exemption).
+  { asset: 'landmark.usina', position: [218, 0.1, -95], rotationY: Math.PI },
+
+  // ── HITO-06 interlude backdrop (issue #131): the Confitería del Molino
+  //    Aéreo mounted at the fixed `confiteria` camera composition point
+  //    (camera.config pose frames it — see camera.config.ts). 200 m west
+  //    of the hall, so it never shows during N2 gameplay; the interlude
+  //    drift (RF-088) flies over it. Front (glTF -Z) turned south-east
+  //    toward the drift camera (rotationY π). No collider (backdrop).
+  { asset: 'landmark.molino-aereo', position: [0, 0, -22], rotationY: Math.PI },
 ];
 
 // ---------------------------------------------------------------------------

@@ -64,7 +64,8 @@ import { LevelExit04 } from './LevelExit04';
  *
  * Water rule (SPEC 09 §N4): water NEVER damages — no water kill volumes;
  * the only kill volume is the global fall catcher. HITO-04 (`landmark.
- * palacio-aguas`) is a documented placeholder (see level-04.data).
+ * palacio-aguas`) is mounted as the real palace shell beyond the east
+ * wall (issue #131 — see level-04.data).
  *
  * Reached via the campaign flow (N3's Válvula advances through the manifest)
  * or the dev `?level=level-04` bridge (main.tsx).

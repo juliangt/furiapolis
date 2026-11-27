@@ -86,8 +86,9 @@ export const LEVEL_06_WALLS: Array<{ position: Vec3; size: Vec3 }> = [
 
 // ---------------------------------------------------------------------------
 // KIT — sparse cívico dressing: an Art Déco colonnade ringing the hall
-// (batched, few bodies) + monumental lamps at the zone corners. The hall
-// itself stays graybox (HITO-07 interior pending — documented).
+// (batched, few bodies) + monumental lamps at the zone corners, plus the
+// HITO-07/01 landmark shells rising beyond the perimeter (issue #131 —
+// the auditorium interior stays graybox; the real coliseum is the shell).
 // ---------------------------------------------------------------------------
 
 const COLUMN_XS = [-22, -14, -6, 2, 10, 18, 26] as const;
@@ -108,6 +109,18 @@ export const LEVEL_06_KIT: KitPiecePlacement[] = [
   // wall-bracket base facing local +Y; rotated by −π/2 it reads +Z, south,
   // toward the entry walk line).
   { asset: 'prop.voice-tube', position: [-16, 0.1, 12], rotationY: -Math.PI / 2 },
+
+  // ── HITO-07 shell (issue #131, RF-086): the REAL Teatro Colón Mecánico
+  //    coliseum (Ø45 drum + gear crown + resonance drums) rising north
+  //    beyond the auditorium's north wall — open-top hall, so the shell
+  //    reads over it from anywhere on the floor. Front foyer (glTF -Z)
+  //    turned SOUTH toward the level (rotationY π). Registry collider
+  //    'none' — pure backdrop (NONE_ALLOWLIST + verifier exemption).
+  { asset: 'landmark.teatro-colon', position: [3, 0, -85], rotationY: Math.PI },
+
+  // ── HITO-01 background (issue #131, RF-086): the Coloso Kavanagh-Moloch
+  //    anchoring the SOUTH-EAST skyline of the N6 backdrop composition.
+  { asset: 'landmark.kavanagh-moloch', position: [80, 0, 95], rotationY: -Math.PI / 2 },
 ];
 
 // ---------------------------------------------------------------------------
