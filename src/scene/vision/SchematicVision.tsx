@@ -45,6 +45,55 @@ function originalColor(material: Material | Material[], out: Color): Color {
 }
 
 /**
+ * Pure Lambert fragment-shader patch shared by the bone-white and ink
+ * schematic fills (issue #199 phase 2): expects the `uVisionMix` /
+ * `uOriginalColor` uniforms to have been wired by the caller, and returns the
+ * patched fragment source that (a) crossfades the albedo toward the per-draw
+ * original color and (b) steps the LIT output (`outgoingLight`) to two
+ * neutral gray tones via `schematicShadingMath`'s 2-tone quantization, so
+ * the colored level lights (Abysal orange, Portuary blue) can never tint the
+ * B/W blueprint — gray is the only fixed point of any light-color multiply.
+ * Quantization blends with `uVisionMix`, so the 0.3 s crossfade stays smooth.
+ */
+function schematicLambertFragmentPatch(shading: {
+  threshold: number;
+  darkLevel: number;
+  lightLevel: number;
+}): (fragmentShader: string) => string {
+  return (fragmentShader) =>
+    fragmentShader
+      .replace(
+        'void main() {',
+        [
+          'uniform float uVisionMix;',
+          'uniform vec3 uOriginalColor;',
+          'void main() {',
+        ].join('\n'),
+      )
+      .replace(
+        '#include <color_fragment>',
+        [
+          '#include <color_fragment>',
+          // color→B/W crossfade endpoint (RF-020): mix=1 fully schematic.
+          'diffuseColor.rgb = mix(uOriginalColor, diffuseColor.rgb, uVisionMix);',
+        ].join('\n'),
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        [
+          // Pure B/W shading (issue #199): quantize the LIT color to two
+          // neutral gray tones (mirrors schematicShadingMath.twoTone).
+          '{',
+          'float uLum = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));',
+          `float uTone = uLum > ${shading.threshold} ? ${shading.lightLevel} : ${shading.darkLevel};`,
+          'outgoingLight = mix(outgoingLight, vec3(uTone), uVisionMix);',
+          '}',
+          '#include <opaque_fragment>',
+        ].join('\n'),
+      );
+}
+
+/**
  * Exclusion tags (see `schematicCandidates.ts` for the predicate itself):
  * - `userData.excludeVision = true` — per-mesh/group opt-out.
  * - `userData.visionExclude = <category>` — category opt-out (SPEC 04 §3:
@@ -206,34 +255,17 @@ export function SchematicVision() {
       // Deliberately flat: no specular, no emissive, no maps (SPEC 04 §3).
     });
 
-    // One-shot shader patch: `uVisionMix` crossfades the schematic albedo back
-    // toward the per-draw `uOriginalColor`, giving the color→B/W transition.
+    // One-shot shader patch: `uVisionMix` crossfade + pure B/W 2-tone
+    // quantization of the LIT output (issue #199).
+    const fragmentPatch = schematicLambertFragmentPatch(VISION_CONFIG.shading);
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uVisionMix = mixUniformRef.current;
       shader.uniforms.uOriginalColor = originalColorUniformRef.current;
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          'void main() {',
-          [
-            'uniform float uVisionMix;',
-            'uniform vec3 uOriginalColor;',
-            'void main() {',
-          ].join('\n'),
-        )
-        .replace(
-          '#include <color_fragment>',
-          [
-            '#include <color_fragment>',
-            // color→B/W crossfade endpoint (RF-020): mix=1 fully schematic.
-            'diffuseColor.rgb = mix(uOriginalColor, diffuseColor.rgb, uVisionMix);',
-          ].join('\n'),
-        );
+      shader.fragmentShader = fragmentPatch(shader.fragmentShader);
     };
-
     // Per-draw original color: refreshed just before each mesh renders, so the
     // ONE shared schematic material crossfades each mesh toward its own saved
-    // base color (cheap: one map lookup + Color copy per mesh per frame, and
-    // only while the schematic material is in use).
+    // base color (cheap: one map lookup + Color copy per mesh per frame).
     material.onBeforeRender = (_renderer, _scene, _camera, _geometry, object) => {
       const saved = savedRef.current.get(object as Mesh);
       if (saved) originalColorUniformRef.current.value.copy(saved.color);
@@ -244,35 +276,20 @@ export function SchematicVision() {
 
   // Ink-silhouette fill (E07d phase 6, SPEC 04 §3 Kael row): same shared,
   // ramp-crossfaded swap as the bone-white solid, but in ink black — the
-  // player reads as a silhouette instead of architecture. Shader patch and
-  // per-draw color refresh are duplicated from the bone-white material above
-  // (kept inline: the two fills share the SAME uniform objects, so the ramp
-  // and per-mesh crossfade stay perfectly in sync).
+  // player reads as a silhouette instead of architecture. Same shader patch
+  // (the two fills share the SAME uniform objects, so the ramp, the per-mesh
+  // crossfade and the 2-tone quantization stay perfectly in sync).
   const inkMaterial = useMemo(() => {
     const material = new MeshLambertMaterial({
       color: VISION_CONFIG.palette.ink,
-      // Flat near-black: the lambert light rig barely shades it, keeping the
-      // silhouette read (slight shading helps the pose stay legible).
+      // Flat near-black: quantization keeps the silhouette read dark
+      // (lit values stay below the threshold → dark tone).
     });
+    const fragmentPatch = schematicLambertFragmentPatch(VISION_CONFIG.shading);
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uVisionMix = mixUniformRef.current;
       shader.uniforms.uOriginalColor = originalColorUniformRef.current;
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          'void main() {',
-          [
-            'uniform float uVisionMix;',
-            'uniform vec3 uOriginalColor;',
-            'void main() {',
-          ].join('\n'),
-        )
-        .replace(
-          '#include <color_fragment>',
-          [
-            '#include <color_fragment>',
-            'diffuseColor.rgb = mix(uOriginalColor, diffuseColor.rgb, uVisionMix);',
-          ].join('\n'),
-        );
+      shader.fragmentShader = fragmentPatch(shader.fragmentShader);
     };
     material.onBeforeRender = (_renderer, _scene, _camera, _geometry, object) => {
       const saved = savedRef.current.get(object as Mesh);

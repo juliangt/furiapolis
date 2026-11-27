@@ -56,6 +56,23 @@ export const VISION_CONFIG = {
   rescanIntervalS: 0.25,
 
   /**
+   * Pure B/W shading quantization (issue #199, SPEC 04 §3): the schematic
+   * fills' LIT Lambert output is stepped to two neutral gray tones so the
+   * colored level lights (Abysal orange, Portuary blue) never tint the
+   * blueprint. The Rec. 709 luminance weights live in
+   * `scene/vision/schematicShadingMath.ts` (mirrored in GLSL). Applied with
+   * the shared `uVisionMix` ramp, so the crossfade stays smooth.
+   */
+  shading: {
+    /** Luminance threshold separating the dark and light tones. */
+    threshold: 0.5,
+    /** Neutral gray level emitted below the threshold. */
+    darkLevel: 0.14,
+    /** Neutral gray level emitted above the threshold. */
+    lightLevel: 0.92,
+  },
+
+  /**
    * Screen-space outline pass (SPEC 04 §3 line work, E04 phase 2). Pure
    * numbers only: the scene layer derives three.js-specific values (texel
    * offsets, resolution scaling) from these.
