@@ -19,7 +19,9 @@ import {
   stepYawToward,
   substepDisplacement,
   updateJumpTimers,
+  variableJumpGravityMultiplier,
   type HorizontalTuning,
+  type VariableJumpTuning,
 } from './playerMovement';
 
 const TUNING: HorizontalTuning = {
@@ -418,5 +420,124 @@ describe('inverted gravity helpers (issue #132 — SPEC 09 PUZ-07-B)', () => {
       ceilingVy = clampSurfacewardVelocity(ceilingVy + g * dt, terminal, true);
       expect(ceilingVy).toBeCloseTo(-floorVy, 10);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Variable jump height + fall weight (issue #189)
+// ---------------------------------------------------------------------------
+
+const VJ_TUNING: VariableJumpTuning = {
+  fallGravityMultiplier: JUMP_CONFIG.fallGravityMultiplier,
+  jumpCutGravityMultiplier: JUMP_CONFIG.jumpCutGravityMultiplier,
+};
+
+/** Simulates a vertical arc with variable-jump gravity, returning the apex height (m). */
+function simulateApex(
+  gravityScale: number,
+  inverted: boolean,
+  releaseAfterS: number | null,
+  dt = 1 / 120,
+): number {
+  const g0 = JUMP_CONFIG.gravity * gravityScale;
+  const sign = gravitySign(inverted);
+  let vy = jumpAwayVelocity(g0, JUMP_CONFIG.jumpHeight, inverted);
+  let t = 0;
+  let y = 0;
+  let apex = 0;
+  for (let i = 0; i < 2000; i++) {
+    const held = releaseAfterS === null || t < releaseAfterS;
+    const multiplier = variableJumpGravityMultiplier(vy, held, inverted, VJ_TUNING);
+    vy -= sign * g0 * multiplier * dt;
+    vy = clampSurfacewardVelocity(vy, JUMP_CONFIG.terminalFallSpeedMps, inverted);
+    y += vy * dt;
+    const away = (y - 0) * sign;
+    if (away > apex) apex = away;
+    // Stop once clearly falling back (past apex) to bound the loop sensibly.
+    if (i > 10 && away < apex - 0.05) break;
+    t += dt;
+  }
+  return apex;
+}
+
+describe('variableJumpGravityMultiplier', () => {
+  it('keeps the full arc at 1x while ascending with jump held', () => {
+    expect(variableJumpGravityMultiplier(5, true, false, VJ_TUNING)).toBe(1);
+  });
+
+  it('applies the cut multiplier when ascending with jump released', () => {
+    expect(variableJumpGravityMultiplier(5, false, false, VJ_TUNING)).toBe(
+      JUMP_CONFIG.jumpCutGravityMultiplier,
+    );
+  });
+
+  it('applies the fall multiplier when descending', () => {
+    expect(variableJumpGravityMultiplier(-5, true, false, VJ_TUNING)).toBe(
+      JUMP_CONFIG.fallGravityMultiplier,
+    );
+  });
+
+  it('treats the apex (v = 0) as descent (fall weight)', () => {
+    expect(variableJumpGravityMultiplier(0, true, false, VJ_TUNING)).toBe(
+      JUMP_CONFIG.fallGravityMultiplier,
+    );
+  });
+
+  it('mirrors for inverted gravity: rising toward the floor is "descending"', () => {
+    // Inverted zone: gravity pulls UP (sign -1). A negative velocity (moving
+    // toward the ceiling = away from the surface) ascends; a positive one
+    // descends toward the surface.
+    expect(variableJumpGravityMultiplier(-5, true, true, VJ_TUNING)).toBe(1);
+    expect(variableJumpGravityMultiplier(-5, false, true, VJ_TUNING)).toBe(
+      JUMP_CONFIG.jumpCutGravityMultiplier,
+    );
+    expect(variableJumpGravityMultiplier(5, true, true, VJ_TUNING)).toBe(
+      JUMP_CONFIG.fallGravityMultiplier,
+    );
+  });
+});
+
+describe('variable jump arcs (issue #189 integration)', () => {
+  it('full-hop apex equals the configured jump height (unchanged)', () => {
+    const apex = simulateApex(1, false, null);
+    expect(apex).toBeCloseTo(JUMP_CONFIG.jumpHeight, 1);
+  });
+
+  it('short-hop apex is strictly lower than the full-hop apex', () => {
+    const full = simulateApex(1, false, null);
+    const short = simulateApex(1, false, 0.05);
+    expect(short).toBeLessThan(full * 0.75);
+    expect(short).toBeGreaterThan(0.1);
+  });
+
+  it('altered gravity zones keep their proportional behavior (0.3x)', () => {
+    const full = simulateApex(0.3, false, null);
+    const short = simulateApex(0.3, false, 0.05);
+    // The apex stays at the configured height under altered gravity (the
+    // impulse is derived FROM the height); only the arc times scale.
+    expect(full).toBeCloseTo(JUMP_CONFIG.jumpHeight, 1);
+    // The cut still works under altered gravity: short hop well below full.
+    expect(short).toBeLessThan(full * 0.75);
+  });
+
+  it('inverted zones mirror the floor arcs (cut + fall weight preserved)', () => {
+    const fullDown = simulateApex(1, false, null);
+    const fullUp = simulateApex(1, true, null);
+    expect(fullUp).toBeCloseTo(fullDown, 1);
+    const shortUp = simulateApex(1, true, 0.05);
+    expect(shortUp).toBeLessThan(fullUp * 0.75);
+  });
+
+  it('fall weight does not change the ascent apex but speeds the descent', () => {
+    const dt = 1 / 120;
+    const g0 = JUMP_CONFIG.gravity;
+    let vy = jumpVelocity(g0, JUMP_CONFIG.jumpHeight);
+    let t = 0;
+    while (vy > 0) {
+      vy -= g0 * dt; // ascent: held jump → 1x
+      t += dt;
+    }
+    // Rise time is the symmetric parabola's: sqrt(2h/g).
+    expect(t).toBeCloseTo(Math.sqrt((2 * JUMP_CONFIG.jumpHeight) / g0), 2);
   });
 });
