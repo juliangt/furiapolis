@@ -40,6 +40,9 @@ import {
   type XZVector,
 } from './playerMovement';
 import { inheritCarrierVelocity } from '@/core/systems/carrier';
+import { getSelectedCandidate } from '@/core/systems/interaction';
+import { MAGNET_CONFIG } from '@/core/config';
+import { resolveMagnet } from './interactionMagnetMath';
 import {
   beginGravityTransition,
   createGravityTransition,
@@ -446,6 +449,34 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
       braking: MOVEMENT_CONFIG.braking,
     }, groundedRef.current ? 1 : MOVEMENT_CONFIG.airControlFactor);
 
+    // --- Interaction magnet (issue #163) ---------------------------------
+    // When the interaction system has a selected candidate and the player is
+    // idle, grounded and not movement-locked, smoothly align the body toward
+    // the object and micro-slide into its stand-off position (capped bias on
+    // top of the tick displacement). Pure math in
+    // `interactionMagnetMath.ts` — this is only frame state (rule 1). Body
+    // yaw only: the camera is never touched here, so auto-follow cannot be
+    // fought. The bias rides the DISPLACEMENT (not `velocityRef`) so it can
+    // never inflate the speed the magnet itself gates on, nor leak a slide
+    // impulse into the next tick after it suspends.
+    const magnet = MAGNET_CONFIG.enabled
+      ? resolveMagnet(
+          {
+            playerX: capsuleCenter.x,
+            playerZ: capsuleCenter.z,
+            yaw: yawRef.current,
+            speedMps: Math.hypot(velocityRef.current.x, velocityRef.current.z),
+            moveInput: Math.hypot(input.move.x, input.move.y),
+            grounded: groundedRef.current,
+            movementLocked,
+          },
+          (() => {
+            const candidate = getSelectedCandidate();
+            return candidate ? { x: candidate.position[0], z: candidate.position[2] } : null;
+          })(),
+        )
+      : null;
+
     // --- Kinematic move through the character controller -----------------
     // Kinematic carriers push a per-frame world-space carry delta when the
     // player stands on them; it is added to the controller displacement so
@@ -461,9 +492,9 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
       CONTROLLER_CONFIG.maxCarryDeltaM,
     );
     const displacement = {
-      x: velocityRef.current.x * delta + (carry?.x ?? 0),
+      x: velocityRef.current.x * delta + (magnet ? magnet.biasX * delta : 0) + (carry?.x ?? 0),
       y: verticalVelocityRef.current * delta + (carry?.y ?? 0),
-      z: velocityRef.current.z * delta + (carry?.z ?? 0),
+      z: velocityRef.current.z * delta + (magnet ? magnet.biasZ * delta : 0) + (carry?.z ?? 0),
     };
     const collider = body.collider(0);
     if (!collider) return;
@@ -520,7 +551,15 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
       yawRef.current += ride.yawDelta;
     }
     const speedSq = velocityRef.current.x ** 2 + velocityRef.current.z ** 2;
-    if (speedSq > 1e-4) {
+    // Magnet yaw (issue #163): an active magnet overrides the movement yaw —
+    // the body turns toward the interactable at MAGNET_CONFIG.yawRateRadS
+    // (rate-limited, no snapping). Standing still with no magnet keeps the
+    // prior behavior (rotation only while moving / riding).
+    if (magnet) {
+      yawRef.current = stepYawToward(yawRef.current, magnet.yawTarget, MAGNET_CONFIG.yawRateRadS * delta);
+      YAW_QUATERNION.setFromAxisAngle(Y_AXIS, yawRef.current);
+      body.setNextKinematicRotation(YAW_QUATERNION);
+    } else if (speedSq > 1e-4) {
       const targetYaw = Math.atan2(velocityRef.current.x, velocityRef.current.z);
       yawRef.current = stepYawToward(yawRef.current, targetYaw, MOVEMENT_CONFIG.rotationSpeed * delta);
       YAW_QUATERNION.setFromAxisAngle(Y_AXIS, yawRef.current);
