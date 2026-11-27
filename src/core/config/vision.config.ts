@@ -72,6 +72,22 @@ export const VISION_CONFIG = {
     depthThreshold: 0.02,
     /** View-space normal distance that counts as a crease/interior edge. */
     normalThreshold: 0.25,
+    /**
+     * Anti-alias ramp half-width as a FRACTION of each threshold (issue
+     * #199): the binary `step()` edge tests become symmetric `smoothstep`
+     * ramps of this half-width, killing the 1-px flicker of hard thresholding
+     * while keeping the same nominal edge positions (0.5 = one threshold
+     * either side).
+     */
+    aaWidth: 0.5,
+    /**
+     * Far-distance edge fade in meters (issue #199): line opacity starts
+     * ramping down at `farFadeStartM` view distance and is fully gone at
+     * `farFadeEndM`, so the 1-px silhouettes of distant geometry fade out
+     * instead of aliasing.
+     */
+    farFadeStartM: 40,
+    farFadeEndM: 80,
     /** Line opacity over the schematic fill. */
     opacity: 1.0,
   },
