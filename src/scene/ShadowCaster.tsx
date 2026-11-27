@@ -1,18 +1,29 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Vector3, type Object3D, type SpotLight as ThreeSpotLight } from 'three';
+import {
+  CylinderGeometry,
+  Quaternion,
+  Vector3,
+  type Group,
+  type Object3D,
+  type SpotLight as ThreeSpotLight,
+} from 'three';
 import { BlenderAsset, type NamedNodeMap } from '@/assets-pipeline';
 import { FrequencyNode, type FrequencyNodeProps } from '@/entities/FrequencyNode';
 import { getFrequencyNode } from '@/entities/frequencyNodeRuntime';
 import type { Band, LightFocusParams } from '@/core/config';
-import { useSettingsStore } from '@/core/store';
+import { QUALITY_CONFIG, VISION_CONFIG } from '@/core/config';
+import { useSettingsStore, useVisionStore } from '@/core/store';
 import {
   reflectorAimDirection,
-  reflectorCastsShadow,
+  reflectorShadowBudget,
+  reflectorShadowMapSize,
   registerReflectorFocus,
   stepReflectorRotor,
 } from '@/core/systems/reflectorFocus';
 import { reflectorLightIntensity } from '@/core/systems/visionSettings';
+import { makeSoftVolumetricMaterial } from './softVolumetricMaterial';
+import { REFLECTOR_BEAM, beamConeParams } from './volumetricBeamMath';
 
 /**
  * Generic REFLECTOR with a real shadow-casting spotlight (SPEC 02 §2 family
@@ -34,9 +45,12 @@ import { reflectorLightIntensity } from '@/core/systems/visionSettings';
  *    shadow that fails detection (the shadow-vs-detection loop since E09).
  * 3. LIGHT: a real spotlight aimed along the focus direction (imperative
  *    `.target` wiring, same convention as LevelAmbience E08) whose
- *    `castShadow` toggles by CAMERA PROXIMITY (`castShadowRadiusM`, default
- *    40 m — SPEC 09 §N5 shadow-budget pass: only reflectors near the camera
- *    pay the shadow map; a plain three.js property write, no React state).
+ *    `castShadow` toggles by CAMERA PROXIMITY AND QUALITY BUDGET
+ *    (`reflectorShadowBudget` — issue #194: the `low` preset never pays a
+ *    reflector shadow map; map size = preset `shadowMapSize` capped at 1024;
+ *    bias + normalBias suppress surface acne; plain three.js property writes,
+ *    no React state). In normal vision a subtle additive Fresnel beam cone
+ *    rides the aim (hidden while Schematic Vision draws its own volume).
  * 4. VISION: `scene/vision/ReflectorVolumes` draws the registered volume
  *    (light-volume reveal layer); this component adds nothing per frame for
  *    it — the registry write IS the whole contract.
@@ -86,6 +100,11 @@ const TARGET_AHEAD_M = 5;
 const YAW_JOINT_NODE = 'YawJoint';
 /** Base spotlight intensity (reduced ×0.5 by the reduce-flicker setting). */
 const BASE_LIGHT_INTENSITY = 200;
+/** Shadow acne suppression (issue #194): depth + normal bias for the spot. */
+const SHADOW_BIAS = -0.0005;
+const SHADOW_NORMAL_BIAS = 0.03;
+/** +Y (CylinderGeometry axis) scratch for the beam orientation quaternion. */
+const BEAM_AXIS_Y = new Vector3(0, 1, 0);
 
 export interface ShadowCasterProps {
   config: ShadowCasterConfig;
@@ -94,7 +113,12 @@ export interface ShadowCasterProps {
 
 export function ShadowCaster({ config, frequency }: ShadowCasterProps) {
   const lightRef = useRef<ThreeSpotLight>(null);
+  const beamRef = useRef<Group>(null);
   const targetRef = useRef<Object3D>(null);
+  // Quality preset (issue #194): the shadow budget reads the ACTIVE preset —
+  // the `low` preset must never pay a reflector shadow map. Re-render only on
+  // quality changes; the per-frame write stays a plain property write.
+  const preset = QUALITY_CONFIG[useSettingsStore((state) => state.quality)];
   // PROP-N5-01 asset joints (yaw driven per frame; pitch is baked in-data).
   const nodesRef = useRef<NamedNodeMap | null>(null);
   // Initial values computed OUTSIDE the refs (react-hooks/refs: no ref
@@ -131,7 +155,42 @@ export function ShadowCaster({ config, frequency }: ShadowCasterProps) {
   }, []);
 
   // Scratch objects (module-level, mutated inside the frame only).
-  const scratch = useMemo(() => ({ aim: new Vector3() }), []);
+  const scratch = useMemo(
+    () => ({ aim: new Vector3(), beamTarget: new Vector3(), beamQuat: new Quaternion() }),
+    [],
+  );
+
+  // Normal-vision beam cone (issue #194): open-ended cylinder filling the
+  // spotlight cone, rendered with the shared soft-volumetric additive shader.
+  // Mount-time constants — the frame only orients/positions the group.
+  const beam = useMemo(() => {
+    const { mouthRadius, baseRadius, length } = beamConeParams(
+      config.focusAngleRad,
+      config.focusDistanceM,
+    );
+    return {
+      length,
+      halfLength: length / 2,
+      geometry: new CylinderGeometry(mouthRadius, baseRadius, length, 16, 1, true),
+      material: makeSoftVolumetricMaterial({
+        color: config.color ?? COLOR_DEFAULT,
+        opacity: REFLECTOR_BEAM.peakOpacity,
+        fresnelPower: REFLECTOR_BEAM.fresnelPower,
+        fresnelBase: REFLECTOR_BEAM.fresnelBase,
+        fresnelGain: REFLECTOR_BEAM.fresnelGain,
+        endFadeFraction: REFLECTOR_BEAM.endFadeFraction,
+      }),
+    };
+  }, [config.focusAngleRad, config.focusDistanceM, config.color]);
+  const beamHalfLen = beam.halfLength;
+
+  // Dispose the beam GPU resources on unmount.
+  useEffect(() => {
+    return () => {
+      beam.geometry.dispose();
+      beam.material.dispose();
+    };
+  }, [beam]);
 
   useFrame((state, delta) => {
     // 1. Rotor governance: an active receiver effect = injection = rotation.
@@ -160,12 +219,40 @@ export function ShadowCaster({ config, frequency }: ShadowCasterProps) {
     const yawJoint = nodesRef.current?.[YAW_JOINT_NODE];
     if (yawJoint) yawJoint.rotation.y = yaw;
 
-    // 4. Shadow-budget proximity rule (SPEC 09 §N5): only reflectors within
-    //    `castShadowRadius` of the camera pay the shadow map (pure rule in
+    // 4. Shadow-budget rule (SPEC 09 §N5 + issue #194): only reflectors
+    //    within `castShadowRadius` of the camera AND on a shadows-enabled
+    //    quality preset pay the shadow map (pure rules in
     //    core/systems/reflectorFocus — unit-tested).
-    const near = reflectorCastsShadow(config.origin, state.camera.position, castShadowRadius);
+    const near = reflectorShadowBudget(
+      config.origin,
+      state.camera.position,
+      castShadowRadius,
+      preset.shadows,
+    );
     const light = lightRef.current;
     if (light && light.castShadow !== near) light.castShadow = near;
+
+    // 4b. Normal-vision atmospheric beam (issue #194): an additive
+    //     Fresnel-faded open cone along the live aim, hidden while Schematic
+    //     Vision draws its own reveal volume. Pure orientation write, no
+    //     React state.
+    const beam = beamRef.current;
+    if (beam) {
+      const { visionActive } = useVisionStore.getState();
+      beam.visible = !visionActive && focus.active;
+      if (beam.visible) {
+        scratch.beamTarget
+          .set(aim[0], aim[1], aim[2])
+          .normalize();
+        scratch.beamQuat.setFromUnitVectors(BEAM_AXIS_Y, scratch.beamTarget);
+        beam.quaternion.copy(scratch.beamQuat);
+        beam.position.set(
+          config.origin[0] + aim[0] * beamHalfLen,
+          config.origin[1] + aim[1] * beamHalfLen,
+          config.origin[2] + aim[2] * beamHalfLen,
+        );
+      }
+    }
 
     // 5. Reduce-flicker accessibility (SPEC 04 §4 — RF-106, issue #124): the
     //    sweeping reflector spotlight is the game's strobe-like light source;
@@ -242,7 +329,10 @@ export function ShadowCaster({ config, frequency }: ShadowCasterProps) {
           }}
         />
       </group>
-      {/* The REAL shadow-casting spotlight along the live aim. */}
+      {/* The REAL shadow-casting spotlight along the live aim. Budget
+          (issue #194): map size from the quality preset capped at 1024,
+          biases kill surface acne, `castShadow` is frame-gated by
+          `reflectorShadowBudget` (quality + proximity). */}
       <object3D ref={targetRef} />
       <spotLight
         ref={lightRef}
@@ -252,9 +342,22 @@ export function ShadowCaster({ config, frequency }: ShadowCasterProps) {
         intensity={BASE_LIGHT_INTENSITY}
         color={color}
         penumbra={0.4}
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
+        castShadow={false}
+        shadow-mapSize-width={reflectorShadowMapSize(preset.shadowMapSize)}
+        shadow-mapSize-height={reflectorShadowMapSize(preset.shadowMapSize)}
+        shadow-bias={SHADOW_BIAS}
+        shadow-normalBias={SHADOW_NORMAL_BIAS}
       />
+      {/* Normal-vision atmospheric beam cone (issue #194): additive,
+          Fresnel-faded, open-ended; hidden while Schematic Vision draws the
+          reveal volume. Excluded from the schematic material swap. */}
+      <group
+        ref={beamRef}
+        visible={false}
+        userData={{ [VISION_CONFIG.excludeTag]: true }}
+      >
+        <mesh geometry={beam.geometry} material={beam.material} />
+      </group>
       {receiverProps && <FrequencyNode {...receiverProps} />}
     </group>
   );

@@ -8,6 +8,8 @@ import {
   reflectorFocusCount,
   registerReflectorFocus,
   reflectorCastsShadow,
+  reflectorShadowBudget,
+  reflectorShadowMapSize,
   resetReflectorFoci,
   stepReflectorRotor,
   subscribeReflectorFoci,
@@ -170,5 +172,49 @@ describe('reflectorCastsShadow (shadow-budget proximity rule, SPEC 09 §N5)', ()
       const casting = origins.filter((o) => reflectorCastsShadow(o, camera, RADIUS)).length;
       expect(casting).toBe(1);
     }
+  });
+});
+
+describe('reflectorShadowBudget (quality gate + proximity, issue #194)', () => {
+  const ORIGIN = [25, 7, 9] as const;
+  const RADIUS = 40;
+  const NEAR = { x: 25, y: 1, z: 9 };
+  const FAR = { x: 65, y: 1, z: 9 };
+
+  it('low quality never casts shadows, even inside the radius', () => {
+    expect(reflectorShadowBudget(ORIGIN, NEAR, RADIUS, false)).toBe(false);
+  });
+
+  it('shadows-enabled presets cast only inside the radius', () => {
+    expect(reflectorShadowBudget(ORIGIN, NEAR, RADIUS, true)).toBe(true);
+    expect(reflectorShadowBudget(ORIGIN, FAR, RADIUS, true)).toBe(false);
+  });
+
+  it('disabling shadows wins over proximity (no shadow map on low)', () => {
+    // The bug the issue reports: ShadowCaster set `castShadow = near`,
+    // ignoring the quality toggle. Near camera + shadows off = no map.
+    expect(reflectorShadowBudget(ORIGIN, { x: 25, y: 7, z: 9 }, 0.001, false)).toBe(false);
+  });
+
+  it('stays consistent with reflectorCastsShadow when shadows are on', () => {
+    for (const camera of [NEAR, FAR, { x: 0, y: 0, z: 0 }]) {
+      expect(reflectorShadowBudget(ORIGIN, camera, RADIUS, true)).toBe(
+        reflectorCastsShadow(ORIGIN, camera, RADIUS),
+      );
+    }
+  });
+});
+
+describe('reflectorShadowMapSize (resolution cap, issue #194)', () => {
+  it('caps the preset map at 1024 px', () => {
+    expect(reflectorShadowMapSize(2048)).toBe(1024); // high preset
+    expect(reflectorShadowMapSize(1024)).toBe(1024); // medium preset
+    expect(reflectorShadowMapSize(512)).toBe(512); // low preset, untouched
+  });
+
+  it('honors a custom cap and clamps degenerate inputs', () => {
+    expect(reflectorShadowMapSize(2048, 512)).toBe(512);
+    expect(reflectorShadowMapSize(0)).toBe(0);
+    expect(reflectorShadowMapSize(-100)).toBe(0); // clamp, never negative
   });
 });
