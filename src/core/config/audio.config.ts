@@ -353,6 +353,62 @@ export const STING_CONFIG = {
 } as const;
 
 /**
+ * Locomotion audio (issue #188): procedural footstep / jump / landing cues
+ * wired to the `player:footstep` / `player:jumped` / `player:landed` bus
+ * events. All synthesis parameters for the `core/audio` tone builders live
+ * here (config stays leaf-level; `core/audio` reads, never writes).
+ */
+export const LOCOMOTION_AUDIO_CONFIG = {
+  /**
+   * Footsteps (stride-distance cadence): one cue per footfall, detected by
+   * traveled distance so the cadence stays locked to the feet at any
+   * playback speed.
+   */
+  footstep: {
+    /**
+     * Distance per footfall while WALKING, in m (tuning 0.7–1.0): at walk
+     * cruise 3.2 m/s this is ~3.6 steps/s.
+     */
+    strideWalkM: 0.9,
+    /**
+     * Distance per footfall while RUNNING, in m (tuning 1.1–1.6): at run
+     * cruise 6.0 m/s this is ~4.3 steps/s — faster but longer strides.
+     */
+    strideRunM: 1.4,
+    /**
+     * Minimum ground speed (m/s) for a step to count: below this the player
+     * is idle shuffling / pushing against a wall and no cue plays.
+     */
+    minSpeedMps: 0.5,
+    /** Dry footstep on a hard surface (metal walkway / stone): noise heel + low thump. */
+    walk: { durationS: 0.12, thumpHz: 95, thumpEndHz: 55, noiseGain: 0.4, filterHz: 900, gain: 0.35 } as const,
+    /** Running footstep: heavier, lower, louder than the walk step. */
+    run: { durationS: 0.14, thumpHz: 75, thumpEndHz: 42, noiseGain: 0.5, filterHz: 1100, gain: 0.5 } as const,
+    /** Wading footstep (SPEC 09 §N4 water rule): splash-dominant, brighter, wetter tail. */
+    wade: { durationS: 0.3, thumpHz: 120, thumpEndHz: 70, noiseGain: 0.85, filterHz: 1800, gain: 0.45 } as const,
+  },
+  /** Jump takeoff: a short filtered scuff — effort, not a sting. */
+  jump: { durationS: 0.18, startHz: 150, endHz: 95, noiseGain: 0.35, filterHz: 1400, gain: 0.4 } as const,
+  /**
+   * Landing: a low thump whose loudness scales with the fall impact (0..1,
+   * normalized against `terminalFallRefMps`).
+   */
+  land: {
+    durationS: 0.32,
+    startHz: 130,
+    endHz: 50,
+    noiseGain: 0.5,
+    filterHz: 800,
+    gain: 0.7,
+    /**
+     * Vertical fall speed (m/s) that maps to impact 1.0 — the controller's
+     * terminal fall speed (JUMP_CONFIG.terminalFallSpeedMps).
+     */
+    terminalFallRefMps: 30,
+  } as const,
+} as const;
+
+/**
  * Character voice signatures (SPEC 10 §1.1 rule D-12, issue #41 part 4):
  * a short synthetic murmur runs under each displayed dialogue line — no
  * recorded voices, ever. One timbre per diegetic channel, loosely synced to
@@ -1486,5 +1542,6 @@ export const AUDIO_CONFIG = {
   ambience: AMBIENCE_CONFIG,
   music: MUSIC_CONFIG,
   voiceBudget: VOICE_BUDGET_CONFIG,
+  locomotion: LOCOMOTION_AUDIO_CONFIG,
   volumeSmoothingS: AUDIO_VOLUME_SMOOTHING_S,
 } as const;
