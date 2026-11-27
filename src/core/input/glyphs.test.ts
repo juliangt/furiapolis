@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { forceInputDevice, getLastInputDevice, subscribeLastInputDevice } from './input';
-import { actionGlyph, formatActionTokens, keyboardKeyLabel, slotGlyphs } from './glyphs';
+import { actionGlyph, formatActionTokens, keyboardKeyLabel, slotGlyphs, toolActionGlyph } from './glyphs';
 import { KEYBOARD_KEYMAP_TOGGLE, KEYBOARD_MAP, KEYBOARD_SLOT_KEYS } from '../config';
 
 describe('keyboardKeyLabel', () => {
@@ -47,6 +47,24 @@ describe('actionGlyph', () => {
     }
     expect(taken.get('KeyZ')).toBe('absorb');
     expect(taken.get('KeyC')).toBe('inject');
+  });
+});
+
+describe('toolActionGlyph (issue #185)', () => {
+  it('shows the canonical mouse bindings LMB / RMB for absorb/inject on keyboard', () => {
+    expect(toolActionGlyph('absorb', 'keyboard')).toBe('LMB');
+    expect(toolActionGlyph('inject', 'keyboard')).toBe('RMB');
+  });
+
+  it('falls back to the key letter for actions without a mouse binding', () => {
+    expect(toolActionGlyph('invertPhase', 'keyboard')).toBe('Q');
+    expect(toolActionGlyph('pulse', 'keyboard')).toBe('R');
+  });
+
+  it('delegates to the gamepad map unchanged', () => {
+    expect(toolActionGlyph('absorb', 'gamepad')).toBe('LT');
+    expect(toolActionGlyph('inject', 'gamepad')).toBe('RT');
+    expect(toolActionGlyph('invertPhase', 'gamepad')).toBe('LB');
   });
 });
 

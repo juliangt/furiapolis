@@ -231,7 +231,7 @@ export function TargetingSystem() {
       : SPECIAL_SAMPLE_COLOR;
     // RF-007 Hz readout: only emitters carry a meaningful frequency.
     const hz = node.kind === 'emitter' ? runtime.hz : null;
-    updateTargetingSnapshot(node.id, resolution.state, resolution.reason, bandColorHex, hz);
+    updateTargetingSnapshot(node.id, resolution.state, resolution.reason, bandColorHex, hz, node.kind);
   });
 
   return null;

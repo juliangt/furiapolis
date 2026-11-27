@@ -276,6 +276,18 @@ describe('targeting snapshot runtime', () => {
     expect(getTargetingSnapshot().hz).toBeNull();
   });
 
+  it('carries the target kind and clears it on idle (issue #185)', () => {
+    updateTargetingSnapshot('em.1', 'hovering', null, '#E8A33D', 42, 'emitter');
+    expect(getTargetingSnapshot().targetKind).toBe('emitter');
+    // Kind change alone counts as a change (defaults to null otherwise).
+    expect(updateTargetingSnapshot('rc.1', 'hovering', null, '#E8A33D', null, 'receiver')).toBe(
+      true,
+    );
+    expect(getTargetingSnapshot().targetKind).toBe('receiver');
+    updateTargetingSnapshot(null, 'idle', null, null, null);
+    expect(getTargetingSnapshot().targetKind).toBeNull();
+  });
+
   it('notifies subscribers only on change, with a fresh copy', () => {
     const seen: TargetingSnapshot[] = [];
     const unsubscribe = subscribeTargeting((snapshot) => seen.push(snapshot));
