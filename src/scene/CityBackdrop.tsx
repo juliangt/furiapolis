@@ -5,14 +5,18 @@ import {
   BoxGeometry,
   CanvasTexture,
   Color,
+  DoubleSide,
   Matrix4,
   MeshBasicMaterial,
   MeshLambertMaterial,
   PlaneGeometry,
   SphereGeometry,
 } from 'three';
-import type { BackdropConfig, BackdropSky } from '@/core/config';
-import { buildSkylineRing, composeBoxMatrix } from './backdropMath';
+import { BlenderAsset } from '@/assets-pipeline';
+import type { ModelAssetId } from '@/assets-pipeline/registry';
+import { t } from '@/core/i18n';
+import type { BackdropConfig, BackdropMural, BackdropSky, BackdropWallRing } from '@/core/config';
+import { buildSkylineRing, buildWallSegments, composeBoxMatrix, MURAL_WALL_OFFSET, projectMuralOnWall } from './backdropMath';
 
 /**
  * CityBackdrop (issue #170): the per-level enclosure layer so no play space
@@ -133,6 +137,140 @@ function SkylineRing({ backdrop }: { backdrop: BackdropConfig }) {
 }
 
 /**
+ * Frozen perimeter wall ring (interior enclosures): one InstancedMesh of
+ * unit boxes laid tangentially around the ring by `buildWallSegments`
+ * (mount-time matrices + per-instance colors, zero per-frame work).
+ */
+function WallRing({ walls }: { walls: BackdropWallRing }) {
+  const ref = useRef<InstancedMesh>(null);
+
+  const segments = useMemo(() => buildWallSegments(walls), [walls]);
+  const geometry = useMemo(() => new BoxGeometry(1, 1, 1), []);
+  const material = useMemo(() => new MeshLambertMaterial(), []);
+
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    segments.forEach((segment, index) => {
+      _matrix.fromArray(
+        composeBoxMatrix(segment.position, segment.yaw, segment.width, segment.height, segment.depth),
+      );
+      mesh.setMatrixAt(index, _matrix);
+      _color.set(walls.palette[segment.colorIndex]);
+      mesh.setColorAt(index, _color);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [segments, walls]);
+
+  if (segments.length === 0) return null;
+  return (
+    <instancedMesh ref={ref} args={[geometry, material, segments.length]} frustumCulled={false} />
+  );
+}
+
+/**
+ * Mural panel canvas: painted Metropolis-style graphic (plaster base, gold
+ * frame band, catalog text via `t()` — player-facing Spanish lives in
+ * core/i18n, AGENTS rule 4). Returns null outside a browser (node test
+ * renders mount the fallback flat material instead).
+ */
+function createMuralTexture(text: string, inkColor: string, baseColor: string): CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = baseColor;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // Frame band (Art Déco double rule).
+  ctx.strokeStyle = inkColor;
+  ctx.lineWidth = 10;
+  ctx.strokeRect(14, 14, canvas.width - 28, canvas.height - 28);
+  // Text (wrapped, centered).
+  ctx.fillStyle = inkColor;
+  ctx.font = 'bold 44px "Georgia", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const words = text.split(' ');
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (ctx.measureText(candidate).width > canvas.width - 80 && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) lines.push(line);
+  const lineHeight = 56;
+  const startY = canvas.height / 2 - ((lines.length - 1) * lineHeight) / 2;
+  lines.forEach((l, index) => ctx.fillText(l, canvas.width / 2, startY + index * lineHeight));
+  return new CanvasTexture(canvas);
+}
+
+/** One mural panel projected onto the wall ring, facing the play volume. */
+function MuralPanel({
+  walls,
+  mural,
+}: {
+  walls: BackdropWallRing;
+  mural: BackdropMural;
+}) {
+  const texture = useMemo(
+    () => createMuralTexture(t(mural.textKey), mural.inkColor, mural.baseColor),
+    [mural],
+  );
+  const geometry = useMemo(() => new PlaneGeometry(mural.width, mural.height), [mural]);
+  const material = useMemo(
+    () =>
+      new MeshBasicMaterial({
+        map: texture ?? undefined,
+        color: texture ? undefined : mural.baseColor,
+        side: DoubleSide,
+      }),
+    [texture, mural],
+  );
+  // On the ring, pulled `MURAL_WALL_OFFSET` inward so it never z-fights.
+  const { position, yaw } = useMemo(() => projectMuralOnWall(walls, mural), [walls, mural]);
+  const inward = [Math.sin(yaw), Math.cos(yaw)] as const;
+  return (
+    <mesh
+      geometry={geometry}
+      material={material}
+      position={[
+        position[0] + inward[0] * MURAL_WALL_OFFSET,
+        position[1],
+        position[2] + inward[1] * MURAL_WALL_OFFSET,
+      ]}
+      rotation-y={yaw}
+    />
+  );
+}
+
+/** Config-driven hero landmark silhouette (registry id from the manifest). */
+function LandmarkSilhouettes({ backdrop }: { backdrop: BackdropConfig }) {
+  if (!backdrop.landmarks?.length) return null;
+  return (
+    <>
+      {backdrop.landmarks.map((landmark, index) => (
+        <BlenderAsset
+          key={index}
+          asset={landmark.asset as ModelAssetId}
+          position={landmark.position}
+          rotation-y={landmark.rotationY}
+          scale={landmark.scale}
+          castShadow={false}
+          receiveShadow={false}
+        />
+      ))}
+    </>
+  );
+}
+
+/**
  * Backdrop root: mount inside each level (thin composition — one line next
  * to `<LevelAmbience>`). Sub-parts no-op when their config block is absent.
  */
@@ -142,6 +280,15 @@ export function CityBackdrop({ backdrop }: { backdrop: BackdropConfig }) {
       <SkyDome sky={backdrop.sky} />
       <GroundDressing backdrop={backdrop} />
       <SkylineRing backdrop={backdrop} />
+      {backdrop.walls && (
+        <>
+          <WallRing walls={backdrop.walls} />
+          {backdrop.murals?.map((mural, index) => (
+            <MuralPanel key={index} walls={backdrop.walls!} mural={mural} />
+          ))}
+        </>
+      )}
+      <LandmarkSilhouettes backdrop={backdrop} />
     </>
   );
 }

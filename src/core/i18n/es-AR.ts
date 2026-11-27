@@ -316,6 +316,14 @@ export const ES_AR_DICTIONARY = {
   'balance.consequence.timer-window.cristal': 'Las válvulas de tiempo se cerrarán un poco antes.',
   'balance.consequence.timer-window.hierro': 'Las válvulas de tiempo darán más margen.',
 
+  // --- Murals — city backdrop layer (issue #170, SPEC 09) ------------------
+  // Painted Metropolis-style wall panels rendered by scene/CityBackdrop.
+  'mural.city.slogan': 'FURIAPOLIS — LA CIUDAD QUE NO DUERME JAMÁS',
+  'mural.usina.warning': 'USINA DEL RIACHUELO — PELIGRO: PRESIÓN VIVA',
+  'mural.aguas.slogan': 'PALACIO DE LAS AGUAS — EL AGUA ES ORDEN',
+  'mural.auditorio.slogan': 'GRAN AUDITORIO — LA ARMONÍA ES LEY',
+  'mural.torre.warning': 'TORRE VARGA — ZONA RESTRINGIDA: CANALIZACIÓN ACTIVA',
+
   // --- Level 01 — meta (SPEC 09 N1) ----------------------------------------
   'level-01.name': 'Las Bóvedas del Subte Profundo',
   'level-01.sign.cota': 'COTA −60 m',
