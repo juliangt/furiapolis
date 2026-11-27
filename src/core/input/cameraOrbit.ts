@@ -209,6 +209,78 @@ export function readOrbitInput(): OrbitDelta {
   };
 }
 
+// Aim pointer reader (issue #178) --------------------------------------------
+//
+// While mouse GAMEPLAY input is disabled there is no pointer lock and no
+// camera orbit, yet the player still needs to move the frequency reticle.
+// This parallel reader accumulates RAW pointer deltas on the same `pointermove`
+// events, deliberately NOT gated by `isMouseInputEnabled()` — the gate only
+// covers camera/actions. Consumers (the scene targeting system) decide whether
+// to poll the deltas based on the mouse setting, keeping core/input
+// store-free and decision-free.
+
+/** Per-frame raw aim deltas returned by `readAimPointerDelta()`. */
+export interface AimPointerDelta {
+  /** Raw pointer delta on x, in px (0 when idle). */
+  dx: number;
+  /** Raw pointer delta on y, in px (positive = moving down). */
+  dy: number;
+}
+
+interface AimAccumulator {
+  pendingDX: number;
+  pendingDY: number;
+  lastClientX: number;
+  lastClientY: number;
+  hasLastClient: boolean;
+}
+
+const aimAccumulator: AimAccumulator = {
+  pendingDX: 0,
+  pendingDY: 0,
+  lastClientX: 0,
+  lastClientY: 0,
+  hasLastClient: false,
+};
+
+/**
+ * Pure accumulation step (no DOM, no gate): movement deltas when available,
+ * client-coordinate fallback for synthetic events / tests.
+ */
+export function aimPointerMove(accumulator: AimAccumulator, event: PointerLikeEvent): void {
+  const dx = event.movementX ?? 0;
+  const dy = event.movementY ?? 0;
+  if (dx !== 0 || dy !== 0) {
+    accumulator.pendingDX += dx;
+    accumulator.pendingDY += dy;
+  } else if (accumulator.hasLastClient) {
+    accumulator.pendingDX += event.clientX - accumulator.lastClientX;
+    accumulator.pendingDY += event.clientY - accumulator.lastClientY;
+  }
+  accumulator.lastClientX = event.clientX;
+  accumulator.lastClientY = event.clientY;
+  accumulator.hasLastClient = true;
+}
+
+function onAimPointerMove(event: Event): void {
+  aimPointerMove(aimAccumulator, event as PointerLikeEvent);
+}
+
+/** Polls and resets the raw aim deltas. Once per frame. */
+export function readAimPointerDelta(): AimPointerDelta {
+  const delta = { dx: aimAccumulator.pendingDX, dy: aimAccumulator.pendingDY };
+  aimAccumulator.pendingDX = 0;
+  aimAccumulator.pendingDY = 0;
+  return delta;
+}
+
+/** Drops any stale accumulated aim deltas (mode switches, tests). */
+export function resetAimPointerDelta(): void {
+  aimAccumulator.pendingDX = 0;
+  aimAccumulator.pendingDY = 0;
+  aimAccumulator.hasLastClient = false;
+}
+
 /** Clears drag state and accumulators (tests, scene teardown). */
 export function resetOrbitInput(): void {
   accumulator.buttons = 0;
@@ -225,6 +297,8 @@ export function attachOrbitInput(target: InputEventTarget): void {
   target.addEventListener('pointermove', onPointerMove);
   target.addEventListener('pointerup', onPointerUp);
   target.addEventListener('blur', onOrbitBlur);
+  // Raw aim reader shares the same events (NOT gated, issue #178).
+  target.addEventListener('pointermove', onAimPointerMove);
   attachedTarget = target;
 }
 
@@ -235,7 +309,9 @@ export function detachOrbitInput(): void {
   attachedTarget.removeEventListener('pointermove', onPointerMove);
   attachedTarget.removeEventListener('pointerup', onPointerUp);
   attachedTarget.removeEventListener('blur', onOrbitBlur);
+  attachedTarget.removeEventListener('pointermove', onAimPointerMove);
   attachedTarget = null;
   resetOrbitInput();
+  resetAimPointerDelta();
   setOrbitPointerLocked(false);
 }

@@ -187,6 +187,25 @@ export const LOCK_CONFIG = {
 } as const;
 
 /**
+ * Aim-offset tunables for the reticle/aim ray (issue #178, not spec-normative):
+ * with mouse gameplay input disabled the camera pitch sits at 0 and the raw
+ * aim ray reads high (pivots at `PLAYER_CAMERA_CONFIG.targetHeight`), so lower
+ * frequency nodes fall outside the aim cone. A small downward default pitch
+ * lowers the ray; while the mouse is disabled, raw pointer deltas nudge the
+ * offset further (accumulated + clamped, no pointer lock / camera orbit).
+ * When the mouse is enabled again the accumulated part resets to 0 and the
+ * camera takes over aiming (only the default downward bias remains).
+ */
+export const AIM_OFFSET_CONFIG = {
+  /** Default downward aim pitch in rad (≈ 4°: reticle starts slightly below center). */
+  defaultDownRad: 4 * (Math.PI / 180),
+  /** Clamp for the TOTAL offset (default + accumulated), in rad each way. */
+  maxRad: 30 * (Math.PI / 180),
+  /** Sensitivity of raw pointer deltas: rad per px of vertical movement. */
+  sensitivityRadPerPx: 0.003,
+} as const;
+
+/**
  * Resonator (E14 / issue #15 part 1, SPEC 09 §N6): special receiver that
  * keeps a visible/audible ECHO after an accepted injection — the temporal
  * chain puzzle's diegetic timer. Duration is the 20 s base fixed by the
@@ -287,6 +306,7 @@ export const FREQUENCY_CONFIG = {
   resonator: RESONATOR_CONFIG,
   chain: RESONANCE_CHAIN_CONFIG,
   dualGate: RESONANCE_DUAL_GATE_CONFIG,
+  aimOffset: AIM_OFFSET_CONFIG,
 } as const;
 
 /** Tuning ranges so dev overlays / tuning tools can validate against SPEC 03. */

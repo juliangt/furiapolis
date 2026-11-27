@@ -4,12 +4,22 @@ import { useRapier } from '@react-three/rapier';
 import { Ray } from '@dimforge/rapier3d-compat';
 import type { PerspectiveCamera } from 'three';
 import { Vector3 } from 'three';
-import { FREQUENCY_CONFIG, bandColor, SPECIAL_SAMPLE_COLOR } from '@/core/config';
 import {
+  FREQUENCY_CONFIG,
+  bandColor,
+  SPECIAL_SAMPLE_COLOR,
+  type Vec3,
+} from '@/core/config';
+import { isMouseInputEnabled, readAimPointerDelta } from '@/core/input';
+import {
+  aimOffsetRadToScreenPercent,
+  applyAimPitchOffset,
+  clampAimOffsetRad,
   effectiveRange,
   isInRange,
   pickBestTarget,
   resolveReticleState,
+  updateAimOffsetSnapshot,
   updateTargetingSnapshot,
   type TargetingNode,
 } from '@/core/systems/targeting';
@@ -44,21 +54,55 @@ import { playerRuntime } from '@/entities/playerRuntime';
  * raycast (same player-exclusion pattern as the CameraRig boom) rejects
  * candidates without line of sight — the pure system receives both via
  * injected parameters, keeping `core/systems/targeting` Rapier-free.
+ *
+ * Issue #178: with mouse gameplay input disabled the camera pitch is pinned
+ * at 0 and the raw camera-forward ray reads high, so lower nodes fall outside
+ * the aim cone. The ray gets a small downward default pitch offset; while the
+ * mouse is disabled, RAW pointer deltas (no pointer lock, no camera orbit)
+ * accumulate into a clamped offset applied to the ray, and the DOM reticle
+ * mirrors it via the aim-offset snapshot. When the mouse is re-enabled the
+ * accumulated part resets (camera takes over aiming) and only the default
+ * bias remains. Zero React state — module runtime mutated per frame.
  */
+
+/** Accumulated (extra, beyond the config default) aim pitch offset, rad. */
+let accumulatedAimOffsetRad = 0;
+
 export function TargetingSystem() {
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
   const { world } = useRapier();
   // Scratch aim direction (three.js interop mutation, per CameraRig).
   const aimDir = useMemo(() => new Vector3(), []);
+  // Scratch offset ray (pure targeting math writes here, zero allocation).
+  const offsetRay = useMemo<Vec3>(() => [0, 0, 0], []);
 
   useFrame(() => {
     camera.getWorldDirection(aimDir);
+
+    // Aim pitch offset (issue #178): the raw deltas are read only while the
+    // mouse is disabled (the gate-open path resets any stale accumulation).
+    if (isMouseInputEnabled()) {
+      accumulatedAimOffsetRad = 0;
+    } else {
+      const delta = readAimPointerDelta();
+      accumulatedAimOffsetRad += delta.dy * FREQUENCY_CONFIG.aimOffset.sensitivityRadPerPx;
+    }
+    const aimOffsetRad = clampAimOffsetRad(
+      FREQUENCY_CONFIG.aimOffset.defaultDownRad + accumulatedAimOffsetRad,
+      FREQUENCY_CONFIG.aimOffset.maxRad,
+    );
+    applyAimPitchOffset([aimDir.x, aimDir.y, aimDir.z], aimOffsetRad, offsetRay);
+    // Mirror the offset to the DOM reticle (percent of viewport height from
+    // center, positive = down; exact for the ray through the screen plane).
+    updateAimOffsetSnapshot(
+      aimOffsetRadToScreenPercent(aimOffsetRad, (camera.fov * Math.PI) / 180),
+    );
+
     const camPos: [number, number, number] = [
       camera.position.x,
       camera.position.y,
       camera.position.z,
     ];
-    const aim: [number, number, number] = [aimDir.x, aimDir.y, aimDir.z];
     const playerPos: [number, number, number] = [
       playerRuntime.position.x,
       playerRuntime.position.y,
@@ -85,7 +129,7 @@ export function TargetingSystem() {
     const { pick, losBlocked } = pickBestTarget(
       frequencyNodeRegistry.values() as Iterable<TargetingNode>,
       camPos,
-      aim,
+      offsetRay,
       FREQUENCY_CONFIG.absorb.aimToleranceDeg,
       { playerPos, hasLineOfSight },
     );

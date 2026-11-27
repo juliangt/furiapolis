@@ -11,10 +11,14 @@ import {
   orbitPointerUp,
   readOrbitInput,
   resetOrbitInput,
+  aimPointerMove,
+  readAimPointerDelta,
+  resetAimPointerDelta,
   setOrbitPointerLocked,
   type OrbitAccumulator,
   type PointerLikeEvent,
 } from './cameraOrbit';
+import { setMouseGateSource } from './mouseGate';
 import { setGamepadSource } from './input';
 
 /** Builds a synthetic pointer event (no DOM required). */
@@ -147,5 +151,80 @@ describe('orbit input DOM wiring', () => {
     dispatch('blur', {});
     dispatch('pointermove', { movementX: 5, movementY: 5 });
     expect(readOrbitInput().pointerDX).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Raw aim pointer reader (issue #178)
+// ---------------------------------------------------------------------------
+
+describe('aim pointer reader — raw deltas, not gated', () => {
+  let target: EventTarget;
+
+  beforeEach(() => {
+    target = new EventTarget();
+    setGamepadSource(() => []);
+    attachOrbitInput(target as never);
+    resetOrbitInput();
+    resetAimPointerDelta();
+  });
+
+  afterEach(() => {
+    detachOrbitInput();
+    setGamepadSource(null);
+    setMouseGateSource(null);
+  });
+
+  function dispatch(type: string, init: Record<string, number>): void {
+    const event = new Event(type);
+    Object.assign(event, init);
+    target.dispatchEvent(event);
+  }
+
+  it('accumulates raw movement deltas and resets after reading', () => {
+    setMouseGateSource(() => true);
+    dispatch('pointermove', { movementX: 4, movementY: 8 });
+    expect(readAimPointerDelta()).toEqual({ dx: 4, dy: 8 });
+    expect(readAimPointerDelta()).toEqual({ dx: 0, dy: 0 });
+  });
+
+  it('still accumulates while the mouse gameplay gate is CLOSED', () => {
+    setMouseGateSource(() => false);
+    dispatch('pointermove', { movementX: 0, movementY: 12 });
+    // Orbit deltas stay gated to zero…
+    expect(readOrbitInput().pointerDY).toBe(0);
+    // …but the raw aim reader delivers the deltas (scene decides).
+    expect(readAimPointerDelta()).toEqual({ dx: 0, dy: 12 });
+  });
+
+  it('falls back to client-coordinate deltas for synthetic events', () => {
+    dispatch('pointermove', { clientX: 100, clientY: 200 });
+    dispatch('pointermove', { clientX: 90, clientY: 230 });
+    expect(readAimPointerDelta()).toEqual({ dx: -10, dy: 30 });
+  });
+
+  it('accumulates across events until read', () => {
+    setMouseGateSource(() => false);
+    dispatch('pointermove', { movementX: 1, movementY: 2 });
+    dispatch('pointermove', { movementX: 3, movementY: 4 });
+    expect(readAimPointerDelta()).toEqual({ dx: 4, dy: 6 });
+  });
+});
+
+describe('aim pointer move — pure accumulation', () => {
+  it('updates the client anchor on every move', () => {
+    const acc = {
+      pendingDX: 0,
+      pendingDY: 0,
+      lastClientX: 0,
+      lastClientY: 0,
+      hasLastClient: false,
+    };
+    aimPointerMove(acc, pointerEvent({ clientX: 10, clientY: 20 }));
+    aimPointerMove(acc, pointerEvent({ clientX: 13, clientY: 15 })); // no movement fields
+    expect(acc.pendingDX).toBe(3);
+    expect(acc.pendingDY).toBe(-5);
+    expect(acc.lastClientX).toBe(13);
+    expect(acc.hasLastClient).toBe(true);
   });
 });

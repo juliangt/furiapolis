@@ -208,6 +208,83 @@ export function resolveReticleState(input: ReticleInput): ReticleResolution {
 }
 
 // ---------------------------------------------------------------------------
+// Aim pitch offset (issue #178): pure math for the mouse-disabled reticle
+// ---------------------------------------------------------------------------
+
+/**
+ * Clamp the TOTAL aim pitch offset (default + accumulated, positive =
+ * downward) to ±`maxAbsRad`. Pure; unit-testable without DOM.
+ */
+export function clampAimOffsetRad(offsetRad: number, maxAbsRad: number): number {
+  return Math.min(maxAbsRad, Math.max(-maxAbsRad, offsetRad));
+}
+
+/**
+ * Rotate an aim direction DOWNWARD by `pitchDownRad` (positive = down)
+ * around the horizontal camera-right axis implied by the direction itself
+ * (Rodrigues rotation; the axis is perpendicular to the direction, so the
+ * formula reduces to `dir·cosθ − up-part·sinθ`). Zero-allocation: writes
+ * into `out` and returns it. Degenerate vertical directions (looking
+ * straight up/down, where the implied right axis collapses) fall back to
+ * the +X axis so the rotation stays well-defined.
+ */
+export function applyAimPitchOffset(
+  dir: Vec3,
+  pitchDownRad: number,
+  out: Vec3 = [0, 0, 0],
+): Vec3 {
+  const len = Math.hypot(dir[0], dir[1], dir[2]);
+  if (len === 0) {
+    out[0] = 0;
+    out[1] = 0;
+    out[2] = 0;
+    return out;
+  }
+  const fx = dir[0] / len;
+  const fy = dir[1] / len;
+  const fz = dir[2] / len;
+  // Camera-right = normalize(forward × up). For a vertical forward this
+  // degenerates; fall back to +X.
+  let rx = fy * 0 - fz * 1;
+  let ry = fz * 0 - fx * 0;
+  let rz = fx * 1 - fy * 0;
+  const rLen = Math.hypot(rx, ry, rz);
+  if (rLen < Number.EPSILON) {
+    rx = 1;
+    ry = 0;
+    rz = 0;
+  } else {
+    rx /= rLen;
+    ry /= rLen;
+    rz /= rLen;
+  }
+  // k × v with k = right: the component that pitches the direction down
+  // (for forward -Z, right +X → k×v = +Y; subtracting it lowers the ray).
+  const kxvX = ry * fz - rz * fy;
+  const kxvY = rz * fx - rx * fz;
+  const kxvZ = rx * fy - ry * fx;
+  const cos = Math.cos(pitchDownRad);
+  const sin = Math.sin(pitchDownRad);
+  out[0] = fx * cos - kxvX * sin;
+  out[1] = fy * cos - kxvY * sin;
+  out[2] = fz * cos - kxvZ * sin;
+  return out;
+}
+
+/**
+ * Convert a downward aim pitch (rad, positive = down) into the reticle's
+ * vertical screen offset as a PERCENT of the viewport height from center
+ * (positive = below center), using the pinhole-camera approximation
+ * `tan(offset) / (2·tan(fov/2))`. This is exact for the ray through the
+ * screen center plane; the DOM reticle mirrors it via `translateY(vh)`.
+ */
+export function aimOffsetRadToScreenPercent(offsetRad: number, fovRad: number): number {
+  const halfFov = fovRad / 2;
+  if (halfFov <= 0 || halfFov >= Math.PI / 2) return 0;
+  return (Math.tan(offsetRad) / (2 * Math.tan(halfFov))) * 100;
+}
+
+// ---------------------------------------------------------------------------
 // Runtime snapshot (module-level, mutated in place — no per-frame React)
 // ---------------------------------------------------------------------------
 
@@ -291,4 +368,50 @@ export function subscribeTargeting(listener: TargetingListener): () => void {
  */
 export function getTargetingSnapshot(): TargetingSnapshot {
   return { ...targetingRuntime };
+}
+
+// ---------------------------------------------------------------------------
+// Aim-offset snapshot (issue #178): mirrors the aim ray offset to the DOM
+// ---------------------------------------------------------------------------
+
+/**
+ * Vertical reticle offset as a percent of the viewport height from center
+ * (positive = below center). Kept SEPARATE from `TargetingSnapshot` so the
+ * offset can move every frame while the pointer moves without touching the
+ * change-only target state (reticle only re-renders while the offset moves).
+ */
+export interface AimOffsetSnapshot {
+  offsetYPercent: number;
+}
+
+/** Module-level aim-offset snapshot, written by the scene frame system. */
+export const aimOffsetRuntime: AimOffsetSnapshot = { offsetYPercent: 0 };
+
+type AimOffsetListener = (snapshot: AimOffsetSnapshot) => void;
+
+const aimOffsetListeners = new Set<AimOffsetListener>();
+
+/**
+ * Write the vertical reticle offset (percent, positive = down). Change-only
+ * like `updateTargetingSnapshot`; returns whether anything changed.
+ */
+export function updateAimOffsetSnapshot(offsetYPercent: number): boolean {
+  if (aimOffsetRuntime.offsetYPercent === offsetYPercent) return false;
+  aimOffsetRuntime.offsetYPercent = offsetYPercent;
+  const copy: AimOffsetSnapshot = { offsetYPercent };
+  for (const listener of aimOffsetListeners) listener(copy);
+  return true;
+}
+
+/** Subscribe to aim-offset CHANGES (fresh copy per notification). */
+export function subscribeAimOffset(listener: AimOffsetListener): () => void {
+  aimOffsetListeners.add(listener);
+  return () => {
+    aimOffsetListeners.delete(listener);
+  };
+}
+
+/** Current aim-offset snapshot as a fresh copy (seed-on-mount like targeting). */
+export function getAimOffsetSnapshot(): AimOffsetSnapshot {
+  return { ...aimOffsetRuntime };
 }

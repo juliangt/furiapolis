@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { REJECTION_REASON_LABELS, RETICLE_HZ_CONFIG, TOOL_HUD_LABELS } from '@/core/config';
 import { gameEvents } from '@/core/events';
-import { getTargetingSnapshot, subscribeTargeting, type TargetingSnapshot } from '@/core/systems/targeting';
+import {
+  getAimOffsetSnapshot,
+  getTargetingSnapshot,
+  subscribeAimOffset,
+  subscribeTargeting,
+  type AimOffsetSnapshot,
+  type TargetingSnapshot,
+} from '@/core/systems/targeting';
 import './ui.css';
 
 /** Duration of the transient invert/pulse reticle flashes, in ms. */
@@ -30,6 +37,10 @@ export function Reticle() {
   // Seeded lazily from the CURRENT runtime: updates are change-only, so a
   // state written before mount would otherwise never reach us (part 9 fix).
   const [snapshot, setSnapshot] = useState<TargetingSnapshot>(getTargetingSnapshot);
+  // Aim pitch offset mirror (issue #178): percent of viewport height from
+  // center (positive = down), updated only on CHANGE — matches the offset
+  // applied to the aim ray in `scene/TargetingSystem`.
+  const [aimOffset, setAimOffset] = useState<AimOffsetSnapshot>(getAimOffsetSnapshot);
   // Transient flash signal; a timeout ref clears it without leaking timers.
   const [flash, setFlash] = useState<'invert' | 'discard' | 'pulse' | 'pulse-failed' | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -67,6 +78,8 @@ export function Reticle() {
 
   // Subscribe to snapshot CHANGES (event rate, never frame rate).
   useEffect(() => subscribeTargeting(setSnapshot), []);
+  // Aim-offset CHANGES (only while the offset moves — issue #178).
+  useEffect(() => subscribeAimOffset(setAimOffset), []);
 
   const { state, reason } = snapshot;
   const bandClass =
@@ -87,7 +100,13 @@ export function Reticle() {
           : '';
 
   return (
-    <div className={`reticle ${bandClass} ${flashClass} ${toolLocked ? 'reticle--tool-locked' : ''}`} aria-hidden>
+    <div
+      className={`reticle ${bandClass} ${flashClass} ${toolLocked ? 'reticle--tool-locked' : ''}`}
+      // Mirrors the aim-ray pitch offset: percent of viewport height → vh
+      // (positive = below center), so the DOM reticle tracks the ray exactly.
+      style={{ transform: `translateY(${aimOffset.offsetYPercent}vh)` }}
+      aria-hidden
+    >
       <span
         className="reticle__ring"
         style={state === 'idle' ? undefined : { borderColor: snapshot.bandColorHex ?? undefined }}

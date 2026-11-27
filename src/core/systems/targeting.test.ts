@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AIM_OFFSET_CONFIG } from '../config';
 import { resolveReticleState } from './targeting';
 
 /**
@@ -6,15 +7,23 @@ import { resolveReticleState } from './targeting';
  * Geometry helpers are tested via the re-exported pure module below.
  */
 import {
+  aimOffsetRadToScreenPercent,
+  aimOffsetRuntime,
   angularDistance,
+  applyAimPitchOffset,
+  clampAimOffsetRad,
   effectiveRange,
+  getAimOffsetSnapshot,
   getTargetingSnapshot,
   isInCone,
   isInRange,
   pickBestTarget,
+  subscribeAimOffset,
   subscribeTargeting,
   targetingRuntime,
+  updateAimOffsetSnapshot,
   updateTargetingSnapshot,
+  type AimOffsetSnapshot,
   type TargetingNode,
   type TargetingSnapshot,
 } from './targeting';
@@ -279,5 +288,115 @@ describe('targeting snapshot runtime', () => {
     expect(seen[0]).not.toBe(targetingRuntime); // copies, never the live object
     expect(seen[0].hz).toBe(42);
     updateTargetingSnapshot(null, 'idle', null, null, null);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Aim pitch offset (issue #178)
+// ---------------------------------------------------------------------------
+
+describe('clampAimOffsetRad', () => {
+  it('clamps to ±maxAbsRad', () => {
+    const max = 0.5;
+    expect(clampAimOffsetRad(0.7, max)).toBe(max);
+    expect(clampAimOffsetRad(-0.7, max)).toBe(-max);
+    expect(clampAimOffsetRad(0.2, max)).toBe(0.2);
+  });
+});
+
+describe('applyAimPitchOffset', () => {
+  it('rotates a level ray downward (positive pitch = down)', () => {
+    // Forward -Z, 10° down: y must become negative, z magnitude shrinks.
+    const out = applyAimPitchOffset([0, 0, -1], Math.PI / 18);
+    expect(out[1]).toBeLessThan(0);
+    expect(out[2]).toBeLessThan(0);
+    expect(Math.hypot(out[0], out[1], out[2])).toBeCloseTo(1, 12);
+    expect(Math.asin(-out[1])).toBeCloseTo(Math.PI / 18, 10);
+  });
+
+  it('negative pitch rotates upward', () => {
+    expect(applyAimPitchOffset([0, 0, -1], -0.1)[1]).toBeGreaterThan(0);
+  });
+
+  it('normalizes non-unit inputs', () => {
+    const out = applyAimPitchOffset([0, 0, -5], Math.PI / 18);
+    expect(Math.hypot(out[0], out[1], out[2])).toBeCloseTo(1, 12);
+  });
+
+  it('handles degenerate vertical and zero-length directions', () => {
+    // Straight down: implied right axis collapses → +X fallback keeps it defined.
+    const down = applyAimPitchOffset([0, -1, 0], 0.2);
+    expect(Math.hypot(down[0], down[1], down[2])).toBeCloseTo(1, 12);
+    expect(applyAimPitchOffset([0, 0, 0], 0.2)).toEqual([0, 0, 0]);
+  });
+
+  it('writes into the provided out vector without allocating', () => {
+    const out: [number, number, number] = [1, 1, 1];
+    const result = applyAimPitchOffset([0, 0, -1], 0.1, out);
+    expect(result).toBe(out);
+    expect(result[0]).not.toBe(1);
+  });
+});
+
+describe('aimOffsetRadToScreenPercent', () => {
+  it('maps 0 to the screen center', () => {
+    expect(aimOffsetRadToScreenPercent(0, Math.PI / 3)).toBe(0);
+  });
+
+  it('positive offset lands below center and matches the pinhole projection', () => {
+    const fov = (60 * Math.PI) / 180;
+    const offset = (4 * Math.PI) / 180;
+    const percent = aimOffsetRadToScreenPercent(offset, fov);
+    expect(percent).toBeGreaterThan(0);
+    // tan(offset) / (2·tan(fov/2)) of the viewport height.
+    expect(percent).toBeCloseTo(
+      (Math.tan(offset) / (2 * Math.tan(fov / 2))) * 100,
+      10,
+    );
+    // A 60° fov: 4° down ≈ 6 % of the viewport height.
+    expect(percent).toBeGreaterThan(4);
+    expect(percent).toBeLessThan(8);
+  });
+
+  it('falls back to 0 for degenerate fovs', () => {
+    expect(aimOffsetRadToScreenPercent(0.1, 0)).toBe(0);
+    expect(aimOffsetRadToScreenPercent(0.1, Math.PI)).toBe(0);
+  });
+});
+
+describe('pickBestTarget with a downward aim offset (issue #178 regression)', () => {
+  it('a downward-offset ray reaches a low node the raw camera-forward ray misses', () => {
+    // Camera level at eye height (pitch 0 with mouse disabled); node 6 m away,
+    // ≈ 0.75 m BELOW the camera (≈ 7.7° below the forward ray) — outside the
+    // 6° cone on the raw forward ray, inside it once the default downward
+    // offset rotates the ray down.
+    const camPos: [number, number, number] = [0, 1.6, 0];
+    const aim: [number, number, number] = [0, 0, -1];
+    const lowNode = node('em.low', [0, 0.85, -6]);
+    const toleranceDeg = 6;
+    expect(isInCone(angularDistance(camPos, aim, lowNode.position), toleranceDeg)).toBe(false);
+
+    const offset = applyAimPitchOffset(aim, AIM_OFFSET_CONFIG.defaultDownRad);
+    expect(isInCone(angularDistance(camPos, offset, lowNode.position), toleranceDeg)).toBe(true);
+
+    const { pick } = pickBestTarget([lowNode], camPos, offset, toleranceDeg);
+    expect(pick?.node.id).toBe('em.low');
+  });
+});
+
+describe('aim-offset snapshot (issue #178)', () => {
+  it('is change-only with fresh copies, mirroring the targeting snapshot pattern', () => {
+    const seen: AimOffsetSnapshot[] = [];
+    const unsubscribe = subscribeAimOffset((snapshot) => seen.push(snapshot));
+    expect(updateAimOffsetSnapshot(3.4)).toBe(true);
+    expect(updateAimOffsetSnapshot(3.4)).toBe(false); // no change → no notify
+    updateAimOffsetSnapshot(0);
+    unsubscribe();
+    updateAimOffsetSnapshot(3.4); // unsubscribed → no notify
+    expect(seen).toHaveLength(2);
+    expect(seen[0]).not.toBe(aimOffsetRuntime);
+    expect(seen[0].offsetYPercent).toBe(3.4);
+    expect(getAimOffsetSnapshot().offsetYPercent).toBe(3.4);
+    updateAimOffsetSnapshot(0);
   });
 });
