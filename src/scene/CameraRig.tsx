@@ -21,6 +21,7 @@ import {
   setMouseGateSource,
 } from '@/core/input';
 import { useGameStore, useSettingsStore } from '@/core/store';
+import { gameEvents } from '@/core/events';
 import { getGameDelta } from '@/core/time';
 import { playerRuntime } from '@/entities/playerRuntime';
 import { visionMixState } from './vision/visionMix';
@@ -34,9 +35,18 @@ import {
   integrateAngle,
   invertedPivotLift,
   movementYaw,
+  approachBoomDistance,
   smoothingAlpha,
-  smoothDistance,
 } from './orbitalCameraMath';
+import { blocksSolidRay } from './raycastFilters';
+import {
+  cameraImpactFovKickDeg,
+  cameraImpactShakeOffsetM,
+  createCameraImpactState,
+  damageImpactScale,
+  stepCameraImpact,
+  triggerCameraImpact,
+} from './cameraImpactMath';
 
 interface ScriptedPose {
   position: [number, number, number];
@@ -298,11 +308,12 @@ function OrbitPlayerCamera() {
       { x: pivotRef.current.x, y: pivotRef.current.y, z: pivotRef.current.z },
       { x: offsetVec.x, y: offsetVec.y, z: offsetVec.z },
     );
-    // Exclude the player's own colliders (pivot sits inside the capsule span).
-    const hit = world.castRay(boomRay, cam.maxDistance, true, undefined, undefined, undefined, undefined, (collider) => {
-      const parent = collider.parent();
-      return parent === null || parent.handle !== playerRuntime.rigidBodyHandle;
-    });
+    // Exclude the player's own colliders (pivot sits inside the capsule span)
+    // and sensor volume triggers (issue #184): non-solid sensors must not
+    // pull the camera in.
+    const hit = world.castRay(boomRay, cam.maxDistance, true, undefined, undefined, undefined, undefined, (collider) =>
+      blocksSolidRay(collider, playerRuntime.rigidBodyHandle),
+    );
     const targetDistance = boomDistance(
       hit ? hit.timeOfImpact : null,
       cam.distance,
@@ -311,7 +322,15 @@ function OrbitPlayerCamera() {
       ORBIT_COLLISION_MARGIN,
       cam.collisionFloor,
     );
-    distanceRef.current = smoothDistance(distanceRef.current, targetDistance, alpha);
+    // Issue #184: asymmetric smoothing — near-instant pull-in on occlusion
+    // (no multi-frame wall clipping), smooth ease-out when clear.
+    distanceRef.current = approachBoomDistance(
+      distanceRef.current,
+      targetDistance,
+      delta,
+      cam.boomPullInRate,
+      cam.smoothing,
+    );
 
     // --- Final pose + camera-relative basis for the Player ---------------
     offsetVec.multiplyScalar(distanceRef.current);
@@ -358,12 +377,47 @@ export function CameraRig() {
   // the blended value wins; `updateProjectionMatrix` is only called when the
   // value actually changes.
   const lastFovRef = useRef(camera.fov);
+  // Impact feedback (issue #184): ref-driven trauma/FOV-impulse state fed by
+  // gameplay events; decays on the simulation clock (frozen while paused).
+  const impactState = useRef(createCameraImpactState());
+  useEffect(() => {
+    const impact = PLAYER_CAMERA_CONFIG.impact;
+    const offs = [
+      gameEvents.on('pulse:released', () => {
+        triggerCameraImpact(impactState.current, impact.events.pulseReleased);
+      }),
+      gameEvents.on('harmony:damaged', ({ amount }) => {
+        triggerCameraImpact(impactState.current, impact.events.damaged, damageImpactScale(amount));
+      }),
+      gameEvents.on('boss:attack-fired', () => {
+        triggerCameraImpact(impactState.current, impact.events.bossAttack);
+      }),
+    ];
+    return () => offs.forEach((off) => off());
+  }, []);
   useFrame(() => {
-    const fov = blendFov(mode.fov, VISION_CONFIG.camera.fovDegrees, visionMixState.mix);
+    const delta = getGameDelta();
+    const impact = PLAYER_CAMERA_CONFIG.impact;
+    stepCameraImpact(impactState.current, delta, impact);
+    // Accessibility (issue #184): "reduce flicker" mutes the whole impact
+    // layer (shake + FOV kick) at zero scale, read per-frame via getState().
+    const impactScale = useSettingsStore.getState().reduceFlicker ? 0 : 1;
+    const fov =
+      blendFov(mode.fov, VISION_CONFIG.camera.fovDegrees, visionMixState.mix) +
+      cameraImpactFovKickDeg(impactState.current) * impactScale;
     if (fov !== lastFovRef.current) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
       lastFovRef.current = fov;
+    }
+    // Positional shake rides on top of the finished orbit pose (this frame
+    // callback runs after the child rig's) and only in gameplay mode — the
+    // scripted rigs damp toward their own pose and would feed the offset back.
+    if (modeId === 'orbit-player' && impactScale > 0) {
+      const shake = cameraImpactShakeOffsetM(impactState.current, impact);
+      camera.position.x += shake.x;
+      camera.position.y += shake.y;
+      camera.position.z += shake.z;
     }
   });
   /* eslint-enable react-hooks/immutability */

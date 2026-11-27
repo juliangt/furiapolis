@@ -145,6 +145,13 @@ export const PLAYER_CAMERA_CONFIG = {
   /** Exponential smoothing: α = 12/s (SPEC 06 §2). */
   smoothing: 12,
   /**
+   * Boom pull-in rate when an occlusion hit forces the camera closer
+   * (issue #184, 1/s): near-instant so fast orbit sweeps never leave the
+   * camera inside a wall for several frames. Recovery pull-out keeps the
+   * gentle `smoothing` rate (tuning 30–60).
+   */
+  boomPullInRate: 45,
+  /**
    * Soft auto-follow (issue #91 AC2, not spec-normative — new tuning): when
    * the player moves with meaningful speed and there has been no manual orbit
    * input for `idleDelayS`, the yaw eases toward "behind the movement
@@ -163,6 +170,31 @@ export const PLAYER_CAMERA_CONFIG = {
     strength: 1.5,
     /** Horizontal speed above which the player counts as "moving" (m/s). */
     minSpeedMps: 0.5,
+  },
+  /**
+   * Impact feedback (issue #184): trauma-driven shake + signed FOV impulse
+   * on major gameplay events, applied by the camera rig. The accessibility
+   * "reduce flicker" setting scales the whole layer to zero at runtime.
+   * Strengths: `trauma` in [0, 1] (shake ∝ trauma²), `fovKickDeg` signed
+   * (+ = tighten, − = widen/punch-out). Curves in `scene/cameraImpactMath.ts`.
+   */
+  impact: {
+    /** Linear trauma decay (1/s, tuning 0.8–1.5). */
+    traumaDecayPerS: 1.1,
+    /** Exponential FOV-kick decay (1/s, tuning 4–8). */
+    fovKickDecayPerS: 6,
+    /** Shake oscillation frequency (Hz). */
+    shakeFrequencyHz: 18,
+    /** Peak positional shake at full trauma (m). */
+    shakeMaxOffsetM: 0.12,
+    events: {
+      /** Resonance Pulse release (scene/PulseSystem emits). */
+      pulseReleased: { trauma: 0.35, fovKickDeg: 4 },
+      /** Harmonic Stability damage (scaled by amount, 25 = full). */
+      damaged: { trauma: 0.4, fovKickDeg: -5 },
+      /** Boss attack fired (any phase). */
+      bossAttack: { trauma: 0.3, fovKickDeg: 2.5 },
+    },
   },
 } as const;
 
