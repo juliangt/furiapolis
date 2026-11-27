@@ -37,6 +37,7 @@ import {
   approachBoomDistance,
   smoothingAlpha,
 } from './orbitalCameraMath';
+import { blocksSolidRay } from './raycastFilters';
 
 interface ScriptedPose {
   position: [number, number, number];
@@ -298,11 +299,12 @@ function OrbitPlayerCamera() {
       { x: pivotRef.current.x, y: pivotRef.current.y, z: pivotRef.current.z },
       { x: offsetVec.x, y: offsetVec.y, z: offsetVec.z },
     );
-    // Exclude the player's own colliders (pivot sits inside the capsule span).
-    const hit = world.castRay(boomRay, cam.maxDistance, true, undefined, undefined, undefined, undefined, (collider) => {
-      const parent = collider.parent();
-      return parent === null || parent.handle !== playerRuntime.rigidBodyHandle;
-    });
+    // Exclude the player's own colliders (pivot sits inside the capsule span)
+    // and sensor volume triggers (issue #184): non-solid sensors must not
+    // pull the camera in.
+    const hit = world.castRay(boomRay, cam.maxDistance, true, undefined, undefined, undefined, undefined, (collider) =>
+      blocksSolidRay(collider, playerRuntime.rigidBodyHandle),
+    );
     const targetDistance = boomDistance(
       hit ? hit.timeOfImpact : null,
       cam.distance,
