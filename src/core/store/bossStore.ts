@@ -239,6 +239,8 @@ export const useBossStore = create<BossStoreState>()((set, get) => ({
   attackElapsedS: initialBossTimers(getBossPhase('phase-1').attackTimers),
   watchersNeutralizedS: 0,
   watcherStunned: {},
+  reflectorFlaresS: initialReflectorFlares(),
+  watchersBlinded: false,
   checkpointPhase: 'phase-1',
   defeated: false,
   engaged: initialBossEngaged(),
