@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { CanvasTexture } from 'three';
+import { useFrame } from '@react-three/fiber';
+import { CanvasTexture, type DirectionalLight, Object3D as ThreeObject3D } from 'three';
 import { CuboidCollider, CylinderCollider, RigidBody, useRapier } from '@react-three/rapier';
 import { BlenderAsset } from '@/assets-pipeline';
 import { getColliderPreset } from '@/assets-pipeline/registry';
@@ -24,6 +25,8 @@ import {
 } from '@/core/store';
 import { classifyBand } from '@/core/systems/frequency';
 import { targetingRuntime } from '@/core/systems/targeting';
+import { getGameDelta } from '@/core/time';
+import { shadowFollowTransform } from '../shadowFollowMath';
 import { countPhysicsWorld, physicsBudgetSample } from '../physicsBudget';
 import { playerRuntime, requestTeleport } from '@/entities/playerRuntime';
 import { TargetingSystem } from '../TargetingSystem';
@@ -92,7 +95,6 @@ export function LevelAmbience({ ambience }: { ambience: LevelAmbienceData }) {
   const quality = useSettingsStore((state) => state.quality);
   const preset = QUALITY_CONFIG[quality];
   const lighting = ambience.lighting;
-  const keyShadow = lighting?.key.shadow;
 
   return (
     <>
@@ -111,21 +113,15 @@ export function LevelAmbience({ ambience }: { ambience: LevelAmbienceData }) {
             intensity={lighting.hemisphere.intensity}
           />
           {/* The stratum's single dynamic-shadow light (budget rule). */}
-          <directionalLight
-            castShadow={preset.shadows}
+          <KeyShadowLight
             position={lighting.key.position}
             color={lighting.key.color}
             intensity={lighting.key.intensity}
-            shadow-mapSize-width={preset.shadowMapSize}
-            shadow-mapSize-height={preset.shadowMapSize}
-            shadow-camera-near={1}
-            shadow-camera-far={(keyShadow?.cameraExtent ?? 60) * 2.5}
-            shadow-camera-left={-(keyShadow?.cameraExtent ?? 60)}
-            shadow-camera-right={keyShadow?.cameraExtent ?? 60}
-            shadow-camera-top={keyShadow?.cameraExtent ?? 60}
-            shadow-camera-bottom={-(keyShadow?.cameraExtent ?? 60)}
-            shadow-bias={keyShadow?.bias ?? -0.0004}
-            shadow-normalBias={keyShadow?.normalBias ?? 0.02}
+            extentM={lighting.key.shadow?.cameraExtent ?? 60}
+            bias={lighting.key.shadow?.bias ?? -0.0004}
+            normalBias={lighting.key.shadow?.normalBias ?? 0.02}
+            shadowMapSize={preset.shadowMapSize}
+            castShadow={preset.shadows}
           />
           <directionalLight position={lighting.rim.position} color={lighting.rim.color} intensity={lighting.rim.intensity} />
           <directionalLight position={lighting.fill.position} color={lighting.fill.color} intensity={lighting.fill.intensity} />
@@ -145,6 +141,96 @@ export function LevelAmbience({ ambience }: { ambience: LevelAmbienceData }) {
           decay={accent.decay}
         />
       ))}
+    </>
+  );
+}
+
+/** Cap on the key shadow ortho half-extent (issue #192): values above this
+ * spread the shadow map so thin that shadows turn coarse/shimmering; the
+ * follow rig keeps the frustum on the player, so a tight extent suffices. */
+const KEY_SHADOW_MAX_EXTENT_M = 32;
+
+/**
+ * The stratum's key `directionalLight` with a player-following shadow
+ * frustum (issue #192). The light used to sit static at its configured
+ * position with the default `.target` at the world origin — N2 (playable
+ * space at x≈203..231) received zero key shadows and wide levels starved
+ * texel density. Both the light and its target now follow
+ * `playerRuntime.position` through the pure `shadowFollowTransform` (texel
+ * snapping included), preserving the configured light direction vector.
+ */
+function KeyShadowLight({
+  position,
+  color,
+  intensity,
+  extentM,
+  bias,
+  normalBias,
+  shadowMapSize,
+  castShadow,
+}: {
+  position: Vec3;
+  color: string;
+  intensity: number;
+  extentM: number;
+  bias: number;
+  normalBias: number;
+  shadowMapSize: number;
+  castShadow: boolean;
+}) {
+  const lightRef = useRef<DirectionalLight>(null);
+  // The target must live in the scene graph for three to honor its matrix.
+  const targetObj = useMemo(() => new ThreeObject3D(), []);
+  const configured = useMemo(
+    () => ({
+      distance: Math.hypot(position[0], position[1], position[2]),
+      dir: { x: -position[0], y: -position[1], z: -position[2] },
+    }),
+    [position],
+  );
+
+  useFrame(() => {
+    // Simulation clock (issue #187 convention): frozen while paused.
+    if (getGameDelta() === 0) return;
+    const light = lightRef.current;
+    if (!light) return;
+    const p = playerRuntime.position;
+    const t = shadowFollowTransform(
+      { x: p.x, y: p.y, z: p.z },
+      configured.dir,
+      configured.distance,
+      extentM,
+      shadowMapSize,
+      KEY_SHADOW_MAX_EXTENT_M,
+    );
+    light.position.set(t.lightX, t.lightY, t.lightZ);
+    targetObj.position.set(t.targetX, t.targetY, t.targetZ);
+    targetObj.updateMatrixWorld();
+  });
+
+  return (
+    <>
+      <directionalLight
+        ref={lightRef}
+        castShadow={castShadow}
+        position={position}
+        target={targetObj}
+        color={color}
+        intensity={intensity}
+        shadow-mapSize-width={shadowMapSize}
+        shadow-mapSize-height={shadowMapSize}
+        shadow-camera-near={1}
+        // far must reach from the followed light position to the ground:
+        // configured distance + the full frustum depth (issue #192).
+        shadow-camera-far={configured.distance + extentM * 2}
+        shadow-camera-left={-extentM}
+        shadow-camera-right={extentM}
+        shadow-camera-top={extentM}
+        shadow-camera-bottom={-extentM}
+        shadow-bias={bias}
+        shadow-normalBias={normalBias}
+      />
+      <primitive object={targetObj} />
     </>
   );
 }
