@@ -60,6 +60,9 @@ import {
   injectRejectedSpec,
   injectSuccessSpec,
   invertBlipSpec,
+  footstepSpec,
+  jumpTakeoffSpec,
+  landingSpec,
   pulseBoomSpec,
   sustainedBandVoiceSpec,
   turretStopSpec,
@@ -404,6 +407,19 @@ export function attachAudio(
     }),
     gameEvents.on('tool:unlocked', () => {
       engine.playTone(diapasonUnlockSpec(), 'ui');
+    }),
+    // Locomotion cues (issue #188): stride-distance footsteps (splash while
+    // wading, SPEC 09 §N4), jump takeoff and impact-scaled landing thump.
+    // All diegetic world signals → mechanics bus; the events are per-frame
+    // gameplay edges, so the pause gate below never needs to stop them.
+    gameEvents.on('player:footstep', ({ running, wading }) => {
+      engine.playTone(footstepSpec(running, wading), 'mechanics');
+    }),
+    gameEvents.on('player:jumped', () => {
+      engine.playTone(jumpTakeoffSpec(), 'mechanics');
+    }),
+    gameEvents.on('player:landed', ({ impact01 }) => {
+      engine.playTone(landingSpec(impact01), 'mechanics');
     }),
     // Voice murmur (SPEC 10 §1.1 rule D-12, issue #41 part 4): the
     // subtitle layer announces each displayed line (`story:line-started`,

@@ -387,8 +387,8 @@ export const LOCOMOTION_AUDIO_CONFIG = {
     /** Wading footstep (SPEC 09 §N4 water rule): splash-dominant, brighter, wetter tail. */
     wade: { durationS: 0.3, thumpHz: 120, thumpEndHz: 70, noiseGain: 0.85, filterHz: 1800, gain: 0.45 } as const,
   },
-  /** Jump takeoff: a short filtered scuff — effort, not a sting. */
-  jump: { durationS: 0.18, startHz: 150, endHz: 95, noiseGain: 0.35, filterHz: 1400, gain: 0.4 } as const,
+  /** Jump takeoff: a short filtered scuff with a rising thump — effort, not a sting. */
+  jump: { durationS: 0.18, startHz: 95, endHz: 150, noiseGain: 0.35, filterHz: 1400, gain: 0.4 } as const,
   /**
    * Landing: a low thump whose loudness scales with the fall impact (0..1,
    * normalized against `terminalFallRefMps`).
