@@ -21,6 +21,8 @@ import {
   LevelSpawn,
   LevelToolBridge,
 } from '../levelFramework';
+import { CityBackdrop } from '../../CityBackdrop';
+import { LEVEL_BACKDROPS } from '@/core/config';
 import { ClockSign } from '../ClockSign';
 import {
   LEVEL_02,
@@ -84,6 +86,9 @@ export function Level02() {
     <>
       <LevelSpawn level={LEVEL_02} position={SPAWN} />
       <LevelAmbience ambience={ambience} />
+
+      {/* City backdrop enclosure (issue #170): sky + horizon + ground. */}
+      <CityBackdrop backdrop={LEVEL_BACKDROPS['level-02']} />
 
       {/* Fixed physics floors (ground ring + elevated spiral + pit shell). */}
       <LevelFloors slabs={LEVEL_02_FLOORS} />

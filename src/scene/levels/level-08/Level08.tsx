@@ -28,6 +28,8 @@ import {
   LevelSign,
   LevelToolBridge,
 } from '../levelFramework';
+import { CityBackdrop } from '../../CityBackdrop';
+import { LEVEL_BACKDROPS } from '@/core/config';
 import { BalanceValve, TriggerVolume } from '@/entities';
 import { EndingDirector } from '@/scene/EndingDirector';
 import { AccessScene } from './AccessScene';
@@ -109,6 +111,9 @@ export function Level08() {
       <AccessSpawnBaseline level={LEVEL_08} position={spawn} groundY={groundY} yaw={spawnYaw} />
       {/* Storm-top ambience: thin cold fog + pale key + bronze core accent. */}
       <LevelAmbience ambience={LEVEL_08.ambience} />
+
+      {/* City backdrop enclosure (issue #170): sky + horizon + ground. */}
+      <CityBackdrop backdrop={LEVEL_BACKDROPS['level-08']} />
 
       {/* E17 part 1 — access scene: babel-dome envelope + obelisco portal +
           the ceremonial elevator ride into the arena. */}

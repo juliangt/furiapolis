@@ -175,3 +175,46 @@ Recorrido lineal de oeste a este (x de −37 a 76), sin cambios de cota en la ru
 10. **Narrativa:** los beats de [SPEC 10](10-narrativa-finales.md) se disparan por zonas o eventos.
 11. **Balanza:** cada nivel declara sus parámetros base (conteos de SPEC 07 §5, velocidad de plataformas, ventanas de timer) para que la matriz sea aplicable.
 12. **Validación:** el validador de datos de nivel en verde (RF-139).
+
+---
+
+## Envolvente urbana (city backdrop layer, issue #170)
+
+> **Implementado** (issue #170): cada nivel monta `scene/CityBackdrop` junto a
+> `LevelAmbience`; los datos viven en `core/config/backdrops.config.ts`
+> (`LEVEL_BACKDROPS`, clave = id de nivel) y las reglas de colocación en
+> `scene/backdropMath.ts` (puras, deterministas, testeadas).
+
+Cada espacio de juego queda **envuelto**: nada flota en el vacío.
+
+- **Cúpula de cielo** (`sky`): gradiente vertical horizonte → cénit por
+  estrato, esfera invertida sin luz ni niebla propia.
+- **Skyline lejano** (`skyline`, estratos abiertos N3/N5/N8): anillo
+  instanciado de siluetas (1 draw call, matrices escritas una vez en el
+  montaje), paleta por estrato, se desvanece en la niebla.
+- **Muros perimetrales** (`walls`, estratos interiores N1/N2/N4/N6/N7):
+  anillo de segmentos de fachada a distancia legible, dentro de la banda de
+  lectura de la niebla del nivel (ver test de emparejamiento niebla/muro).
+- **Suelo / abismo** (`ground`): plano lejano (exterior e interiores) o capa
+  de nubes (N8) por debajo del volumen de juego.
+- **Murales** (`murals`): paneles gráficos estilo Metrópoli proyectados sobre
+  los muros, textura canvas procedural; TODO texto player-facing viaja por
+  catálogo i18n (`mural.*`) — jamás hardcodeado (regla 4 de AGENTS).
+- **Hitos como siluetas** (`landmarks`): colocación 100 % data-driven por id
+  de asset del registry, lista para que futuros hitos (issue #131) solo
+  agreguen una entrada. El Obelisco cierra la perspectiva ESTE de la avenida
+  de N5 (SPEC 09 N5: "el backdrop del Obelisco debe leerse por toda la
+  avenida").
+
+Reglas:
+
+1. **Sin colliders**: la envolvente vive FUERA del mundo de física; ningún
+   dato de `BackdropConfig` declara colisión (guard test).
+2. **Presupuesto**: ≤ 2 draw calls nuevos por bloque (instanciado congelado,
+   materiales Lambert/Basic, sin sombras); sin trabajo por frame.
+3. **Niebla emparejada**: la densidad `FogExp2` de cada nivel se ajusta para
+   que su envolvente lea (muros dentro de la banda ~1.52/densidad; skyline
+   como silueta nebulosa justo al borde). Cambiar radio de anillo ⇒ revisar
+   densidad, y viceversa.
+4. **Texto de mural**: solo claves del catálogo (`isTranslationKey` validado
+   en test); un mural nuevo = entrada `mural.*` en `es-AR.ts` + placement.

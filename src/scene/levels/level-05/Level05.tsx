@@ -20,6 +20,8 @@ import {
   LevelSpawn,
   LevelToolBridge,
 } from '../levelFramework';
+import { CityBackdrop } from '../../CityBackdrop';
+import { LEVEL_BACKDROPS } from '@/core/config';
 import { ShadowCaster } from '@/scene/ShadowCaster';
 import { formatActionTokens } from '@/core/input';
 import { t } from '@/core/i18n';
@@ -106,6 +108,9 @@ export function Level05() {
       {/* Colosal night: thin fog + cold moon key (the avenue's ambient
           shadow structure) + sodium zone pools. */}
       <LevelAmbience ambience={LEVEL_05.ambience} />
+
+      {/* City backdrop enclosure (issue #170): sky + horizon + ground. */}
+      <CityBackdrop backdrop={LEVEL_BACKDROPS['level-05']} />
 
       {/* One level avenue slab (top 0.1) + the tram boarding dock/stairs. */}
       <LevelFloors slabs={[...LEVEL_05_FLOORS, ...LEVEL_05_TRAM_FLOORS]} />

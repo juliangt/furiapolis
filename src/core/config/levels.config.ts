@@ -8,6 +8,11 @@ import type { Vec3 } from './game.config';
  * Structure: the ordered campaign list holds the full demo arc (levels
  * 01–08, N1–N8). Future levels append to `LEVELS` following the same shape —
  * the framework (`scene/levels/levelFramework.tsx`) needs no changes.
+ *
+ * Fog densities are tuned (issue #170) so the city backdrop layer reads:
+ * interiors are thinned until their perimeter wall ring is inside the
+ * FogExp2 read band (~1.52/density meters), exteriors until the skyline
+ * ring reads as a hazy silhouette. Paired with backdrops.config.ts.
  */
 
 /** Estratos verticales de Furiapolis (GDD §6): canonical ids (SPEC 12 §3, D-16). */
@@ -143,7 +148,7 @@ const LEVEL_01: LevelDefinition = {
   clockHour: 0,
   stratum: 'abisal',
   ambience: {
-    fog: { color: '#c2571e', density: 0.055 },
+    fog: { color: '#c2571e', density: 0.022 },
     accents: [
       { color: '#ff8a3d', intensity: 24, distance: 26, decay: 2, position: [-30, 4, 0] },
       { color: '#ffb15e', intensity: 24, distance: 26, decay: 2, position: [8, 4, 0] },
@@ -194,7 +199,7 @@ const LEVEL_02: LevelDefinition = {
   ambience: {
     // Same Abisal fog family as N1, a touch thinner and darker (higher
     // stratum, bigger hall — the vertical volume must read through it).
-    fog: { color: '#b04a18', density: 0.045 },
+    fog: { color: '#b04a18', density: 0.02 },
     accents: [
       { color: '#ff8a3d', intensity: 26, distance: 30, decay: 2, position: [203, 6, 0] },
       { color: '#ffb15e', intensity: 26, distance: 30, decay: 2, position: [218, 8, 0] },
@@ -250,7 +255,7 @@ const LEVEL_03: LevelDefinition = {
     // Portuario (SPEC 09 N3): blue-grey foggy port, visibly thinner than the
     // Abisal interiors (open air) but still foggy — the silhouettes of the
     // cranes/silos must read through it. Full art pass lands in part 7.
-    fog: { color: '#5c6b7d', density: 0.032 },
+    fog: { color: '#5c6b7d', density: 0.011 },
     accents: [
       // Sodium lamps (warm orange) over the blue-grey base — the N3 palette.
       { color: '#ffb15e', intensity: 26, distance: 32, decay: 2, position: [-30, 5, 30] },
@@ -312,7 +317,7 @@ const LEVEL_04: LevelDefinition = {
     // Portuario INTERIOR (SPEC 09 N4): the same blue-grey family as N3 but
     // thicker (sealed iron halls, no open sky) and dimmer — sodium accents +
     // wet teal glints carry the "agua" read through the fog.
-    fog: { color: '#3c4854', density: 0.042 },
+    fog: { color: '#3c4854', density: 0.02 },
     accents: [
       { color: '#ffb15e', intensity: 22, distance: 26, decay: 2, position: [4, 6, 8] },
       { color: '#ffb15e', intensity: 22, distance: 26, decay: 2, position: [22, 6, -8] },
@@ -377,7 +382,7 @@ export const LEVEL_05: LevelDefinition = {
     // cold night base + sodium façade accents. Contrast matters twice here:
     // artistically (Art Déco) and MECHANICALLY — "iluminado vs en sombra"
     // must be readable without opening Visión (plan risk #2).
-    fog: { color: '#2e3644', density: 0.02 },
+    fog: { color: '#2e3644', density: 0.009 },
     accents: [
       { color: '#ffb15e', intensity: 24, distance: 34, decay: 2, position: [20, 7, 10] },
       { color: '#ffb15e', intensity: 24, distance: 34, decay: 2, position: [55, 7, -10] },
@@ -438,7 +443,7 @@ export const LEVEL_06: LevelDefinition = {
     // Cívico INTERIOR (the auditorium): a touch thicker than the N5 avenue
     // fog (sealed hall), warm brass/gold accent base — the acoustic machinery
     // reads through the fog as glowing rims on the resonators and conduits.
-    fog: { color: '#2a2438', density: 0.03 },
+    fog: { color: '#2a2438', density: 0.018 },
     accents: [
       { color: '#e8a94f', intensity: 22, distance: 30, decay: 2, position: [-12, 8, -10] },
       { color: '#e8a94f', intensity: 22, distance: 30, decay: 2, position: [0, 9, 10] },
@@ -500,7 +505,7 @@ export const LEVEL_07: LevelDefinition = {
     // teal counterpoint; dedicated `celeste` post preset (issue #127).
     // Relit per GDD §2 Celeste palette (issue #137, decision B): golden and
     // blinding white light over the stratum, storm-gray sky at the horizon.
-    fog: { color: '#2b2f3a', density: 0.02 },
+    fog: { color: '#2b2f3a', density: 0.014 },
     accents: [
       { color: '#3fb8af', intensity: 18, distance: 30, decay: 2, position: [7, 12, 0] },
       { color: '#3fb8af', intensity: 18, distance: 30, decay: 2, position: [52, 28, 0] },
@@ -563,7 +568,7 @@ export const LEVEL_08: LevelDefinition = {
     // emissive core.
     // Relit per GDD §2 Celeste palette (issue #137, decision B): golden and
     // blinding white light, storm sky on the horizon ring.
-    fog: { color: '#3d4456', density: 0.014 },
+    fog: { color: '#3d4456', density: 0.008 },
     accents: [
       { color: '#ffcf8a', intensity: 26, distance: 40, decay: 2, position: [0, 12, 0] },
       { color: '#4a5a80', intensity: 18, distance: 50, decay: 2, position: [-24, 6, -24] },

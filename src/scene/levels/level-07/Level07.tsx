@@ -25,6 +25,8 @@ import {
   LevelSpawn,
   LevelToolBridge,
 } from '../levelFramework';
+import { CityBackdrop } from '../../CityBackdrop';
+import { LEVEL_BACKDROPS } from '@/core/config';
 import { GravityCourse07 } from './GravityCourse07';
 import { LevelExit07 } from './LevelExit07';
 import { PuzzleBridge07 } from './PuzzleBridge07';
@@ -123,6 +125,9 @@ export function Level07() {
       <LevelSpawn level={LEVEL_07} position={SPAWN} />
       {/* Tower ambience: dense vertigo fog + one shadowed key + spot pools. */}
       <LevelAmbience ambience={LEVEL_07.ambience} />
+
+      {/* City backdrop enclosure (issue #170): sky + horizon + ground. */}
+      <CityBackdrop backdrop={LEVEL_BACKDROPS['level-07']} />
 
       {/* Course + spine platforms, treads and walkway decks (one slab list,
           pure math-derived). */}

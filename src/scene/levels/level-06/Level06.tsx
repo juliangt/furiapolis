@@ -21,6 +21,8 @@ import {
   LevelSpawn,
   LevelToolBridge,
 } from '../levelFramework';
+import { CityBackdrop } from '../../CityBackdrop';
+import { LEVEL_BACKDROPS } from '@/core/config';
 import { Auditorium } from './Auditorium';
 import { BoxPuzzle06 } from './BoxPuzzle06';
 import { ChainPuzzle06 } from './ChainPuzzle06';
@@ -84,6 +86,9 @@ export function Level06() {
       {/* Auditorium ambience: thin plum fog + warm brass key (cívico
           interior, one shadowed key) + spot pools per puzzle area. */}
       <LevelAmbience ambience={LEVEL_06.ambience} />
+
+      {/* City backdrop enclosure (issue #170): sky + horizon + ground. */}
+      <CityBackdrop backdrop={LEVEL_BACKDROPS['level-06']} />
 
       {/* Auditorium slab + west valve alcove slab. */}
       <LevelFloors slabs={LEVEL_06_FLOORS} />

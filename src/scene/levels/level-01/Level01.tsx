@@ -21,6 +21,8 @@ import {
   LevelSpawn,
   LevelToolBridge,
 } from '../levelFramework';
+import { CityBackdrop } from '../../CityBackdrop';
+import { LEVEL_BACKDROPS } from '@/core/config';
 import { ClockSign } from '../ClockSign';
 import {
   LEVEL_01,
@@ -83,6 +85,9 @@ export function Level01() {
     <>
       <LevelSpawn level={LEVEL_01} position={SPAWN} />
       <LevelAmbience ambience={ambience} />
+
+      {/* City backdrop enclosure (issue #170): sky + horizon + ground. */}
+      <CityBackdrop backdrop={LEVEL_BACKDROPS['level-01']} />
 
       {/* Fixed physics floors (slabs under every walkable area, incl. the pit
           shell; the pit itself is crossed ONLY via PUZ-01-B's platforms). */}
