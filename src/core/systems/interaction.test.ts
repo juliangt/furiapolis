@@ -6,6 +6,7 @@ import {
   frontAngle,
   getInteractionSnapshot,
   getInteractables,
+  getSelectedCandidate,
   isWithinCone,
   isWithinRadius,
   registerInteractable,
@@ -298,5 +299,50 @@ describe('bus events', () => {
     unregisterInteractable('a');
     frame({ gameDeltaS: INTERACTION_CONFIG.hysteresisS });
     expect(listener).toHaveBeenCalledTimes(1); // unsubscribed → silent
+  });
+});
+
+// --- getSelectedCandidate (issue #163 interaction magnet) -------------------
+
+describe('getSelectedCandidate (issue #163)', () => {
+  it('returns null when no prompt is active', () => {
+    registerInteractable(candidate('a', [0, 0, -2]));
+    settle();
+    expect(getSelectedCandidate()?.id).toBe('a');
+    unregisterInteractable('a');
+    settle();
+    expect(getSelectedCandidate()).toBeNull();
+  });
+
+  it('returns null before any prompt was selected', () => {
+    expect(getSelectedCandidate()).toBeNull();
+  });
+
+  it('returns the full candidate (position included) behind the prompt', () => {
+    registerInteractable(candidate('station', [0, 3, -2]));
+    settle();
+    const selected = getSelectedCandidate();
+    expect(selected?.id).toBe('station');
+    expect(selected?.position).toEqual([0, 3, -2]);
+    expect(selected?.name).toBe('name-station');
+  });
+
+  it('tracks prompt switches (hysteresis settled)', () => {
+    registerInteractable(candidate('a', [0, 0, -2]));
+    settle();
+    // Swap the registry contents: 'b' replaces 'a' at the same spot and the
+    // settled prompt (and thus the selected candidate) follows.
+    unregisterInteractable('a');
+    registerInteractable(candidate('b', [0, 0, -2]));
+    settle();
+    expect(getSelectedCandidate()?.id).toBe('b');
+  });
+
+  it('returns null for a stale prompt id whose candidate was unregistered mid-grace', () => {
+    registerInteractable(candidate('a', [0, 0, -2]));
+    settle();
+    // Hard clear (teardown path): the prompt state resets wholesale.
+    resetInteraction();
+    expect(getSelectedCandidate()).toBeNull();
   });
 });
