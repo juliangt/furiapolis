@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   type ReactNode,
   type RefObject,
@@ -9,8 +10,8 @@ import {
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider } from '@react-three/rapier';
 import type { RapierRigidBody } from '@react-three/rapier';
-import type { Mesh } from 'three';
-import { WATER_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
+import type { Mesh, ShaderMaterial } from 'three';
+import { WATER_CONFIG, VISION_CONFIG, WORLD_PALETTE, type Vec3 } from '@/core/config';
 import { getGameDelta } from '@/core/time';
 import {
   createWaterLevel,
@@ -24,6 +25,8 @@ import { isRidingCarrier } from '@/core/systems/carrier';
 import { getFrequencyNode } from '@/entities/frequencyNodeRuntime';
 import { offerCarrierRide, playerRuntime } from '@/entities/playerRuntime';
 import { BaseActor } from '@/entities/BaseActor';
+import { makeWaterSurfaceMaterial } from './waterSurfaceMaterial';
+import { wrapShaderTime } from './waterSurfaceMath';
 
 /**
  * ===========================================================================
@@ -39,9 +42,10 @@ import { BaseActor } from '@/entities/BaseActor';
  *   ref (rule 1), ticks it with the GAME delta (RF-137) from the pump
  *   command derived from the receiver's `currentEffect` (the SAME accepted-
  *   injection write `InjectSystem` performs for every puzzle receiver —
- *   phase +1 fills, phase −1 drains, no effect = hold), and moves a cheap
- *   translucent water plane (NO sim, NO shader — SPEC 09 §N4: the water is
- *   a tool, never a hazard).
+ *   phase +1 fills, phase −1 drains, no effect = hold), and moves a
+ *   lightweight procedural water surface (issue #197: dual-scrolling ripple
+ *   `ShaderMaterial` + Fresnel tint + shore foam — still NO sim; SPEC 09 §N4:
+ *   the water is a tool, never a hazard).
  * - `<FloatingPlatform>` (child): a rigid `kinematicPosition` buoy that
  *   FOLLOWS the chamber level at a fixed freeboard. It reuses the SPEC 13
  *   §5 carry contract verbatim (`isRidingCarrier` + `offerCarrierRide`):
@@ -148,6 +152,17 @@ export function WaterChamber({
     pump: 0,
   });
   const surfaceRef = useRef<Mesh>(null);
+  /** Accumulated GAME seconds driving the ripple phase (RF-137). */
+  const elapsedRef = useRef(0);
+  // Procedural water shader (issue #197): dual-scrolling ripples + Fresnel
+  // tint + shore foam. One material per chamber; disposed on unmount. The
+  // frame writes go through the ref (render-product mutation is lint-banned;
+  // ref content mutation is the rule-1 pattern).
+  const surfaceMaterial = useMemo(
+    () => makeWaterSurfaceMaterial(color),
+    [color],
+  );
+  useEffect(() => () => surfaceMaterial.dispose(), [surfaceMaterial]);
 
   // Wade rule registration (SPEC 09 §N4 part 2): the sheet is wadeable
   // while its depth stays legal; the Player probes this volume every frame
@@ -182,8 +197,15 @@ export function WaterChamber({
     mirror.pump = state.direction;
     mirror.velocity = state.direction * state.velocity;
 
-    // Cheap visual: translate the translucent plane to the surface.
+    // Cheap visual: translate the surface to the level and advance the
+    // ripple clock (uniform write — no React state, rule 1).
     if (surfaceRef.current) surfaceRef.current.position.y = state.level;
+    elapsedRef.current += delta;
+    // Uniform write via the mesh's material (rule-1 frame mutation; the
+    // compiler-visible effect link would flag the useMemo binding).
+    const surfaceMat = surfaceRef.current?.material as ShaderMaterial | undefined;
+    const uTime = surfaceMat?.uniforms.uTime;
+    if (uTime) uTime.value = wrapShaderTime(elapsedRef.current);
 
     onLevelTick?.(mirror);
     writeTelemetry(id, {
@@ -195,20 +217,18 @@ export function WaterChamber({
 
   return (
     <WaterLevelContext.Provider value={mirrorRef}>
-      {/* Translucent surface plane (rotated to XZ, Y driven per frame). */}
+      {/* Procedural surface (rotated to XZ, Y driven per frame): ripples
+          displaced in the vertex stage; segmented so the waves read. Tagged
+          `excludeVision` — the schematic swap must not grab the ShaderMaterial
+          (issue #197). */}
       <mesh
         ref={surfaceRef}
         position={[center[0], initialLevel, center[2]]}
         rotation-x={-Math.PI / 2}
+        userData={{ [VISION_CONFIG.excludeTag]: true }}
       >
-        <planeGeometry args={size} />
-        <meshStandardMaterial
-          color={color}
-          transparent
-          opacity={WATER_CONFIG.surfaceOpacity}
-          roughness={0.25}
-          metalness={0.1}
-        />
+        <planeGeometry args={[size[0], size[1], 48, 48]} />
+        <primitive object={surfaceMaterial} attach="material" />
       </mesh>
       {children}
     </WaterLevelContext.Provider>
