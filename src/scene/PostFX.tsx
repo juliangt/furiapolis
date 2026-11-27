@@ -1,15 +1,32 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Bloom, ChromaticAberration, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing';
-import { ToneMappingMode } from 'postprocessing';
-import type { ChromaticAberrationEffect, VignetteEffect } from 'postprocessing';
+import {
+  Bloom,
+  BrightnessContrast,
+  ChromaticAberration,
+  EffectComposer,
+  HueSaturation,
+  Noise,
+  ToneMapping,
+  Vignette,
+} from '@react-three/postprocessing';
+import { BlendFunction, ToneMappingMode } from 'postprocessing';
+import type {
+  BrightnessContrastEffect,
+  ChromaticAberrationEffect,
+  HueSaturationEffect,
+  NoiseEffect,
+  VignetteEffect,
+} from 'postprocessing';
 import { Vector2 } from 'three';
 import type { QualityPreset } from '@/core/config';
 import { HARMONY_CONFIG, getPostPreset } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { useHarmonyStore, useSettingsStore, useVisionStore } from '@/core/store';
+import { grainOpacity } from '@/core/systems/postfxSettings';
 import { MolochF3Override } from '@/scene/boss/MolochF3Override';
 import { PulseRevealOutline } from '@/scene/PulseReveal';
+import { visionMixState } from '@/scene/vision/visionMix';
 import { SchematicOutline } from '@/scene/vision/SchematicOutline';
 
 /** Strong tier index in `HARMONY_FEEDBACK_TIERS` (vignette pulses there). */
@@ -43,6 +60,12 @@ const DEATH_SPIKE_PX = 2.5;
  * and aberration are attenuated to 0 (the flat B/W schematic look is the
  * whole point of vision mode and a pulsing vignette would fight it); the
  * death spike overrides vision so the disarm effect always reads.
+ *
+ * Issue #196: adds the 1927-celluloid film grain (subtle Noise, mounted once
+ * and gated per frame via `grainOpacity` under `reduceFlicker`/vision) and
+ * the per-stratum BrightnessContrast/HueSaturation grading (attenuated by
+ * the animated vision mix ramp). Both are written imperatively — no composer
+ * rebuild, no per-frame React state.
  */
 export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPresetId: string }) {
   const { bloom, multisampling } = preset.postProcessing;
@@ -52,6 +75,9 @@ export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPr
   const visionActive = useVisionStore((state) => state.visionActive);
   const vignetteRef = useRef<VignetteEffect>(null);
   const aberrationRef = useRef<ChromaticAberrationEffect>(null);
+  const grainRef = useRef<NoiseEffect>(null);
+  const brightnessContrastRef = useRef<BrightnessContrastEffect>(null);
+  const hueSaturationRef = useRef<HueSaturationEffect>(null);
   // Stable offset Vector2: the driver mutates it in place per frame.
   const aberrationOffset = useMemo(() => new Vector2(0, 0), []);
 
@@ -70,8 +96,25 @@ export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPr
           luminanceSmoothing={look.bloom.luminanceSmoothing}
           mipmapBlur
         />
+        {/* Per-stratum color grading (issue #196): static BrightnessContrast
+            + HueSaturation from the stratum preset; the driver attenuates
+            both toward identity while Schematic Vision crossfades in. */}
+        <BrightnessContrast
+          ref={brightnessContrastRef}
+          brightness={look.grading.brightness}
+          contrast={look.grading.contrast}
+        />
+        <HueSaturation
+          ref={hueSaturationRef}
+          hue={look.grading.hue}
+          saturation={look.grading.saturation}
+        />
         <Vignette ref={vignetteRef} offset={look.vignette.offset} darkness={look.vignette.darkness} />
         <ChromaticAberration ref={aberrationRef} offset={aberrationOffset} />
+        {/* 1927-celluloid film grain (issue #196): mounted ONCE; the driver
+            writes its blend opacity per frame so the `reduceFlicker` /
+            vision gates never rebuild the composer (AGENTS rule 1). */}
+        <Noise ref={grainRef} premultiply opacity={look.grain.opacity} blendFunction={BlendFunction.OVERLAY} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         {/* Pulse reveal (SPEC 03 §3.4 effect ④, issue #121): selection-based
             outline of the interactables the last pulse hit; self-idles at
@@ -87,6 +130,10 @@ export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPr
         vignetteRef={vignetteRef}
         aberrationRef={aberrationRef}
         baseVignette={look.vignette}
+        grainRef={grainRef}
+        gradingRefs={{ brightnessContrast: brightnessContrastRef, hueSaturation: hueSaturationRef }}
+        grainBaseOpacity={look.grain.opacity}
+        gradingBase={look.grading}
       />
     </>
   );
@@ -97,6 +144,15 @@ interface HarmonyFeedbackDriverProps {
   aberrationRef: React.RefObject<ChromaticAberrationEffect | null>;
   /** Stratum base vignette (the harmony feedback animates toward full). */
   baseVignette: { offset: number; darkness: number };
+  grainRef: React.RefObject<NoiseEffect | null>;
+  /** Stratum base grain opacity (issue #196). */
+  grainBaseOpacity: number;
+  gradingRefs: {
+    brightnessContrast: React.RefObject<BrightnessContrastEffect | null>;
+    hueSaturation: React.RefObject<HueSaturationEffect | null>;
+  };
+  /** Stratum base grading values (issue #196), attenuated by vision mix. */
+  gradingBase: { brightness: number; contrast: number; hue: number; saturation: number };
 }
 
 /**
@@ -105,8 +161,22 @@ interface HarmonyFeedbackDriverProps {
  * frame-mutable reads, zero subscriptions, zero re-renders. Also owns the
  * 1.2 s "harmonic disarm" visual spike (`harmony:desynced`): a decaying
  * vignette + aberration spike; the final Desynchronization screen is E19.
+ *
+ * Issue #196 additions: writes the film-grain blend opacity every frame
+ * (`grainOpacity` gates it to 0 under `reduceFlicker` or vision — mounted
+ * once, never rebuilt) and attenuates the per-stratum grading (brightness/
+ * contrast/hue/saturation) with the animated `visionMixState.mix` ramp so
+ * the flat B/W schematic look stays untinted during the crossfade.
  */
-function HarmonyFeedbackDriver({ vignetteRef, aberrationRef, baseVignette }: HarmonyFeedbackDriverProps) {
+function HarmonyFeedbackDriver({
+  vignetteRef,
+  aberrationRef,
+  baseVignette,
+  grainRef,
+  grainBaseOpacity,
+  gradingRefs,
+  gradingBase,
+}: HarmonyFeedbackDriverProps) {
   const size = useThree((state) => state.size);
   const deathSpikeRemainingS = useRef(0);
 
@@ -155,6 +225,36 @@ function HarmonyFeedbackDriver({ vignetteRef, aberrationRef, baseVignette }: Har
     const aberrationPx = (visionAttenuation * feedback.aberrationPx + spike * DEATH_SPIKE_PX) * aberrationScale;
     // Uniform expects UV-space offset: px over the render height.
     aberration.offset.set(aberrationPx / size.height, aberrationPx / size.height);
+
+    // Film grain (issue #196): pure-function gate — 0 under reduceFlicker or
+    // vision, the stratum base opacity otherwise. Death spike overrides so
+    // the disarm effect always reads.
+    const grain = grainRef.current;
+    if (grain) {
+      const opacity = grainOpacity(grainBaseOpacity, {
+        reduceFlicker: useSettingsStore.getState().reduceFlicker,
+        visionActive: useVisionStore.getState().visionActive,
+      });
+      grain.blendMode.opacity.value = Math.max(opacity, spike * grainBaseOpacity);
+    }
+
+    // Per-stratum grading (issue #196): attenuate toward identity (0) with
+    // the shared animated vision ramp, so the schematic crossfade stays flat.
+    const lookKeep = 1 - visionMixState.mix;
+    const bc = gradingRefs.brightnessContrast.current;
+    if (bc) {
+      const brightness = bc.uniforms.get('brightness');
+      const contrast = bc.uniforms.get('contrast');
+      if (brightness) brightness.value = gradingBase.brightness * lookKeep;
+      if (contrast) contrast.value = gradingBase.contrast * lookKeep;
+    }
+    const hs = gradingRefs.hueSaturation.current;
+    if (hs) {
+      const hue = hs.uniforms.get('hue');
+      const saturation = hs.uniforms.get('saturation');
+      if (hue) hue.value = gradingBase.hue * lookKeep;
+      if (saturation) saturation.value = gradingBase.saturation * lookKeep;
+    }
   });
 
   return null;
