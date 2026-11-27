@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { POST_PRESETS, getPostPreset, type PostPresetConfig } from './postfx.config';
+import {
+  FILM_GRAIN_OPACITY_RANGE,
+  POST_PRESETS,
+  getPostPreset,
+  type PostPresetConfig,
+} from './postfx.config';
 import { LEVELS } from './levels.config';
 
 /** Structural invariants every preset must satisfy (pure data sanity). */
@@ -12,6 +17,19 @@ function expectValidPreset(preset: PostPresetConfig) {
   expect(preset.vignette.offset).toBeGreaterThan(0);
   expect(preset.vignette.darkness).toBeGreaterThan(0);
   expect(preset.vignette.darkness).toBeLessThanOrEqual(1);
+  // Per-stratum grading (issue #196): within the native -1..1 effect ranges.
+  for (const value of [
+    preset.grading.brightness,
+    preset.grading.contrast,
+    preset.grading.hue,
+    preset.grading.saturation,
+  ]) {
+    expect(value).toBeGreaterThanOrEqual(-1);
+    expect(value).toBeLessThanOrEqual(1);
+  }
+  // Film grain (issue #196): inside the 1927-celluloid design band.
+  expect(preset.grain.opacity).toBeGreaterThanOrEqual(FILM_GRAIN_OPACITY_RANGE.min);
+  expect(preset.grain.opacity).toBeLessThanOrEqual(FILM_GRAIN_OPACITY_RANGE.max);
 }
 
 describe('POST_PRESETS (E08 part 2 — per-stratum post-processing)', () => {
@@ -70,6 +88,20 @@ describe('POST_PRESETS (E08 part 2 — per-stratum post-processing)', () => {
     // Open vignette for vertigo vistas over the cloud sea.
     expect(POST_PRESETS.celeste.vignette.offset).toBeLessThan(POST_PRESETS.civico.vignette.offset);
     expect(POST_PRESETS.celeste.vignette.darkness).toBeLessThan(POST_PRESETS.civico.vignette.darkness);
+  });
+
+  it('keeps the abisal grading the harshest and the celeste one the brightest (issue #196)', () => {
+    // Volcanic-orange chiaroscuro: strongest contrast + saturation push.
+    expect(POST_PRESETS.abisal.grading.contrast).toBeGreaterThan(POST_PRESETS.neutral.grading.contrast);
+    expect(POST_PRESETS.abisal.grading.saturation).toBeGreaterThan(POST_PRESETS.neutral.grading.saturation);
+    expect(POST_PRESETS.abisal.grading.brightness).toBeLessThan(POST_PRESETS.neutral.grading.brightness);
+    // Storm-lit heights lift the image instead of crushing it.
+    expect(POST_PRESETS.celeste.grading.brightness).toBeGreaterThan(POST_PRESETS.neutral.grading.brightness);
+  });
+
+  it('keeps the abisal grain the heaviest and celeste the lightest (issue #196)', () => {
+    expect(POST_PRESETS.abisal.grain.opacity).toBeGreaterThan(POST_PRESETS.neutral.grain.opacity);
+    expect(POST_PRESETS.celeste.grain.opacity).toBeLessThan(POST_PRESETS.neutral.grain.opacity);
   });
 });
 

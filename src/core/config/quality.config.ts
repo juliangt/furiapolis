@@ -10,6 +10,22 @@ export interface PostProcessingConfig {
     intensity: number;
     luminanceThreshold: number;
   };
+  /**
+   * Half-resolution N8AO pass (issue #196): grounds architectural crevices
+   * (arches, columns, riveted beams). Absent = the pass never runs (low/
+   * medium budgets). Only `high` enables it; `halfRes` halves the AO render
+   * target, roughly quarter the AO cost.
+   */
+  ao?: {
+    enabled: boolean;
+    halfRes: boolean;
+    /** World-space AO radius (m). */
+    radius: number;
+    intensity: number;
+    distanceFalloff: number;
+    denoiseRadius: number;
+    quality: 'performance' | 'low' | 'medium' | 'high';
+  };
 }
 
 export interface QualityPreset {
@@ -57,6 +73,15 @@ export const QUALITY_CONFIG: Record<QualityLevel, QualityPreset> = {
       enabled: true,
       multisampling: 4,
       bloom: { intensity: 0.6, luminanceThreshold: 0.62 },
+      ao: {
+        enabled: true,
+        halfRes: true,
+        radius: 8,
+        intensity: 2.4,
+        distanceFalloff: 1,
+        denoiseRadius: 4,
+        quality: 'medium',
+      },
     },
   },
 };
