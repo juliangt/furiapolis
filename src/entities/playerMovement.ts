@@ -242,11 +242,18 @@ export interface JumpTimers {
   sinceGrounded: number | null;
   /** Seconds since the jump press was registered; null when consumed/none. */
   sinceJumpPressed: number | null;
+  /**
+   * Seconds since a jump actually FIRED (issue #180); null when no jump has
+   * fired recently. Drives the jump ground-grace window that stops the KCC's
+   * narrow ground-detection window from eating the first frames of a jump at
+   * high refresh rates.
+   */
+  sinceJump: number | null;
 }
 
 /** Resets timers to a grounded, no-press state. */
 export function resetJumpTimers(): JumpTimers {
-  return { sinceGrounded: null, sinceJumpPressed: null };
+  return { sinceGrounded: null, sinceJumpPressed: null, sinceJump: null };
 }
 
 interface JumpTickInput {
@@ -269,6 +276,10 @@ export function updateJumpTimers(timers: JumpTimers, input: JumpTickInput): void
     timers.sinceJumpPressed += input.dt;
     if (timers.sinceJumpPressed > 10) timers.sinceJumpPressed = null; // safety cap
   }
+  if (timers.sinceJump !== null) {
+    timers.sinceJump += input.dt;
+    if (timers.sinceJump > 1) timers.sinceJump = null; // safety cap: grace is ≤ tens of ms
+  }
 }
 
 /**
@@ -288,9 +299,83 @@ export function consumeJumpIfReady(
     timers.sinceJumpPressed = null;
     // Consume the coyote window so a single press cannot chain.
     timers.sinceGrounded = Number.POSITIVE_INFINITY;
+    // Start the jump ground-grace clock (issue #180): the next few ticks are
+    // still inside the KCC's ground-detection window and must not be treated
+    // as "landing".
+    timers.sinceJump = 0;
     return true;
   }
   return false;
+}
+
+// ---------------------------------------------------------------------------
+// Ground sinking / jump-eating fixes (issue #180)
+// ---------------------------------------------------------------------------
+
+/**
+ * Extra height Rapier's KCC adds on top of `collisionOffset` when deciding
+ * `computedGrounded` (a ground probe with a small stability margin). Together
+ * they form the ground-detection window that a jump's first frames must clear.
+ */
+export const GROUND_DETECTION_MARGIN_M = 0.05;
+
+/** Jump ground-grace tuning (issue #180 mechanism B). */
+export interface JumpGraceTuning {
+  /** Ground-detection window height in m (`collisionOffset` + margin). */
+  groundWindowM: number;
+  /** Jump takeoff speed in m/s (`jumpVelocity(gravity, height)`). */
+  jumpSpeedMps: number;
+  /**
+   * Safety factor over the exact window-exit time — covers altered gravity
+   * (a 0.3× zone launches slower, so the exit takes longer) and the quantized
+   * per-frame kinematic writes at high refresh rates.
+   */
+  safetyFactor: number;
+}
+
+/**
+ * Length of the jump ground-grace window in seconds (issue #180 mechanism B):
+ * how long after a jump fires the KCC may still report `grounded` because the
+ * capsule has not yet cleared the ground-detection window
+ * (`groundWindowM / jumpSpeedMps`). Any zeroing of the vertical velocity
+ * inside this window eats the jump (one frame's rise per jump press at high
+ * refresh rates — the reported multi-jump escape).
+ */
+export function jumpGroundGraceS(tuning: JumpGraceTuning): number {
+  return (tuning.groundWindowM / tuning.jumpSpeedMps) * tuning.safetyFactor;
+}
+
+/**
+ * Whether the grounded branch may zero the vertical velocity this tick
+ * (issue #180 mechanism B): zeroing must be suppressed while inside the jump
+ * ground-grace window (a jump fired recently and the capsule may still be
+ * reported grounded despite already rising). `sinceJumpS` null = no recent
+ * jump → zeroing allowed.
+ */
+export function shouldZeroVerticalOnGround(
+  sinceJumpS: number | null,
+  graceS: number,
+): boolean {
+  return sinceJumpS === null || sinceJumpS > graceS;
+}
+
+/**
+ * Which substeps of a tick's displacement carry the KCC snap-to-ground pass
+ * (issue #180 mechanism A): only the LAST one. Rapier applies snap
+ * independently inside every `computeColliderMovement` call whose translation
+ * does not move away from the surface — a purely horizontal walking substep
+ * qualifies — and the substep scheme (#84) sums the corrected movements, so
+ * per-substep snap pulled the capsule down up to N × snapToGroundDistance per
+ * tick (the reported gradual sinking on stairs/ramps/seams). Snapting exactly
+ * once, on the final substep (whose translation matches the frame's end
+ * position), keeps ramp/stair glue with at most one snap per tick — identical
+ * semantics to the single-call scheme when there is only 1 substep.
+ */
+export function substepSnapPlan(totalSubsteps: number): boolean[] {
+  const count = Math.max(1, totalSubsteps);
+  const plan = new Array<boolean>(count).fill(false);
+  plan[count - 1] = true;
+  return plan;
 }
 
 /** Shortest signed angular distance from `from` to `to`, wrapped to [-PI, PI]. */

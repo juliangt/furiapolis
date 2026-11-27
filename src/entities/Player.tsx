@@ -26,16 +26,21 @@ import {
   computeDesiredVelocity,
   consumeJumpIfReady,
   gravitySign,
+  GROUND_DETECTION_MARGIN_M,
+  jumpGroundGraceS,
+  jumpVelocity,
   integrateHorizontal,
   invertedModelPose,
   isChanneling,
   jumpAwayVelocity,
   resetJumpTimers,
   rotateXZ,
+  shouldZeroVerticalOnGround,
   signedGravity,
   stepInvertedPose,
   stepYawToward,
   substepDisplacement,
+  substepSnapPlan,
   updateJumpTimers,
   variableJumpGravityMultiplier,
   type JumpTimers,
@@ -73,6 +78,20 @@ const CAPSULE_HALF_HEIGHT = (SPAWN_CONFIG.capsuleHeight - CAPSULE_RADIUS * 2) / 
  * put its feet on the collider's bottom point.
  */
 const MODEL_FOOT_OFFSET_M = -(CAPSULE_HALF_HEIGHT + CAPSULE_RADIUS);
+
+/**
+ * Jump ground-grace window (issue #180 mechanism B): how long after a jump
+ * fires the KCC may still report `grounded` while the capsule climbs out of
+ * Rapier's ground-detection window (collisionOffset + a fixed 0.05 m margin).
+ * Time-to-exit = window / takeoff speed, with a safety factor for altered
+ * gravity (slower takeoff in a 0.3× zone) and quantized per-frame kinematic
+ * writes at high refresh rates.
+ */
+const JUMP_GROUND_GRACE_S = jumpGroundGraceS({
+  groundWindowM: CONTROLLER_CONFIG.collisionOffset + GROUND_DETECTION_MARGIN_M,
+  jumpSpeedMps: jumpVelocity(JUMP_CONFIG.gravity, JUMP_CONFIG.jumpHeight),
+  safetyFactor: 2.5,
+});
 
 /** Y axis quaternion scratch object (frame code, zero allocation per tick). */
 const YAW_QUATERNION = new Quaternion();
@@ -420,7 +439,13 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
       // Boss F3 lift-off (issue #132): accumulate while still grounded so
       // the upward impulse can unground the capsule on this tick's move.
       verticalVelocityRef.current += upwardImpulse * delta;
-    } else {
+    } else if (shouldZeroVerticalOnGround(timersRef.current.sinceJump, JUMP_GROUND_GRACE_S)) {
+      // Grounded with no vertical intent: kill residual velocity. Issue #180
+      // mechanism B: the zeroing is suppressed inside the jump ground-grace
+      // window — at high refresh rates the capsule's first jump frames rise
+      // less than Rapier's ground-detection window (collisionOffset + 0.05),
+      // so the KCC still reports "grounded" and an unguarded zero here ate
+      // the jump (one frame's rise per press — the multi-jump escape).
       verticalVelocityRef.current = 0;
     }
 
@@ -538,8 +563,23 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
     // actually lands. OR-ing earlier substeps could keep `grounded` true
     // through a takeoff inside the same tick and break jump/coyote state.
     let grounded = false;
-    for (const substep of substepDisplacement(displacement, CONTROLLER_CONFIG.maxControllerStepM)) {
-      controller.computeColliderMovement(collider, substep);
+    // Snap-to-ground only on the FINAL substep (issue #180 mechanism A):
+    // Rapier fires snap independently inside every computeColliderMovement
+    // whose translation does not move away from the surface — which any
+    // horizontal walking substep satisfies — and the corrected movements are
+    // summed, so per-substep snap pulled the capsule down up to
+    // N × snapToGroundDistance per tick (the reported gradual sinking across
+    // stairs/ramps/slab seams). The plan enables snap exactly once, on the
+    // substep that ends at the frame's final position.
+    const substeps = substepDisplacement(displacement, CONTROLLER_CONFIG.maxControllerStepM);
+    const snapPlan = substepSnapPlan(substeps.length);
+    for (let i = 0; i < substeps.length; i++) {
+      if (snapPlan[i]) {
+        controller.enableSnapToGround(CONTROLLER_CONFIG.snapToGroundDistance);
+      } else {
+        controller.disableSnapToGround();
+      }
+      controller.computeColliderMovement(collider, substeps[i]);
       const stepMovement = controller.computedMovement();
       correctedX += stepMovement.x;
       correctedY += stepMovement.y;
