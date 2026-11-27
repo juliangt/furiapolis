@@ -246,9 +246,32 @@ export const ANIMATION_CONFIG = {
   crossfadeRange: { min: 0.15, max: 0.25 },
   /** Default crossfade used for every clip switch (within spec range). */
   crossfadeS: 0.2,
-  /** Locomotion references: cruise speeds (run threshold + clip semantics). */
+  /** Locomotion references: cruise speeds (clip semantics + stride sync). */
   walkReferenceSpeedMps: MOVEMENT_CONFIG.walkSpeed,
   runReferenceSpeedMps: MOVEMENT_CONFIG.runSpeed,
+  /**
+   * Walk-to-run gait threshold (issue #188, not spec-normative — new tuning):
+   * the horizontal speed at which the `run` clip wins. Previously this equaled
+   * `runReferenceSpeedMps` (6.0), keeping Kael in fast-forwarded `walk` (up to
+   * 2.2× playback) across the entire 3.2 → 5.99 m/s sprint ramp. 4.6 m/s sits
+   * inside the ramp (walk cruise 3.2 < 4.6 < run cruise 6.0) so the gait
+   * switches about halfway up the acceleration curve.
+   */
+  runThresholdMps: 4.6,
+  /**
+   * Gait hysteresis (issue #188): once running, `run` holds until the speed
+   * drops below `runThresholdMps − runThresholdHysteresisMps`, so oscillating
+   * speeds near the threshold cannot flip the gait (and clip) every frame.
+   */
+  runThresholdHysteresisMps: 0.3,
+  /**
+   * Land-clip hold window in s (issue #188): after the one-frame `landed`
+   * edge, a STANDING player keeps resolving `land` for this long so the
+   * 0.2 s crossfade completes and the landing recovery reads. Moving
+   * immediately overrides it with walk/run — the hold never blocks movement.
+   * Must exceed `crossfadeS` (0.2 s) to be visible at all.
+   */
+  landHoldS: 0.45,
   /**
    * Stride sync: walk/run playback speed = real speed / NATIVE stride speed.
    * FK measurement of the retargeted Mixamo clips (issue #58 part 3,

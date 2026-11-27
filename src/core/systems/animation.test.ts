@@ -5,6 +5,7 @@ import {
 } from '../config';
 import {
   resolveAnimation,
+  resolveGait,
   strideSyncSpeed,
   type AnimationInput,
 } from './animation';
@@ -222,11 +223,63 @@ describe('resolveAnimation — priority order (higher beats lower)', () => {
     }
   });
 
-  it('run threshold: walk below run speed, run at it or above', () => {
-    const justBelow = resolveAnimation(baseInput({ horizontalSpeedMps: ANIMATION_CONFIG.runReferenceSpeedMps - 0.01 }));
+  it('run threshold (issue #188): walk below 4.6 m/s, run at it or above', () => {
+    const justBelow = resolveAnimation(baseInput({ horizontalSpeedMps: ANIMATION_CONFIG.runThresholdMps - 0.01 }));
     expect(justBelow.clip).toBe('walk');
-    const atThreshold = resolveAnimation(baseInput({ horizontalSpeedMps: ANIMATION_CONFIG.runReferenceSpeedMps }));
+    const atThreshold = resolveAnimation(baseInput({ horizontalSpeedMps: ANIMATION_CONFIG.runThresholdMps }));
     expect(atThreshold.clip).toBe('run');
+    // The threshold sits between walk cruise (3.2) and run cruise (6.0), so
+    // the sprint ramp no longer fast-forwards the walk clip the whole way.
+    expect(ANIMATION_CONFIG.runThresholdMps).toBeGreaterThan(ANIMATION_CONFIG.walkReferenceSpeedMps);
+    expect(ANIMATION_CONFIG.runThresholdMps).toBeLessThan(ANIMATION_CONFIG.runReferenceSpeedMps);
+  });
+
+  it('gait hysteresis (issue #188): run holds until below threshold − hysteresis', () => {
+    const t = ANIMATION_CONFIG.runThresholdMps;
+    const h = ANIMATION_CONFIG.runThresholdHysteresisMps;
+    // Walking up into the run gait happens AT the threshold…
+    expect(resolveAnimation(baseInput({ horizontalSpeedMps: t })).clip).toBe('run');
+    // …but a runner does not fall back to walk the instant it dips below:
+    // hysteresis keeps `run` until the speed drops a full step further.
+    expect(resolveAnimation(baseInput({ horizontalSpeedMps: t - 0.01, running: true })).clip).toBe('run');
+    expect(resolveAnimation(baseInput({ horizontalSpeedMps: t - h, running: true })).clip).toBe('run');
+    expect(resolveAnimation(baseInput({ horizontalSpeedMps: t - h - 0.01, running: true })).clip).toBe('walk');
+    // A walker (not yet running) still needs the full threshold to switch.
+    expect(resolveAnimation(baseInput({ horizontalSpeedMps: t - h - 0.01, running: false })).clip).toBe('walk');
+  });
+
+  // Issue #188 regression: `land` used to resolve for exactly ONE frame (the
+  // `landed` edge) and the next frame immediately overrode it with idle — the
+  // 0.2 s crossfade never finished and the landing recovery was invisible.
+  it('land hold keeps `land` visible after the edge while idle (issue #188)', () => {
+    const frame1 = resolveAnimation(
+      baseInput({ events: { landed: true, hurt: false, pulse: false, inject: false } }),
+    );
+    expect(frame1.clip).toBe('land');
+    // The frames AFTER the edge, while the hold window is active and the
+    // player stands still, must still resolve `land` — not idle.
+    const frame2 = resolveAnimation(baseInput({ landHold: true }));
+    expect(frame2.clip).toBe('land');
+    const frame3 = resolveAnimation(baseInput({ landHold: true }));
+    expect(frame3.clip).toBe('land');
+    // Once the caller expires the hold timer, idle takes over again.
+    expect(resolveAnimation(baseInput({ landHold: false })).clip).toBe('idle');
+  });
+
+  it('land hold NEVER blocks movement (walk/run resume over the hold)', () => {
+    const walking = resolveAnimation(baseInput({ landHold: true, horizontalSpeedMps: 3.2 }));
+    expect(walking.clip).toBe('walk');
+    const running = resolveAnimation(baseInput({ landHold: true, horizontalSpeedMps: 6, running: true }));
+    expect(running.clip).toBe('run');
+  });
+
+  it('resolveGait: enter at threshold, hold with hysteresis', () => {
+    const t = ANIMATION_CONFIG.runThresholdMps;
+    const h = ANIMATION_CONFIG.runThresholdHysteresisMps;
+    expect(resolveGait(t, false)).toBe(true);
+    expect(resolveGait(t - 0.01, false)).toBe(false);
+    expect(resolveGait(t - h, true)).toBe(true);
+    expect(resolveGait(t - h - 0.01, true)).toBe(false);
   });
 });
 

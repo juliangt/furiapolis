@@ -77,6 +77,13 @@ export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
   // One-shot action timers (s; > 0 = the resolver should hold the clip).
   const pulseTimerRef = useRef(0);
   const injectTimerRef = useRef(0);
+  // Land-clip hold timer (issue #188, s): armed on the `landed` edge with
+  // `ANIMATION_CONFIG.landHoldS`, decremented per frame. While > 0 AND the
+  // player stands still, the resolver keeps `land` so its crossfade completes.
+  const landHoldTimerRef = useRef(0);
+  // Gait state fed back into the resolver for the walk→run threshold
+  // hysteresis (issue #188): `resolveGait`'s previous-frame output.
+  const gaitRunningRef = useRef(false);
   // Event latches (one frame): landing edge + bus edges.
   const prevAirborneRef = useRef(false);
   const hurtEdgeRef = useRef(false);
@@ -214,6 +221,11 @@ export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
     prevAirborneRef.current = !rt.grounded;
     const hurtEdge = hurtEdgeRef.current;
     hurtEdgeRef.current = false;
+    // Land hold (issue #188): arm on the landing edge, tick down per frame.
+    if (landed) landHoldTimerRef.current = ANIMATION_CONFIG.landHoldS;
+    else if (landHoldTimerRef.current > 0) {
+      landHoldTimerRef.current = Math.max(0, landHoldTimerRef.current - delta);
+    }
 
     // Respawn edge (issue #54): leaving the dead pin must guarantee a fresh
     // `reset().play()` on the next decision, even when the clip is unchanged
@@ -224,15 +236,25 @@ export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
     prevStateRef.current = rt.state;
     if (respawnEdge) forceRestartRef.current = true;
 
+    const horizontalSpeed = Math.hypot(rt.velocity.x, rt.velocity.z);
     const decision = resolveAnimation({
       controllerState: rt.state,
       deadCause: rt.deadCause,
       rising: rt.velocity.y > 0,
-      horizontalSpeedMps: Math.hypot(rt.velocity.x, rt.velocity.z),
+      horizontalSpeedMps: horizontalSpeed,
       pulseActive: pulseTimerRef.current > 0,
       injectActive: injectTimerRef.current > 0,
+      // Issue #188: hysteresis state + land-hold window (frames after the
+      // `landed` edge, standing still).
+      running: gaitRunningRef.current,
+      landHold: landHoldTimerRef.current > 0,
       events: { landed, hurt: hurtEdge, pulse: false, inject: false },
     });
+    // Track the gait so the NEXT frame's threshold uses hysteresis. The
+    // resolver only re-decides the gait on walk/run frames; on other clips
+    // (land, one-shots, airborne) the previous state carries over.
+    gaitRunningRef.current =
+      decision.clip === 'run' ? true : decision.clip === 'walk' ? false : gaitRunningRef.current;
 
     // --- Cross-fade to the resolved clip -----------------------------------
     const action = ensureAction(decision.clip);
@@ -241,8 +263,13 @@ export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
         decision.clip !== currentClipRef.current ||
         forceRestartRef.current ||
         // A finished one-shot re-triggered under the same clip (e.g. two
-        // pulses back to back): replay it instead of staying clamped.
-        (decision.mode === 'once' && !action.isRunning());
+        // pulses back to back): replay it instead of staying clamped. The
+        // land-hold frames (issue #188) are the exception: the clip was
+        // chosen by the HOLD, not a fresh edge, so a finished/clamped `land`
+        // keeps its last pose instead of replaying from frame 0 every frame.
+        (decision.mode === 'once' &&
+          !action.isRunning() &&
+          !(decision.clip === 'land' && !landed));
       if (needsRestart) {
         forceRestartRef.current = false;
         // Same-clip forced restart (respawn edge): `prev` IS `action`, so a
