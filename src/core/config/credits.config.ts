@@ -2,8 +2,8 @@
  * CREDITS config (E17 part 5, issue #18 / SPEC 10 §4: each ending ends with
  * credits). Pure DATA — the scroll overlay (`ui/EndingFlowOverlay.tsx`)
  * renders the catalog keys in order (RF-109: no strings in ui/). The credit
- * LINES are production copy — every value is `[PLACEHOLDER]`-marked in the
- * catalog, exactly like the ending title cards and story beats.
+ * LINES are final production copy in the catalog since issue #126 (a guard
+ * test fails if a `[PLACEHOLDER]` marker is reintroduced).
  *
  * Data-driven: adding/moving a credit line is a config+catalog edit, never a
  * component change. `validateCreditsKeys` is the compile-time-ish guard the
