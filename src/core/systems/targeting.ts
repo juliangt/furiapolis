@@ -302,6 +302,13 @@ export interface TargetingSnapshot {
    * `null` when idle or targeting a non-emitter.
    */
   hz: number | null;
+  /**
+   * Kind of the current target (`emitter` / `receiver`), `null` when idle
+   * (issue #185: the HUD action legend highlights contextually valid
+   * actions — Absorb over emitters, Inject over compatible receivers —
+   * without importing entities; ui must not depend on scene/entities).
+   */
+  targetKind: 'emitter' | 'receiver' | null;
 }
 
 /** Module-level snapshot written by the scene frame system each frame. */
@@ -311,6 +318,7 @@ export const targetingRuntime: TargetingSnapshot = {
   reason: null,
   bandColorHex: null,
   hz: null,
+  targetKind: null,
 };
 
 type TargetingListener = (snapshot: TargetingSnapshot) => void;
@@ -322,7 +330,9 @@ const targetingListeners = new Set<TargetingListener>();
  * whether anything changed; listeners are notified ONLY on change, so
  * subscribers run at event rate, not frame rate. `bandColorHex` is the
  * target's primary band color — carried here so the UI needs no entity
- * imports (ui must not depend on scene/entities).
+ * imports (ui must not depend on scene/entities). `targetKind` carries the
+ * emitter/receiver distinction for the contextual HUD action legend (issue
+ * #185).
  */
 export function updateTargetingSnapshot(
   targetId: string | null,
@@ -330,6 +340,7 @@ export function updateTargetingSnapshot(
   reason: RejectionReason | null,
   bandColorHex: string | null,
   hz: number | null,
+  targetKind: 'emitter' | 'receiver' | null = null,
 ): boolean {
   const current = targetingRuntime;
   if (
@@ -337,7 +348,8 @@ export function updateTargetingSnapshot(
     current.state === state &&
     current.reason === reason &&
     current.bandColorHex === bandColorHex &&
-    current.hz === hz
+    current.hz === hz &&
+    current.targetKind === targetKind
   ) {
     return false;
   }
@@ -346,7 +358,8 @@ export function updateTargetingSnapshot(
   current.reason = reason;
   current.bandColorHex = bandColorHex;
   current.hz = hz;
-  const copy: TargetingSnapshot = { targetId, state, reason, bandColorHex, hz };
+  current.targetKind = targetKind;
+  const copy: TargetingSnapshot = { targetId, state, reason, bandColorHex, hz, targetKind };
   for (const listener of targetingListeners) listener(copy);
   return true;
 }

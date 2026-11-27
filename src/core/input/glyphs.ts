@@ -16,6 +16,7 @@ import {
   GAMEPAD_SLOT_BUTTONS,
   KEYBOARD_MAP,
   KEYBOARD_SLOT_KEYS,
+  MOUSE_MAP,
   type InputAction,
 } from '../config';
 import { getLastInputDevice, type InputDeviceId } from './input';
@@ -85,6 +86,31 @@ export function actionGlyph(action: InputAction, device: InputDeviceId): string 
 /** Glyph/label for one action on the last device the player used. */
 export function resolveActionGlyph(action: InputAction): string | null {
   return actionGlyph(action, getLastInputDevice());
+}
+
+/**
+ * Friendly labels for mouse-button bindings (issue #185 HUD action legend).
+ * The keyboard/mouse scheme binds Absorb/Inject to LMB/RMB (SPEC 06 §3);
+ * the plain `keyboardKeyLabel` path would show the alternates Z/C instead.
+ */
+const MOUSE_BUTTON_LABELS: Record<number, string> = {
+  0: 'LMB',
+  1: 'MMB',
+  2: 'RMB',
+};
+
+/**
+ * Glyph for a Diapasón action on the given device, mouse-aware (issue
+ * #185): on keyboard/mouse, actions with a MOUSE_MAP binding show the
+ * mouse button label (LMB / RMB) — their canonical binding — while every
+ * other action falls back to `actionGlyph` (key letter or pad glyph).
+ */
+export function toolActionGlyph(action: InputAction, device: InputDeviceId): string | null {
+  if (device !== 'gamepad') {
+    const button = MOUSE_MAP[action];
+    if (button !== undefined) return MOUSE_BUTTON_LABELS[button] ?? null;
+  }
+  return actionGlyph(action, device);
 }
 
 const ACTION_TOKEN_PATTERN = /\{action:(\w+)\}/g;
