@@ -267,6 +267,26 @@ export const BOSS_CONFIG = {
       anglesDeg: [0, 180],
       hz: 96,
     },
+    /**
+     * SPARK SWARMS (issue #130 — SPEC 07 §4/§5 table: N8 "0 (+2 en F2)",
+     * GDD §7.4: swarms in "Niveles 7 y 8"). 2 anomalies mounted ONCE by
+     * `MolochPhase2` for the whole phase-2 beat: they spawn on the phase-2
+     * entry (the conductor renders only while `bossStore.phase === 'phase-2'`)
+     * and despawn on the phase change / defeat (unmount). They behave like
+     * the N7 swarms (hunt filled alta slots / active alta emitters; 4.5 m/s
+     * top speed, 30 per contact — `SPARK_SWARM_CONFIG`; rod-free arena, so
+     * the only answers are the discard or the ring geometry). Spawn bases
+     * are opposed mid-arena quadrants (r ≈ 17 m, over the B–C fall gap):
+     * each entity hovers `SPARK_SWARM_CONFIG.hoverHeightM` above its base.
+     * No Balanza modifier (§6: the swarm row is never balance-gated).
+     */
+    swarms: {
+      /** Spawn base positions, world space (m). */
+      positionsM: [
+        [12, 0.3, -12],
+        [-12, 0.3, 12],
+      ] as [number, number, number][],
+    },
   },
 
   /**

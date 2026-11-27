@@ -10,6 +10,7 @@ import { getGameDelta } from '@/core/time';
 import { useBossStore } from '@/core/store';
 import { WatcherAutomaton } from './WatcherAutomaton';
 import { FrequencyNode } from './FrequencyNode';
+import { SparkSwarm } from './SparkSwarm';
 import { createOcclusionQuery } from './detectionOcclusion';
 import { playerRuntime } from './playerRuntime';
 import {
@@ -46,6 +47,14 @@ import { bossRingDeckHeight, bossRingMotion, resetBossRingTilt } from './bossRin
  *   injecting it into a regulator destroys it →
  *   `bossStore.registerRegulatorDestroyed` → the existing quota machinery →
  *   the phase-3 transition.
+ * - SPARK SWARMS ×2 (issue #130 — SPEC 07 §4/§5 "0 (+2 en F2)", GDD §7.4):
+ *   the standard `SparkSwarm` (pure high-frequency hunt, no player
+ *   detection) mounted from `BOSS_CONFIG.phase2.swarms` for the whole beat.
+ *   They spawn with the phase (this conductor renders only during phase-2)
+ *   and despawn on the phase change / defeat (unmount). With the side coils
+ *   active as ALTA emitters they drift hunting the COILS until the player
+ *   fills an alta slot — carrying the regulator sample is what draws them
+ *   (the "your own tools betray you" rule, SPEC 07 §4).
  *
  * graybox decision (documented): regulators and coils are STATIC mounts at
  * their ring radii — frequency targeting reads static `FrequencyNode`
@@ -372,6 +381,9 @@ export function MolochPhase2() {
       ))}
       {PHASE2.coils.anglesDeg.map((deg) => (
         <SideCoil key={`coil-${deg}`} id={`boss.coil-${deg}`} angleDeg={deg} />
+      ))}
+      {PHASE2.swarms.positionsM.map((position, i) => (
+        <SparkSwarm key={`swarm-${i}`} id={`boss.swarm-${i}`} position={position} />
       ))}
     </group>
   );

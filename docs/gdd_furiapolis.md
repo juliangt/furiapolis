@@ -175,7 +175,7 @@ El núcleo central de la ciudad es una colosal esfera armilar de bronce, acero y
 * **Estrategia:** Kael debe capturar la frecuencia estable (`20 Hz`) de los péndulos perimetrales e inyectarla en los 4 reguladores del primer anillo para frenar su rotación y abrir los puentes hacia el anillo interior.
 
 ### Fase 2: La Guardia de Cristal (Anillos Medios)
-* **Dinámica:** El núcleo despliega 3 Autómatas Vigía sobre las pasarelas giratorias mientras proyecta haces láser desde su centro. Las plataformas comienzan a inclinarse en ángulos pronunciados.
+* **Dinámica:** El núcleo despliega 3 Autómatas Vigía sobre las pasarelas giratorias mientras proyecta haces láser desde su centro. Las plataformas comienzan a inclinarse en ángulos pronunciados. Dos Enjambres de Chispa merodean la arena cazando fuentes de alta frecuencia — incluida la muestra que Kael carga para los reguladores secundarios.
 * **Estrategia:** Usar la inclinación de las plataformas como cobertura contra los láseres, cegar a los autómatas manipulando los reflectores de la cúpula y canalizar energía de las bobinas laterales hacia los reguladores secundarios.
 
 ### Fase 3: El Pulso de Diez Horas (Núcleo Expuesto)

@@ -33,7 +33,7 @@
  * non-zero orbit speed, positive deck size).
  */
 
-import type { Band, Vec3 } from '@/core/config';
+import type { Band, TurretDef, Vec3 } from '@/core/config';
 import { WATCHER_FSM_CONFIG } from '@/core/config';
 import { isTranslationKey } from '@/core/i18n';
 
@@ -108,6 +108,16 @@ export interface WatcherRouteData {
   patrolSpeedMps?: number;
 }
 
+/**
+ * Spark Swarm spawn declared in level/boss data (mirrors the `SparkSwarm`
+ * mount contract — issue #130): unique id + world base position (the entity
+ * hovers `SPARK_SWARM_CONFIG.hoverHeightM` above it).
+ */
+export interface SwarmSpawnData {
+  id: string;
+  position: Vec3;
+}
+
 /** Kit piece placement (mirrors `KitPiecePlacement`). */
 export interface KitPlacementData {
   asset: string;
@@ -162,6 +172,14 @@ export interface LevelDataInput {
   carriers?: readonly CarrierData[];
   /** Watcher patrol routes mounted by this level (E12 part 6: intro N4). */
   watcherRoutes?: readonly WatcherRouteData[];
+  /**
+   * Live Searchlight Turret mounts (E13 contract, issue #130: N8 access
+   * turrets). Sanity: finite numbers, unique ids, a usable sweep arc and a
+   * sane downtilt/reach.
+   */
+  turretMounts?: readonly TurretDef[];
+  /** Spark Swarm spawns (issue #130: the boss phase-2 pair). */
+  swarmSpawns?: readonly SwarmSpawnData[];
   signs?: ReadonlyArray<{ text: string }>;
   designGaps?: readonly DesignGapData[];
 }
@@ -242,6 +260,8 @@ export type LevelIssueCode =
   | 'invalid-cycle'
   | 'invalid-carrier'
   | 'invalid-route'
+  | 'invalid-turret-mount'
+  | 'invalid-swarm-spawn'
   | 'invalid-gap'
   | 'empty-sign'
   | 'invalid-sign-key';
@@ -415,6 +435,55 @@ function isOverASlab(
   });
 }
 
+/**
+ * Turret mount sanity (issue #130, E13 `TurretDef` contract): finite
+ * numbers everywhere, unique id, a NON-trivial sweep arc (0 < halfArc ≤ π —
+ * 0 would freeze the mount facing one way, > π would double-cover), a sane
+ * downtilt (0 ≤ pitch ≤ π/2) and a positive beam reach override when the
+ * level supplies one.
+ */
+export function validateTurretMount(mount: TurretDef, allMounts: readonly TurretDef[]): LevelIssue[] {
+  const errors: LevelIssue[] = [];
+  const path = `turretMounts[${mount.id}]`;
+  if (allMounts.filter((other) => other.id === mount.id).length > 1) {
+    errors.push(err('duplicate-id', path, 'duplicate turret mount id'));
+  }
+  if (!isFiniteTuple([...mount.position, mount.yaw])) {
+    errors.push(err('not-finite', path, 'position/yaw contain NaN/Infinity'));
+  }
+  if (!(mount.sweepHalfArcRad > 0) || mount.sweepHalfArcRad > Math.PI) {
+    errors.push(
+      err('invalid-turret-mount', path, `sweepHalfArcRad must be in (0, π] (got ${mount.sweepHalfArcRad})`),
+    );
+  }
+  if (
+    !Number.isFinite(mount.pitchDownRad) ||
+    mount.pitchDownRad < 0 ||
+    mount.pitchDownRad > Math.PI / 2
+  ) {
+    errors.push(
+      err('invalid-turret-mount', path, `pitchDownRad must be in [0, π/2] (got ${mount.pitchDownRad})`),
+    );
+  }
+  if (mount.beamRangeM !== undefined && (!Number.isFinite(mount.beamRangeM) || mount.beamRangeM <= 0)) {
+    errors.push(err('invalid-turret-mount', path, `beamRangeM override must be > 0 (got ${mount.beamRangeM})`));
+  }
+  return errors;
+}
+
+/** Spark Swarm spawn sanity (issue #130): unique id + finite position. */
+export function validateSwarmSpawn(spawn: SwarmSpawnData, allSpawns: readonly SwarmSpawnData[]): LevelIssue[] {
+  const errors: LevelIssue[] = [];
+  const path = `swarmSpawns[${spawn.id}]`;
+  if (allSpawns.filter((other) => other.id === spawn.id).length > 1) {
+    errors.push(err('duplicate-id', path, 'duplicate swarm spawn id'));
+  }
+  if (!isFiniteTuple(spawn.position)) {
+    errors.push(err('not-finite', path, 'position contains NaN/Infinity'));
+  }
+  return errors;
+}
+
 // ---------------------------------------------------------------------------
 // Full level validation (SPEC 13 §12)
 // ---------------------------------------------------------------------------
@@ -435,6 +504,8 @@ export function validateLevelData(
     ...(level.triggerVolumes ?? []).map((v) => [`triggerVolume:${v.id}`, 'triggerVolumes'] as const),
     ...(level.carriers ?? []).map((c) => [`carrier:${c.id}`, 'carriers'] as const),
     ...level.puzzles.map((p) => [`puzzle:${p.id}`, 'puzzles'] as const),
+    ...(level.turretMounts ?? []).map((m) => [`turret:${m.id}`, 'turretMounts'] as const),
+    ...(level.swarmSpawns ?? []).map((s) => [`swarm:${s.id}`, 'swarmSpawns'] as const),
   ];
   for (const [id, collection] of idPaths) {
     errors.push(...checkUniqueId(id, collection, seen));
@@ -624,6 +695,12 @@ export function validateLevelData(
   // --- Watcher routes mounted by the level (intro tuning, E12 part 6). ----
   const levelRoutes = level.watcherRoutes ?? [];
   for (const route of levelRoutes) errors.push(...validateWatcherRoute(route, levelRoutes));
+
+  // --- Turret mounts + swarm spawns (issue #130, N8 access/phase-2). ------
+  const mounts = level.turretMounts ?? [];
+  for (const mount of mounts) errors.push(...validateTurretMount(mount, mounts));
+  const spawns = level.swarmSpawns ?? [];
+  for (const spawn of spawns) errors.push(...validateSwarmSpawn(spawn, spawns));
 
   // --- §12.7: signs — non-empty catalog keys (RF-109). ---------------------
   for (const [index, sign] of (level.signs ?? []).entries()) {

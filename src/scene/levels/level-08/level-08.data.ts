@@ -1,5 +1,5 @@
 import { LEVEL_08 } from '@/core/config/levels.config';
-import type { Vec3 } from '@/core/config';
+import type { TurretDef, Vec3 } from '@/core/config';
 import { useSaveStore } from '@/core/store';
 import type { StoryBeat } from '@/core/systems/story';
 import type { KitPiecePlacement, LevelFloorSlab, LevelLandmark, LevelSignPlacement } from '../levelFramework';
@@ -198,6 +198,42 @@ export const LEVEL_08_ARENA_GATE = {
   /** Spans the 3 m bridge plus margin; 2 m tall; 0.5 m thick. */
   size: [3.4, 2.0, 0.5] as Vec3,
 } as const;
+
+// ---------------------------------------------------------------------------
+// ACCESS TURRETS (issue #130 — SPEC 07 §3/§5: "2 en N8 (acceso a la
+// cúpula)", table §5 N8 "Torretas: 2"). Two live `SearchlightTurret` mounts
+// on graybox pedestals flanking the plaza approach: their sweeping beams
+// guard the walk between the elevator deck (z 40) and the obelisk portal
+// (z 56) — the only stretch of the access scene the player walks (both
+// spawn paths stand on the deck). The absorbable motors (media ~48 Hz) make
+// them both hazard and media source, per the N8 "sigilo + Enjambre" SPEC 09
+// matrix row. La Balanza does NOT trim these: the N8 decision (Válvula #8)
+// happens at the arena entry, AFTER the access — the base count of 2 always
+// mounts (the §5 table counts are "el máximo que el nivel define").
+// ---------------------------------------------------------------------------
+
+export const LEVEL_08_TURRET_MOUNTS: TurretDef[] = [
+  // West pedestal: faces the deck approach (-Z, yaw π) angled slightly
+  // inward (toward the plaza center); ±60° sweep + 0.35 rad downtilt
+  // covers the plaza lane within a 26 m beam.
+  {
+    id: 'turret.n8.1',
+    position: [-9, -38.5, 48],
+    yaw: Math.PI - 0.15,
+    sweepHalfArcRad: Math.PI / 3,
+    pitchDownRad: 0.35,
+    beamRangeM: 26,
+  },
+  // East pedestal: mirrored mount (slightly inward toward the center).
+  {
+    id: 'turret.n8.2',
+    position: [9, -38.5, 48],
+    yaw: Math.PI + 0.15,
+    sweepHalfArcRad: Math.PI / 3,
+    pitchDownRad: 0.35,
+    beamRangeM: 26,
+  },
+];
 
 // ---------------------------------------------------------------------------
 // Kill volumes — the annular fall catcher (SPEC 08 §6.4): one box under the

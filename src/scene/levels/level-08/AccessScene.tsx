@@ -6,7 +6,7 @@ import type { Vec3 } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { useCheckpointStore, useFadeStore, useSaveStore, useSettingsStore } from '@/core/store';
 import { BlenderAsset } from '@/assets-pipeline';
-import { KinematicCarrier, TriggerVolume } from '@/entities';
+import { KinematicCarrier, SearchlightTurret, TriggerVolume } from '@/entities';
 import { ClockSign } from '../ClockSign';
 import {
   ACCESS_BOARD_TRIGGER_ID,
@@ -14,6 +14,7 @@ import {
   ACCESS_PLAZA,
   ACCESS_RIDE_LATCH,
   LEVEL_08,
+  LEVEL_08_TURRET_MOUNTS,
 } from './level-08.data';
 
 /**
@@ -111,6 +112,38 @@ function ObeliscoPortal() {
         position={[0, ACCESS_PLAZA.obeliscoPosition[1] + 8.9, ACCESS_PLAZA.obeliscoPosition[2] - 6.6]}
         rotationY={Math.PI}
       />
+    </>
+  );
+}
+
+/** Plaza pedestal under a turret mount base: graybox cylinder, 1.5 m tall,
+    rising from the plaza floor (-40) to the mount base (-38.5). Same
+    Garrison04 stand-in pattern (the `enemy.searchlight-turret` asset sits
+    on the pedestal top). */
+function TurretPedestal({ position }: { position: readonly [number, number, number] }) {
+  return (
+    <mesh position={[position[0], position[1] - 0.75, position[2]]} castShadow receiveShadow>
+      <cylinderGeometry args={[0.6, 0.7, 1.5, 12]} />
+      <meshStandardMaterial color="#3a3f47" roughness={0.6} metalness={0.5} />
+    </mesh>
+  );
+}
+
+/** The two access turrets (issue #130 — SPEC 07 §3/§5: "2 en N8, acceso a
+    la cúpula"): full LIVE `SearchlightTurret` mounts (sweep FSM, beam
+    drain, absorbable motor with the RF-063 frozen latch) guarding the
+    plaza approach between the elevator deck and the obelisk portal.
+    Mounts/pedestals are level data (`LEVEL_08_TURRET_MOUNTS`); not
+    Balanza-gated (the N8 decision happens after the access). */
+function AccessTurrets() {
+  return (
+    <>
+      {LEVEL_08_TURRET_MOUNTS.map((def) => (
+        <group key={def.id}>
+          <TurretPedestal position={def.position} />
+          <SearchlightTurret id={def.id} def={def} />
+        </group>
+      ))}
     </>
   );
 }
@@ -270,6 +303,7 @@ export function AccessScene({ skip, riding, onDepart, onArrived }: AccessRidePro
     <>
       <BabelDomeBackdrop />
       <ObeliscoPortal />
+      <AccessTurrets />
       <Elevator
         // Skip path: the deck mounts parked at the TOP (flush step between
         // the shaft column and the entry platform, never moves).
