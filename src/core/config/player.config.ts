@@ -104,6 +104,21 @@ export const JUMP_CONFIG = {
    * added to the jump velocity, capped at this magnitude.
    */
   carrierVelocityInheritMps: 2.5,
+  /**
+   * Fall-gravity weight (issue #189): multiplier applied to gravity while
+   * DESCENDING (moving toward the current surface). ~1.2–1.3× per the issue
+   * for a crisp, weighted drop; multiplied on top of the resolved GravityZone
+   * scale, so altered gravity (Level 7's 0.3×) stays proportionally light.
+   */
+  fallGravityMultiplier: 1.25,
+  /**
+   * Short-hop cut (issue #189): multiplier applied to gravity while ASCENDING
+   * with jump released early — the variable-jump-height brake that carves
+   * short hops out of the fixed 1.2 m parabola. Must exceed 1 (any value ≤ 1
+   * disables the cut); tuned well above the fall weight so a released ascent
+   * kills the remaining rise fast without an instant velocity snap.
+   */
+  jumpCutGravityMultiplier: 2.5,
 } as const;
 
 /**

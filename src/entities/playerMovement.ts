@@ -156,6 +156,44 @@ export function clampSurfacewardVelocity(
     : Math.max(velocity, -terminalSpeed);
 }
 
+// ---------------------------------------------------------------------------
+// Variable jump height + fall weight (issue #189)
+// ---------------------------------------------------------------------------
+
+/** Variable-jump tuning (mirrors the issue #189 JUMP_CONFIG additions). */
+export interface VariableJumpTuning {
+  /** Gravity multiplier while descending (moving toward the surface). */
+  fallGravityMultiplier: number;
+  /** Gravity multiplier while ascending with jump released early. */
+  jumpCutGravityMultiplier: number;
+}
+
+/**
+ * Gravity multiplier for this tick's vertical integration (issue #189):
+ *
+ * - Ascending (moving AWAY from the current surface) with jump held → 1
+ *   (full-hop arc unchanged: same 1.2 m apex, SPEC 06 §1.1).
+ * - Ascending with jump released early → `jumpCutGravityMultiplier` — the
+ *   short-hop brake that smoothly kills the remaining rise.
+ * - Descending (or at the apex, v ≈ 0) → `fallGravityMultiplier` — the
+ *   weighted fall for crisp descent timing.
+ *
+ * Pure multiplier: the caller stacks it on top of the signed gravity already
+ * scaled by the resolved GravityZone value, so altered (0.3×) and inverted
+ * zones (issue #132) keep their proportional behavior — in an inverted zone
+ * "ascending" means moving away from the ceiling, driven by the sign alone.
+ */
+export function variableJumpGravityMultiplier(
+  velocity: number,
+  jumpHeld: boolean,
+  inverted: boolean,
+  tuning: VariableJumpTuning,
+): number {
+  const movingAway = velocity * gravitySign(inverted) > 0;
+  if (movingAway) return jumpHeld ? 1 : tuning.jumpCutGravityMultiplier;
+  return tuning.fallGravityMultiplier;
+}
+
 /**
  * Visual pose factor for the inversion flip: 0 = upright, 1 = upside down,
  * advanced at a constant 1/flipS rate (snaps on arrival). Pure — the frame
