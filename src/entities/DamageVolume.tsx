@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import type { Group, MeshStandardMaterial } from 'three';
+import { CylinderGeometry, type Group, type Material, type Mesh, type MeshStandardMaterial } from 'three';
+import { VISION_CONFIG } from '@/core/config';
 import type { Vec3 } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { useHarmonyStore } from '@/core/store';
@@ -16,6 +17,7 @@ import {
   setDamageVolumeInside,
   unregisterDamageVolume,
 } from './damageVolumeRuntime';
+import { makeDesyncShellMaterial, makeSteamColumnMaterial } from './volumeVfxMaterials';
 
 /**
  * Reusable damage volumes (E05 part 2 / E07c hazards v2, RF-133).
@@ -39,9 +41,10 @@ import {
  * daño" reads on the emitter itself.
  *
  * Visible hitboxes (SPEC 05 §1.1 "hitbox volumétrico visible"):
- * - `steam-jet`     → translucent volumetric box, gently churning.
- * - `desync-zone`   → subtle translucent distortion-ish volume (slow pulsing
- *   opacity); annulled 8 s by the Resonance Pulse (see coordinator).
+ * - `steam-jet`     → soft vertical-noise billowing shader column, faded at
+ *   the silhouette and both ends (issue #197).
+ * - `desync-zone`   → Fresnel interference-wave shader shell; annulled 8 s
+ *   by the Resonance Pulse (see coordinator).
  * - `electric-coil` → coil geometry whose emissive FLASHES on discharge
  *   (30 damage per contact, 1 s re-application cooldown owned by the
  *   store's contact clock — volumes add nothing).
@@ -85,7 +88,6 @@ const DEFAULT_SIZE: Vec3 = [1.5, 1.5, 1.5];
 export function DamageVolume({ id, kind, position = [0, 0, 0], cycle, ...shape }: DamageVolumeProps) {
   // Animatable visuals (mutated per frame; no React state).
   const groupRef = useRef<Group>(null);
-  const volumeMaterialRef = useRef<MeshStandardMaterial>(null);
   const coilMaterialRef = useRef<MeshStandardMaterial>(null);
   /** Electric flash countdown (s), driven by `harmony:damaged` events. */
   const flashRemainingRef = useRef(0);
@@ -94,6 +96,27 @@ export function DamageVolume({ id, kind, position = [0, 0, 0], cycle, ...shape }
   // Stable props snapshot (frame code never allocates per frame).
   const shapeRef = useRef(shape);
   const size = shape.size ?? DEFAULT_SIZE;
+  /** Procedural VFX mesh (steam column / desync shell) — clock reads its material. */
+  const vfxMeshRef = useRef<Mesh>(null);
+  // Procedural VFX materials (issue #197): soft billowing steam column and
+  // Fresnel interference desync shell. One per volume; disposed on unmount.
+  const vfxMaterial = useMemo(
+    () =>
+      kind === 'steam-jet'
+        ? makeSteamColumnMaterial(KIND_COLOR['steam-jet'])
+        : kind === 'desync-zone'
+          ? makeDesyncShellMaterial(KIND_COLOR['desync-zone'])
+          : null,
+    [kind],
+  );
+  useEffect(() => () => vfxMaterial?.dispose(), [vfxMaterial]);
+  const steamGeometry = useMemo(
+    () => new CylinderGeometry(0.55, 0.75, 1, 24, 1, true),
+    [],
+  );
+  useEffect(() => () => steamGeometry.dispose(), [steamGeometry]);
+  /** Steam column radius from the (box) volume footprint. */
+  const steamRadius = Math.max(size[0], size[2]) * 0.45;
   /** Last containment result (for DEV telemetry only). */
   const insideRef = useRef(false);
 
@@ -128,19 +151,14 @@ export function DamageVolume({ id, kind, position = [0, 0, 0], cycle, ...shape }
 
     // --- Hitbox presentation (refs only). ------------------------------
     const t = gameTimeRef.current;
-    const material = volumeMaterialRef.current;
-    if (material) {
-      if (kind === 'desync-zone') {
-        // Subtle "distortion" feel: slow opacity breathing.
-        material.opacity = 0.18 + 0.06 * Math.sin(t * 1.1);
-      } else if (kind === 'steam-jet') {
-        material.opacity = 0.22 + 0.05 * Math.sin(t * 7.3);
-      }
-    }
-    if (kind === 'steam-jet' && groupRef.current) {
-      // Churning jet: slow rotation of the volumetric box.
-      groupRef.current.rotation.y = t * 0.6;
-    }
+    // Procedural shader clocks (issue #197): advance the steam billow /
+    // desync interference phase through the mesh's material (rule-1 frame
+    // mutation — no React state).
+    const vfxMat = vfxMeshRef.current?.material as
+      | (Material & { uniforms?: Record<string, { value: number }> })
+      | undefined;
+    const uTime = vfxMat?.uniforms?.uTime;
+    if (uTime) uTime.value = t;
     const coil = coilMaterialRef.current;
     if (coil) {
       if (flashRemainingRef.current > 0) {
@@ -174,21 +192,44 @@ export function DamageVolume({ id, kind, position = [0, 0, 0], cycle, ...shape }
   return (
     <InteractiveNode id={id} position={position}>
       <group ref={groupRef}>
-        {/* Translucent hitbox volume (placeholder geometry; real level art
-            replaces it later). Spheres/beams still render as a marker box —
-            enough for the graybox room. */}
-        <mesh rotation-y={shape.yawRad ?? 0}>
-          <boxGeometry args={size} />
-          <meshStandardMaterial
-            ref={volumeMaterialRef}
-            color={KIND_COLOR[kind]}
-            emissive={KIND_COLOR[kind]}
-            emissiveIntensity={0.25}
-            transparent
-            opacity={0.2}
-            depthWrite={false}
-          />
-        </mesh>
+        {/* Steam jet: soft billowing noise column (open-ended cylinder,
+            faded at the silhouette and both ends — issue #197). Tagged
+            `excludeVision` so the schematic swap never grabs the
+            ShaderMaterial. */}
+        {kind === 'steam-jet' ? (
+          <mesh
+            ref={vfxMeshRef}
+            rotation-y={shape.yawRad ?? 0}
+            scale={[steamRadius, size[1], steamRadius]}
+            userData={{ [VISION_CONFIG.excludeTag]: true }}
+          >
+            <primitive object={steamGeometry} attach="geometry" />
+            {vfxMaterial && <primitive object={vfxMaterial} attach="material" />}
+          </mesh>
+        ) : kind === 'desync-zone' ? (
+          /* Desync zone: Fresnel interference-wave shell over the volume. */
+          <mesh
+            ref={vfxMeshRef}
+            rotation-y={shape.yawRad ?? 0}
+            userData={{ [VISION_CONFIG.excludeTag]: true }}
+          >
+            <boxGeometry args={size} />
+            {vfxMaterial && <primitive object={vfxMaterial} attach="material" />}
+          </mesh>
+        ) : (
+          /* Legacy translucent hitbox (coil / turret-beam placeholder). */
+          <mesh rotation-y={shape.yawRad ?? 0}>
+            <boxGeometry args={size} />
+            <meshStandardMaterial
+              color={KIND_COLOR[kind]}
+              emissive={KIND_COLOR[kind]}
+              emissiveIntensity={0.25}
+              transparent
+              opacity={0.2}
+              depthWrite={false}
+            />
+          </mesh>
+        )}
         {/* Electric coil: a physical coil electrode whose flash marks the
             discharge; the box above is its (smaller) contact zone. */}
         {kind === 'electric-coil' && (
