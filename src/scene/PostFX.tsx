@@ -6,6 +6,7 @@ import {
   ChromaticAberration,
   EffectComposer,
   HueSaturation,
+  N8AO,
   Noise,
   ToneMapping,
   Vignette,
@@ -23,7 +24,7 @@ import type { QualityPreset } from '@/core/config';
 import { HARMONY_CONFIG, getPostPreset } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { useHarmonyStore, useSettingsStore, useVisionStore } from '@/core/store';
-import { grainOpacity } from '@/core/systems/postfxSettings';
+import { grainOpacity, isAoActive } from '@/core/systems/postfxSettings';
 import { MolochF3Override } from '@/scene/boss/MolochF3Override';
 import { PulseRevealOutline } from '@/scene/PulseReveal';
 import { visionMixState } from '@/scene/vision/visionMix';
@@ -68,7 +69,7 @@ const DEATH_SPIKE_PX = 2.5;
  * rebuild, no per-frame React state.
  */
 export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPresetId: string }) {
-  const { bloom, multisampling } = preset.postProcessing;
+  const { bloom, multisampling, ao } = preset.postProcessing;
   // Stratum look (E08 part 2): the quality preset caps the budget (enabled/
   // multisampling), the manifest-referenced stratum preset tunes the look.
   const look = getPostPreset(postPresetId);
@@ -90,6 +91,20 @@ export function PostFX({ preset, postPresetId }: { preset: QualityPreset; postPr
         multisampling={multisampling}
         enableNormalPass={visionActive}
       >
+        {/* Half-res AO (issue #196): grounds architectural crevices (arches,
+            columns, riveted beams). Only on the `high` budget; N8AO renders
+            its own depth/normal buffers, so it needs no NormalPass. Mounted
+            FIRST so the occlusion darkens before bloom selects emissives. */}
+        {ao && isAoActive(preset.postProcessing) && (
+          <N8AO
+            halfRes={ao.halfRes}
+            aoRadius={ao.radius}
+            intensity={ao.intensity}
+            distanceFalloff={ao.distanceFalloff}
+            denoiseRadius={ao.denoiseRadius}
+            quality={ao.quality}
+          />
+        )}
         <Bloom
           intensity={bloom.intensity * look.bloom.intensityScale}
           luminanceThreshold={look.bloom.luminanceThreshold}
