@@ -39,6 +39,7 @@ import { DiscardSystem } from '../DiscardSystem';
 import { PulseSystem } from '../PulseSystem';
 import { SpatialAudioSystem } from '../SpatialAudioSystem';
 import { FogDissipator } from '../FogDissipator';
+import { ProceduralIBL } from '../ProceduralIBL';
 
 /**
  * ===========================================================================
@@ -125,6 +126,11 @@ export function LevelAmbience({ ambience }: { ambience: LevelAmbienceData }) {
           />
           <directionalLight position={lighting.rim.position} color={lighting.rim.color} intensity={lighting.rim.intensity} />
           <directionalLight position={lighting.fill.position} color={lighting.fill.color} intensity={lighting.fill.intensity} />
+          {/* Issue #191: procedural PMREM environment for metallic PBR —
+              palette derived from the stratum key/rim/horizon colors. */}
+          {ambience.ibl && (
+            <ProceduralIBL lighting={lighting} intensity={ambience.ibl.intensity} />
+          )}
           {lighting.spots.map((spot, index) => (
             <SpotLightFromData key={index} {...spot} />
           ))}
