@@ -10,11 +10,13 @@ import {
 import { BlenderAsset, useBlenderModel, type NamedNodeMap } from '@/assets-pipeline';
 import {
   ANIMATION_CONFIG,
+  LOCOMOTION_AUDIO_CONFIG,
   VISION_CONFIG,
   type PlayerControllerState,
 } from '@/core/config';
 import { gameEvents } from '@/core/events';
 import { resolveAnimation, type KaelClipName } from '@/core/systems/animation';
+import { advanceStride, detectLocomotionEdges } from '@/core/systems/footsteps';
 import { getGameDelta } from '@/core/time';
 import { DiapasonTool } from '@/scene/DiapasonTool';
 import { playerRuntime } from './playerRuntime';
@@ -86,6 +88,13 @@ export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
   const gaitRunningRef = useRef(false);
   // Event latches (one frame): landing edge + bus edges.
   const prevAirborneRef = useRef(false);
+  // Previous frame's vertical velocity (issue #188): the landing impact is
+  // read from the LAST airborne frame (the landing frame is already grounded
+  // and zeroed by the controller).
+  const prevVyRef = useRef(0);
+  // Stride accumulator (issue #188, m): traveled distance toward the next
+  // footfall; reset on stop / airborne (no phantom steps from stale distance).
+  const strideAccumRef = useRef(0);
   const hurtEdgeRef = useRef(false);
   const pulsePendingRef = useRef(false);
   const injectPendingRef = useRef(false);
@@ -217,8 +226,33 @@ export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
 
     // --- Snapshot + edges (one frame lag behind the Player tick: fine) -----
     const rt = playerRuntime;
-    const landed = prevAirborneRef.current && rt.grounded && rt.velocity.y <= 0;
+    // Jump/landing edges via the pure detector (issue #188): the landing
+    // predicate matches the animation edge below (airborne → grounded while
+    // descending), `jumped` only fires on a deliberate takeoff (rising).
+    const edges = detectLocomotionEdges(
+      { grounded: !prevAirborneRef.current, verticalVelocityMps: prevVyRef.current },
+      { grounded: rt.grounded, verticalVelocityMps: rt.velocity.y },
+    );
+    const landed = edges.landed;
     prevAirborneRef.current = !rt.grounded;
+    prevVyRef.current = rt.velocity.y;
+    // Locomotion audio events (issue #188): jump takeoff + impact landing.
+    if (edges.jumped) gameEvents.emit('player:jumped', {});
+    if (edges.landed) gameEvents.emit('player:landed', { impact01: edges.impact01 });
+    // Stride-distance footsteps: accumulate ground distance while moving;
+    // reset when stopped or airborne so stale distance never ticks steps.
+    const horizontalSpeed = Math.hypot(rt.velocity.x, rt.velocity.z);
+    const footstepCfg = LOCOMOTION_AUDIO_CONFIG.footstep;
+    if (rt.grounded && horizontalSpeed >= footstepCfg.minSpeedMps && rt.state !== 'dead') {
+      const running = gaitRunningRef.current;
+      const stride = advanceStride(strideAccumRef.current, horizontalSpeed * delta, running);
+      strideAccumRef.current = stride.accumM;
+      for (let i = 0; i < stride.steps; i++) {
+        gameEvents.emit('player:footstep', { running, wading: rt.wading });
+      }
+    } else {
+      strideAccumRef.current = 0;
+    }
     const hurtEdge = hurtEdgeRef.current;
     hurtEdgeRef.current = false;
     // Land hold (issue #188): arm on the landing edge, tick down per frame.
@@ -236,7 +270,6 @@ export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
     prevStateRef.current = rt.state;
     if (respawnEdge) forceRestartRef.current = true;
 
-    const horizontalSpeed = Math.hypot(rt.velocity.x, rt.velocity.z);
     const decision = resolveAnimation({
       controllerState: rt.state,
       deadCause: rt.deadCause,
