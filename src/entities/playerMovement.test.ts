@@ -11,6 +11,7 @@ import {
   integrateHorizontal,
   invertedModelPose,
   jumpAwayVelocity,
+  isChanneling,
   jumpVelocity,
   signedGravity,
   stepInvertedPose,
@@ -101,6 +102,29 @@ describe('jumpVelocity', () => {
       Math.sqrt(2 * 20 * 1.2),
       6,
     );
+  });
+});
+
+describe('isChanneling (issue #183 regression)', () => {
+  it('holding absorb with NO external pin is NOT channeling — full speed and jump stay available', () => {
+    // Regression: the old `(!pinned && input.absorb.held)` fallback slowed
+    // the player to 40% and ate jump inputs whenever LMB was held with no
+    // valid absorb target. Only the AbsorbSystem pin may channel.
+    expect(isChanneling(null, true)).toBe(false);
+  });
+
+  it('the AbsorbSystem channeling pin wins regardless of the held action', () => {
+    expect(isChanneling('channeling', true)).toBe(true);
+    expect(isChanneling('channeling', false)).toBe(true);
+  });
+
+  it('interacting and dead pins are not channeling', () => {
+    expect(isChanneling('interacting', true)).toBe(false);
+    expect(isChanneling('dead', true)).toBe(false);
+  });
+
+  it('idle controller state without absorb is not channeling', () => {
+    expect(isChanneling(null, false)).toBe(false);
   });
 });
 

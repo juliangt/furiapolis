@@ -5,6 +5,7 @@
  * driver (`Player.tsx`) calls these each tick and applies results to the
  * Rapier kinematic body. All tunables come from `core/config/player.config.ts`.
  */
+import type { PlayerControllerState } from '@/core/config';
 
 /** 2D vector in the XZ plane. */
 export interface XZVector {
@@ -100,6 +101,21 @@ export function rotateXZ(v: XZVector, yaw: number): XZVector {
 
 export function jumpVelocity(gravity: number, height: number): number {
   return Math.sqrt(2 * gravity * height);
+}
+
+/**
+ * Channeling state resolution (issue #183): channeling comes STRICTLY from
+ * the external pin set by `AbsorbSystem` when an actual absorb channel
+ * starts. `absorbHeld` is accepted for the regression contract but
+ * deliberately ignored — holding LMB with no valid target starts no
+ * channel, so it must not slow the player or eat jump inputs.
+ */
+export function isChanneling(
+  pinned: PlayerControllerState | null,
+  absorbHeld: boolean,
+): boolean {
+  void absorbHeld;
+  return pinned === 'channeling';
 }
 
 // ---------------------------------------------------------------------------
