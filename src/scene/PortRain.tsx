@@ -74,7 +74,7 @@ export function PortRain() {
   // Issue #193: constant streak tilt from the wind velocity (drift is
   // constant, so the angle never changes per frame).
   const tiltZ = rainTiltRad(PORT_RAIN_CONFIG.driftX, PORT_RAIN_CONFIG.fallSpeedMps);
-  const geometry = useMemo(createRainStreakGeometry, []);
+  const geometry = useMemo(() => createRainStreakGeometry(), []);
 
   // Per-drop phase data (lazy, frame-side init — never during render).
   const dropsRef = useRef<RainDrop[] | null>(null);

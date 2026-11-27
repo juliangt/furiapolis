@@ -72,6 +72,13 @@ export interface LevelAmbience {
   accents: Array<{ color: string; intensity: number; position: Vec3; distance: number; decay: number }>;
   /** Optional per-stratum light rig (replaces the global scaffold lighting). */
   lighting?: StratumLighting;
+  /**
+   * Per-stratum Image-Based Lighting (issue #191): base
+   * `scene.environmentIntensity` for the procedural PMREM studio derived
+   * from `lighting` (key/rim/horizon palette). Consumed by
+   * `scene/ProceduralIBL`; zeroed during Schematic Vision.
+   */
+  ibl?: { intensity: number };
   /** Post-processing preset reference (see PostFX presets, E04 / E08). */
   postPreset: string;
 }
@@ -186,6 +193,7 @@ const LEVEL_01: LevelDefinition = {
         { color: '#ffc98f', intensity: 180, position: [52, 8.5, 0], target: [52, 0, 0], angle: 0.5, penumbra: 0.6, distance: 20, decay: 1.6 },
       ],
     },
+    ibl: { intensity: 0.5 },
     postPreset: 'abisal',
   },
   spawn: { position: [-34, 0], yaw: 0 },
@@ -237,6 +245,7 @@ const LEVEL_02: LevelDefinition = {
         { color: '#ff9a4d', intensity: 170, position: [218, 9, -9], target: [218, -6.9, -9], angle: 0.5, penumbra: 0.7, distance: 24, decay: 1.6 },
       ],
     },
+    ibl: { intensity: 0.5 },
     postPreset: 'abisal',
   },
   // Spawn on the ground ring, west side, facing east along the south lane.
@@ -296,6 +305,7 @@ const LEVEL_03: LevelDefinition = {
         { color: '#ffb877', intensity: 160, position: [5, 8, 5], target: [5, 0, 5], angle: 0.45, penumbra: 0.7, distance: 18, decay: 1.6 },
       ],
     },
+    ibl: { intensity: 0.55 },
     postPreset: 'portuario',
   },
   // Spawn on the south outer dock (muelle A), facing east along the waterfront.
@@ -358,6 +368,7 @@ const LEVEL_04: LevelDefinition = {
         { color: '#ffb877', intensity: 170, position: [40, 8, -4], target: [40, 0, -4], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
       ],
     },
+    ibl: { intensity: 0.55 },
     postPreset: 'portuario',
   },
   // Spawn in the atrio (west end), facing east into the palace.
@@ -425,6 +436,7 @@ export const LEVEL_05: LevelDefinition = {
         { color: '#ffb877', intensity: 170, position: [95, 10, 8], target: [95, 0, 4], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
       ],
     },
+    ibl: { intensity: 0.45 },
     postPreset: 'civico',
   },
   // Spawn at the west mouth of the avenue (boca de calle), facing east.
@@ -488,6 +500,7 @@ export const LEVEL_06: LevelDefinition = {
         { color: '#ffb877', intensity: 170, position: [24, 9, 0], target: [24, 0, 0], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
       ],
     },
+    ibl: { intensity: 0.45 },
     postPreset: 'civico',
   },
   // Spawn at the hall's west-south corner (the entry foyer), facing east into
@@ -552,6 +565,7 @@ export const LEVEL_07: LevelDefinition = {
         { color: '#ffc98f', intensity: 190, position: [24, 37, 0], target: [24, 31.8, 0], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
       ],
     },
+    ibl: { intensity: 0.4 },
     postPreset: 'celeste',
   },
   // Spawn at the gravity-course entry pedestal, facing +X (down-course).
@@ -609,6 +623,7 @@ export const LEVEL_08: LevelDefinition = {
         { color: '#ffb877', intensity: 160, position: [0, 10, 28], target: [0, 0.6, 28], angle: 0.5, penumbra: 0.7, distance: 24, decay: 1.6 },
       ],
     },
+    ibl: { intensity: 0.4 },
     postPreset: 'celeste',
   },
   // Spawn on the south entry platform (the radial bridge runs north into the
