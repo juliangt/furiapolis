@@ -23,6 +23,8 @@ import {
   LevelSpawn,
   LevelToolBridge,
 } from '../levelFramework';
+import { CityBackdrop } from '../../CityBackdrop';
+import { LEVEL_BACKDROPS } from '@/core/config';
 import { ClockSign } from '../ClockSign';
 import {
   LEVEL_03,
@@ -92,6 +94,9 @@ export function Level03() {
       <LevelSpawn level={LEVEL_03} position={SPAWN} />
       {/* Portuario stratum: blue-grey FogExp2 + sodium accents (manifest). */}
       <LevelAmbience ambience={LEVEL_03.ambience} />
+
+      {/* City backdrop enclosure (issue #170): sky + horizon + ground. */}
+      <CityBackdrop backdrop={LEVEL_BACKDROPS['level-03']} />
 
       {/* Fixed physics floors (island + the four outer quays). */}
       <LevelFloors slabs={LEVEL_03_FLOORS} />

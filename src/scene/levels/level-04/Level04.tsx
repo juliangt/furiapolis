@@ -26,6 +26,8 @@ import {
   LevelSpawn,
   LevelToolBridge,
 } from '../levelFramework';
+import { CityBackdrop } from '../../CityBackdrop';
+import { LEVEL_BACKDROPS } from '@/core/config';
 import { formatActionTokens } from '@/core/input';
 import { t } from '@/core/i18n';
 import { ClockSign } from '../ClockSign';
@@ -91,6 +93,9 @@ export function Level04() {
       <LevelSpawn level={LEVEL_04} position={SPAWN} />
       {/* Portuario interior: thicker blue-grey fog + sodium/teal accents. */}
       <LevelAmbience ambience={LEVEL_04.ambience} />
+
+      {/* City backdrop enclosure (issue #170): sky + horizon + ground. */}
+      <CityBackdrop backdrop={LEVEL_BACKDROPS['level-04']} />
 
       {/* Fixed physics floor: one slab under the whole palace. */}
       <LevelFloors slabs={LEVEL_04_FLOORS} />
