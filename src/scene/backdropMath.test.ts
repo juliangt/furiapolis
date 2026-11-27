@@ -7,6 +7,7 @@ import {
   composeBoxMatrix,
   projectMuralOnWall,
 } from './backdropMath';
+import { buildSkyGradientStops } from './cityBackdropMath';
 
 const RING = {
   center: [10, 0, 20] as [number, number, number],
@@ -232,6 +233,28 @@ describe('LEVEL_BACKDROPS', () => {
     for (const config of Object.values(LEVEL_BACKDROPS)) {
       if (config.skyline) expect(config.skyline.radius).toBeGreaterThan(120);
       if (config.skyline) expect(config.skyline.radius).toBeLessThan(260);
+    }
+  });
+
+  it('every sky builds a full 4-stop gradient (issue #198)', () => {
+    for (const [id, config] of Object.entries(LEVEL_BACKDROPS)) {
+      const stops = buildSkyGradientStops(config.sky);
+      expect(stops, id).toHaveLength(4);
+      expect(stops[0].offset, id).toBe(0);
+      expect(stops[3].offset, id).toBe(1);
+      // Haze band sits between horizon and mid sky.
+      expect(stops[1].offset, id).toBeGreaterThan(0);
+      expect(stops[1].offset, id).toBeLessThan(stops[2].offset);
+    }
+  });
+
+  it('Celeste strata skies (N7, N8) carry storm cloud bands (issue #198)', () => {
+    expect(LEVEL_BACKDROPS['level-07']!.sky.stormClouds).toBe(true);
+    expect(LEVEL_BACKDROPS['level-08']!.sky.stormClouds).toBe(true);
+    for (const [id, config] of Object.entries(LEVEL_BACKDROPS)) {
+      if (id !== 'level-07' && id !== 'level-08') {
+        expect(config.sky.stormClouds ?? false, id).toBe(false);
+      }
     }
   });
 });

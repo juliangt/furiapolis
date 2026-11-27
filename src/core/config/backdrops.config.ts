@@ -21,12 +21,23 @@ export type BackdropEnclosure = 'open' | 'walled';
 /** Below the play volume: distant ground plane, cloud/abyss layer, or none. */
 export type BackdropGroundKind = 'plane' | 'abyss' | 'none';
 
-/** Gradient sky dome: vertical gradient from horizon to zenith. */
+/**
+ * Gradient sky dome (issue #198): 4-stop vertical gradient — horizon,
+ * horizon haze band, mid sky, zenith. `midColor`/`hazeColor` are optional:
+ * when absent the dome derives them by mixing horizon → zenith. `stormClouds`
+ * adds the subtle Celeste storm cloud bands near the horizon.
+ */
 export interface BackdropSky {
   /** Zenith color (top of the dome). */
   topColor: string;
   /** Horizon color (fades into the level fog). */
   horizonColor: string;
+  /** Mid-sky color between horizon and zenith (optional, derived if absent). */
+  midColor?: string;
+  /** Horizon haze band color just above the horizon line (optional). */
+  hazeColor?: string;
+  /** Celeste strata: draw subtle storm cloud bands near the horizon. */
+  stormClouds?: boolean;
 }
 
 /** Distant instanced silhouette ring around the playable area. */
@@ -123,7 +134,12 @@ export interface BackdropConfig {
 /** N1 — Las Bóvedas del Subte Profundo: walled vault, plane ground. */
 const BACKDROP_01: BackdropConfig = {
   enclosure: 'walled',
-  sky: { topColor: '#1a0c05', horizonColor: '#8a3d16' },
+  sky: {
+    topColor: '#1a0c05',
+    midColor: '#4d2009',
+    hazeColor: '#6c2f10',
+    horizonColor: '#8a3d16',
+  },
   ground: { kind: 'plane', y: -3, extent: 220, color: '#170d08' },
   walls: {
     center: [10, 0, 0],
@@ -160,7 +176,12 @@ const BACKDROP_01: BackdropConfig = {
 /** N2 — La Usina del Riachuelo: walled industrial cathedral. */
 const BACKDROP_02: BackdropConfig = {
   enclosure: 'walled',
-  sky: { topColor: '#160a04', horizonColor: '#a34414' },
+  sky: {
+    topColor: '#160a04',
+    midColor: '#5c2408',
+    hazeColor: '#7e330d',
+    horizonColor: '#a34414',
+  },
   ground: { kind: 'plane', y: -4, extent: 180, color: '#140b06' },
   walls: {
     center: [218, 0, 0],
@@ -195,7 +216,12 @@ const BACKDROP_02: BackdropConfig = {
 /** N3 — Los Diques: FIRST EXTERIOR — port skyline must read through fog. */
 const BACKDROP_03: BackdropConfig = {
   enclosure: 'open',
-  sky: { topColor: '#31404f', horizonColor: '#8b99a8' },
+  sky: {
+    topColor: '#31404f',
+    midColor: '#5c6e80',
+    hazeColor: '#78899a',
+    horizonColor: '#8b99a8',
+  },
   ground: { kind: 'plane', y: -8, extent: 420, color: '#2b3642' },
   skyline: {
     center: [-10, 0, 0],
@@ -215,7 +241,12 @@ const BACKDROP_03: BackdropConfig = {
 /** N4 — El Palacio de las Aguas: portuario INTERIOR, walled halls. */
 const BACKDROP_04: BackdropConfig = {
   enclosure: 'walled',
-  sky: { topColor: '#101820', horizonColor: '#48586a' },
+  sky: {
+    topColor: '#101820',
+    midColor: '#263448',
+    hazeColor: '#3a4a5c',
+    horizonColor: '#48586a',
+  },
   ground: { kind: 'plane', y: -4, extent: 160, color: '#151b22' },
   walls: {
     center: [20, 0, 0],
@@ -250,7 +281,12 @@ const BACKDROP_04: BackdropConfig = {
 /** N5 — La Avenida Cívica: civic skyline; Obelisco closes the EAST view. */
 const BACKDROP_05: BackdropConfig = {
   enclosure: 'open',
-  sky: { topColor: '#1c1730', horizonColor: '#5e5274' },
+  sky: {
+    topColor: '#1c1730',
+    midColor: '#3a3252',
+    hazeColor: '#4c4266',
+    horizonColor: '#5e5274',
+  },
   ground: { kind: 'plane', y: -6, extent: 460, color: '#232030' },
   skyline: {
     center: [60, 0, 0],
@@ -275,7 +311,12 @@ const BACKDROP_05: BackdropConfig = {
 /** N6 — El Gran Auditorio: walled monumental shell. */
 const BACKDROP_06: BackdropConfig = {
   enclosure: 'walled',
-  sky: { topColor: '#120e1e', horizonColor: '#3e3356' },
+  sky: {
+    topColor: '#120e1e',
+    midColor: '#262040',
+    hazeColor: '#332b4b',
+    horizonColor: '#3e3356',
+  },
   ground: { kind: 'plane', y: -4, extent: 170, color: '#181426' },
   walls: {
     center: [0, 0, 0],
@@ -310,7 +351,14 @@ const BACKDROP_06: BackdropConfig = {
 /** N7 — La Torre de Varga: walled machine tower shaft. */
 const BACKDROP_07: BackdropConfig = {
   enclosure: 'walled',
-  sky: { topColor: '#0e1118', horizonColor: '#333c4c' },
+  sky: {
+    // Celeste stratum: stormy horizon (issue #198) — haze band + storm clouds.
+    topColor: '#0e1118',
+    midColor: '#20293a',
+    hazeColor: '#2c3646',
+    horizonColor: '#333c4c',
+    stormClouds: true,
+  },
   ground: { kind: 'plane', y: -6, extent: 200, color: '#12161d' },
   walls: {
     center: [-40, 0, 0],
@@ -345,7 +393,14 @@ const BACKDROP_07: BackdropConfig = {
 /** N8 — El Estrato Celeste: OPEN sky city over a cloud abyss. */
 const BACKDROP_08: BackdropConfig = {
   enclosure: 'open',
-  sky: { topColor: '#24365a', horizonColor: '#8fa3c6' },
+  sky: {
+    // Celeste stratum: blinding golden haze into stormy blue zenith (issue #198).
+    topColor: '#24365a',
+    midColor: '#5b7398',
+    hazeColor: '#7c93b6',
+    horizonColor: '#8fa3c6',
+    stormClouds: true,
+  },
   ground: { kind: 'abyss', y: -70, extent: 520, color: '#8fa3c6' },
   skyline: {
     center: [0, 34, 0],
