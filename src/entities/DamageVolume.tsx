@@ -93,6 +93,12 @@ export function DamageVolume({ id, kind, position = [0, 0, 0], cycle, ...shape }
   const flashRemainingRef = useRef(0);
   /** Game-time accumulator for the cycle (RF-137: freezes while paused). */
   const gameTimeRef = useRef(0);
+  /**
+   * VFX clock (RF-137: freezes while paused). Separate from `gameTimeRef`
+   * because the cycle clock only advances when a `cycle` is configured —
+   * always-on steam jets (no cycle) must still billow (issue #197).
+   */
+  const vfxTimeRef = useRef(0);
   // Stable props snapshot (frame code never allocates per frame).
   const shapeRef = useRef(shape);
   const size = shape.size ?? DEFAULT_SIZE;
@@ -153,12 +159,15 @@ export function DamageVolume({ id, kind, position = [0, 0, 0], cycle, ...shape }
     const t = gameTimeRef.current;
     // Procedural shader clocks (issue #197): advance the steam billow /
     // desync interference phase through the mesh's material (rule-1 frame
-    // mutation — no React state).
+    // mutation — no React state). The VFX clock advances every frame (game
+    // delta — 0 while paused), independent of the cycle gate above, so
+    // always-on jets animate too.
+    vfxTimeRef.current += getGameDelta();
     const vfxMat = vfxMeshRef.current?.material as
       | (Material & { uniforms?: Record<string, { value: number }> })
       | undefined;
     const uTime = vfxMat?.uniforms?.uTime;
-    if (uTime) uTime.value = t;
+    if (uTime) uTime.value = vfxTimeRef.current;
     const coil = coilMaterialRef.current;
     if (coil) {
       if (flashRemainingRef.current > 0) {
