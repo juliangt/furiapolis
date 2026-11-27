@@ -423,6 +423,19 @@ export interface GameEventMap {
    */
   'boss:defeated': { phase: BossPhaseId };
   /**
+   * A dome reflector accepted an ALTA injection (issue #129, SPEC 08 §3):
+   * its flare re-armed. Emitted by `bossStore.noteReflectorInjected`;
+   * scene FX (the reflector's own glow/cone) subscribe.
+   */
+  'boss:reflector-lit': { reflectorId: string };
+  /**
+   * The dome-reflector blind flipped (issue #129): `active` true means ALL
+   * THREE phase-2 watchers are blinded (enough reflectors flaring).
+   * EDGE event only — the blind conductor mirrors it into the generic
+   * detection suppression runtime for the entities.
+   */
+  'boss:watchers-blinded': { active: boolean };
+  /**
    * The ending scene was selected (RF-043, E17 part 3 / issue #18): the
    * EndingDirector resolved the decision sequence at Armonía Cero and the
    * 1-based mapping picked one of the 3 scenes (SPEC 10 §4). The ending

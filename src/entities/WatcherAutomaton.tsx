@@ -29,6 +29,7 @@ import {
 } from '@/core/systems/detection';
 import { collectIlluminationFoci } from '@/core/systems/reflectorFocus';
 import { createOcclusionQuery } from './detectionOcclusion';
+import { detectionSuppressed } from './detectionSuppression';
 import {
   createWatcherFsmState,
   resolveWatcherClip,
@@ -304,9 +305,14 @@ export function WatcherAutomaton({ id, route, foci = [], orbit, groundYAt }: Wat
       collectIlluminationFoci(foci, illuminationFociRef.current),
       isBlocked,
     );
+    // Generic suppression (issue #129): while a scene effect denies the eye
+    // (e.g. the boss dome-reflector blind), confirmation and acquired
+    // visibility BOTH fail — the FSM loses the target through its normal
+    // release timers and an acquired watcher stops its cone drain at once.
+    const suppressed = detectionSuppressed();
     const hyst = stepDetectionHysteresis(
       hysteresisRef.current,
-      detection.conditionsMet,
+      detection.conditionsMet && !suppressed,
       delta,
       WATCHER_DETECTION_CONFIG.hysteresisS,
       WATCHER_DETECTION_CONFIG.hysteresisReleaseGraceS,
@@ -314,7 +320,7 @@ export function WatcherAutomaton({ id, route, foci = [], orbit, groundYAt }: Wat
     hysteresisRef.current = hyst.state;
     // Acquired-mode visibility: cone + LOS, no illumination (SPEC 07 §0.1 —
     // shadow only protects BEFORE detection).
-    const targetVisible = detection.inCone && detection.lineOfSight;
+    const targetVisible = detection.inCone && detection.lineOfSight && !suppressed;
 
     // Pulse stun edge: distance check inside the tick (body position here).
     const pulse = pulseRef.current;

@@ -29,8 +29,10 @@
 | Enemigos | 3 Autómatas Vigía desplegados sobre las pasarelas medias (comportamiento estándar, conos visibles en Visión) |
 | Ataque: láseres del núcleo | 2 haces rotativos desde el centro, altura 1.2 m, 10°/s; daño 25/s; **bloqueables** por la geometría inclinada (raycast real) |
 | Plataformas | Los anillos se **inclinan** hasta 12° con oscilación de 8 s de periodo |
-| Estrategia | Usar la inclinación como cobertura; cegar Vigías manipulando reflectores de la cúpula (inyectar en 2 reflectores `prop.n5.searchlight` reutilizados); canalizar energía de las 2 bobinas laterales (alta) hacia los 2 reguladores secundarios del anillo medio |
-| Apertura de fase | Con 2 reguladores secundarios + 3 Vigías neutralizados/cegados ≥ 10 s, el núcleo se expone |
+| Estrategia | Usar la inclinación como cobertura; cegar Vigías manipulando reflectores de la cúpula (2 reflectores `prop.n5.searchlight` reutilizados sobre el anillo exterior, r 27 m, columnas opuestas — inyectar la muestra ALTA de las bobinas en AMBOS: cada inyección los enciende 16 s, con los dos encendidos los 3 Vigías quedan cegados); canalizar energía de las 2 bobinas laterales (alta) hacia los 2 reguladores secundarios del anillo medio |
+| Apertura de fase | Con 2 reguladores secundarios + 3 Vigías neutralizados/cegados ≥ 10 s, el núcleo se expone. **CEGADO = reflejo (issue #129):** la vía prevista es el reflejo — con los 2 reflectores encendidos a la vez, el blindaje cubre a los 3 Vigías sin necesidad del Diapasón (una ventana de 16 s cubre la espera de 10 s con margen; re-inyectar re-arma la ventana). El aturdimiento por Pulso de Resonancia sigue contando como ruta alternativa |
+
+**Implementación (issue #129):** reglas puras en `core/systems/bossReflectors.ts` (decaimiento/inyección/cobertura, con tests); temporizadores y borde ciego en `bossStore` (`reflectorFlaresS`, `watchersBlinded`, `noteReflectorInjected`, eventos `boss:reflector-lit` / `boss:watchers-blinded`); montaje en `entities/MolochPhase2.tsx` (`DomeReflector` + `BlindConductor`, que vuelca el borde en el runtime genérico `entities/detectionSuppression.ts` consumido por el Vigía — ojo denegado, el drenaje del cono se corta en el acto). Cartel de entrada (`level-08.sign.vigias`) actualizado a la mecánica |
 
 ## 4. Fase 3 — El Pulso de Diez Horas
 

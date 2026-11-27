@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, RigidBody, useRapier } from '@react-three/rapier';
-import { ConeGeometry, DoubleSide, Vector3, type Mesh } from 'three';
+import { ConeGeometry, DoubleSide, Vector3, type Mesh, type MeshBasicMaterial } from 'three';
 import { Ray as RapierRay } from '@dimforge/rapier3d-compat';
 import { BlenderAsset } from '@/assets-pipeline';
 import { BOSS_CONFIG, TURRET_FSM_CONFIG, type Vec3 } from '@/core/config';
@@ -11,6 +11,7 @@ import { useBossStore } from '@/core/store';
 import { WatcherAutomaton } from './WatcherAutomaton';
 import { FrequencyNode } from './FrequencyNode';
 import { SparkSwarm } from './SparkSwarm';
+import { addDetectionSuppression, removeDetectionSuppression } from './detectionSuppression';
 import { createOcclusionQuery } from './detectionOcclusion';
 import { playerRuntime } from './playerRuntime';
 import {
@@ -352,6 +353,94 @@ function SideCoil({ id, angleDeg }: { id: string; angleDeg: number }) {
 }
 
 // ---------------------------------------------------------------------------
+// Dome reflectors (issue #129 — SPEC 08 §3 / GDD §8): ALTA receivers whose
+// injections blind the watchers
+// ---------------------------------------------------------------------------
+
+/**
+ * One reused `prop.n5.searchlight` reflector on a dome column (outer
+ * walkway band). Injecting the ALTA sample (absorbable from the side
+ * coils) into its receiver re-arms its flare in `bossStore` — while
+ * `requiredLit` flare at once, ALL THREE watchers are blinded (the F2
+ * neutralization route that replaces the unreachable simultaneous-stun
+ * hold). All frame work is mesh/material mutation (AGENTS.md rule 1): the
+ * flare fraction is read non-reactively from the store each frame.
+ */
+function DomeReflector({ id, angleDeg, index }: { id: string; angleDeg: number; index: number }) {
+  const flareRef = useRef<Mesh>(null);
+  const flareMaterialRef = useRef<MeshBasicMaterial>(null);
+  const [rx, rz] = polar(PHASE2.reflectors.radiusM, angleDeg);
+
+  useEffect(() => {
+    return gameEvents.on('frequency:injected', ({ nodeId, accepted }) => {
+      if (nodeId !== id || !accepted) return;
+      // The store owns flare timers, the blind edge and the F2 hold.
+      useBossStore.getState().noteReflectorInjected(id);
+    });
+  }, [id]);
+
+  useFrame(() => {
+    const flareS = useBossStore.getState().reflectorFlaresS[index] ?? 0;
+    const flare = flareRef.current;
+    if (!flare) return;
+    const fraction = Math.min(1, flareS / PHASE2.reflectors.flareDurationS);
+    flare.visible = flareS > 0;
+    const material = flareMaterialRef.current;
+    if (material) material.opacity = 0.15 + 0.45 * fraction;
+    flare.scale.setScalar(1 + 0.4 * (1 - fraction));
+  });
+
+  return (
+    <group position={[rx, PHASE2.reflectors.baseYM, rz]} rotation-y={-((angleDeg * Math.PI) / 180)}>
+      {/* Reused N5 searchlight prop aimed at the dome (SPEC 08 §3). */}
+      <BlenderAsset asset="prop.n5.searchlight" />
+      {/* Fixed pedestal proxy so the player can stand and target the dial
+          (box from a conservative stand footprint). */}
+      <RigidBody type="fixed" colliders={false}>
+        <CuboidCollider args={[0.55, 0.55, 0.55]} position={[0, 0.55, 0]} />
+      </RigidBody>
+      {/* Receiver node at the dial (injection point, ALTA band — same
+          sample family as the side coils). */}
+      <FrequencyNode id={id} kind="receiver" bands={['alta']} position={[0.3, 1.6, 0]} />
+      {/* Flare volume: a translucent upward cone whose opacity/scale track
+          the remaining flare fraction (visual only, no light cost). */}
+      <mesh ref={flareRef} visible={false} position={[0, 1.8, 0]}>
+        <coneGeometry args={[1.1, 6, 12, 1, true]} />
+        <meshBasicMaterial
+          ref={flareMaterialRef}
+          color="#ffd98a"
+          transparent
+          opacity={0.5}
+          side={DoubleSide}
+          depthWrite={false}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+/**
+ * Blind conductor: mirrors the store's `boss:watchers-blinded` EDGE into
+ * the generic detection-suppression runtime the WatcherAutomatons consult
+ * per frame. Registration is event-edge-driven (never per-frame
+ * subscription); teardown unregisters so a mid-blind phase exit cannot
+ * leave the arena permanently suppressed.
+ */
+function BlindConductor() {
+  useEffect(() => {
+    const off = gameEvents.on('boss:watchers-blinded', ({ active }) => {
+      if (active) addDetectionSuppression('boss.reflectors');
+      else removeDetectionSuppression('boss.reflectors');
+    });
+    return () => {
+      off();
+      removeDetectionSuppression('boss.reflectors');
+    };
+  }, []);
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // Conductor — the whole Phase-2 beat, remount-safe on retries
 // ---------------------------------------------------------------------------
 
@@ -385,6 +474,15 @@ export function MolochPhase2() {
       {PHASE2.swarms.positionsM.map((position, i) => (
         <SparkSwarm key={`swarm-${i}`} id={`boss.swarm-${i}`} position={position} />
       ))}
+      {PHASE2.reflectors.anglesDeg.map((deg, i) => (
+        <DomeReflector
+          key={`reflector-${deg}`}
+          id={`boss.reflector-${deg}`}
+          angleDeg={deg}
+          index={i}
+        />
+      ))}
+      <BlindConductor />
     </group>
   );
 }
