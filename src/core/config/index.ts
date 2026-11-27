@@ -24,3 +24,4 @@ export * from './perf.config';
 export * from './boss.config';
 export * from './endings.config';
 export * from './credits.config';
+export * from './backdrops.config';
