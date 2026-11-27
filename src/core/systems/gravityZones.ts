@@ -12,9 +12,12 @@
  * absolute, so steering authority is maintained proportionally in low
  * gravity (RF-054) — that is controller-side and needs no math here.
  *
- * Inverted zones map to the plan-approved fallback ("strong low gravity",
- * `GRAVITY_ZONE_CONFIG.invertedFallback*`) via this single resolution point,
- * so Part 2 can flip to true inversion by config alone (issue #16 Risks).
+ * Inverted zones resolve through this single point (issue #132): by default
+ * TRUE inversion (`inverted: true` → gravity pulls toward the ceiling, the
+ * controller flips its KCC up vector and walks under walkways); while
+ * `GRAVITY_ZONE_CONFIG.invertedFallbackEnabled` holds they map to the
+ * "strong low gravity" fallback instead — one config switch, no call-site
+ * changes.
  */
 
 import { GRAVITY_ZONE_CONFIG } from '@/core/config';
@@ -44,17 +47,16 @@ export interface GravityZoneDef {
 // Resolution (pure)
 // ---------------------------------------------------------------------------
 
-/**
- * Resolves the gravity multiplier for the currently occupied zones:
- * highest priority wins; equal priority → the weaker (lower) scale wins
- * (`GRAVITY_ZONE_CONFIG.tieBreak`); inverted zones map to the fallback
- * scale while `invertedFallbackEnabled` holds; result clamped to
- * 0.3×–2×. `baseScale` (default 1) is returned when no zone is active.
- */
-export function resolveGravityScale(
-  zones: readonly GravityZoneDef[],
-  baseScale = 1,
-): number {
+/** Resolved gravity state: multiplier + whether it pulls toward the ceiling. */
+export interface GravityResolution {
+  /** Gravity multiplier (clamped 0.3×–2×). */
+  scale: number;
+  /** True → gravity pulls UP (ceiling walk, issue #132). */
+  inverted: boolean;
+}
+
+/** Winner selection shared by both resolvers (documented tie-break rules). */
+function pickWinner(zones: readonly GravityZoneDef[]): GravityZoneDef | null {
   let winner: GravityZoneDef | null = null;
   for (const zone of zones) {
     if (!zone.enabled) continue;
@@ -68,14 +70,45 @@ export function resolveGravityScale(
       winner = zone;
     }
   }
-  if (!winner) return clampGravityScale(baseScale);
-  // Inverted fallback (plan v1.1): "strong low gravity" instead of ceiling
-  // gravity until true inversion proves legible (issue #16 Risks). Kept in
-  // this single mapping point so config alone can flip it in Part 2.
-  if (winner.inverted && GRAVITY_ZONE_CONFIG.invertedFallbackEnabled) {
-    return clampGravityScale(GRAVITY_ZONE_CONFIG.invertedFallbackScale);
+  return winner;
+}
+
+/**
+ * Full gravity resolution (issue #132): highest priority wins; equal
+ * priority → the weaker (lower) scale wins (`GRAVITY_ZONE_CONFIG.tieBreak`).
+ * An inverted winner yields `inverted: true` (gravity pulls toward the
+ * ceiling) unless the fallback holds (`GRAVITY_ZONE_CONFIG
+ * .invertedFallbackEnabled` → strong-low mapping, `inverted: false`).
+ * `baseScale` (default 1, not inverted) applies when no zone is active.
+ */
+export function resolveGravity(
+  zones: readonly GravityZoneDef[],
+  baseScale = 1,
+): GravityResolution {
+  const winner = pickWinner(zones);
+  if (!winner) return { scale: clampGravityScale(baseScale), inverted: false };
+  if (winner.inverted) {
+    if (GRAVITY_ZONE_CONFIG.invertedFallbackEnabled) {
+      return {
+        scale: clampGravityScale(GRAVITY_ZONE_CONFIG.invertedFallbackScale),
+        inverted: false,
+      };
+    }
+    return { scale: clampGravityScale(winner.scale), inverted: true };
   }
-  return clampGravityScale(winner.scale);
+  return { scale: clampGravityScale(winner.scale), inverted: false };
+}
+
+/**
+ * Legacy scalar form of `resolveGravity` (the multiplier only): identical
+ * winner rules and clamping; the inversion flag is dropped. Kept for the
+ * diagnostics/telemetry call sites that only report a number.
+ */
+export function resolveGravityScale(
+  zones: readonly GravityZoneDef[],
+  baseScale = 1,
+): number {
+  return resolveGravity(zones, baseScale).scale;
 }
 
 /** Clamps a requested scale to the SPEC 06 range (0.3×–2×). */
