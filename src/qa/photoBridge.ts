@@ -81,11 +81,14 @@ export function attachPhotoBridge(): void {
      */
     frameScene: (yawDeg = 0, pitchDeg = 10, fovDeg = 55, padding = 0.9, maxDistanceM = 160) => {
       const p = playerRuntime.position;
+      // Clamp once (same range as the fallback branch) so the sphere-branch
+      // distance math can't degenerate on out-of-range driver input.
+      const fov = Math.min(120, Math.max(10, fovDeg));
       const spheres = collectPlayfieldSpheres(p);
       let centerX = p.x;
       let centerY = p.y;
       let centerZ = p.z;
-      let distance = 30 / Math.sin((Math.min(120, Math.max(10, fovDeg)) / 2) * (Math.PI / 180));
+      let distance = 30 / Math.sin((fov / 2) * (Math.PI / 180));
       if (spheres.length > 0) {
         const b = {
           minX: Infinity,
@@ -111,7 +114,7 @@ export function attachPhotoBridge(): void {
         ) / 2;
         distance = Math.min(
           maxDistanceM,
-          Math.max(8, (radius / Math.sin((fovDeg / 2) * (Math.PI / 180))) * padding),
+          Math.max(8, (radius / Math.sin((fov / 2) * (Math.PI / 180))) * padding),
         );
       }
       const pose = orbitCenterPose(centerX, centerY, centerZ, yawDeg, pitchDeg, distance);
