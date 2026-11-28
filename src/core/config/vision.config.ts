@@ -56,6 +56,23 @@ export const VISION_CONFIG = {
   rescanIntervalS: 0.25,
 
   /**
+   * Pure B/W shading quantization (issue #199, SPEC 04 §3): the schematic
+   * fills' LIT Lambert output is stepped to two neutral gray tones so the
+   * colored level lights (Abysal orange, Portuary blue) never tint the
+   * blueprint. The Rec. 709 luminance weights live in
+   * `scene/vision/schematicShadingMath.ts` (mirrored in GLSL). Applied with
+   * the shared `uVisionMix` ramp, so the crossfade stays smooth.
+   */
+  shading: {
+    /** Luminance threshold separating the dark and light tones. */
+    threshold: 0.5,
+    /** Neutral gray level emitted below the threshold. */
+    darkLevel: 0.14,
+    /** Neutral gray level emitted above the threshold. */
+    lightLevel: 0.92,
+  },
+
+  /**
    * Screen-space outline pass (SPEC 04 §3 line work, E04 phase 2). Pure
    * numbers only: the scene layer derives three.js-specific values (texel
    * offsets, resolution scaling) from these.
@@ -72,6 +89,22 @@ export const VISION_CONFIG = {
     depthThreshold: 0.02,
     /** View-space normal distance that counts as a crease/interior edge. */
     normalThreshold: 0.25,
+    /**
+     * Anti-alias ramp half-width as a FRACTION of each threshold (issue
+     * #199): the binary `step()` edge tests become symmetric `smoothstep`
+     * ramps of this half-width, killing the 1-px flicker of hard thresholding
+     * while keeping the same nominal edge positions (0.5 = one threshold
+     * either side).
+     */
+    aaWidth: 0.5,
+    /**
+     * Far-distance edge fade in meters (issue #199): line opacity starts
+     * ramping down at `farFadeStartM` view distance and is fully gone at
+     * `farFadeEndM`, so the 1-px silhouettes of distant geometry fade out
+     * instead of aliasing.
+     */
+    farFadeStartM: 40,
+    farFadeEndM: 80,
     /** Line opacity over the schematic fill. */
     opacity: 1.0,
   },
