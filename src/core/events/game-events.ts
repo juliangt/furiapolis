@@ -80,7 +80,7 @@ export interface GameEventMap {
   'frequency:absorb-start': { nodeId: string; hz: number; band: Band | null };
   /**
    * Inject cast STARTED (SPEC 03 §3.2, issue #182). Emitted once per cast
-   * start by `InjectSystem` so the reticle, HUD progress and Kael's `inject`
+   * start by `InjectSystem` so the reticle, HUD progress and Juan's `inject`
    * animation clip respond immediately on press — the cast commits on
    * click, so waiting for `frequency:injected` is too late for feedback.
    * Payload is structural (config-level types only) per the dependency

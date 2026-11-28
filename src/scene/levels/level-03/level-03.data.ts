@@ -703,7 +703,7 @@ export const LEVEL_03_WATER_PLANES: Array<{ position: Vec3; size: [number, numbe
 
 // ---------------------------------------------------------------------------
 // Narrative (issue #125, SPEC 10 §3 row N3): the mandatory N3 beat — Los
-// Turnos del Vapor recognise Kael as «uno de los que no corta la luz» (the
+// Turnos del Vapor recognise Juan as «uno de los que no corta la luz» (the
 // GDD §4 factions enter the game text; afinador neutral). Clara relays the
 // workers' recognition through her bronze tube (channel `clara-tube`), which
 // the kit mounts beside the spawn. The beat fires on a zone trigger across

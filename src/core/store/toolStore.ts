@@ -60,7 +60,7 @@ export interface ToolState {
   /**
    * Inject cast-in-progress (SPEC 03 §3.2, issue #182). Same data-only /
    * per-frame-write pattern as `capture` — the reticle, HUD progress ring
-   * and Kael's cast animation subscribe via opt-in selectors.
+   * and Juan's cast animation subscribe via opt-in selectors.
    */
   injectCast: CaptureState;
   /**

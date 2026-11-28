@@ -99,7 +99,7 @@ export type {
 } from './respawnController';
 export { Player } from './Player';
 export type { PlayerProps } from './Player';
-export { KaelModel } from './KaelModel';
+export { JuanModel } from './JuanModel';
 export { playerRuntime, setPlayerControllerState } from './playerRuntime';
 export { pushPlatformCarry, consumePlatformCarry } from './playerRuntime';
 export { offerCarrierRide, consumeCarrierRide } from './playerRuntime';

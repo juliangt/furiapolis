@@ -86,7 +86,7 @@ import {
  *    alert/chase (E05 harmony path, `watcher-cone` 15/s).
  *
  * The movement body mounts NO collider (SPEC 07 §0: enemies never push
- * Kael; blocking a passage is a separate fixed collider from level data).
+ * Juan; blocking a passage is a separate fixed collider from level data).
  *
  * Data-driven: waypoints come from `WatcherRouteDef` (level data) and every
  * tunable from `WATCHER_FSM_CONFIG` / `WATCHER_DETECTION_CONFIG` — nothing
@@ -242,7 +242,7 @@ export function WatcherAutomaton({ id, route, foci = [], orbit, groundYAt }: Wat
   );
   const orbitSpeedRef = useRef(orbit?.angularSpeedRadPerS ?? 0);
 
-  // --- Asset binding (same route as KaelModel / WatcherClipViewer) --------
+  // --- Asset binding (same route as JuanModel / WatcherClipViewer) --------
   const handleNodes = (nodes: NamedNodeMap) => {
     nodesRef.current = nodes;
     // Issue #186: clone the LampHead materials per instance so this

@@ -761,7 +761,7 @@ export const LEVEL_04_TRIGGER_VOLUMES: Array<{ id: string; position: Vec3; size:
 
 // ---------------------------------------------------------------------------
 // Narrative (issue #125, SPEC 10 §3 row N4): the mandatory N4 beat — Vance
-// offers express elevators if Kael prioritises the towers (seeds La Balanza,
+// offers express elevators if Juan prioritises the towers (seeds La Balanza,
 // GDD §4.3; channel `vance-screen`, whose prop the kit mounts on the divider
 // wall). UNIQUE + latched like every beat; lines are catalog keys only
 // (RF-109) — the Spanish content lives in `core/i18n/es-AR.ts`

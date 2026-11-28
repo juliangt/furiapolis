@@ -238,7 +238,7 @@ export function BalanceValve({
     >
       <group ref={bodyRef} rotation-y={rotationY} name={`balance-valve-body-${id}`}>
         {/* Solid console: fixed box proxy over the desk+cabinet envelope so
-            Kael cannot walk through (RF-131 spirit — registry preset `none`,
+            Juan cannot walk through (RF-131 spirit — registry preset `none`,
             the proxy lives with the entity, same route as GAME-01). The
             interaction radius (2.5 m) reaches well past it. Sized from the
             real .glb bbox (x ±1.57, y −1.04..1.23, z −2.2..0.61 — issue #90:

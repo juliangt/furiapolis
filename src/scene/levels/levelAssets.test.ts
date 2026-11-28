@@ -6,7 +6,7 @@ import { levelAssetIds } from './index';
 describe('levelAssetIds (E07e part 4 — per-level preloading)', () => {
   it('includes the player assets mounted in every level', () => {
     const ids = levelAssetIds([]);
-    expect(ids).toContain('char.kael');
+    expect(ids).toContain('char.juan');
     expect(ids).toContain('tool.diapason');
   });
 

@@ -1,5 +1,5 @@
 /**
- * Pure Kael animation resolver — SPEC 06 §1.3 priority table (E07d part 3).
+ * Pure Juan animation resolver — SPEC 06 §1.3 priority table (E07d part 3).
  *
  * Zero three.js / React / Rapier imports; rules only. The caller (the player
  * integration, part 4) feeds the current controller state plus this frame's
@@ -39,8 +39,8 @@ import {
 // Types
 // ---------------------------------------------------------------------------
 
-/** The 12 mandatory clips of `char.kael` (SPEC 06 §1.3). */
-export type KaelClipName =
+/** The 12 mandatory clips of `char.juan` (SPEC 06 §1.3). */
+export type JuanClipName =
   | 'idle'
   | 'walk'
   | 'run'
@@ -109,7 +109,7 @@ export interface AnimationInput {
 
 /** One playback decision for the runtime mixer (part 4). */
 export interface AnimationDecision {
-  clip: KaelClipName;
+  clip: JuanClipName;
   mode: AnimationPlaybackMode;
   /** Priority row of SPEC 06 §1.3 (1 = highest). Diagnostic only. */
   priority: number;
@@ -271,7 +271,7 @@ export function resolveAnimation(input: AnimationInput): AnimationDecision {
 
 /** Builds a decision; the hurt overlay attaches on the damage edge. */
 function decision(
-  clip: KaelClipName,
+  clip: JuanClipName,
   mode: AnimationPlaybackMode,
   priority: number,
   crossfadeS: number,

@@ -14,9 +14,9 @@
     lines: string;
     /** Sky / background: deep black with a subtle 2 m technical grid (later phases). */
     background: string;
-    /** Player ink-silhouette fill (SPEC 04 §3: Kael row). */
+    /** Player ink-silhouette fill (SPEC 04 §3: Juan row). */
     ink: string;
-    /** Player ink-silhouette contour (SPEC 04 §3: Kael row — white outline). */
+    /** Player ink-silhouette contour (SPEC 04 §3: Juan row — white outline). */
     playerOutline: string;
   }
 
@@ -145,11 +145,11 @@ export const VISION_CONFIG = {
 
   /** Treatment ids for `treatmentTag` (SPEC 04 §3 rows). */
   treatments: {
-    /** Kael under Vision: black fill + white contour, reads as ink silhouette. */
+    /** Juan under Vision: black fill + white contour, reads as ink silhouette. */
     'ink-silhouette': true,
   } as Record<string, true>,
 
-  /** Ink-silhouette treatment parameters (SPEC 04 §3, Kael row). */
+  /** Ink-silhouette treatment parameters (SPEC 04 §3, Juan row). */
   inkSilhouette: {
     /** Contour shell width in world units (inverted-hull offset along normals). */
     outlineWidthM: 0.022,

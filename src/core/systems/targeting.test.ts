@@ -126,9 +126,9 @@ describe('pickBestTarget — SPEC 03 §7 case 3 (overlapped emitters)', () => {
   });
 });
 
-describe('pickBestTarget — RF-057 range from Kael (E07b phase 4)', () => {
+describe('pickBestTarget — RF-057 range from Juan (E07b phase 4)', () => {
   it('measures range from the player position, not the camera', () => {
-    // Node 1 m from the camera but 30 m from Kael (behind the camera): out
+    // Node 1 m from the camera but 30 m from Juan (behind the camera): out
     // of range even though the camera is right next to it.
     const cam: [number, number, number] = [0, 2, 0];
     const player: [number, number, number] = [0, 1, 30];

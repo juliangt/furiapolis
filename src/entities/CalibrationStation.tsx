@@ -186,7 +186,7 @@ export function CalibrationStation({ id, levelId, position = [0, 0, 0] }: Calibr
     }
     if (needleRef.current) {
       // The harmony-dial needle spins while channeling (placeholder for the
-      // 2 s "Kael apoya el Diapasón" animation) and ticks ambiently.
+      // 2 s "Juan apoya el Diapasón" animation) and ticks ambiently.
       needleRef.current.rotation.y += delta * (visualChannel ? 4 + visualProgress * 6 : 0.4);
     }
     if (chimesRef.current) {
@@ -256,7 +256,7 @@ export function CalibrationStation({ id, levelId, position = [0, 0, 0] }: Calibr
   return (
     <group ref={rootRef} position={position} name={`calibration-station-${id}`}>
       {/* Solid body (E07c part 5): fixed cylinder proxy over the pedestal so
-          Kael and the camera cannot walk through the station (RF-131 spirit —
+          Juan and the camera cannot walk through the station (RF-131 spirit —
           station geometry is level furniture, not kit, so the proxy lives in
           the entity rather than the asset registry). r 0.75 splits the
           pedestal's 0.65/0.8 taper; the interaction radius (2.5 m) reaches

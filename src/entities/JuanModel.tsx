@@ -15,14 +15,14 @@ import {
   type PlayerControllerState,
 } from '@/core/config';
 import { gameEvents } from '@/core/events';
-import { resolveAnimation, type KaelClipName } from '@/core/systems/animation';
+import { resolveAnimation, type JuanClipName } from '@/core/systems/animation';
 import { advanceStride, detectLocomotionEdges } from '@/core/systems/footsteps';
 import { getGameDelta } from '@/core/time';
 import { DiapasonTool } from '@/scene/DiapasonTool';
 import { playerRuntime } from './playerRuntime';
 
-/** Root node of the char.kael clone (mixer binding anchor). */
-const KAEL_ROOT_NODE = 'FUR_CHR_01_Kael';
+/** Root node of the char.juan clone (mixer binding anchor). */
+const JUAN_ROOT_NODE = 'FUR_CHR_01_Juan';
 /** Forearm anchor for the Diapasón (CHR-02 mount point). */
 const FORK_MOUNT_NODE = 'ForkMount';
 /**
@@ -33,12 +33,12 @@ const FORK_MOUNT_NODE = 'ForkMount';
 const FORK_MOUNT_CORRECTION: [number, number, number] = [-Math.PI / 2, 0, 0];
 
 /** Fallback one-shot durations (s) while a clip action is not resolved yet. */
-const FALLBACK_CLIP_S: Partial<Record<KaelClipName, number>> = { pulse: 0.8, inject: 0.4 };
+const FALLBACK_CLIP_S: Partial<Record<JuanClipName, number>> = { pulse: 0.8, inject: 0.4 };
 
 /**
- * Kael's animated visual (E07d part 4) — SPEC 06 §1.3.
+ * Juan's animated visual (E07d part 4) — SPEC 06 §1.3.
  *
- * Renders the `char.kael` registry asset (never direct `useGLTF`) and drives
+ * Renders the `char.juan` registry asset (never direct `useGLTF`) and drives
  * one `AnimationMixer` from the pure resolver (`core/systems/animation.ts`):
  * per frame it gathers the controller snapshot (`playerRuntime`, written by
  * the Player tick) plus one-frame edge events, calls `resolveAnimation` and
@@ -53,8 +53,8 @@ const FALLBACK_CLIP_S: Partial<Record<KaelClipName, number>> = { pulse: 0.8, inj
  * dead→alive transition (checkpoint respawn, issue #54) forces a fresh clip
  * restart, and the mixer rebinds itself if the skeleton clone is recreated.
  */
-/** Props for `KaelModel`. */
-interface KaelModelProps {
+/** Props for `JuanModel`. */
+interface JuanModelProps {
   /**
    * Local position of the model root inside the parent body group. The
    * character GLB is authored feet-at-origin while the kinematic body group
@@ -64,17 +64,17 @@ interface KaelModelProps {
   position?: [number, number, number];
 }
 
-export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
+export function JuanModel({ position = [0, 0, 0] }: JuanModelProps) {
   // Shared cached GLTF (registry route); provides the clip list — the scene
   // clone comes from <BlenderAsset> below (SkeletonUtils clone per instance).
-  const model = useBlenderModel('char.kael');
+  const model = useBlenderModel('char.juan');
 
   const [forkMount, setForkMount] = useState<Object3D | null>(null);
 
   // --- Mixer state (refs only, mutated in the frame loop) -----------------
   const mixerRef = useRef<AnimationMixer | null>(null);
-  const actionsRef = useRef<Partial<Record<KaelClipName, AnimationAction>>>({});
-  const currentClipRef = useRef<KaelClipName | null>(null);
+  const actionsRef = useRef<Partial<Record<JuanClipName, AnimationAction>>>({});
+  const currentClipRef = useRef<JuanClipName | null>(null);
   const overlayRef = useRef<{ action: AnimationAction; timeLeft: number } | null>(null);
   // One-shot action timers (s; > 0 = the resolver should hold the clip).
   const pulseTimerRef = useRef(0);
@@ -119,7 +119,7 @@ export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
    */
   const handleNodes = (nodes: NamedNodeMap) => {
     setForkMount(nodes[FORK_MOUNT_NODE] ?? null);
-    const root = nodes[KAEL_ROOT_NODE];
+    const root = nodes[JUAN_ROOT_NODE];
     if (!root) return;
     if (mixerRef.current && mixerRef.current.getRoot() === root) return;
     // First bind, or rebind onto a fresh clone: drop the previous mixer and
@@ -182,7 +182,7 @@ export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
   );
 
   /** Resolves (and caches) the action for a clip; null if not bound yet. */
-  const ensureAction = (clip: KaelClipName): AnimationAction | null => {
+  const ensureAction = (clip: JuanClipName): AnimationAction | null => {
     const mixer = mixerRef.current;
     if (!mixer) return null;
     let action = actionsRef.current[clip];
@@ -323,7 +323,7 @@ export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
     // DEV telemetry (E07d review session): current clip + overlay for the
     // browser walk-through. Never shipped — stripped from prod builds.
     if (import.meta.env.DEV) {
-      (window as unknown as Record<string, unknown>).__kaelAnim = {
+      (window as unknown as Record<string, unknown>).__juanAnim = {
         clip: decision.clip,
         speed: decision.speed,
         hurtOverlay: overlayRef.current !== null,
@@ -350,7 +350,7 @@ export function KaelModel({ position = [0, 0, 0] }: KaelModelProps) {
           mesh — and the Diapasón portaled into ForkMount, whose brass keeps
           silhouette under Vision per the spec row. */}
       <BlenderAsset
-        asset="char.kael"
+        asset="char.juan"
         position={position}
         onNodesReady={handleNodes}
         userData={{ [VISION_CONFIG.treatmentTag]: 'ink-silhouette' }}
