@@ -2,7 +2,7 @@
 
 > **Fuente de verdad de diseño:** [docs/gdd_furiapolis.md](../gdd_furiapolis.md)
 > **Base técnica:** [README.md](../../README.md) (arquitectura y convenciones) y el código en `main`
-> **Estado:** v1.1 · **Fecha:** 2026-11-23 · **Alineada con el código entregado en E01–E07**
+> **Estado:** v1.2 · **Fecha:** 2026-11-27 · **Alineada con el código en `main` (regenerado en el issue #145, tras el cierre de E01–E20)**
 > **Regla de oro:** si este spec y el GDD entran en conflicto en diseño, gana el GDD; en técnica, gana este spec y el README del repo.
 > **Regla de sincronía:** lo que dice «implementado» describe el código de `main` en la fecha de arriba. Si el código y este spec divergen, el PR que los separa corrige el spec en el mismo cambio o abre un issue que lo haga.
 
@@ -14,21 +14,21 @@ Traducir el GDD a requisitos verificables y decisiones técnicas concretas, de m
 
 ## 2. Mapa de documentos
 
-| Doc | Contenido | Implementación a E07 |
+| Doc | Contenido | Implementación |
 | --- | --- | --- |
-| [01-requisitos-funcionales.md](01-requisitos-funcionales.md) | Requisitos funcionales por sistema, con prioridad, criterio de aceptación y **estado** | matriz de trazabilidad |
-| [02-requisitos-tecnicos.md](02-requisitos-tecnicos.md) | Requisitos no funcionales, módulos, eventos, entidades, guardado y pipeline reales | módulos E01–E07 |
-| [03-sistema-frecuencias-diapason.md](03-sistema-frecuencias-diapason.md) | Diapasón Cronométrico: datos, operaciones, puntería, reglas especiales | hecho (salvo 0 Hz y descarte) |
-| [04-vision-esquematica.md](04-vision-esquematica.md) | Visión Esquemática: pipeline de render, capas reveladas, colores por banda | hecho (salvo niebla y capas opcionales) |
-| [05-estabilidad-progreso.md](05-estabilidad-progreso.md) | Estabilidad Armónica, Estaciones, guardado, reglas de muerte, La Balanza | hecho (salvo Válvula y pantalla) |
-| [06-personaje-camara-input.md](06-personaje-camara-input.md) | Controlador de Juan, animación, cámara orbital, mapa de input | controlador y cámara hechos; Juan riggeado pendiente |
-| [07-enemigos.md](07-enemigos.md) | Bestiario mecánico: FSM, detección, parámetros y colocación por nivel | pendiente (E09+) |
-| [08-jefe-final.md](08-jefe-final.md) | MOLOCH-DEL-PLATA: arena, 3 fases, Armonía Cero | pendiente (E16) |
-| [09-niveles.md](09-niveles.md) | Ficha de los 8 niveles: puzles (IDs `PUZ-xx`), enemigos, checkpoints, válvulas y reglas de construcción | N1 en graybox |
-| [10-narrativa-finales.md](10-narrativa-finales.md) | Personajes (producción e integración), canales de diálogo, beats por nivel y los 3 finales | pendiente (E09b) |
-| [11-ui-hud.md](11-ui-hud.md) | HUD, pantallas, feedback, accesibilidad y capa de textos | HUD funcional; resto pendiente |
-| [12-audio-procedural.md](12-audio-procedural.md) | Audio procedural Web Audio: síntesis por Hz, capas por estrato, mezcla | motor v0 hecho |
-| [13-fisica-plataformas-peligros.md](13-fisica-plataformas-peligros.md) | Física, colisión del kit, transportadores, contrato del receptor, peligros, reloj de juego | base hecha; colisión y genéricos pendientes |
+| [01-requisitos-funcionales.md](01-requisitos-funcionales.md) | Requisitos funcionales por sistema, con prioridad, criterio de aceptación y **estado** | matriz de trazabilidad regenerada (#145) |
+| [02-requisitos-tecnicos.md](02-requisitos-tecnicos.md) | Requisitos no funcionales, módulos, eventos, entidades, guardado y pipeline reales | módulos completos (E01–E20) |
+| [03-sistema-frecuencias-diapason.md](03-sistema-frecuencias-diapason.md) | Diapasón Cronométrico: datos, operaciones, puntería, reglas especiales | hecho |
+| [04-vision-esquematica.md](04-vision-esquematica.md) | Visión Esquemática: pipeline de render, capas reveladas, colores por banda | hecho (#124, #128) |
+| [05-estabilidad-progreso.md](05-estabilidad-progreso.md) | Estabilidad Armónica, Estaciones, guardado, reglas de muerte, La Balanza | hecho (sombras alargadas aplazadas, #133) |
+| [06-personaje-camara-input.md](06-personaje-camara-input.md) | Controlador de Juan, animación, cámara orbital, mapa de input | hecho (E07d + mocap #58) |
+| [07-enemigos.md](07-enemigos.md) | Bestiario mecánico: FSM, detección, parámetros y colocación por nivel | hecho (E09–E15, #130) |
+| [08-jefe-final.md](08-jefe-final.md) | MOLOCH-DEL-PLATA: arena, 3 fases, Armonía Cero | hecho (E16, #112, #129) |
+| [09-niveles.md](09-niveles.md) | Ficha de los 8 niveles: puzles (IDs `PUZ-xx`), enemigos, checkpoints, válvulas y reglas de construcción | los 8 niveles jugables completos |
+| [10-narrativa-finales.md](10-narrativa-finales.md) | Personajes (producción e integración), canales de diálogo, beats por nivel y los 3 finales | hecho (beats #125; finales E17) |
+| [11-ui-hud.md](11-ui-hud.md) | HUD, pantallas, feedback, accesibilidad y capa de textos | hecho (E19, #119) |
+| [12-audio-procedural.md](12-audio-procedural.md) | Audio procedural Web Audio: síntesis por Hz, capas por estrato, mezcla | hecho (E18 + música #172) |
+| [13-fisica-plataformas-peligros.md](13-fisica-plataformas-peligros.md) | Física, colisión del kit, transportadores, contrato del receptor, peligros, reloj de juego | hecho |
 
 ## 3. Alcance
 
@@ -95,11 +95,11 @@ Cada entrada es vinculante hasta que una etapa la revise; el motivo está en el 
 | D-01 | La caída de Juan la integra el controlador con 20 m/s²; la gravedad del mundo (−9.81) no interviene en el juego. Sin cuerpos dinámicos en v1 | RF-130 |
 | D-02 | Los `.glb` no aportan colisión. Cada pieza de kit declara un proxy simple como metadato del registry | RF-131 |
 | D-03 | La puntería exige línea de visión y el alcance (12 m) se mide desde Juan, no desde la cámara | RF-057 |
-| D-04 | Cámara: **ratón libre con *pointer lock*** (propuesta a validar en E07b). `Esc` libera el puntero y pausa | RF-005, RF-105 |
+| D-04 | Cámara: **ratón libre con *pointer lock*** (validado en E07b: los puzles se resuelven con pointer lock y respaldo de arrastre). `Esc` libera el puntero y pausa | RF-005, RF-105 |
 | D-05 | Gamepad: Correr pasa a `B` (mantener). `RT` queda solo para Inyectar | RF-006 |
 | D-06 | El Diapasón no tiene selección de modo: cada operación tiene su botón. El «modo» es una etiqueta informativa | SPEC 03 §3 |
 | D-07 | Inyectar no consume la muestra. Nueva acción «descartar muestra» para vaciar la ranura activa | RF-058 |
-| D-08 | `0 Hz` se absorbe de un **emisor nulificador** (activo, emite 0 Hz, blanco). Los receptores estándar lo rechazan | RF-017 |
+| D-08 | `0 Hz` se absorbe de un **emisor nulificador** (activo, emite 0 Hz, blanco). Los receptores estándar lo rechazan; solo los que declaran `acceptsZeroHz` lo aceptan (N3 y N4) | RF-017 |
 | D-09 | Al morir, los latches de puzle se conservan y las ranuras vuelven al contenido del checkpoint | RF-037, RF-138 |
 | D-10 | Invertir Fase se presenta en N1 (PUZ-01-B) como introducción suave; N2 sigue siendo su puzle-escuela | RF-082 |
 | D-11 | La mejora de ranura se entrega en el interludio de fin de nivel (N2 y N5); la Confitería no es un nivel jugable | RF-088 |
@@ -108,4 +108,4 @@ Cada entrada es vinculante hasta que una etapa la revise; el motivo está en el 
 | D-14 | Los mecanismos de puzle viven en la escena como composición; las reglas (validaciones, latches, cadena, balanza) viven en `core` | SPEC 02 §6 |
 | D-15 | El plan conserva E01–E20 y añade etapas intermedias con sufijo (E07b, E07c…); no se renumera | plan |
 | D-16 | Ids canónicos de estrato: `abisal`, `portuario`, `civico`, `celeste` | SPEC 12 §3 |
-| D-17 | **Propuesta, a validar en E09.** El Vigía detecta con cono + línea de visión + Juan iluminado por algún foco de la zona. El cono del Vigía es su campo de visión, no una luz | RF-060 |
+| D-17 | **Validada en E09 (prototipo `?scene=stealth` + sala final).** El Vigía detecta con cono + línea de visión + Juan iluminado por algún foco de la zona. El cono del Vigía es su campo de visión, no una luz | RF-060 |
