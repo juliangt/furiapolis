@@ -45,26 +45,33 @@ export const FILM_GRAIN_OPACITY_RANGE = { min: 0.025, max: 0.04 } as const;
 
 export const POST_PRESETS: Record<string, PostPresetConfig> = {
   /** Scaffold global (azul-acero, WORLD_PALETTE). */
+  // Issue #221: every preset rebalanced for readability. The previous values
+  // stacked brightness loss across five layers (near-black ambient + saturated
+  // fog + high contrast/negative grading + low-threshold bloom + ACES) and
+  // crushed the frame to black. New baselines: brightness ≥ 0 (never crush),
+  // contrast ≤ 0.1, saturation ≤ 0.05, softer/tighter-banded bloom, and an
+  // opened vignette. Stratum IDENTITY is preserved (relative ordering kept).
   neutral: {
     bloom: { intensityScale: 1, luminanceThreshold: 0.75, luminanceSmoothing: 0.2 },
-    vignette: { offset: 0.22, darkness: 0.85 },
-    grading: { brightness: 0.0, contrast: 0.08, hue: 0.0, saturation: -0.05 },
+    vignette: { offset: 0.22, darkness: 0.78 },
+    grading: { brightness: 0.02, contrast: 0.06, hue: 0.0, saturation: -0.05 },
     grain: { opacity: 0.03 },
   },
   /** Abisal (SPEC 09 N1): ámbar/naranja denso, chiaroscuro pronunciado —
-      los emisivos dorados sangran más y el viñeta cierra más el marco. */
+      still the densest look of all strata, but no longer crushing: the fog
+      and scene lights carry the mood, post only frames it (issue #221). */
   abisal: {
-    bloom: { intensityScale: 1.35, luminanceThreshold: 0.55, luminanceSmoothing: 0.28 },
-    vignette: { offset: 0.3, darkness: 0.95 },
-    grading: { brightness: -0.02, contrast: 0.16, hue: 0.05, saturation: 0.08 },
-    grain: { opacity: 0.04 },
+    bloom: { intensityScale: 1.15, luminanceThreshold: 0.62, luminanceSmoothing: 0.24 },
+    vignette: { offset: 0.26, darkness: 0.84 },
+    grading: { brightness: 0.03, contrast: 0.08, hue: 0.03, saturation: 0.0 },
+    grain: { opacity: 0.035 },
   },
   /** Portuario (SPEC 09 N3): foggy exterior port — softer bloom than the
       Abisal interiors (open air diffuses the sodium lamps), open vignette. */
   portuario: {
-    bloom: { intensityScale: 1.15, luminanceThreshold: 0.62, luminanceSmoothing: 0.24 },
-    vignette: { offset: 0.26, darkness: 0.88 },
-    grading: { brightness: 0.0, contrast: 0.12, hue: -0.04, saturation: -0.12 },
+    bloom: { intensityScale: 1.05, luminanceThreshold: 0.66, luminanceSmoothing: 0.22 },
+    vignette: { offset: 0.25, darkness: 0.8 },
+    grading: { brightness: 0.02, contrast: 0.08, hue: -0.04, saturation: -0.1 },
     grain: { opacity: 0.03 },
   },
   /** Cívico (SPEC 09 N5/N6): monumental open avenue + warm auditorium —
@@ -72,18 +79,18 @@ export const POST_PRESETS: Record<string, PostPresetConfig> = {
       the Colón stage machinery); chiaroscuro tightened for the Art Déco
       "lit vs shadow" readability (the reflector mechanic depends on it). */
   civico: {
-    bloom: { intensityScale: 1.2, luminanceThreshold: 0.6, luminanceSmoothing: 0.24 },
-    vignette: { offset: 0.28, darkness: 0.9 },
-    grading: { brightness: 0.0, contrast: 0.16, hue: 0.02, saturation: 0.05 },
+    bloom: { intensityScale: 1.1, luminanceThreshold: 0.64, luminanceSmoothing: 0.22 },
+    vignette: { offset: 0.27, darkness: 0.82 },
+    grading: { brightness: 0.02, contrast: 0.1, hue: 0.02, saturation: 0.02 },
     grain: { opacity: 0.03 },
   },
   /** Celeste (SPEC 09 N7/N8): storm-sky heights — the blinding white-gold
       key means only the very brightest emissives enter the bloom (high
       threshold); the frame stays open for vertigo vistas over the cloud sea. */
   celeste: {
-    bloom: { intensityScale: 1.25, luminanceThreshold: 0.7, luminanceSmoothing: 0.18 },
-    vignette: { offset: 0.24, darkness: 0.82 },
-    grading: { brightness: 0.04, contrast: 0.1, hue: 0.03, saturation: 0.08 },
+    bloom: { intensityScale: 1.15, luminanceThreshold: 0.72, luminanceSmoothing: 0.18 },
+    vignette: { offset: 0.22, darkness: 0.76 },
+    grading: { brightness: 0.05, contrast: 0.08, hue: 0.03, saturation: 0.05 },
     grain: { opacity: 0.025 },
   },
 };

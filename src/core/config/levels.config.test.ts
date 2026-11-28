@@ -107,3 +107,41 @@ describe('Celeste stratum lighting (GDD §2, issue #137 decision B)', () => {
     }
   });
 });
+
+// Issue #221 regression: scene lighting + fog used to stack with the postfx
+// grading into an unreadable near-black, oversaturated frame. Every level
+// must keep a minimum ambient/fill floor and a fog density inside the
+// gameplay readability band (the old N1 value replaced 30–60% of surface
+// color with saturated fog inside 0–40 m).
+describe('readability baseline (issue #221)', () => {
+  it('keeps every level ambient/fill above the crush floor', () => {
+    for (const level of LEVELS) {
+      const lighting = level.ambience.lighting;
+      expect(lighting, `${level.id} has a manifest light rig`).toBeDefined();
+      expect(lighting!.ambient.intensity, `${level.id} ambient`).toBeGreaterThanOrEqual(0.6);
+      expect(lighting!.fill.intensity, `${level.id} fill`).toBeGreaterThanOrEqual(0.6);
+    }
+  });
+
+  it('keeps fog density inside the gameplay readability band', () => {
+    for (const level of LEVELS) {
+      // 0.02 ≈ 76 m FogExp2 visibility; the 0–40 m gameplay band must keep
+      // most of its surface color (issue #170 backdrop pairing still holds).
+      expect(level.ambience.fog.density, `${level.id} fog density`).toBeLessThanOrEqual(0.018);
+    }
+  });
+
+  it('lights the N1/N3 spawn platforms with a dedicated spot pool', () => {
+    const spawnSpots: Array<[string, [number, number]]> = [
+      ['level-01', [-34, 0]],
+      ['level-03', [-28, 32]],
+    ];
+    for (const [id, [x, z]] of spawnSpots) {
+      const level = getLevelConfig(id);
+      const covered = level.ambience.lighting!.spots.some(
+        (spot) => Math.hypot(spot.target[0] - x, spot.target[2] - z) < 2,
+      );
+      expect(covered, `${id} spawn (${x}, ${z}) spot coverage`).toBe(true);
+    }
+  });
+});
