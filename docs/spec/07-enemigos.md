@@ -1,6 +1,6 @@
 # SPEC 07 — Bestiario mecánico (enemigos)
 
-> Estado: v1.4 · Fecha: 2026-11-24 · **Implementación:** Vigía E09 partes 0–6 (queda la capa `light-volume` en Visión, part 7); resto E11–E16 · Fuente: [GDD §7](../gdd_furiapolis.md) · Cubre RF-060…RF-066. Sin combate armado: evadir, cegar o desincronizar.
+> Estado: v1.5 · Fecha: 2026-11-27 · **Implementación:** completa en `main` — Vigía (E09), Sabueso (E11), Torreta (E13), Enjambre (E15) y las unidades de N8 (#130) · Fuente: [GDD §7](../gdd_furiapolis.md) · Cubre RF-060…RF-066. Sin combate armado: evadir, cegar o desincronizar.
 >
 > v1.1 fija la regla de `0 Hz`, los conteos base por nivel para que la matriz de La Balanza sea calculable, los contratos que el código ya ofrece a los enemigos (bloqueo del Diapasón, daño, reset al respawn) y el modelo de detección del sigilo (§0.1, propuesta a validar en E09).
 
@@ -8,7 +8,7 @@
 
 ## 0. Reglas comunes
 
-- FSM por enemigo, tick en `BaseActor.onTick` sobre un cuerpo **cinemático** (nunca dinámico: [SPEC 13 §1](13-fisica-plataformas-peligros.md)). Parámetros en `core/config/enemies.config.ts` (pendiente, E09).
+- FSM por enemigo, tick en `BaseActor.onTick` sobre un cuerpo **cinemático** (nunca dinámico: [SPEC 13 §1](13-fisica-plataformas-peligros.md)). Parámetros en `core/config/enemies.config.ts`.
 - El daño enemigo solo drena Estabilidad (RF-066): nunca retroceso ni muerte instantánea. Las fuentes `turret-beam` y `watcher-cone` ya existen en la tabla de daño ([SPEC 05 §1.1](05-estabilidad-progreso.md)).
 - Tras el respawn del jugador, todos los enemigos vuelven a patrulla. Punto de enganche: `HarmonyDeathSystem`, justo antes de emitir `player:died`.
 - El cono dibujado en Visión Esquemática es el MISMO dato que usa la detección (RF-065). `RevealCone` ya acepta `{origin, direction, angle, distance}`.
@@ -76,7 +76,7 @@ Un Vigía detecta a Juan cuando se cumplen **las tres** condiciones:
 
 > **Implementación (E11 parte 8, issue #12):** asset `enemy.railhound` registrado (ENM-02, `scripts/blender/enm02_railhound.py`, 1368 tris, 6 clips in place con los nombres de hueso exactos del prompt); FSM pura en `core/systems/railhoundFsm.ts` + entidad `entities/RailHound.tsx` (patrón WatcherAutomaton, cinemático sin collider). La línea frontal de 30 m dispara el one-shot `alert`; contacto = fuente compartida `electric-discharge` (30/1 s, registro E05). El tramo de freno es un receptor solo-0 Hz (`rx.n3.freno`, RF-017): la inyección ARMA la sección (30 s, place-and-wait) y el paso del Sabueso la consume (brake 0.8 s + stall 12 s + reanudación a 2 m/s, tabla §5). La aguja (`rx.n3.aguja`, media): fase −1 desvía a la vía muerta (latch PUZ-03-D, RF-087) y fase 1 restaura; `diverted` es terminal en la FSM. Puente dev `__hounds[id]()`. **Conteo N3 (#135, decisión A):** `LEVEL_03_HOUNDS` monta Sabueso ×2 según §5/SPEC 09 §N3 — `hound.n3.1` (tutorial: 0 Hz + aguja, desviable) y `hound.n3.2` (amenaza real: SIN aguja ni vía muerta, no desviable — solo tratable con el mismo tramo de freno `rx.n3.freno` x −14..−10; arranque antifase en el extremo este). Puerta de restauración RF-087 pura (`mountsDiverted` en `railhoundFsm.ts`): un Sabueso sin vía muerta monta siempre fresco aunque PUZ-03-D esté resuelto (afecta también al Sabueso interior de N4).
 
-**Colocación:** N3 (2 rieles de muelle) y N4 (riel interior). En N1 aparece uno inactivo como decoración didáctica (sin detección): hoy ese hueco es solo vestuario (engranajes y válvula); el modelo inactivo llega con el prompt ENM-02 en E11.
+**Colocación:** N3 (2 rieles de muelle, Sabueso ×2 desde #135) y N4 (riel interior). En N1 aparece uno inactivo como decoración didáctica (sin detección) — montado desde #120.
 
 ## 3. Torreta Reflectora (Ojo de la Junta) — `enemy.searchlight-turret`
 
@@ -85,14 +85,14 @@ Un Vigía detecta a Juan cuando se cumplen **las tres** condiciones:
 | Comportamiento | Fija en muros y cúpulas; barre un arco con haz de luz cálida intensa |
 | Detección | El haz **es** la detección: al tocar al jugador aplica daño y alerta a Vigías cercanos. Se detiene en la primera geometría que encuentra |
 | Daño | 25/s mientras el haz intersecta la cápsula |
-| Neutralización | Absorber la frecuencia de su motor de rotación (media, ~48 Hz): la torreta queda congelada en su ángulo hasta nueva inyección |
+| Neutralización | Absorber la frecuencia de su motor de rotación (media, ~48 Hz): la torreta queda congelada en su ángulo de forma PERMANENTE (RF-063; latch `turret.frozen.<id>` restaurado tras muerte y recarga — no se «descongela» con otra inyección) |
 | Particular | Su motor es un emisor apuntable: la torreta es a la vez enemigo y fuente de frecuencia media |
 
 **FSM:** `sweep → lock (haz sobre jugador, +alerta) → sweep` · `sweep|lock → frozen (motor absorbido) → sweep`.
 
 **Implementación (E13 parte 1, issue #14):** tabla pura `core/systems/turretFsm.ts` + entidad `entities/SearchlightTurret.tsx`. Asset registrado (`enemy.searchlight-turret`, SIN clips: el barrido es procedural — la FSM rota los nodos `BaseYaw` (yaw) y `ArmPitch` (pitch fijo de nivel)). Barrido 15°/s en ping-pong sobre el arco del nivel (±60° en la sala de prueba); `lock` NO persigue: el rotor se queda en el yaw donde el haz cazó al jugador (la escaping es dejar la línea del haz). El haz raycastea desde `LensNode` y se DETIENE en la primera geometría (mismo filtro de oclusión D-17; el cuerpo del jugador no lo para: drena 25/s vía `turret-beam`); visual = cono ámbar translúcido escalado sobre el raycast (volumen falso, no es una luz). El contacto con el jugador dispara el drenaje Y un `watcher:shrieked` en el EDGE de lock (alerta a Vigías cercanos, §3). El motor es un emisor media ~48 Hz registrado en el registro de frecuencia (`turret.motor.<id>`, ancla `MotorHousing`): absorberlo congela la torreta EN SU ÁNGULO ACTUAL para siempre (RF-063) — el haz se apaga, el emisor queda inactivo y un latch `turret.frozen.<id>` en `puzzlesSolved` restaura la congelación tras muerte y recarga (patrón PUZ-latch del Sabueso; el ángulo exacto no se guarda: el nivel define el arco). Sala dev `?scene=turret` (puentes `__turrets[id]`, `__absorbTurret`, `__die`).
 
-**Colocación:** base 0 en N4; 3 en N5; 1 en N6; 2 en N8 (acceso a la cúpula). La Balanza suma o resta una unidad (§6). Implementación (E12/#13 parte 8): N4 monta el SOPORTE (`LEVEL_04_TURRET_MOUNTS`: pedestal + placeholder inerte, SIN detección/daño/collider — el comportamiento llega en E13) activado solo con hierro (`garrisonTurretCount`, `core/systems/garrison.ts`); la variante cristal queda a 0. **N8 (issue #130, implementado):** las 2 torretas del ACCESO viven y montan en `AccessScene` desde `LEVEL_08_TURRET_MOUNTS` (`level-08.data.ts`): pedestales grises flanqueando el paseo entre el deck del ascensor y el obelisco, motor absorbible (media ~48 Hz) con latch RF-063. No las recorta la Balanza: la decisión de N8 (Válvula #8) ocurre DESPUÉS del acceso, así que monta el conteo base de 2.
+**Colocación:** base 0 en N4; 3 en N5; 1 en N6; 2 en N8 (acceso a la cúpula). La Balanza suma o resta una unidad (§6). N4 monta su soporte de datos (`LEVEL_04_TURRET_MOUNTS`) y la Torreta plena (E13) activa el mount solo con hierro (`garrisonTurretCount`, `core/systems/garrison.ts`). **N8 (#130):** las 2 torretas del ACCESO montan en `AccessScene` desde `LEVEL_08_TURRET_MOUNTS`, con motor absorbible (media ~48 Hz) y latch RF-063. No las recorta la Balanza: la decisión de N8 (Válvula #8) ocurre DESPUÉS del acceso, así que monta el conteo base de 2.
 
 ## 4. Enjambre de Chispa (anomalía eléctrica) — `enemy.spark-swarm`
 
@@ -130,7 +130,7 @@ Un Vigía detecta a Juan cuando se cumplen **las tres** condiciones:
 | N4 | 2 | 0 | 1 | 0 |
 | N5 | 4 | 3 | 0 | 0 |
 | N6 | 2 | 1 | 0 | 0 |
-| N7 | 2 | 0 | 0 | 4 |
+| N7 | 3 | 0 | 0 | 4 |
 | N8 | 0 (+3 en F2 del jefe) | 2 | 0 | 0 (+2 en F2) |
 
 ---
@@ -139,6 +139,6 @@ Un Vigía detecta a Juan cuando se cumplen **las tres** condiciones:
 
 - **+Cristal** en la decisión previa: Vigías ×0.75, torretas −1, más fugas de vapor y plataformas más rápidas.
 - **+Hierro**: Vigías ×1.25, torretas +1, plataformas más lentas y menos vapor.
-- Redondeo ([SPEC 05 §4.2](05-estabilidad-progreso.md)): Vigías hacia abajo con Cristal y hacia arriba con Hierro, mínimo 1; torretas mínimo 0. Ejemplo N5 (base 4 Vigías, 3 torretas): Cristal → 3 Vigías, 2 torretas; Hierro → 5 Vigías, 4 torretas.
+- Redondeo ([SPEC 05 §4.2](05-estabilidad-progreso.md)): Vigías hacia abajo con Cristal y hacia arriba con Hierro, mínimo 1; torretas mínimo 0. Ejemplo N5 (base 4 Vigías, 3 torretas): Cristal → 3 Vigías, 2 torretas; Hierro → la matriz pide 5 Vigías y 4 torretas, pero los spawns definidos por nivel son el MÁXIMO → 4 Vigías y 3 torretas (las listas reales de N5).
 - Los spawns definidos por nivel son el máximo: la Balanza activa o desactiva unidades de la lista, nunca crea spawns nuevos. Con menos Vigías que rutas, se retiran rutas enteras (no se acortan patrullas).
 - El Enjambre y el Sabueso no se ven afectados por la Balanza.
