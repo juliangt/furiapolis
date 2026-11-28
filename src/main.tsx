@@ -12,6 +12,7 @@ import { readDevBootLevelId } from '@/core/store/devBootLevel';
 import { preloadLevelAssets } from '@/scene/levels';
 import App from '@/App';
 import { attachQaBridge } from '@/qa/qaBridge';
+import { attachPhotoBridge } from '@/qa/photoBridge';
 import '@/index.css';
 
 
@@ -20,6 +21,8 @@ import '@/index.css';
 attachAudio(window);
 // Scripted-QA bridge (issue #21, part 5): dev-only `window.__furiapolisQA`.
 attachQaBridge();
+// Photo bridge (issue #222): dev-only `window.__photo` for cover-art captures.
+attachPhotoBridge();
 
 // Save system (SPEC 02 §4): load the versioned save BEFORE React mounts so
 // stores (tool slots, settings, puzzles) start from the checkpoint. Corrupt

@@ -1,7 +1,7 @@
 import { Suspense, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { CAMERA_CONFIG, QUALITY_CONFIG } from '@/core/config';
-import { useCampaignStore, useGameStore, useSettingsStore } from '@/core/store';
+import { useCampaignStore, useGameStore, usePhotoModeStore, useSettingsStore } from '@/core/store';
 import { Experience } from '@/scene/Experience';
 import { StatsSampler } from '@/scene/StatsSampler';
 import { DebugPanel } from '@/ui/DebugPanel';
@@ -29,6 +29,9 @@ export default function App() {
   // screen join only once the menu hands over (Continue / New game).
   const phase = useGameStore((state) => state.phase);
   const menuActive = phase === 'menu';
+  // Dev-only photo mode (issue #222): UI-free captures for cover-art picks —
+  // every gameplay overlay is hidden while the free camera frames the level.
+  const photoMode = usePhotoModeStore((state) => state.enabled);
   const preset = QUALITY_CONFIG[quality];
   const initialMode = CAMERA_CONFIG.modes[CAMERA_CONFIG.defaultModeId];
   // RNF-008 (issue #20 part 6): scene remount epoch. Bumping it remounts the
@@ -83,10 +86,10 @@ export default function App() {
           the existing loading flow also covers level transitions. The menu
           phase hides both — the boot save/preload already ran in main.tsx. */}
       {!menuActive && <LoadingScreen key={campaignLevelId} />}
-      {!menuActive && <HUD />}
+      {!menuActive && !photoMode && <HUD />}
       {/* Pause menu (RF-105, issue #20 part 8): derives visibility from the
           `paused` phase; the simulation freeze stays scene-side (RF-137). */}
-      {!menuActive && <PauseMenu />}
+      {!menuActive && !photoMode && <PauseMenu />}
       {/* Screen fade (E17 part 1): scripted-camera hand-overs (N8 access
           elevator ride). Presentation-only, pointer-events off. */}
       <FadeOverlay />
