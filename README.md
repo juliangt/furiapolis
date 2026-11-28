@@ -52,8 +52,8 @@ Furiápolis is a vertical megacity on a foggy estuary, operating as a single mec
 | Stratum | Depth | Atmosphere |
 | --- | --- | --- |
 | **Abysmal** (subte & estuary boilers) | −60 m to −20 m | Dense volcanic-orange fog, hard shadows, brick vaults and riveted iron |
-| **Portuary & industrial** (docks & silos) | −20 m to +15 m | Wet grey-blue haze, sodium lights, searchlights, fine rain |
-| **Civic & residential** (avenues & arcades) | +15 m to +120 m | Dark streets vs. monumentally lit Art Déco façades, verdigris domes |
+| **Portuary & industrial** (docks & silos; includes the Palace of Waters, N4, at +25 m) | −20 m to +30 m | Wet grey-blue haze, sodium lights, searchlights, fine rain |
+| **Civic & residential** (avenues & arcades) | +30 m to +120 m | Dark streets vs. monumentally lit Art Déco façades, verdigris domes |
 | **Celeste** (crystal towers & eternal gardens) | +120 m to +350 m | Blinding golden light, stormy horizon, constant wind |
 
 **Objective:** as Juan, ascend the campaign (one full cycle of the Ten-Hour Clock, −60 m → +350 m), reactivating the machinery of each district with the Tuning Fork. At the end of each level (N1–N7), plus one final valve at the boss arena's entry gate (decision 8 of 8, issue #112), a **Main Distribution Valve** asks a binary choice — divert energy **to the Towers (+1 Crystal)** or **to the Underworld (+1 Iron)** — and the balance of those 8 decisions, plus the outcome of the final boss, decides one of **3 endings** (Mediator / Crystal Tower / Iron Underworld, implemented in `src/scene/levels/endings/`).

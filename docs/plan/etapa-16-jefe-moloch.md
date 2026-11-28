@@ -1,6 +1,6 @@
 # ETAPA 16 — Jefe final: MOLOCH-DEL-PLATA
 
-**Estado:** por empezar · **Issue:** [#17](https://github.com/juliangt/furiapolis/issues/17) · **Tamaño:** L · **Depende de:** E15, E07c · **Spec:** [08](../spec/08-jefe-final.md), [13](../spec/13-fisica-plataformas-peligros.md)
+**Estado:** ✅ cerrada — [#17](https://github.com/juliangt/furiapolis/issues/17) resuelta por el [PR #75](https://github.com/juliangt/furiapolis/pull/75) (estado verificado en el issue #145) · **Issue:** [#17](https://github.com/juliangt/furiapolis/issues/17) · **Tamaño:** L · **Depende de:** E15, E07c · **Spec:** [08](../spec/08-jefe-final.md), [13](../spec/13-fisica-plataformas-peligros.md)
 
 ## Objetivo
 

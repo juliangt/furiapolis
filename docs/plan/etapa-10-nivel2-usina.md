@@ -1,6 +1,6 @@
 # ETAPA 10 — Nivel 2: La Usina del Riachuelo
 
-**Estado:** por empezar · **Issue:** [#11](https://github.com/juliangt/furiapolis/issues/11) · **Tamaño:** L · **Depende de:** E07c, E09b, E08 (se ejecuta a continuación de E09 por orden de trabajo: N2 no tiene enemigos) · **Spec:** [09 §N2](../spec/09-niveles.md), [13](../spec/13-fisica-plataformas-peligros.md)
+**Estado:** ✅ cerrada — [#11](https://github.com/juliangt/furiapolis/issues/11) resuelta por el [PR #53](https://github.com/juliangt/furiapolis/pull/53) (estado verificado en el issue #145) · **Issue:** [#11](https://github.com/juliangt/furiapolis/issues/11) · **Tamaño:** L · **Depende de:** E07c, E09b, E08 (se ejecuta a continuación de E09 por orden de trabajo: N2 no tiene enemigos) · **Spec:** [09 §N2](../spec/09-niveles.md), [13](../spec/13-fisica-plataformas-peligros.md)
 
 ## Objetivo
 

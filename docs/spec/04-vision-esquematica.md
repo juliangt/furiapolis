@@ -1,8 +1,8 @@
 # SPEC 04 — Visión Esquemática (Modo Expresionista)
 
-> Estado: v1.1 · Fecha: 2026-11-23 · **Implementación:** E04 completa, salvo lo marcado en §0 · Fuente: [GDD §5.2](../gdd_furiapolis.md) · Cubre RF-020…RF-025.
+> Estado: v1.2 · Fecha: 2026-11-27 · **Implementación:** completa en `main` (lo pendiente se marca en §0) · Fuente: [GDD §5.2](../gdd_furiapolis.md) · Cubre RF-020…RF-025.
 >
-> v1.1 describe el pipeline tal como se implementó (difiere de la v1.0 en el mecanismo de override) y lista sus limitaciones conocidas.
+> v1.1 describe el pipeline tal como se implementó (difiere de la v1.0 en el mecanismo de override) y lista sus limitaciones conocidas. v1.2 cierra las filas pendientes de §0 (#124, #128).
 
 ---
 
@@ -13,9 +13,9 @@
 | 2.1–2.5 | Material esquemático, contornos, transición, capas reveladas, patrones | implementado | E04 |
 | 2.6 | Mallas montadas con la Visión ya activa | hecho (E07b) — re-escaneo cada 0,25 s de delta de juego | E07b |
 | 3 | Tratamiento de Juan (contorno blanco, relleno negro) | hecho (E07d) — silueta de tinta vía etiqueta `visionTreatment` | E07d |
-| 4 | Niebla como trama y disipación por Pulso | pendiente | E08 |
-| 5 | Capa `light-volume` (volúmenes de luz para el sigilo) | hecha (E13/#14 parte 2) | E09/E13 |
-| 5 | Presupuesto de +8 ms a 1080p | estimado en 2–4.5 ms; falta medir en hardware real | E08 |
+| 4 | Niebla como trama y disipación por Pulso | hecho (E08 + #128: tramado de puntos y zona de pulso limpia) | E08 |
+| 5 | Capa `light-volume` (volúmenes de luz para el sigilo) | hecha (E13/#14 parte 2; haz de reflector en visión normal desde #194) | E13 |
+| 5 | Presupuesto de +8 ms a 1080p | estimado en 2–4.5 ms; la confirmación en hardware real queda para los playtests (RNF-001) | — |
 
 ---
 
@@ -55,7 +55,7 @@ Costo cero apagada: con la Visión inactiva el efecto de contorno está desmonta
 | --- | --- |
 | Geometría sólida | Blanco hueso `#EDEAE2`, sombreado plano en 2 niveles (claro/oscuro), sin color |
 | Contornos | Negro tinta `#141414`, grosor constante en pantalla |
-| Cielo/fondo | Negro profundo con retícula de plano técnico sutil (grid 2 m) — pendiente de art pass |
+| Cielo/fondo | Negro profundo con retícula de plano técnico sutil (grid 2 m) — hecha (#128) |
 | Mecanismos de banda Baja | Contorno + relleno ámbar `#E8A33D` |
 | Banda Media | Cian `#45C8D8` |
 | Banda Alta | Carmesí `#C84B5A` / Violeta `#8A4BC8` (gradiente según Hz dentro de la banda) |
@@ -68,10 +68,10 @@ Costo cero apagada: con la Visión inactiva el efecto de contorno está desmonta
 ## 4. Comportamiento funcional
 
 - Toggle libre, sin costo ni cooldown (RF-025); el juego **no** se ralentiza.
-- En modo Visión la niebla del mundo se dibuja como **trama de puntos**; tras un Pulso, la zona disipada aparece limpia durante los 8 s (RF-024). **Pendiente (E08).**
+- En modo Visión la niebla del mundo se dibuja como **trama de puntos**; tras un Pulso, la zona disipada aparece limpia durante los 8 s (RF-024). **Hecho (E08 + #128).**
 - Los conos de visión se calculan del FSM del Autómata: el MISMO dato que la detección (RF-065), nunca una aproximación decorativa. **hecho (E09, issue #10):** cada Vigía registra su cono en `core/systems/watcherCones.ts` — los MISMOS `WATCHER_DETECTION_CONFIG.coneAngle/coneDistance` que usa `isInsideCone` más un estado mutable por frame (ojo/yaw/estado FSM, escritos en el tick desde los valores que consume `evaluateDetection`). La capa `scene/vision/WatcherCones` lo dibuja solo con Visión activa (relleno 30 % + borde sólido; amarillo neutro en `patrol`/`search`/`stunned`, naranja en `alert`/`chase`), con costo cero con Visión apagada.
-- Opciones de accesibilidad: activar/desactivar cada capa de revelado por separado (RF-022) y «reducir parpadeo» para reflectores estroboscópicos. **Pendiente (E19).**
-- FOV de la cámara en Visión: 55° (SPEC 06 §2). **Pendiente (P2).**
+- Opciones de accesibilidad: activar/desactivar cada capa de revelado por separado (RF-022) y «reducir parpadeo» para reflectores estroboscópicos. **Hecho (#124, en Ajustes).**
+- FOV de la cámara en Visión: 55° (SPEC 06 §2). **Hecho (#128).**
 
 ---
 

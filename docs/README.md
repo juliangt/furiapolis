@@ -1,7 +1,7 @@
 # FURIÁPOLIS — Documentación de desarrollo
 
-> Fuente de diseño: [gdd_furiapolis.md](gdd_furiapolis.md) · Documentación **v1.1** · Fecha: 2026-11-23
-> **Estado del proyecto:** las etapas **E01–E07** están implementadas y fusionadas (pipeline de assets, controlador y cámara, Diapasón, Visión Esquemática, Estabilidad y guardado, kit modular, Nivel 1 en graybox). Siguiente etapa: **E07b**.
+> Fuente de diseño: [gdd_furiapolis.md](gdd_furiapolis.md) · Documentación **v1.2** · Fecha: 2026-11-27
+> **Estado del proyecto:** las 20 etapas del plan (**E01–E20** más las intermedias E07b–E07e y E09b) están implementadas y fusionadas: campaña completa de 8 niveles jugable de principio a fin, con jefe, 3 finales y los sistemas completos. El estado detallado vive en [SPEC 01](spec/01-requisitos-funcionales.md) (regenerado en el issue #145).
 
 ## Qué hay aquí
 
@@ -19,7 +19,7 @@
 | ¿Qué está hecho y qué falta? | Columna «Estado» de [SPEC 01](spec/01-requisitos-funcionales.md) y tabla de ejecución del [plan §2](plan/README.md) |
 | ¿Por qué se decidió algo? | Registro de decisiones D-01…D-17 en [spec README §6](spec/README.md) |
 | ¿Cómo funcionan la física, las plataformas, los peligros, la pausa? | [SPEC 13](spec/13-fisica-plataformas-peligros.md) |
-| ¿Qué asset existe y con qué id? | [blender/ASSET-IDS.md](blender/ASSET-IDS.md) (22 de 75 registrados) |
+| ¿Qué asset existe y con qué id? | [blender/ASSET-IDS.md](blender/ASSET-IDS.md) — los 75 ids congelados están registrados en `src/assets-pipeline/registry.ts` (más 2 fixtures de test); `npm run assets:verify` cruza tabla, registry y disco |
 | ¿Qué quedó debiendo una etapa cerrada? | Sección «Notas de ejecución» de su archivo en `plan/` |
 
 ## Flujo de trabajo recomendado

@@ -1,8 +1,8 @@
 # SPEC 11 — UI, HUD y textos de jugador
 
-> Estado: v1.1 · Fecha: 2026-11-23 · **Implementación a E07:** ver §0 · Fuente: [GDD §5](../gdd_furiapolis.md) · Cubre RF-100…RF-109. Capa HTML superpuesta (`ui/`): solo habla con stores y runtimes; la escena no importa UI.
+> Estado: v1.2 · Fecha: 2026-11-27 · **Implementación:** completa en `main` (ver §0) · Fuente: [GDD §5](../gdd_furiapolis.md) · Cubre RF-100…RF-109. Capa HTML superpuesta (`ui/`): solo habla con stores y runtimes; la escena no importa UI.
 >
-> v1.1 añade la capa de textos de jugador (§6), que la v1.0 daba por hecha y ninguna etapa construía, y los glifos de acción por dispositivo.
+> v1.1 añade la capa de textos de jugador (§6) y los glifos de acción por dispositivo. v1.2 cierra §0: el marco del scaffold fue retirado (#119), la capa de textos está construida (E07e) y la retícula muestra Hz.
 
 ---
 
@@ -13,8 +13,8 @@
 | `Reticle` | hecho (E03): estados `idle`, `hovering`, `locked-in-range`, `rejected` con motivo; destellos de inversión y pulso. **Arte definitiva (E19 parte 2):** anillo y cruces finas de tokens Art Déco | hecho |
 | `FrequencySlots` | hecho (E03 como `SlotHUD`): 3 ranuras, activa destacada, bloqueada con motivo, banda y fase, barra de canal. **Arte definitiva (E19 parte 2, issue #20):** componente renombrado a `FrequencySlots.tsx` (`SlotHUD` eliminado), tres medallones Art Déco arriba a la derecha, marco latón en la activa, trama daltónica por banda en el disco, icono de fase girado al invertir | hecho |
 | Feedback de Estabilidad | hecho (E05) como viñeta y aberración. **Borde de pantalla hecho (E19 parte 2):** `StabilityEdge.tsx`, marco de borde por niveles (sin números, RF-103), escrituras DOM a ~10 Hz | hecho |
-| `HUD` (marco del scaffold) | marca, fase, botón de pausa, calidad, modos de cámara, botón de Depuración | se sustituye en E19 |
-| `LoadingScreen` | progreso real de `useProgress` sobre la precarga del nivel actual (no todo el registry, E07e parte 4); entrada con `Enter`, botón o A/Start de gamepad (E19 parte 7, issue #20) | hecho (falta rótulo de nivel) |
+| `HUD` (marco del scaffold) | **retirado (#119):** la marca, la etiqueta de calidad y los botones de modo de cámara fueron ELIMINADOS; el HUD queda con pausa y acceso al mapa de controles; el botón de Depuración es DEV-only (`import.meta.env.DEV`) y no existe en el build de producción | hecho (#119) |
+| `LoadingScreen` | progreso real de `useProgress` sobre la precarga del nivel actual (no todo el registry, E07e parte 4); entrada con `Enter`, botón o A/Start de gamepad (E19 parte 7, issue #20); **rótulo con nombre y cota del nivel (#122)** | hecho |
 | `DebugPanel` | hecho (E19 parte 6, issue #20 — RNF-012): 5 secciones en vivo — FPS/draw calls con presupuesto, Diapasón, Estabilidad y FSM de enemigos (espejo bus-only `enemy:fsm-changed` → `debugStore`, sin imports de `entities/`) | hecho |
 | `LevelCompletedOverlay` | provisional (E07): panel de fin de nivel, una vez por sesión | E08 |
 | Prompts de interacción | hecho (E07b) | E07b |
@@ -24,7 +24,7 @@
 | Pantalla de error de nivel (RNF-008) | hecho (E19 parte 6, issue #20): `SceneErrorBoundary` a nivel de App + `ui/LevelErrorScreen.tsx` (placa Déco, cadenas es-AR por catálogo); Reintentar remezcla la escena vía `loading`, Volver al menú reingresa por el menú principal; log claro por consola | hecho |
 | Menú principal con Continuar | hecho (E19 parte 3, issue #20): la app arranca en `phase: 'menu'` con cámara scripted `menu` sobre la ciudad; Continuar (solo con partida válida; save dañado → aviso + partida limpia), Nueva partida, Ajustes (abre `ui/SettingsScreen.tsx` — E19 parte 4), Salir; navegación completa por foco ↑↓ + A/Enter (E19 parte 7) | hecho |
 | Navegación por foco (gamepad + teclado) | hecho (E19 parte 7, issue #20): `ui/focus/uiFocus.ts` (lógica pura testada: roving index con wrap, edge + auto-repeat, glifos `{ui:*}`) + `ui/focus/useUiGamepadIntents.ts` (poll ~15 Hz por intervalo, nunca por frame): D-pad / stick izquierdo mueven el foco, A = activar, B = volver/cerrar (equivalente a Esc), Start = pausa; paridad de teclado (flechas / Enter / Esc); el hover de mouse sincroniza el foco. Cableado en Menú principal, Ajustes (filas con ←→ ajustando el control enfocado), Balanza (palancas y Confirmar/Volver), flujo de final, pantalla de error de nivel, pantalla de carga, overlay de controles (B cierra) y menú de pausa (↑↓ / A / B-Esc reanuda — E19 parte 8, issue #20); anillo de foco de doble canal (contorno dorado + grosor/glow) | hecho |
-| Capa de textos | **pendiente**: las cadenas están repartidas (§6) | E07e |
+| Capa de textos | **hecha (E07e):** catálogo `core/i18n` + guardería (§6) | hecho |
 | Tokens de identidad Art Déco | hecho (E19 parte 1): `src/ui/tokens.css` como fuente única (§1: paleta `#141414/#EDEAE2/#B08D3C/#E8A33D/#45C8D8/#C84B5A`, escala tipográfica display/cuerpo, escala de espaciado, primitivas de marco escalonado, duraciones de transición, capas z); alias de compatibilidad para los nombres legacy que consume `ui.css`; componentes `DecoFrame` y `SunburstDivider` + muestra dev (`?deco=1`) | E19 |
 
 ---
@@ -41,7 +41,7 @@
 | Elemento | Ubicación | Contenido y estados | Estado |
 | --- | --- | --- | --- |
 | Ranuras del Diapasón | Superior derecha, 3 medallones | Hz + color de banda; vacía = contorno; bloqueada = candado con motivo; activa = marco latón; fase invertida = icono girado | hecho |
-| Retícula | Centro | Neutra (punto) / emisor apuntado (anillo + Hz) / receptor apuntado (anillo hueco + banda) / fuera de rango (gris) / en curso (arco de progreso) / rechazo con motivo | hecho, sin etiqueta de Hz |
+| Retícula | Centro | Neutra (punto) / emisor apuntado (anillo + Hz) / receptor apuntado (anillo hueco + banda) / fuera de rango (gris) / en curso (arco de progreso) / rechazo con motivo — **la etiqueta de Hz sí existe** (`Reticle.tsx`, desde E07b) | hecho |
 | Estabilidad | Borde de pantalla | Viñeta progresiva + patrón de contorno (sin números, RF-103) | hecho (E19 parte 2: `StabilityEdge`, la viñeta PostFX queda en escena) |
 | Prompt de interacción | Centro-bajo | `[E] Calibrar estación`, con histéresis de 0.2 s | hecho (E07b; placa Art Déco definitiva en E19 parte 2) |
 | Marcador de Balanza | Superior izquierda, discreto | Iconos cristal/hierro con el recuento (solo tras la primera decisión) | hecho (componente propio `BalanceMarker.tsx`, E19 parte 2) |
@@ -49,7 +49,7 @@
 
 - El HUD se atenúa al 40 % tras 5 s sin cambios relevantes y reaparece al cambiar algo.
 - Progreso de canal y de pulso: escrituras directas al DOM a ~10 Hz, sin estado React por frame.
-- El botón de Depuración y el panel son herramientas de desarrollo: en el build de producción quedan tras una combinación de teclas o se excluyen (E20).
+- El botón de Depuración y el panel son herramientas de desarrollo y **solo existen en DEV** (`import.meta.env.DEV`): el build de producción no los incluye (#119 — ajuste de esta sección a la realidad, antes marcada como deuda aceptada).
 
 ---
 
@@ -58,7 +58,7 @@
 | Pantalla | Contenido | Notas | Estado |
 | --- | --- | --- | --- |
 | **Menú principal** | Título Art Déco + Nueva partida / Continuar (si hay guardado) / Ajustes | Fondo: ciudad 3D con cámara cinemática lenta | hecho (E19 partes 3–4: placa Art Déco + pantalla de Ajustes real) |
-| **Carga** | Progreso real de `useProgress` sobre los assets del nivel actual (E07e parte 4) + rótulo del nivel y su cota | RF-107 | parcial |
+| **Carga** | Progreso real de `useProgress` sobre los assets del nivel actual (E07e parte 4) + rótulo del nivel y su cota (#122) | RF-107 | hecho |
 | **Pausa** | Reanudar / Ajustes / Volver al menú | Congela física **y** toda la simulación (RF-105) | hecho (E19 parte 8, issue #20): `ui/PauseMenu.tsx` — placa Déco (`DecoFrame` + `SunburstDivider` con tokens) montada sobre la fase `paused`, que ya congela toda la simulación vía el reloj de juego RF-137 (sin cambios scene-side); Ajustes monta la `SettingsScreen` agnóstica de fase; Volver al menú persiste un snapshot del run (`saveStore.persistSnapshot`: checkpoint + latches de puzles/historia) y reingresa por `phase: 'menu'` (la cámara scripted del menú la toma CameraRig, sin remontar la escena); navegación por foco completa (↑↓ / A / B-Esc reanuda, paridad de teclado, hover sincroniza); Start del HUD y botón de pausa intactos — la sub-pantalla de Ajustes es dueña del mando mientras está abierta (guarda `pauseMenuStore.settingsOpen` leída también por el Start del HUD) |
 | **Ajustes** | Calidad, sensibilidad, 4 volúmenes, subtítulos y tamaño, modo daltónico, reducir aberración | Persiste al instante (RF-106) | hecho (E19 parte 4, issue #20): `ui/SettingsScreen.tsx` agnóstica de fase (el menú la monta hoy; la pausa después); cada cambio aplica y persiste al instante vía `settingsStore` → `saveStore.saveSettingsPortion()`; `subtitleSize` nuevo en `settingsStore` + save v1 (campo opcional, default `normal`) y consumido por `Subtitles.tsx` (RF-093); preview doble canal (chip de color + texto) para daltónico |
 | **Balanza** | Válvula en primer plano + dos palancas con consecuencias + cómputo; confirmación en dos pasos | RF-104 | hecho (E08 v1; **placa definitiva E19 parte 3, issue #20**: tokens Art Déco, doble canal glifo+color) |

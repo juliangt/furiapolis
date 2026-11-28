@@ -1,21 +1,21 @@
 # SPEC 10 — Narrativa, personajes y finales
 
-> Estado: v1.2 · Fecha: 2026-11-24 · **Implementación:** sistema completo; beats de N1 jugables (E09b, issue #41) · Fuente: [GDD §1, §4, §9](../gdd_furiapolis.md) · Cubre RF-090…RF-094. El texto final de las líneas se escribe en producción; este doc fija estructura, tono y contenido obligatorio.
+> Estado: v1.3 · Fecha: 2026-11-27 · **Implementación:** sistema completo; beats de N1 (E09b), N2 (E10), N3–N6 (#125), N7 (E15) y N8 (E17) jugables · Fuente: [GDD §1, §4, §9](../gdd_furiapolis.md) · Cubre RF-090…RF-094. Textos definitivos desde #126 (sin placeholders).
 >
-> v1.1 añade la producción de los personajes (ninguna etapa cubría a Juan ni los canales de diálogo, y N2 ya los necesita) y define el sistema que reproduce los beats.
+> v1.1 añade la producción de los personajes y define el sistema que reproduce los beats. v1.3 cierra el estado de §0 (#145).
 
 ---
 
 ## 0. Estado de implementación
 
-| § | Tema | Estado a E07 | Etapa |
+| § | Tema | Estado en `main` | Etapa |
 | --- | --- | --- | --- |
-| 1.1 | Juan y Diapasón (modelo, rig, animación) | **pendiente** — el jugador es una cápsula | E07d |
-| 2 | Canal de Clara (`prop.voice-tube`) y de Vance (`prop.vance-screen`) | **hecho** — assets registrados y colocados en N1 (andén y subestación, E09b parte 6) | E09b |
-| 3 | Beats por nivel | **N1 hecho** — motor + beats de Clara (tubo del andén) y Vance (reactivación de la subestación) jugables (E09b, issue #41); N2–N8 declaran los suyos al construirse | E09b → cada nivel |
-| 4 | Los 3 finales | lógica de cómputo hecha (E05); escenas pendientes | E17 |
-| 1.1 | Varga (`char.varga`, NPC riggeado) | **pendiente** | E15 |
-| 1.1 | MOLOCH (`boss.moloch`) | **pendiente** | E16 |
+| 1.1 | Juan y Diapasón (modelo, rig, animación) | **hecho** (E07d; mocap Mixamo desde #58) | E07d |
+| 2 | Canal de Clara (`prop.voice-tube`) y de Vance (`prop.vance-screen`) | **hecho** — assets registrados y colocados (E09b parte 6) | E09b |
+| 3 | Beats por nivel | **hecho en los 8 niveles** — N1 (E09b), N2 (E10), N3–N6 (#125), N7 (E15), N8 (E17) | completo |
+| 4 | Los 3 finales | **hecho** — lógica (E05), escenas y créditos (E17), alcanzables en partida real (#112), textos definitivos (#126) | E17 |
+| 1.1 | Varga (`char.varga`, NPC riggeado) | **hecho** (E15) | E15 |
+| 1.1 | MOLOCH (`boss.moloch`) | **hecho** (E16) | E16 |
 
 ---
 
@@ -54,15 +54,15 @@ Los dos primeros viven en `public/models/props/` con id `prop.*` ([ASSET-IDS.md]
 | N1 | Clara contacta a Juan por el tubo del andén; le explica absorber e inyectar | zona, al pasar junto al tubo | Tutorial diegético — **hecho (E09b parte 6)**: `beat.n1.clara-anden`, zona `zone.n1.anden` junto al tubo (excluye el spawn), 3 líneas `story.n1.clara.contacto.*` |
 | N1 | Vance aparece en pantalla al activar la subestación: «La ciudad agradece el orden» | evento: `PUZ-01-C` resuelto | Presenta al antagonista y el tema — **hecho (E09b parte 6)**: `beat.n1.vance-subestacion`, evento `puzzle:PUZ-01-C` (bus `puzzle:solved` de `markPuzzleSolved`), 2 líneas `story.n1.vance.subestacion.*` |
 | N2 | Clara advierte la presión de las calderas («la Usina respira mal») | zona, entrada a la sala de calderas | Urgencia del timer — **hecho (E10 parte 6)**: `beat.n2.clara-calderas`, zona `zone.n2.calderas` (carril sur junto a caldera-1, excluye el spawn), 3 líneas `story.n2.clara.presion.*` |
-| N3 | Los Turnos del Vapor reconocen a Juan como «uno de los que no corta la luz» | zona | Facciones: afinador neutral |
-| N4 | Vance ofrece ascensores expresos si Juan prioriza las torres (siembra la Balanza) | zona | Refuerza la decisión |
-| N5 | La Junta despliega reflectores; Vance «protege la belleza» | zona | La vigilancia se vuelve explícita |
-| N6 | Clara: «el Teatro era del pueblo; ahora afina a su dueño» | zona | Peso simbólico |
+| N3 | Los Turnos del Vapor reconocen a Juan como «uno de los que no corta la luz» | zona | Facciones: afinador neutral — **hecho (#125)** |
+| N4 | Vance ofrece ascensores expresos si Juan prioriza las torres (siembra la Balanza) | zona | Refuerza la decisión — **hecho (#125)** |
+| N5 | La Junta despliega reflectores; Vance «protege la belleza» | zona | La vigilancia se vuelve explícita — **hecho (#125)** |
+| N6 | Clara: «el Teatro era del pueblo; ahora afina a su dueño» | zona | Peso simbólico — **hecho (#125)** |
 | N7 | Varga confronta a Juan: «¿Acaso no oyes la disonancia, Afinador?» | evento: entrar al laboratorio | Motivación del villano |
 | N8 | Vance hace su último ofrecimiento antes de la arena; Clara da el visto bueno del Gremio | zona, ascenso ceremonial | Cierre de arcos |
 | N8 | Secuencia de final según la Balanza (SPEC 05 §4.3) | evento: Armonía Cero | 3 escenas + rótulo |
 
-Los interludios de mejora de ranura (fin de N2 y N5) llevan una línea de Clara por tubo. **Implementado el interludio genérico (E09b, issue #41 parte 5):** se dispara con la decisión de Balanza del nivel (`core/systems/interlude.ts` declara nivel + decisión + total de ranuras), reproduce el beat de Clara por la ruta real del motor (subtítulos + murmullo + salto con interact), cambia a la cámara scripted `confiteria` (deriva lenta, restaurada al cerrar) y muestra la tarjeta de la Confitería — `landmark.molino-aereo` aún no tiene asset (SPEC 09), así que vale la opción «tarjeta» del plan. Concede las ranuras (conteo absoluto, nunca retrocede) y persiste `slotsUnlocked` al momento; el latch del beat único evita repeticiones. Mientras solo existe N1, su entrada demo entrega 1→3; N2/N5 declararán sus entradas al entrar en el manifiesto. **Actualización (E10 parte 5, issue #11):** la entrada demo de N1 fue RETIRADA — N1 no entrega interludio (1 ranura desde el arranque, SPEC 03 §2); la entrada real activa es la de N2 (decisión 2 → `unlockedSlots: 2`) y la de N5 queda como stub pendiente de nivel.
+Los interludios de mejora de ranura (fin de N2 y N5) llevan una línea de Clara por tubo. **Implementados ambos (N2 en E10 parte 5; N5 en E13):** se disparan con la decisión de Balanza del nivel (`core/systems/interlude.ts` declara nivel + decisión + total de ranuras), reproducen el beat de Clara por la ruta real del motor (subtítulos + murmullo + salto con interact), cambian a la cámara scripted `confiteria` y muestran la tarjeta de la Confitería (`landmark.molino-aereo`, asset disponible desde #131). Conceden las ranuras (conteo absoluto, nunca retrocede) y persisten `slotsUnlocked` al momento; el latch del beat único evita repeticiones. La entrada demo de N1 fue RETIRADA (E10 parte 5) — N1 no entrega interludio (1 ranura desde el arranque, SPEC 03 §2).
 
 ---
 
@@ -72,7 +72,7 @@ Los interludios de mejora de ranura (fin de N2 y N5) llevan una línea de Clara 
 2. **Torre de Cristal (≥5 Cristal):** las torres brillan y se elevan; los ascensores se cortan; utopía flotante silenciosa; el subsuelo queda en penumbra de vapor frío.
 3. **Subsuelo de Hierro (≥5 Hierro):** la energía va a fábricas y puerto; las torres se apagan una a una; la élite desciende; las chimeneas del Riachuelo rugen bajo un cielo de humo.
 
-Cada final dura 60–90 s: cámara scripted, rótulo del final, resumen de la Balanza y créditos. Sin assets nuevos.
+Cada final dura 60–90 s **como aspiración documentada** (decisión del issue #139 — se mantiene la meta de diseño): las escenas implementadas duran 32–34 s (`endings.config.ts` `durationS`: Mediador 34, Torre 32, Hierro 32) y ya incluyen cámara scripted, rótulo del final, resumen de la Balanza y créditos. Alargarlas queda como mejora posterior, no como deuda bloqueante.
 
 ---
 

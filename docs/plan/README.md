@@ -1,7 +1,7 @@
 # FURIÁPOLIS — Plan de desarrollo por etapas
 
-> Estado: v1.1 · Fecha: 2026-11-23 · Requisitos: [docs/spec](../spec/README.md) · Assets: [docs/blender](../blender/README.md)
-> **Ejecución:** E01–E07 cerradas (PR #22–#28); **E07b** completada el 23-11 (branch `feat/e07b-gameplay-physics-v1`, PR: (por abrir)). Siguiente etapa: **E07c** / **E07d** / **E07e**.
+> Estado: v1.2 · Fecha: 2026-11-27 · Requisitos: [docs/spec](../spec/README.md) · Assets: [docs/blender](../blender/README.md)
+> **Ejecución:** las 26 etapas (E01–E20 más las intermedias E07b–E07e y E09b) están **cerradas y fusionadas** — la campaña completa es jugable de principio a fin. La tabla de §2 fue regenerada contra el estado real de issues/PRs en el issue #145.
 
 ## 1. Filosofía
 
@@ -21,27 +21,27 @@
 | E04 | Visión Esquemática | M | E03 | — | ✅ cerrada (23-11) | [#5](https://github.com/juliangt/furiapolis/issues/5) · [PR #25](https://github.com/juliangt/furiapolis/pull/25) |
 | E05 | Estabilidad, Calibración y guardado | M | E03 | — | ✅ cerrada (23-11) | [#6](https://github.com/juliangt/furiapolis/issues/6) · [PR #26](https://github.com/juliangt/furiapolis/pull/26) |
 | E06 | Kit modular v1 (20 piezas Blender) | L | E01 | — | ✅ cerrada (23-11) | [#7](https://github.com/juliangt/furiapolis/issues/7) · [PR #27](https://github.com/juliangt/furiapolis/pull/27) |
-| E07 | Nivel 1 graybox jugable | L | E02–E06 | — | ✅ cerrada (23-11), con saldo: playtest externo | [#8](https://github.com/juliangt/furiapolis/issues/8) · [PR #28](https://github.com/juliangt/furiapolis/pull/28) |
-| **E07b** | **Jugabilidad y física v1** (cámara, input, puntería, reloj de juego) | M | E07 | M1 | ✅ completada (23-11), PR: (por abrir) | [#37](https://github.com/juliangt/furiapolis/issues/37) |
-| **E07c** | **Física de niveles** (colisión del kit, transportadores, peligros) | L | E07, E07b | M1 | ⬜ por empezar | [#38](https://github.com/juliangt/furiapolis/issues/38) |
-| **E07d** | **Personaje jugable** (Juan riggeado, Diapasón, animación) | M | E02, E03, E06 | M1 | ⬜ por empezar | [#39](https://github.com/juliangt/furiapolis/issues/39) |
-| **E07e** | **Arranque de campaña y capa de textos** | S | E07 | M1 | ◐ en curso (tareas 1–4 hechas; falta playtest manual de N1) | [#40](https://github.com/juliangt/furiapolis/issues/40) |
-| E08 | Nivel 1 art pass + Balanza v1 | M | E07b, E07c, E07d, E07e | **M1: slice jugable** | ⬜ por empezar | [#9](https://github.com/juliangt/furiapolis/issues/9) |
-| E09 | Autómata Vigía y sigilo v1 | L | E08 | — | ⬜ por empezar | [#10](https://github.com/juliangt/furiapolis/issues/10) |
-| **E09b** | **Sistema de narrativa** (canales, subtítulos, disparadores) | M | E07e, E08 | — | ⬜ por empezar | [#41](https://github.com/juliangt/furiapolis/issues/41) |
-| E10 | Nivel 2 Usina (inversión de fase) | L | E07c, E09b, E08 | — | ⬜ por empezar | [#11](https://github.com/juliangt/furiapolis/issues/11) |
-| E11 | Nivel 3 Diques + Sabueso (`0 Hz`, descarte de muestra) | L | E10, E07c | — | ⬜ por empezar | [#12](https://github.com/juliangt/furiapolis/issues/12) |
-| E12 | Nivel 4 Palacio de las Aguas | M | E11, E09 | — | ⬜ por empezar | [#13](https://github.com/juliangt/furiapolis/issues/13) |
-| E13 | Torreta + sombras + Nivel 5 | L | E12, E07c | **M2: slice de sigilo** | ⬜ por empezar | [#14](https://github.com/juliangt/furiapolis/issues/14) |
-| E14 | Nivel 6 Teatro (resonancia en cadena) | M | E13, E07c | — | ⬜ por empezar | [#15](https://github.com/juliangt/furiapolis/issues/15) |
-| E15 | Nivel 7 Barolo (gravedad) + Enjambre | L | E14, E11, E09b | — | ⬜ por empezar | [#16](https://github.com/juliangt/furiapolis/issues/16) |
-| E16 | Jefe MOLOCH-DEL-PLATA (3 fases) | L | E15, E07c | — | ⬜ por empezar | [#17](https://github.com/juliangt/furiapolis/issues/17) |
-| E17 | Nivel 8 + finales múltiples | L | E16, E09b | **M3: campaña completa** | ⬜ por empezar | [#18](https://github.com/juliangt/furiapolis/issues/18) |
-| E18 | Audio procedural completo | M | E03 | — | ◐ parcial (motor v0 hecho) | [#19](https://github.com/juliangt/furiapolis/issues/19) |
-| E19 | HUD/UI completa + accesibilidad | M | E08, E07e, E09b | — | ◐ parcial (HUD funcional) | [#20](https://github.com/juliangt/furiapolis/issues/20) |
-| E20 | Optimización, QA y release | M | E17–E19 | **M4: release 0.9** | ◐ en curso (partes 1–6 hechas; faltan los 3 playtests externos y el release, que pasó a #90) | [#21](https://github.com/juliangt/furiapolis/issues/21) |
+| E07 | Nivel 1 graybox jugable | L | E02–E06 | — | ✅ cerrada (23-11), con saldo: playtest externo (RF-081) | [#8](https://github.com/juliangt/furiapolis/issues/8) · [PR #28](https://github.com/juliangt/furiapolis/pull/28) |
+| **E07b** | **Jugabilidad y física v1** (cámara, input, puntería, reloj de juego) | M | E07 | M1 | ✅ cerrada (23-11) | [#37](https://github.com/juliangt/furiapolis/issues/37) · [PR #43](https://github.com/juliangt/furiapolis/pull/43) |
+| **E07c** | **Física de niveles** (colisión del kit, transportadores, peligros) | L | E07, E07b | M1 | ✅ cerrada (23-11) | [#38](https://github.com/juliangt/furiapolis/issues/38) · [PR #45](https://github.com/juliangt/furiapolis/pull/45) |
+| **E07d** | **Personaje jugable** (Juan riggeado, Diapasón, animación) | M | E02, E03, E06 | M1 | ✅ cerrada (23-11) | [#39](https://github.com/juliangt/furiapolis/issues/39) · [PR #48](https://github.com/juliangt/furiapolis/pull/48) |
+| **E07e** | **Arranque de campaña y capa de textos** | S | E07 | M1 | ✅ cerrada (23-11) | [#40](https://github.com/juliangt/furiapolis/issues/40) · [PR #49](https://github.com/juliangt/furiapolis/pull/49) |
+| E08 | Nivel 1 art pass + Balanza v1 | M | E07b, E07c, E07d, E07e | **M1: slice jugable** | ✅ cerrada (23-11) | [#9](https://github.com/juliangt/furiapolis/issues/9) · [PR #50](https://github.com/juliangt/furiapolis/pull/50) |
+| E09 | Autómata Vigía y sigilo v1 | L | E08 | — | ✅ cerrada (23-11) | [#10](https://github.com/juliangt/furiapolis/issues/10) · [PR #52](https://github.com/juliangt/furiapolis/pull/52) |
+| **E09b** | **Sistema de narrativa** (canales, subtítulos, disparadores) | M | E07e, E08 | — | ✅ cerrada (23-11) | [#41](https://github.com/juliangt/furiapolis/issues/41) · [PR #51](https://github.com/juliangt/furiapolis/pull/51) |
+| E10 | Nivel 2 Usina (inversión de fase) | L | E07c, E09b, E08 | — | ✅ cerrada (23-11) | [#11](https://github.com/juliangt/furiapolis/issues/11) · [PR #53](https://github.com/juliangt/furiapolis/pull/53) |
+| E11 | Nivel 3 Diques + Sabueso (`0 Hz`, descarte de muestra) | L | E10, E07c | — | ✅ cerrada (23-11) | [#12](https://github.com/juliangt/furiapolis/issues/12) · [PR #55](https://github.com/juliangt/furiapolis/pull/55) |
+| E12 | Nivel 4 Palacio de las Aguas | M | E11, E09 | — | ✅ cerrada (24-11) | [#13](https://github.com/juliangt/furiapolis/issues/13) · [PR #56](https://github.com/juliangt/furiapolis/pull/56) |
+| E13 | Torreta + sombras + Nivel 5 | L | E12, E07c | **M2: slice de sigilo** | ✅ cerrada (24-11) | [#14](https://github.com/juliangt/furiapolis/issues/14) · [PR #57](https://github.com/juliangt/furiapolis/pull/57) |
+| E14 | Nivel 6 Teatro (resonancia en cadena) | M | E13, E07c | — | ✅ cerrada (24-11) | [#15](https://github.com/juliangt/furiapolis/issues/15) · [PR #65](https://github.com/juliangt/furiapolis/pull/65) |
+| E15 | Nivel 7 Barolo (gravedad) + Enjambre | L | E14, E11, E09b | — | ✅ cerrada (24-11) | [#16](https://github.com/juliangt/furiapolis/issues/16) · [PR #71](https://github.com/juliangt/furiapolis/pull/71) |
+| E16 | Jefe MOLOCH-DEL-PLATA (3 fases) | L | E15, E07c | — | ✅ cerrada (24-11) | [#17](https://github.com/juliangt/furiapolis/issues/17) · [PR #75](https://github.com/juliangt/furiapolis/pull/75) |
+| E17 | Nivel 8 + finales múltiples | L | E16, E09b | **M3: campaña completa** | ✅ cerrada (24-11) | [#18](https://github.com/juliangt/furiapolis/issues/18) · [PR #77](https://github.com/juliangt/furiapolis/pull/77) |
+| E18 | Audio procedural completo | M | E03 | — | ✅ cerrada (24-11) | [#19](https://github.com/juliangt/furiapolis/issues/19) · [PR #78](https://github.com/juliangt/furiapolis/pull/78) |
+| E19 | HUD/UI completa + accesibilidad | M | E08, E07e, E09b | — | ✅ cerrada (24-11) | [#20](https://github.com/juliangt/furiapolis/issues/20) · [PR #88](https://github.com/juliangt/furiapolis/pull/88) |
+| E20 | Optimización, QA y release | M | E17–E19 | **M4: release 0.9** | ✅ cerrada (24-11) — presupuesto y QA de la campaña cumplidos (issue #21); los **playtests externos** y el release siguen como trabajo post-campaña | [#21](https://github.com/juliangt/furiapolis/issues/21) · [PR #93](https://github.com/juliangt/furiapolis/pull/93) |
 
-Las filas en **negrita** son etapas intermedias añadidas en la v1.1 de este plan. Tamaños: S ≈ 1 sesión corta · M ≈ 2–3 sesiones · L ≈ 4–6 sesiones.
+Las filas en **negrita** son etapas intermedias añadidas en la v1.1 de este plan. Tamaños: S ≈ 1 sesión corta · M ≈ 2–3 sesiones · L ≈ 4–6 sesiones. Estado verificado contra GitHub el 27-11 (#145).
 
 ## 3. Grafo de dependencias
 

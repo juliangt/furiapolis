@@ -1,6 +1,6 @@
 # ETAPA 20 — Optimización, QA y release
 
-**Estado:** por empezar · **Issue:** [#21](https://github.com/juliangt/furiapolis/issues/21) · **Tamaño:** M · **Depende de:** E17 + E18 + E19 · **Hito:** cierra **M4 (release 0.9)** · **Spec:** [02 §1](../spec/02-requisitos-tecnicos.md)
+**Estado:** ✅ cerrada — [#21](https://github.com/juliangt/furiapolis/issues/21) resuelta por el [PR #93](https://github.com/juliangt/furiapolis/pull/93); los playtests externos y el release siguen como trabajo post-campaña (estado verificado en el issue #145) · **Issue:** [#21](https://github.com/juliangt/furiapolis/issues/21) · **Tamaño:** M · **Depende de:** E17 + E18 + E19 · **Hito:** cierra **M4 (release 0.9)** · **Spec:** [02 §1](../spec/02-requisitos-tecnicos.md)
 
 ## Objetivo
 
