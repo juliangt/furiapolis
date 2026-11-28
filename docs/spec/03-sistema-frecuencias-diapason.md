@@ -1,6 +1,6 @@
 # SPEC 03 — Sistema de frecuencias y Diapasón Cronométrico
 
-> Estado: v1.1 · Fecha: 2026-11-23 · **Implementación a E07:** ver §0 · Fuente: [GDD §5.1, §5.2](../gdd_furiapolis.md) · Cubre RF-010…RF-019, RF-050…RF-051, RF-057 y RF-058.
+> Estado: v1.2 · Fecha: 2026-11-27 · **Implementación en `main`:** ver §0 · Fuente: [GDD §5.1, §5.2](../gdd_furiapolis.md) · Cubre RF-010…RF-019, RF-050…RF-051, RF-057 y RF-058.
 >
 > v1.1 sustituye el modelo de «modos de operación» por el que está en producción (operaciones directas), fija la regla de `0 Hz`, añade la acción de descartar muestra y la línea de visión en la puntería.
 
@@ -17,7 +17,7 @@
 | 3.1 | Absorber | implementado | E03 |
 | 3.2 | Inyectar | implementado | E03 |
 | 3.3 | Invertir Fase | implementado | E03 |
-| 3.4 | Pulso de Resonancia | parcial — solo el costo y la inmunidad de zona desincronizada | E08, E09 |
+| 3.4 | Pulso de Resonancia | hecho — zonas anuladas (E05), autómatas paralizados (E09; Torreta 8 s y Enjambre 5 s desde #115), niebla disipada (E08) y contornos revelados (#121) | E09 |
 | 4 | Puntería y legibilidad | hecho (E07b) — línea de visión y etiqueta de Hz en retícula | E07b |
 | 6 | Integración y contrato del receptor | implementado | E03, E07 |
 
@@ -72,7 +72,7 @@ Convención de ids: `em.n1.turbina`, `rx.n1.motor`. El grupo `<FrequencyNode>` s
 ### 1.2 Muestras especiales (D-08)
 
 - **`0 Hz`** es la muestra de frenado (RF-017). Se obtiene absorbiendo un **emisor nulificador**: un nodo emisor **activo** que emite 0 Hz y se muestra en blanco (un freno dinamométrico, una masa de referencia parada). Se absorbe como cualquier otro emisor, con su mismo canal de 0.8 s.
-- Solo los tramos de riel tratables de N3 aceptan `0 Hz` ([SPEC 07 §2](07-enemigos.md)); todo receptor estándar lo rechaza con motivo `0hz`.
+- Solo los receptores que declaran `acceptsZeroHz: true` lo aceptan: los tramos de riel tratables de N3 ([SPEC 07 §2](07-enemigos.md)) y el receptor de bombeo de N4; todo receptor estándar lo rechaza con motivo `0hz`.
 - La regla v1.0 («absorbiendo un mecanismo detenido o invirtiendo una muestra hasta anularla») queda anulada: contradecía §3.1 (no se absorbe de un mecanismo inactivo) y el sistema puro ya rechaza esa captura.
 - **Fuera de banda:** la frecuencia caótica del Corazón del jefe ([SPEC 08 §4](08-jefe-final.md)). Mismo tratamiento visual en blanco.
 - **Implementación (E11, issue #12):** `FrequencySample.band` es `Band | null` — `null` = muestra especial (blanca, `SPECIAL_SAMPLE_COLOR` en `frequency.config.ts`, única fuente cromática). `createCapture` de un emisor `baseHz: 0` produce banda `null` (sin fingir banda). Los receptores declaran `acceptsZeroHz: true` (prop de `FrequencyNode` + `FrequencyNodeData`): aceptan SOLO `0 Hz`; un receptor estándar la rechaza con motivo `0hz` y una muestra con banda en un receptor `acceptsZeroHz` es `band-mismatch`. `effectForBand(def, null)` no tabla efecto — el frenado lo aplica el consumidor de `frequency:injected` (ENM-02). El validador de datos (SPEC 13 §12.3) admite el emisor nulificador (hz 0, sin bandas). Guardado: `SavedSlot.band` admite `null` (schema v1 sin cambio). Sandbox `?scene=frequency`: `em.nul.1` (blanco) + `rx.zero.1`; puente `__fillSlot(0)` inyecta la muestra especial.
@@ -81,7 +81,7 @@ Convención de ids: `em.n1.turbina`, `rx.n1.motor`. El grupo `<FrequencyNode>` s
 
 ## 2. Ranuras del Diapasón
 
-- 3 ranuras (`slot 0..2`); la 0 está disponible desde N1; la 1 se entrega al completar N2; la 2 al completar N5 (interludio de la Confitería del Molino Aéreo, [SPEC 09](09-niveles.md)). **Interludio implementado (E09b, issue #41 parte 5):** `core/systems/interlude.ts` (registro declarativo por nivel + decisión de Balanza) y `core/store/interludeStore.ts` (conductor: beat de Clara por la ruta real del motor → subtítulos/murmullo, cámara scripted `confiteria`, `expandUnlockedSlots` y persistencia inmediata de `slotsUnlocked`, restaurado al recargar). **Entrada real de N2 activa desde E10 parte 5** (decisión 2 de la Válvula #2 → `unlockedSlots: 2`); la entrada demo de N1 (que entregaba 1→3) fue retirada — N1 no tiene interludio; la de N5 queda como stub pendiente de nivel (RF-088).
+- 3 ranuras (`slot 0..2`); la 0 está disponible desde N1; la 1 se entrega al completar N2; la 2 al completar N5 (interludio de la Confitería del Molino Aéreo, [SPEC 09](09-niveles.md)). **Interludio implementado (E09b, issue #41 parte 5):** `core/systems/interlude.ts` (registro declarativo por nivel + decisión de Balanza) y `core/store/interludeStore.ts` (conductor: beat de Clara por la ruta real del motor → subtítulos/murmullo, cámara scripted `confiteria`, `expandUnlockedSlots` y persistencia inmediata de `slotsUnlocked`, restaurado al recargar). **Entrada real de N2 activa desde E10 parte 5** (decisión 2 de la Válvula #2 → `unlockedSlots: 2`); la entrada demo de N1 (que entregaba 1→3) fue retirada — N1 no tiene interludio; la de N5 está activa desde E13 (interludio montado en el nivel, RF-088 completo).
 - Estado por ranura: `vacía` | `llena(FrequencySample)` | `bloqueada(hasta desbloqueo)`.
 - **Ranura activa**: teclas `1/2/3`, rueda del ratón o botones de gamepad; marco destacado en HUD.
 - Absorber **sobrescribe siempre la ranura activa**, haya o no ranuras libres. Una ranura bloqueada no acepta capturas.
@@ -139,7 +139,7 @@ Motivos de rechazo: `not-emitter`, `not-receptor`, `inactive-emitter`, `busy`, `
 | Recarga interna | 2 s | 1–4 |
 
 - Requiere Estabilidad ≥ costo; si no, `pulse:rejected` (viñeta pulsa en rojo + sonido seco), sin costo ni recarga. Soltar antes de tiempo cancela.
-- Efectos: ① **anula las zonas desincronizadas 8 s** (hecho, E05); ② paraliza autómatas en radio (E09); ③ disipa niebla densa 8 s (E08, RF-024); ④ revela 1.5 s el contorno de mecanismos interactuables (E19).
+- Efectos: ① **anula las zonas desincronizadas 8 s** (hecho, E05); ② paraliza autómatas en radio (E09; Vigía 5 s, Torreta 8 s y Enjambre 5 s desde #115); ③ disipa niebla densa 8 s (E08, RF-024); ④ revela 1.5 s el contorno de mecanismos interactuables (#121, `PulseReveal`).
 - El Pulso **nunca toca las ranuras** (§7, caso 4): es estructural, la función que lo aplica no recibe el estado de las ranuras.
 - Emite `pulse:released {origin, radius}` como evento de área genérico: cada sistema se suscribe por separado.
 
@@ -152,8 +152,8 @@ Cada frame, `TargetingSystem` resuelve **un único objetivo**:
 1. Rayo de apuntado desde el centro de la cámara.
 2. Candidatos: todos los nodos registrados dentro del cono de 6° (distancia angular al centro de la retícula). Gana el de menor distancia angular (§7, caso 3).
 3. Validación según el **tipo de objetivo**: un receptor se valida con las reglas de inyección y un emisor con las de captura. Así la retícula nunca contradice al sistema de acciones.
-4. **Línea de visión (RF-057, pendiente):** un nodo oculto por geometría entre Juan y él no es candidato. *Raycast* de Rapier del centro de la cápsula al nodo, excluyendo al jugador.
-5. **Alcance (RF-057, pendiente):** medido desde Juan. Hoy se mide desde la cámara, lo que suma hasta 4 m de alcance efectivo con la cámara retirada y lo resta cuando se recoge por colisión.
+4. **Línea de visión (RF-057, hecho E07b):** un nodo oculto por geometría entre Juan y él no es candidato. *Raycast* de Rapier del centro de la cápsula al nodo, excluyendo al jugador.
+5. **Alcance (RF-057, hecho E07b):** medido desde Juan.
 
 Estados de la retícula (RF-101): `idle` (punto) · `hovering` (anillo con el color de banda del objetivo) · `locked-in-range` (acción en curso: arco de progreso) · `rejected` (con el motivo escrito debajo).
 
@@ -202,4 +202,4 @@ Los hilos de partículas del emisor al Diapasón y la onda expansiva hemisféric
 6. Receptor multibanda → acepta cualquiera de sus bandas; su tabla define el efecto de cada una.
 7. Ranura activa bloqueada → absorber no inicia; invertir no hace nada.
 8. Un mecanismo que no libera al receptor lo deja `busy` para siempre → prohibido (RF-136).
-9. Nodo al otro lado de un muro → no es objetivo válido (RF-057, pendiente).
+9. Nodo al otro lado de un muro → no es objetivo válido (RF-057, hecho E07b).
