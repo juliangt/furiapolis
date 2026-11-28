@@ -184,7 +184,7 @@ export function InjectSystem() {
     castRef.current = startInjectCast(node.id);
     // Issue #182: the cast commits on press — emit the start event and
     // publish the in-flight state immediately so reticle lock, HUD progress
-    // and Kael's `inject` clip respond on the same frame as the click.
+    // and Juan's `inject` clip respond on the same frame as the click.
     useToolStore.getState().beginInjectCast(node.id);
     gameEvents.emit('frequency:inject-start', { nodeId: node.id });
   });

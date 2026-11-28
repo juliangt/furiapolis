@@ -9,7 +9,7 @@
 [![Vite 8](https://img.shields.io/badge/Vite-8-purple)](https://vite.dev)
 [![Tests](https://img.shields.io/badge/Tests-Vitest-yellow)](https://vitest.dev)
 
-**Furiápolis** is a 3D browser game: an adventure of architectural puzzles, vertical exploration and mechanical stealth. You are **Kael**, a Tuner of the Watchmakers' Guild, ascending a vertical megacity to restore harmonic synchrony between the worker underworld and the crystal towers before a catastrophic resonance tears the city apart — no armed combat, only the **Chronometric Tuning Fork** (a frequency capture/injection tool), stealth against security automata, and one binary decision per level: the **Balance of Furiápolis**.
+**Furiápolis** is a 3D browser game: an adventure of architectural puzzles, vertical exploration and mechanical stealth. You are **Juan**, a Tuner of the Watchmakers' Guild, ascending a vertical megacity to restore harmonic synchrony between the worker underworld and the crystal towers before a catastrophic resonance tears the city apart — no armed combat, only the **Chronometric Tuning Fork** (a frequency capture/injection tool), stealth against security automata, and one binary decision per level: the **Balance of Furiápolis**.
 
 <!-- Screenshots/GIFs pending: this slot will show in-game captures of the Abysmal stratum, the Schematic Vision mode and the MOLOCH-DEL-PLATA arena. -->
 
@@ -56,9 +56,9 @@ Furiápolis is a vertical megacity on a foggy estuary, operating as a single mec
 | **Civic & residential** (avenues & arcades) | +15 m to +120 m | Dark streets vs. monumentally lit Art Déco façades, verdigris domes |
 | **Celeste** (crystal towers & eternal gardens) | +120 m to +350 m | Blinding golden light, stormy horizon, constant wind |
 
-**Objective:** as Kael, ascend the campaign (one full cycle of the Ten-Hour Clock, −60 m → +350 m), reactivating the machinery of each district with the Tuning Fork. At the end of each level (N1–N7), plus one final valve at the boss arena's entry gate (decision 8 of 8, issue #112), a **Main Distribution Valve** asks a binary choice — divert energy **to the Towers (+1 Crystal)** or **to the Underworld (+1 Iron)** — and the balance of those 8 decisions, plus the outcome of the final boss, decides one of **3 endings** (Mediator / Crystal Tower / Iron Underworld, implemented in `src/scene/levels/endings/`).
+**Objective:** as Juan, ascend the campaign (one full cycle of the Ten-Hour Clock, −60 m → +350 m), reactivating the machinery of each district with the Tuning Fork. At the end of each level (N1–N7), plus one final valve at the boss arena's entry gate (decision 8 of 8, issue #112), a **Main Distribution Valve** asks a binary choice — divert energy **to the Towers (+1 Crystal)** or **to the Underworld (+1 Iron)** — and the balance of those 8 decisions, plus the outcome of the final boss, decides one of **3 endings** (Mediator / Crystal Tower / Iron Underworld, implemented in `src/scene/levels/endings/`).
 
-**Win condition:** bring the final boss, MOLOCH-DEL-PLATA (the Heart of Furiápolis), to **Zero Harmony** (0 Hz offset between the Heart and the city). **Lose condition:** Kael's **Harmonic Stability** reaching zero (no numeric health bar; the interface degrades audiovisually instead), or falling into kill volumes — death respawns at the last **Calibration Station** (checkpoint).
+**Win condition:** bring the final boss, MOLOCH-DEL-PLATA (the Heart of Furiápolis), to **Zero Harmony** (0 Hz offset between the Heart and the city). **Lose condition:** Juan's **Harmonic Stability** reaching zero (no numeric health bar; the interface degrades audiovisually instead), or falling into kill volumes — death respawns at the last **Calibration Station** (checkpoint).
 
 ## Levels
 
@@ -79,9 +79,9 @@ Every level (except the boss arena) also ends with a **Balance Valve** decision 
 
 ## Characters
 
-- **Kael (the Tuner — protagonist, player character):** veteran technician of the Watchmakers' Guild. Heavy dark leather-and-wool raincoat, insulated boots, a monocular optical visor over the left eye. His signature ability is the **Chronometric Tuning Fork** mounted on his right forearm (model in `src/entities/KaelModel.tsx`; character rig tracked in [SPEC 06](./docs/spec/06-personaje-camara-input.md)).
+- **Juan (the Tuner — protagonist, player character):** veteran technician of the Watchmakers' Guild. Heavy dark leather-and-wool raincoat, insulated boots, a monocular optical visor over the left eye. His signature ability is the **Chronometric Tuning Fork** mounted on his right forearm (model in `src/entities/JuanModel.tsx`; character rig tracked in [SPEC 06](./docs/spec/06-personaje-camara-input.md)).
 - **Clara, the Voice of the Tunnels** (inspired by Maria): hydraulic engineer and spiritual leader of the underground shifts. Never appears physically; speaks through bronze acoustic tubes and maintenance radios, warning about steam leaks and secret worker routes (dialogue beats per level in the i18n catalog).
-- **Aurelio Vance, Director of the Tower** (inspired by Joh Fredersen): chief architect of the Crystal Board, projected on giant monochrome façade screens; offers express elevators and master plans if Kael prioritizes power to the upper towers.
+- **Oliverio Vance, Director of the Tower** (inspired by Joh Fredersen): chief architect of the Crystal Board, projected on giant monochrome façade screens; offers express elevators and master plans if Juan prioritizes power to the upper towers.
 - **Dr. Varga** (inspired by Rotwang): disgraced ex-architect living in the Barolo-Rotwang Tower, obsessed with fusing human consciousness with the city's machinery; secondary antagonist and creator of the Watcher automata (NPC in `src/entities/Varga.tsx`, level 7).
 - **MOLOCH-DEL-PLATA** (the Heart of Furiápolis): final boss — a colossal armillary sphere of bronze, steel and liquid crystal, suspended under Babel's Dome, with 3 phases (`src/entities/BossMoloch.tsx`, `MolochPhase1/2/3.tsx`).
 - **Factions:** the Tuners' Guild (neutral), the Steam Shifts (workers, abysmal/portuary strata) and the Crystal Board (elite, civic/celeste strata).
@@ -142,7 +142,7 @@ core/config ← core/events ← core/store ← { assets-pipeline, entities, scen
 - `core/events/` — typed event bus (`GameEventMap`); the only cross-cutting channel
 - `core/store/` — Zustand stores (game, tool, harmony, balance, save, checkpoint…)
 - `core/i18n/` — Spanish string catalog + `t()`; no player-facing literals elsewhere
-- `entities/` — interactive entities extending `InteractiveNode` / `BaseActor` (Kael, automata, boss, stations, volumes…)
+- `entities/` — interactive entities extending `InteractiveNode` / `BaseActor` (Juan, automata, boss, stations, volumes…)
 - `assets-pipeline/` — asset registry; models are consumed only via `<BlenderAsset asset="id" />`
 - `scene/` — R3F composition: Experience, post-processing, level manifests in `scene/levels/level-01..08`
 - `ui/` — HUD, menus, overlays (never imports `scene/`, and vice versa)
@@ -159,7 +159,7 @@ Read these before contributing:
 
 The plan (E01–E20, plus interleaved E07b–E07e) runs toward four milestones:
 
-- **M1 — playable slice (Level 1):** asset conventions, character controller + orbital camera, Tuning Fork frequency system, Schematic Vision, stability/save, 20-piece modular kit, Level 1 + level physics and the rigged Kael character. *(Core stages closed; remaining M1 items in progress.)*
+- **M1 — playable slice (Level 1):** asset conventions, character controller + orbital camera, Tuning Fork frequency system, Schematic Vision, stability/save, 20-piece modular kit, Level 1 + level physics and the rigged Juan character. *(Core stages closed; remaining M1 items in progress.)*
 - **M2 — stealth slice:** Watcher automaton + stealth v1, narrative system, searchlight turrets, Level 5.
 - **M3 — full campaign:** Levels 2–7, MOLOCH-DEL-PLATA boss (3 phases), Level 8 and the 3 multiple endings.
 - **M4 — release 0.9:** full procedural audio, complete HUD/UI + accessibility, optimization, QA (3 external playtests) and release.

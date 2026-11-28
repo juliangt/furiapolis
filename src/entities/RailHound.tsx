@@ -352,7 +352,7 @@ export function RailHound({ id, def }: RailHoundProps) {
       position={[def.waypoints[0][0], def.railY, def.waypoints[0][1]]}
       onTick={onTick}
     >
-      {/* Visual only — no collider: the hound never pushes Kael (RF-131). */}
+      {/* Visual only — no collider: the hound never pushes Juan (RF-131). */}
       <BlenderAsset asset="enemy.railhound" onNodesReady={handleNodes} />
     </BaseActor>
   );

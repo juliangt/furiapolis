@@ -45,7 +45,7 @@ export function nodeProximityScale(
 
 /**
  * Tether wave phase (issue #195): traveling wave position along the
- * Kael→node beam, in beam-parameter turns (wrap with % 1). Speed is
+ * Juan→node beam, in beam-parameter turns (wrap with % 1). Speed is
  * `wavesPerS` turns/s.
  */
 export function tetherWavePhase(elapsedS: number, wavesPerS: number): number {

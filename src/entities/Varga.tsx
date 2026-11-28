@@ -33,7 +33,7 @@ export interface VargaProps {
  * Present but never fought: NO damage volume, NO detection participation.
  * The entity mounts the `char.varga` clone as children of a FIXED
  * `BaseActor` body with no colliders (children own collision — the NPC is
- * stationary scenery and must never push Kael). Animation: the prompt's 5
+ * stationary scenery and must never push Juan). Animation: the prompt's 5
  * clips (idle / talk / gesture_reveal / work / collapse) driven through
  * `vargaRuntime` — refs only inside the frame (AGENTS rule 1).
  *
@@ -55,7 +55,7 @@ export function Varga({ id, position = [0, 0, 0], rotationY = 0, clip = 'idle' }
   /** Remaining one-shot time (s); > 0 = hold, then return to idle. */
   const onceRemainingSRef = useRef(0);
 
-  // Asset binding (same route as KaelModel / WatcherAutomaton).
+  // Asset binding (same route as JuanModel / WatcherAutomaton).
   const handleNodes = (nodes: NamedNodeMap) => {
     nodesRef.current = nodes;
     if (mixerRef.current || !nodes[VARGA_ROOT_NODE]) return;

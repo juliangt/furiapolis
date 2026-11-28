@@ -103,18 +103,18 @@ Cada operación tiene su botón y se dispara directamente (D-06). No existe un �
 
 | Parámetro | Valor inicial | Rango tunable |
 | --- | --- | --- |
-| Alcance | 12 m, medido desde Kael | 8–16 |
+| Alcance | 12 m, medido desde Juan | 8–16 |
 | Tiempo de canalización | 0.8 s | 0.5–1.5 |
 | Ángulo de tolerancia de apuntado | 6° | 4–10 |
 | Cancelación | instantánea, sin costo | — |
 
-Flujo: mantener pulsado sobre un emisor activo apuntado → canalización con anillo de progreso en la retícula y tono ascendente → al completar, la muestra entra en la ranura activa. **Cancelan** (sin costo, sin commit): soltar el botón, perder el objetivo (sale del cono o del alcance), que el emisor se detenga, o morir. Mientras canaliza, Kael va al 40 % de velocidad y **no puede saltar**. No se absorbe de receptores ni de mecanismos inactivos.
+Flujo: mantener pulsado sobre un emisor activo apuntado → canalización con anillo de progreso en la retícula y tono ascendente → al completar, la muestra entra en la ranura activa. **Cancelan** (sin costo, sin commit): soltar el botón, perder el objetivo (sale del cono o del alcance), que el emisor se detenga, o morir. Mientras canaliza, Juan va al 40 % de velocidad y **no puede saltar**. No se absorbe de receptores ni de mecanismos inactivos.
 
 ### 3.2 Inyectar (`RMB` / `C` / `RT`, mantener 0.3 s)
 
 | Parámetro | Valor inicial | Rango tunable |
 | --- | --- | --- |
-| Alcance | 12 m, medido desde Kael | 8–16 |
+| Alcance | 12 m, medido desde Juan | 8–16 |
 | Tiempo de cast | 0.3 s | 0.2–0.6 |
 | Recarga tras inyección aceptada | 0.5 s | 0.3–1.0 |
 
@@ -152,8 +152,8 @@ Cada frame, `TargetingSystem` resuelve **un único objetivo**:
 1. Rayo de apuntado desde el centro de la cámara.
 2. Candidatos: todos los nodos registrados dentro del cono de 6° (distancia angular al centro de la retícula). Gana el de menor distancia angular (§7, caso 3).
 3. Validación según el **tipo de objetivo**: un receptor se valida con las reglas de inyección y un emisor con las de captura. Así la retícula nunca contradice al sistema de acciones.
-4. **Línea de visión (RF-057, pendiente):** un nodo oculto por geometría entre Kael y él no es candidato. *Raycast* de Rapier del centro de la cápsula al nodo, excluyendo al jugador.
-5. **Alcance (RF-057, pendiente):** medido desde Kael. Hoy se mide desde la cámara, lo que suma hasta 4 m de alcance efectivo con la cámara retirada y lo resta cuando se recoge por colisión.
+4. **Línea de visión (RF-057, pendiente):** un nodo oculto por geometría entre Juan y él no es candidato. *Raycast* de Rapier del centro de la cápsula al nodo, excluyendo al jugador.
+5. **Alcance (RF-057, pendiente):** medido desde Juan. Hoy se mide desde la cámara, lo que suma hasta 4 m de alcance efectivo con la cámara retirada y lo resta cuando se recoge por colisión.
 
 Estados de la retícula (RF-101): `idle` (punto) · `hovering` (anillo con el color de banda del objetivo) · `locked-in-range` (acción en curso: arco de progreso) · `rejected` (con el motivo escrito debajo).
 
@@ -187,7 +187,7 @@ Los hilos de partículas del emisor al Diapasón y la onda expansiva hemisféric
 - `toolStore` (estado) ← `core/systems/frequency.ts` (reglas) ← `frequency.config.ts` (tunables).
 - Pipeline por frame, en este orden de montaje: `TargetingSystem` → `AbsorbSystem` → `InjectSystem` → `InvertSystem` → `PulseSystem` (`LevelFrequencySystems`).
 - Emisores y receptores se registran en `frequencyNodeRegistry` al montar. El mecanismo que responde a un receptor consume su efecto y **debe devolverlo a reposo** ([SPEC 13 §7](13-fisica-plataformas-peligros.md)); el campo `onInjected` no se usa.
-- El Diapasón visual (`tool.diapason`) se monta en el nodo `ForkMount` del antebrazo derecho de Kael; sus nodos `IndicatorSlot0..2` giran hacia la ranura activa (E07d).
+- El Diapasón visual (`tool.diapason`) se monta en el nodo `ForkMount` del antebrazo derecho de Juan; sus nodos `IndicatorSlot0..2` giran hacia la ranura activa (E07d).
 - Audio: [SPEC 12](12-audio-procedural.md).
 
 ---

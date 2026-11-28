@@ -119,7 +119,7 @@ function schematicLambertFragmentPatch(shading: {
  * is delegated to the pure `collectSchematicCandidates` helper (unit-tested
  * without three.js).
  *
- * Ink-silhouette treatment (E07d phase 6, SPEC 04 §3 Kael row): meshes tagged
+ * Ink-silhouette treatment (E07d phase 6, SPEC 04 §3 Juan row): meshes tagged
  * (directly or via an ancestor) with `visionTreatment: 'ink-silhouette'` get
  * the shared BLACK schematic material and an inverted-hull white contour
  * shell (a clone of the mesh with the outline material on back faces, grown
@@ -286,7 +286,7 @@ export function SchematicVision() {
     return material;
   }, []);
 
-  // Ink-silhouette fill (E07d phase 6, SPEC 04 §3 Kael row): same shared,
+  // Ink-silhouette fill (E07d phase 6, SPEC 04 §3 Juan row): same shared,
   // ramp-crossfaded swap as the bone-white solid, but in ink black — the
   // player reads as a silhouette instead of architecture. Same shader patch
   // (the two fills share the SAME uniform objects, so the ramp, the per-mesh

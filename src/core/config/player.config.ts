@@ -1,5 +1,5 @@
 /**
- * Player (Kael) tunables — SPEC 06 §1.1 (normative values + allowed tuning
+ * Player (Juan) tunables — SPEC 06 §1.1 (normative values + allowed tuning
  * ranges). All movement numbers MUST live here; the controller (Part 3) and
  * the orbital camera (Part 4) consume this config without hardcoding values.
  *
@@ -267,7 +267,7 @@ export const ANIMATION_CONFIG = {
   /**
    * Walk-to-run gait threshold (issue #188, not spec-normative — new tuning):
    * the horizontal speed at which the `run` clip wins. Previously this equaled
-   * `runReferenceSpeedMps` (6.0), keeping Kael in fast-forwarded `walk` (up to
+   * `runReferenceSpeedMps` (6.0), keeping Juan in fast-forwarded `walk` (up to
    * 2.2× playback) across the entire 3.2 → 5.99 m/s sprint ramp. 4.6 m/s sits
    * inside the ramp (walk cruise 3.2 < 4.6 < run cruise 6.0) so the gait
    * switches about halfway up the acceleration curve.
@@ -290,7 +290,7 @@ export const ANIMATION_CONFIG = {
   /**
    * Stride sync: walk/run playback speed = real speed / NATIVE stride speed.
    * FK measurement of the retargeted Mixamo clips (issue #58 part 3,
-   * `scripts/blender/chr01_kael_measure_stride.py`, re-measured after the
+   * `scripts/blender/chr01_juan_measure_stride.py`, re-measured after the
    * review's export-fps fix — the first export compressed every clip to
    * 24/30 = 0.8x because the FBX import silently set the scene rate to
    * 30 fps): walk 1.727 m foot path per 1.042 s loop → 1.66 m/s native;

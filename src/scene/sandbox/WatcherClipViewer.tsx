@@ -15,7 +15,7 @@ import { getGameDelta } from '@/core/time';
  * Dev-only ENM-01 clip viewer (E09 part 1, issue #10): plays the six
  * `enemy.watcher` FSM clips in the `?scene=stealth` prototype room so they
  * can be inspected without an FSM (Part 3 wires them for real, on the same
- * mixer route as `KaelModel`).
+ * mixer route as `JuanModel`).
  *
  * Selection: `__watcherClip()` in the console lists the clips;
  * `__watcherClip('shriek')` plays one. Loop clips repeat; one-shots

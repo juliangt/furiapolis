@@ -6,14 +6,14 @@ import type { Vec3Like } from './volumeShapes';
 
 /**
  * Stealth detection model D-17 (SPEC 07 §0.1, E09 part 0 prototype / issue
- * #10): a Watcher detects Kael only when ALL THREE conditions hold —
+ * #10): a Watcher detects Juan only when ALL THREE conditions hold —
  *
- * 1. CONE: Kael is inside the watcher's 60° × 20 m vision cone.
+ * 1. CONE: Juan is inside the watcher's 60° × 20 m vision cone.
  * 2. LINE OF SIGHT: no collider blocks the rays from the watcher's eye to
  *    the player CAPSULE (E09 part 3: representative sample points — center +
  *    head; sight passes if ANY sample is unobstructed, so a knee-high
- *    occluder cannot hide a standing Kael).
- * 3. ILLUMINATED: Kael is lit by at least one ACTIVE zone focus (reflector,
+ *    occluder cannot hide a standing Juan).
+ * 3. ILLUMINATED: Juan is lit by at least one ACTIVE zone focus (reflector,
  *    turret...) with clear line of sight from that focus. A dark corridor
  *    makes him invisible even inside the cone.
  *
@@ -72,7 +72,7 @@ export function capsuleSamplePoints(
 /**
  * Condition 2 — capsule-aware line of sight: UNOBSTRUCTED if ANY capsule
  * sample point has a clear ray from the eye (shortest path wins — a wall
- * covering the center but not the head does not hide a standing Kael).
+ * covering the center but not the head does not hide a standing Juan).
  */
 export function hasCapsuleLineOfSight(
   eye: Vec3Like,
@@ -94,7 +94,7 @@ export function hasLineOfSight(eye: Vec3Like, target: Vec3Like, isBlocked: Occlu
 
 /**
  * Condition 3 — is `target` inside at least one ACTIVE focus volume with
- * clear line from that focus to the target? A dark spot protects Kael even
+ * clear line from that focus to the target? A dark spot protects Juan even
  * inside the watcher's cone (SPEC 07 §0.1: turning a reflector creates
  * shadow "in front of" a watcher). One occlusion query per active focus.
  */

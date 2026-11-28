@@ -32,7 +32,7 @@ Top offenders by mesh (≈ draw-call) count:
 | game.node-turbine | 210 | 4,320 | 210 |
 | kit.vault... (arches, beams, lamps, valves, stations...) | ~700 | ~35,000 | ~700 |
 | (graybox slabs/volumes, incl. 5 InstancedMeshes / 592 decor instances) | 82 | 21,112 | 23 |
-| char.kael (player, tracked in #46) | 4 | 10,780 | 4 |
+| char.juan (player, tracked in #46) | 4 | 10,780 | 4 |
 | props + mechanisms (wagon, substation, screens, tool) | ~95 | ~7,000 | ~95 |
 
 Attribution summary:

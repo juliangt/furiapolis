@@ -152,7 +152,7 @@ for tag, px in (('L', -0.12), ('R', 0.12)):
     prong.parent = fork
 coil = cyl('ForkCoil', 0.1, 0.22, (0, 1.0, 0), BRASS, verts=14)
 coil.parent = fork
-# Kael anchors HIS diapason here during `calibrate`.
+# Juan anchors HIS diapason here during `calibrate`.
 fork_node = empty('ForkNode', (0, 1.62, 0))
 fork_node.parent = fork
 

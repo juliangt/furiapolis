@@ -318,8 +318,8 @@ export const MODEL_ASSETS = {
     },
   },
   // E07d part 1 — first rigged character (CHR-01), see docs/blender/personajes/.
-  'char.kael': {
-    url: '/models/chars/kael.glb',
+  'char.juan': {
+    url: '/models/chars/juan.glb',
     draco: true,
     source: 'blender-export',
     // No proxy: the playable body is a Rapier kinematic capsule driven by the
@@ -336,12 +336,12 @@ export const MODEL_ASSETS = {
     // work / collapse (prompt's 5 minimum), all in place.
     collider: { kind: 'none' },
   },
-  // E07d part 2 — Kael's tool (CHR-02), see docs/blender/personajes/.
+  // E07d part 2 — Juan's tool (CHR-02), see docs/blender/personajes/.
   'tool.diapason': {
     url: '/models/chars/diapason.glb',
     draco: true,
     source: 'blender-export',
-    // No proxy: it mounts on Kael's ForkMount anchor (attached prop); the
+    // No proxy: it mounts on Juan's ForkMount anchor (attached prop); the
     // player capsule already carries the collision.
     collider: { kind: 'none' },
   },
@@ -454,7 +454,7 @@ export const MODEL_ASSETS = {
     source: 'blender-export',
     // GAME-02: level-end decision console (La Balanza, SPEC 05 §4.1) — the
     // BalanceValve entity mounts a fixed box proxy over the desk/cabinet so
-    // Kael cannot walk through it (RF-131 spirit, same route as GAME-01);
+    // Juan cannot walk through it (RF-131 spirit, same route as GAME-01);
     // the mesh never collides.
     collider: { kind: 'none' },
   },
@@ -604,7 +604,7 @@ export const MODEL_ASSETS = {
     // the support base) against the north-east corner as backdrop. The wheel
     // disc stays collider-free (sliver near the wall, mostly above the 8 m
     // wall); the proxy covers ONLY the two support pillars (1.5×1.5×10 at
-    // y −5.6, z ±2.25 in local space) so Kael cannot clip through them.
+    // y −5.6, z ±2.25 in local space) so Juan cannot clip through them.
     collider: {
       kind: 'solid',
       verify: 'fit',

@@ -32,7 +32,7 @@ La arena del Corazón con sus 3 fases completas (vapor → guardia → Pulso de 
 1. Las 3 fases según RF-070…RF-073 (láseres bloqueables y Armonía Cero incluidos).
 2. El reintento arranca en la fase fallida.
 3. Un jugador de prueba entiende F3 sin tutorial textual.
-4. Ninguna parte de la arena empuja ni atrapa a Kael; viajar en un anillo no produce deslizamiento.
+4. Ninguna parte de la arena empuja ni atrapa a Juan; viajar en un anillo no produce deslizamiento.
 5. 60 FPS en la arena completa; `npm run typecheck && npm run lint && npm run test && npm run build` y `assets:verify` en verde; documentación actualizada.
 
 ## Riesgos

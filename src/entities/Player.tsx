@@ -17,7 +17,7 @@ import { attachInput, detachInput, readInput, suppressPressedEdges } from '@/cor
 import { useCheckpointStore, useGameStore, useToolStore, useVisionStore } from '@/core/store';
 import { getGameDelta } from '@/core/time';
 import { BaseActor } from './BaseActor';
-import { KaelModel } from './KaelModel';
+import { JuanModel } from './JuanModel';
 import { consumeCarrierRide, consumePlatformCarry, consumeTeleportRequest, getPlayerControllerStatePin, playerRuntime, setPlayerControllerState } from './playerRuntime';
 import { createRespawnMachine, notifyDeath, notifyFall, tickRespawn } from './respawnController';
 import {
@@ -72,7 +72,7 @@ export interface PlayerProps {
 const CAPSULE_RADIUS = SPAWN_CONFIG.capsuleRadius;
 const CAPSULE_HALF_HEIGHT = (SPAWN_CONFIG.capsuleHeight - CAPSULE_RADIUS * 2) / 2;
 /**
- * Visual offset for the char.kael model (issue #90): the GLB is authored
+ * Visual offset for the char.juan model (issue #90): the GLB is authored
  * feet-at-origin, but the kinematic body group's origin is the CAPSULE
  * CENTER, so the model must be shifted down by half the capsule height to
  * put its feet on the collider's bottom point.
@@ -98,7 +98,7 @@ const YAW_QUATERNION = new Quaternion();
 const Y_AXIS = new Vector3(0, 1, 0);
 
 /**
- * Kael — kinematic character controller (SPEC 06 §1) on `BaseActor`.
+ * Juan — kinematic character controller (SPEC 06 §1) on `BaseActor`.
  *
  * Controller type: Rapier `KinematicCharacterController` over a
  * `kinematicPosition` capsule. It gives autostep (0.35 m), snap-to-ground and
@@ -108,7 +108,7 @@ const Y_AXIS = new Vector3(0, 1, 0);
  * functions (`playerMovement.ts`) and applied as a corrected kinematic
  * translation per tick.
  */
-export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, yaw = SPAWN_CONFIG.yaw }: PlayerProps) {
+export function Player({ id = 'player.juan', position = SPAWN_CONFIG.position, yaw = SPAWN_CONFIG.yaw }: PlayerProps) {
   const { world } = useRapier();
   const controllerRef = useRef<ReturnType<typeof world.createCharacterController> | null>(null);
   const velocityRef = useRef<XZVector>({ x: 0, z: 0 });
@@ -641,7 +641,7 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
 
   return (
     <BaseActor id={id} kind="actor" bodyType="kinematicPosition" position={position} rotation={[0, yaw, 0]} onTick={onTick}>
-      {/* Visual: the rigged char.kael (E07d part 4). The capsule mesh only
+      {/* Visual: the rigged char.juan (E07d part 4). The capsule mesh only
           survives as the load fallback — the COLLIDER NEVER CHANGES (E07d
           DoD 3: puzzle physics and E07 tests are untouched). */}
       <Suspense
@@ -658,7 +658,7 @@ export function Player({ id = 'player.kael', position = SPAWN_CONFIG.position, y
             controller rolls it π about Z while ceiling-walking so the model's
             feet point at the ceiling and the foot offset mirrors. */}
         <group ref={modelRef} position={[0, MODEL_FOOT_OFFSET_M, 0]}>
-          <KaelModel />
+          <JuanModel />
         </group>
       </Suspense>
       <CapsuleCollider args={[CAPSULE_HALF_HEIGHT, CAPSULE_RADIUS]} />

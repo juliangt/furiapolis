@@ -56,7 +56,7 @@ import { blocksSolidRay } from './raycastFilters';
  * so reticle rejection reasons can never contradict the action system
  * (Part 5). The registry Map is iterated in place (no per-tick array).
  *
- * E07b phase 4 (RF-057): the interaction RANGE is measured from Kael's
+ * E07b phase 4 (RF-057): the interaction RANGE is measured from Juan's
  * capsule center (`playerRuntime.position`), not the camera, and a Rapier
  * raycast (same player-exclusion pattern as the CameraRig boom) rejects
  * candidates without line of sight — the pure system receives both via
@@ -115,7 +115,7 @@ export function TargetingSystem() {
     ];
 
     // Line-of-sight predicate injected into the pure picker: a Rapier ray
-    // from Kael's capsule center to the node, excluding the player's own
+    // from Juan's capsule center to the node, excluding the player's own
     // rigid body (same predicate pattern as the CameraRig boom raycast).
     const hasLineOfSight = (from: [number, number, number], to: [number, number, number]): boolean => {
       const dx = to[0] - from[0];

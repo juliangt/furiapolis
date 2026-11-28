@@ -11,7 +11,7 @@
 
 **Furiápolis** es una megaciudad vertical construida sobre la desembocadura de un estuario brumoso. Su arquitectura fusiona la monumentalidad ciclópea, las pasarelas aéreas y las fábricas subterráneas de *Metropolis* con la identidad arquitectónica de **Buenos Aires**: rascacielos escalonados estilo *Art Déco* y racionalista, cúpulas de cobre oxidado en verde cardenillo, galerías abovedadas, túneles de subte de ladrillo y hierro remachado, y gigantescas instalaciones portuarias sobre un río de aguas oscuras.
 
-La ciudad funciona como un único organismo mecánico-eléctrico regido por el **Reloj de Diez Horas**. Tú encarnas a **Kael**, un Afinador neutral del Gremio de Relojeros cuya misión no es destruir la ciudad ni liderar una revuelta armada, sino **restaurar la sincronía armónica** entre el subsuelo obrero y las torres de cristal antes de que una resonancia catastrófica parta la metrópolis en dos.
+La ciudad funciona como un único organismo mecánico-eléctrico regido por el **Reloj de Diez Horas**. Tú encarnas a **Juan**, un Afinador neutral del Gremio de Relojeros cuya misión no es destruir la ciudad ni liderar una revuelta armada, sino **restaurar la sincronía armónica** entre el subsuelo obrero y las torres de cristal antes de que una resonancia catastrófica parta la metrópolis en dos.
 
 ---
 
@@ -51,15 +51,15 @@ Cada distrito cuenta con monumentos híbridos que funcionan como niveles o centr
 ## 4. Personajes y Facciones
 
 ### Personajes Principales
-1. **Kael (El Afinador — Protagonista):**
+1. **Juan (El Afinador — Protagonista):**
    * *Perfil:* Técnico veterano del Gremio de Relojeros. Viste un impermeable pesado de cuero y lana oscura, botas aislantes y un visor óptico monoculares abatible sobre su ojo izquierdo.
    * *Habilidad distintiva:* Maneja el **Diapasón Cronométrico**, una herramienta de precisión acoplada a su antebrazo derecho.
 2. **Clara / La Voz de los Túneles (Inspirada en María):**
    * *Perfil:* Ingeniera hidráulica y líder espiritual de los turnos subterráneos. Nunca aparece físicamente en combate; se comunica a través de los tubos acústicos de bronce y radios de mantenimiento.
    * *Rol:* Advierte sobre fugas de vapor, motines inminentes y rutas secretas de los trabajadores.
-3. **Aurelio Vance / El Director de la Torre (Inspirado en Joh Fredersen):**
+3. **Oliverio Vance / El Director de la Torre (Inspirado en Joh Fredersen):**
    * *Perfil:* Arquitecto Jefe de la Junta Directiva de Furiápolis. Se proyecta en pantallas monocromáticas gigantes ubicadas en las fachadas de los edificios.
-   * *Rol:* Ofrece acceso a ascensores expresos y planos maestros si Kael prioriza el suministro eléctrico de las torres superiores.
+   * *Rol:* Ofrece acceso a ascensores expresos y planos maestros si Juan prioriza el suministro eléctrico de las torres superiores.
 4. **El Doctor Varga (Inspirado en Rotwang):**
    * *Perfil:* Ex-arquitecto caído en desgracia que habita en la Torre Barolo-Rotwang. Obsesionado con fusionar la conciencia humana con la maquinaria de la ciudad.
    * *Rol:* Antagonista secundario y creador de los Autómatas Vigía.
@@ -90,13 +90,13 @@ Al activar el visor óptico (`Tab` / `V`), el renderizado en Three.js cambia med
   * **Alta Frecuencia (`70–120 Hz` — Carmesí/Violeta):** Bobinas eléctricas, campos de fuerza, reflectores estroboscópicos.
 
 ### 5.3. Estabilidad Armónica (Salud y Tensión)
-No existe barra de vida numérica. La integridad de Kael se mide por su **Estabilidad Armónica**:
+No existe barra de vida numérica. La integridad de Juan se mide por su **Estabilidad Armónica**:
 * **Fuentes de daño:** Exposición prolongada a zonas desincronizadas, chorros de vapor a alta presión, descargas eléctricas y haces de detección de los Autómatas.
 * **Feedback visual y sonoro (Three.js Post-Processing):** A medida que baja la estabilidad, aumenta la aberración cromática en los bordes de pantalla, las sombras del entorno se alargan de forma antinatural (guiño al cine expresionista) y el latido mecánico del audio se acelera.
 * **Recuperación:** Interactuar con **Estaciones de Calibración** (altares de bronce con diapasones maestros) restaura la estabilidad al 100% y guarda el progreso.
 
 ### 5.4. La Balanza de Furiápolis (Decisiones y Consecuencias)
-Al final de cada distrito (8 veces en total a lo largo de la campaña), Kael debe operar una **Válvula de Distribución Principal** con dos opciones:
+Al final de cada distrito (8 veces en total a lo largo de la campaña), Juan debe operar una **Válvula de Distribución Principal** con dos opciones:
 * **Desviar hacia las Torres (+1 Cristal):** Reduce la presencia de Autómatas y reflectores en el siguiente nivel, pero sobrecarga la maquinaria inferior (más fugas de vapor, plataformas inestables y puzles de tiempo más exigentes).
 * **Desviar hacia el Subsuelo (+1 Hierro):** Estabiliza las plataformas y reduce los peligros ambientales, pero la Junta de Cristal despliega patrullas más densas y autómatas avanzados.
 
@@ -152,7 +152,7 @@ La campaña cubre un ciclo completo del Reloj de Diez Horas, ascendiendo desde l
 En *Furiápolis* no hay combate armado tradicional; los enemigos son sistemas automatizados que deben ser evadidos, cegados o desincronizados:
 
 1. **Autómata Vigía (Modelo *Maschinenmensch*):**
-   * *Comportamiento:* Patrulla rutas fijas proyectando un cono de luz estroboscópica. Si detecta a Kael, emite un chillido metálico que bloquea el Diapasón durante 5 segundos y alerta a unidades cercanas.
+   * *Comportamiento:* Patrulla rutas fijas proyectando un cono de luz estroboscópica. Si detecta a Juan, emite un chillido metálico que bloquea el Diapasón durante 5 segundos y alerta a unidades cercanas.
    * *Cómo neutralizarlo:* Cortar su línea de visión manipulando sombras/compuertas o aturdirlo con un *Pulso de Resonancia*.
 2. **Sabueso de Riel (Dron Ferroviario):**
    * *Comportamiento:* Se desplaza a gran velocidad sobre rieles electrificados en los niveles industriales y portuario.
@@ -172,10 +172,10 @@ El núcleo central de la ciudad es una colosal esfera armilar de bronce, acero y
 
 ### Fase 1: La Resonancia del Vapor (Anillos Exteriores)
 * **Dinámica:** El núcleo gira de forma errática expulsando ondas expansivas de calor a ras de suelo (que deben saltarse) y chorros de vapor desde las válvulas perimetrales.
-* **Estrategia:** Kael debe capturar la frecuencia estable (`20 Hz`) de los péndulos perimetrales e inyectarla en los 4 reguladores del primer anillo para frenar su rotación y abrir los puentes hacia el anillo interior.
+* **Estrategia:** Juan debe capturar la frecuencia estable (`20 Hz`) de los péndulos perimetrales e inyectarla en los 4 reguladores del primer anillo para frenar su rotación y abrir los puentes hacia el anillo interior.
 
 ### Fase 2: La Guardia de Cristal (Anillos Medios)
-* **Dinámica:** El núcleo despliega 3 Autómatas Vigía sobre las pasarelas giratorias mientras proyecta haces láser desde su centro. Las plataformas comienzan a inclinarse en ángulos pronunciados. Dos Enjambres de Chispa merodean la arena cazando fuentes de alta frecuencia — incluida la muestra que Kael carga para los reguladores secundarios.
+* **Dinámica:** El núcleo despliega 3 Autómatas Vigía sobre las pasarelas giratorias mientras proyecta haces láser desde su centro. Las plataformas comienzan a inclinarse en ángulos pronunciados. Dos Enjambres de Chispa merodean la arena cazando fuentes de alta frecuencia — incluida la muestra que Juan carga para los reguladores secundarios.
 * **Estrategia:** Usar la inclinación de las plataformas como cobertura contra los láseres, cegar a los autómatas manipulando los reflectores de la cúpula (inyectar la frecuencia alta en los dos reflectores: con los dos encendidos, los Vigías quedan ciegos el tiempo suficiente) y canalizar energía de las bobinas laterales hacia los reguladores secundarios.
 
 ### Fase 3: El Pulso de Diez Horas (Núcleo Expuesto)
@@ -189,7 +189,7 @@ El núcleo central de la ciudad es una colosal esfera armilar de bronce, acero y
 El desenlace se determina por las 8 decisiones tomadas en las Válvulas de Distribución y la resolución del jefe final:
 
 1. **Final del Mediador (Equilibrio: 4 Cristal / 4 Hierro):**
-   * *Desenlace:* El Reloj de Diez Horas se recalibra en un ritmo armónico estable. Los puentes entre los estratos se abren permanentemente; la luz de las torres ilumina los niveles inferiores sin sobrecargar las calderas. Kael entrega el Diapasón al nuevo consejo mixto y observa el amanecer sobre el estuario desde el Obelisco Cronométrico.
+   * *Desenlace:* El Reloj de Diez Horas se recalibra en un ritmo armónico estable. Los puentes entre los estratos se abren permanentemente; la luz de las torres ilumina los niveles inferiores sin sobrecargar las calderas. Juan entrega el Diapasón al nuevo consejo mixto y observa el amanecer sobre el estuario desde el Obelisco Cronométrico.
 2. **Final de la Torre de Cristal (Mayoría Cristal — 5 o más):**
    * *Desenlace:* Las torres superiores brillan con una intensidad cegadora y se elevan aún más sobre las nubes, desconectándose físicamente de los estratos inferiores mediante el corte de los ascensores. Furiápolis se convierte en una utopía flotante silenciosa, mientras el subsuelo queda sumido en una penumbra perpetua de vapor frío.
 3. **Final del Subsuelo de Hierro (Mayoría Hierro — 5 o más):**
@@ -201,7 +201,7 @@ El desenlace se determina por las 8 decisiones tomadas en las Válvulas de Distr
 
 Para mantener un rendimiento óptimo de **60 FPS en navegador** y facilitar el desarrollo asistido por agentes de IA:
 
-* **Kit Modular en Blender (`.glb`):** Construir un catálogo base de 20 piezas reutilizables (muros de ladrillo abovedado, columnas Art Déco, cúpulas verdes, barandillas de hierro, engranajes de 3 tamaños, tuberías modulares, farolas, válvulas y el modelo riggeado de Kael y el Autómata Vigía).
+* **Kit Modular en Blender (`.glb`):** Construir un catálogo base de 20 piezas reutilizables (muros de ladrillo abovedado, columnas Art Déco, cúpulas verdes, barandillas de hierro, engranajes de 3 tamaños, tuberías modulares, farolas, válvulas y el modelo riggeado de Juan y el Autómata Vigía).
 * **Instanciación (`InstancedMesh`):** Utilizar instanciación en React Three Fiber para repetir miles de remaches, columnas, vigas y luminarias en los paisajes urbanos de fondo sin penalizar las *draw calls*.
 * **Iluminación y Niebla:** Combinar `FogExp2` dinámica por estrato (naranja denso abajo, azul húmedo en el puerto, dorado claro arriba) con luces direccionales con sombras suaves (`PCFSoftShadowMap`) y materiales emisivos para ventanas y bobinas.
 * **Audio Procedural (Web Audio API):** Generar sintetizadores de ondas sinusoidales y triangulares en tiempo real que respondan al valor exacto en `Hz` de los objetos cercanos, permitiendo que el jugador pueda resolver puzles tanto de oído como visualmente.

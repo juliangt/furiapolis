@@ -91,7 +91,7 @@ export function isInRange(distanceM: number, rangeM: number): boolean {
 
 /**
  * Optional inputs injected by the scene layer (RF-057 / RF-057 LOS part):
- * - `playerPos`: Kael's capsule-center position — the RANGE test measures
+ * - `playerPos`: Juan's capsule-center position — the RANGE test measures
  *   from here, while the aim cone stays camera-relative (aim ray from the
  *   camera center per D-04). Falls back to `camPos` when omitted.
  * - `hasLineOfSight`: pure predicate injected by the scene (Rapier raycast
@@ -119,7 +119,7 @@ export interface TargetingPickResult {
  * the reticle center wins (SPEC 03 §4, §7 case 3 — overlapped emitters).
  * Nodes outside the cone are excluded first; ties fall to the first seen.
  * Range is measured from the PLAYER position (RF-057: alcance medido desde
- * Kael), and line of sight (when injected) filters out walled candidates
+ * Juan), and line of sight (when injected) filters out walled candidates
  * even when they are angularly best.
  */
 export function pickBestTarget(

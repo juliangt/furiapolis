@@ -34,7 +34,7 @@ export const WATCHER_DETECTION_CONFIG = {
    * capsule-aware occlusion rays (E09 part 3, SPEC 07 §0.1 "rayo del ojo
    * del Vigía a la cápsula"): center (0) + head (+0.6 ≈ y 1.5 on the 1.8 m
    * capsule). Line of sight passes if ANY sample point is unobstructed —
-   * a knee-high occluder cannot hide a standing Kael's head.
+   * a knee-high occluder cannot hide a standing Juan's head.
    */
   capsuleSampleOffsetsM: [0, 0.6] as const,
 } as const;
@@ -90,7 +90,7 @@ export interface DetectionOccluderDef {
 
 /**
  * Zone light focus ("reflector") contract shared by every enemy's condition 3
- * (SPEC 07 §0.1): a focus is its own cone of light — Kael counts as
+ * (SPEC 07 §0.1): a focus is its own cone of light — Juan counts as
  * illuminated only inside a focus volume with clear line from the focus.
  */
 export interface LightFocusParams {

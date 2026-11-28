@@ -124,7 +124,7 @@ Consecuencia para el diseño de niveles: una muestra absorbida después de la ú
 
 | Cómputo (tras 8 decisiones) | Final |
 | --- | --- |
-| 4 Cristal / 4 Hierro | **Final del Mediador** — el Reloj se recalibra armónico; puentes abiertos entre estratos; Kael entrega el Diapasón al consejo mixto y observa el amanecer desde el Obelisco |
+| 4 Cristal / 4 Hierro | **Final del Mediador** — el Reloj se recalibra armónico; puentes abiertos entre estratos; Juan entrega el Diapasón al consejo mixto y observa el amanecer desde el Obelisco |
 | ≥ 5 Cristal | **Final de la Torre de Cristal** — las torres brillan y se elevan, cortan los ascensores: utopía flotante silenciosa; el subsuelo queda en penumbra de vapor frío |
 | ≥ 5 Hierro | **Final del Subsuelo de Hierro** — la energía va a fábricas y puerto; las torres se apagan una a una; nueva era industrial bajo cielo de humo |
 

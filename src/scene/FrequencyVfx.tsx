@@ -23,7 +23,7 @@ import {
  * visuals and the player never saw a spatial link to the machinery.
  *
  * ONE pooled, ref-driven component (no React state, rule 1):
- * - **Tether**: a band-colored glowing beam between Kael and the target
+ * - **Tether**: a band-colored glowing beam between Juan and the target
  *   node while `toolStore.capture` (absorb) or `toolStore.injectCast`
  *   (inject) is active — colors from the live target's band;
  * - **Shockwave**: an expanding golden ring on `pulse:released`, scaled to
@@ -103,7 +103,7 @@ export function FrequencyVfx() {
           : null;
       const node = source?.nodeId ? frequencyNodeRegistry.get(source.nodeId) : undefined;
       if (source && node) {
-        // Beam from Kael's tool height to the node.
+        // Beam from Juan's tool height to the node.
         _from.set(playerRuntime.position.x, playerRuntime.position.y + 1.2, playerRuntime.position.z);
         _to.set(node.position[0], node.position[1], node.position[2]);
         _dir.subVectors(_to, _from);

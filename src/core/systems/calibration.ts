@@ -2,7 +2,7 @@
  * Pure Calibration Station channel controller — SPEC 05 §2 (issue #6 part 4).
  *
  * State machine for the station interaction: pressing `E` within range starts
- * a 2 s channel (Kael rests the Diapasón on the altar); on completion the
+ * a 2 s channel (Juan rests the Diapasón on the altar); on completion the
  * caller restores Stability to 100 and requests the checkpoint save. The
  * channel is COMMITTED once started — releasing `E` mid-channel does NOT
  * cancel it (the spec's interaction is a press, not a hold, and the restore

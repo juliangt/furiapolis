@@ -30,7 +30,7 @@ import { WaterChamber, FloatingPlatform } from '@/scene/WaterChamber';
  *   `__waterChambers()`). Ride a full fill to the upper disembark ledge.
  * - NO DAMAGE: the room deliberately mounts no DamageVolume/KillVolume —
  *   falling into the chamber is harmless (water never damages, SPEC 09 §N4;
- *   Kael cannot swim, so this sandbox keeps the tank shallow-walled and the
+ *   Juan cannot swim, so this sandbox keeps the tank shallow-walled and the
  *   deep-tank inaccessibility rule stays level-geometry territory, part 2).
  *
  * Dev bridges: `__teleport(x, z, y?)`, `__player()`, `__waterChambers()`,
@@ -151,7 +151,7 @@ export function WaterChamberRoom() {
         Tank interior 10×10 m (x 5..15, z -5..5), floor at y = −0.5 (the room
         floor slab — the drained sheet rests on it), full at y = 8. Sealed on
         three sides full height; the south side is a sluice entrance: wall
-        only ABOVE y = 2.5, so at drained level Kael walks in, and once the
+        only ABOVE y = 2.5, so at drained level Juan walks in, and once the
         water passes 2.5 the chamber is sealed (SPEC 09 §N4: geometry keeps
         deep water unreachable — the player can never be INSIDE above the
         sluice because the floats are the way up and the way out).

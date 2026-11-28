@@ -71,9 +71,9 @@ describe('levelAssetIds (preload set computation)', () => {
   it('includes player assets plus kit and mechanism assets, deduplicated', () => {
     const ids = levelAssetIds([{ asset: 'prop.n1.wagon' }, { asset: 'prop.n1.wagon' }], [
       'game.calibration-station',
-      'char.kael', // duplicate of the always-present player asset
+      'char.juan', // duplicate of the always-present player asset
     ]);
-    expect(ids).toContain('char.kael');
+    expect(ids).toContain('char.juan');
     expect(ids).toContain('tool.diapason');
     expect(ids).toContain('prop.n1.wagon');
     expect(ids).toContain('game.calibration-station');
@@ -85,7 +85,7 @@ describe('preloadLevelAssets (E07e part 4)', () => {
   it('preloads the level chunk assets plus its mechanism props', async () => {
     await preloadLevelAssets('level-01');
     const ids = preloadAssetsMock.mock.calls[0][0] as string[];
-    expect(ids).toContain('char.kael');
+    expect(ids).toContain('char.juan');
     expect(ids).toContain('tool.diapason');
     expect(ids).toContain('prop.n1.wagon'); // from the level's kit chunk
     expect(ids).toContain('game.calibration-station'); // mechanism prop
@@ -107,7 +107,7 @@ describe('preloadLevelAssets (E07e part 4)', () => {
   it('is a fail-safe no-op set for unknown ids (falls back to N1, no mechanisms)', async () => {
     await preloadLevelAssets('level-99');
     const ids = preloadAssetsMock.mock.calls[0][0] as string[];
-    expect(ids).toContain('char.kael');
+    expect(ids).toContain('char.juan');
     expect(ids).not.toContain('game.calibration-station');
   });
 });

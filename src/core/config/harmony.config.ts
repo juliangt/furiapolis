@@ -185,7 +185,7 @@ export const HARMONY_FEEDBACK_TIERS: readonly HarmonyFeedbackTier[] = [
 
 /**
  * Calibration Station tunables (SPEC 05 §2): E interaction starts a 2 s
- * channel (Kael rests the Diapasón on the altar), then Stability restores
+ * channel (Juan rests the Diapasón on the altar), then Stability restores
  * to 100 and the checkpoint save is requested. During the channel the player
  * movement is locked (controller pin `interacting`); damage keeps ticking —
  * the restore happens at the END of the channel.

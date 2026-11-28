@@ -77,4 +77,4 @@ Reglas derivadas de [SPEC 13](13-fisica-plataformas-peligros.md):
 2. Los láseres de F2 respetan oclusión real; la cobertura por inclinación funciona de forma reproducible.
 3. La secuencia de F3 es legible: el juego marca visualmente absorber → invertir → proyectar (sin tutorial textual).
 4. Derrota en cualquier fase reintentará esa fase, nunca desde F1 (RF-074).
-5. Ningún anillo, puente u onda empuja o atrapa a Kael (RF-135), y viajar en un anillo no produce deslizamiento ni corte de cámara.
+5. Ningún anillo, puente u onda empuja o atrapa a Juan (RF-135), y viajar en un anillo no produce deslizamiento ni corte de cámara.

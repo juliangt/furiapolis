@@ -2,7 +2,7 @@
 
 > Estado: v1.2 · Fecha: 2026-11-24 · **Implementación:** sistema completo; beats de N1 jugables (E09b, issue #41) · Fuente: [GDD §1, §4, §9](../gdd_furiapolis.md) · Cubre RF-090…RF-094. El texto final de las líneas se escribe en producción; este doc fija estructura, tono y contenido obligatorio.
 >
-> v1.1 añade la producción de los personajes (ninguna etapa cubría a Kael ni los canales de diálogo, y N2 ya los necesita) y define el sistema que reproduce los beats.
+> v1.1 añade la producción de los personajes (ninguna etapa cubría a Juan ni los canales de diálogo, y N2 ya los necesita) y define el sistema que reproduce los beats.
 
 ---
 
@@ -10,7 +10,7 @@
 
 | § | Tema | Estado a E07 | Etapa |
 | --- | --- | --- | --- |
-| 1.1 | Kael y Diapasón (modelo, rig, animación) | **pendiente** — el jugador es una cápsula | E07d |
+| 1.1 | Juan y Diapasón (modelo, rig, animación) | **pendiente** — el jugador es una cápsula | E07d |
 | 2 | Canal de Clara (`prop.voice-tube`) y de Vance (`prop.vance-screen`) | **hecho** — assets registrados y colocados en N1 (andén y subestación, E09b parte 6) | E09b |
 | 3 | Beats por nivel | **N1 hecho** — motor + beats de Clara (tubo del andén) y Vance (reactivación de la subestación) jugables (E09b, issue #41); N2–N8 declaran los suyos al construirse | E09b → cada nivel |
 | 4 | Los 3 finales | lógica de cómputo hecha (E05); escenas pendientes | E17 |
@@ -23,9 +23,9 @@
 
 | Personaje | Rol | Canal | Voz y tono | Producción | Etapa |
 | --- | --- | --- | --- | --- | --- |
-| **Kael** (El Afinador) | Protagonista jugable | — (sin líneas en v1) | Pragmatismo de artesano | `char.kael`: modelo riggeado + 12 animaciones; `tool.diapason` en el antebrazo ([SPEC 06 §1.3](06-personaje-camara-input.md)) | E07d |
+| **Juan** (El Afinador) | Protagonista jugable | — (sin líneas en v1) | Pragmatismo de artesano | `char.juan`: modelo riggeado + 12 animaciones; `tool.diapason` en el antebrazo ([SPEC 06 §1.3](06-personaje-camara-input.md)) | E07d |
 | **Clara** / La Voz de los Túneles | Guía y conciencia obrera; **nunca aparece físicamente** | Tubos acústicos de bronce + radio de mantenimiento | Cálida, directa, con urgencia de quien conoce las máquinas por su respiración | Sin modelo: solo el prop `prop.voice-tube` y subtítulos | E09b |
-| **Aurelio Vance** / El Director de la Torre | Antagonista ambiguo; ofrece orden y accesos | Pantallas monocromáticas gigantes en fachadas | Frío burocrático elevado a liturgia; habla en cifras y promesas | Sin modelo: prop `prop.vance-screen` y subtítulos | E09b |
+| **Oliverio Vance** / El Director de la Torre | Antagonista ambiguo; ofrece orden y accesos | Pantallas monocromáticas gigantes en fachadas | Frío burocrático elevado a liturgia; habla en cifras y promesas | Sin modelo: prop `prop.vance-screen` y subtítulos | E09b |
 | **El Doctor Varga** | Antagonista secundario (N7) | Presencial en su laboratorio + altavoces | Obsesivo, grandilocuente, con arrepentimiento filtrado | `char.varga`: NPC riggeado (25.000 tris), sin combate; pose y `idle` | E15 |
 | **MOLOCH-DEL-PLATA** | El Corazón; no habla: **resuena** | Latidos + interferencia en tubos | Sin texto (salvo 3 líneas de «resonancia» en F3, opcionales) | `boss.moloch` (núcleo + 4 anillos) | E16 |
 
@@ -51,14 +51,14 @@ Los dos primeros viven en `public/models/props/` con id `prop.*` ([ASSET-IDS.md]
 
 | Nivel | Beat obligatorio | Disparador | Mensaje funcional |
 | --- | --- | --- | --- |
-| N1 | Clara contacta a Kael por el tubo del andén; le explica absorber e inyectar | zona, al pasar junto al tubo | Tutorial diegético — **hecho (E09b parte 6)**: `beat.n1.clara-anden`, zona `zone.n1.anden` junto al tubo (excluye el spawn), 3 líneas `story.n1.clara.contacto.*` |
+| N1 | Clara contacta a Juan por el tubo del andén; le explica absorber e inyectar | zona, al pasar junto al tubo | Tutorial diegético — **hecho (E09b parte 6)**: `beat.n1.clara-anden`, zona `zone.n1.anden` junto al tubo (excluye el spawn), 3 líneas `story.n1.clara.contacto.*` |
 | N1 | Vance aparece en pantalla al activar la subestación: «La ciudad agradece el orden» | evento: `PUZ-01-C` resuelto | Presenta al antagonista y el tema — **hecho (E09b parte 6)**: `beat.n1.vance-subestacion`, evento `puzzle:PUZ-01-C` (bus `puzzle:solved` de `markPuzzleSolved`), 2 líneas `story.n1.vance.subestacion.*` |
 | N2 | Clara advierte la presión de las calderas («la Usina respira mal») | zona, entrada a la sala de calderas | Urgencia del timer — **hecho (E10 parte 6)**: `beat.n2.clara-calderas`, zona `zone.n2.calderas` (carril sur junto a caldera-1, excluye el spawn), 3 líneas `story.n2.clara.presion.*` |
-| N3 | Los Turnos del Vapor reconocen a Kael como «uno de los que no corta la luz» | zona | Facciones: afinador neutral |
-| N4 | Vance ofrece ascensores expresos si Kael prioriza las torres (siembra la Balanza) | zona | Refuerza la decisión |
+| N3 | Los Turnos del Vapor reconocen a Juan como «uno de los que no corta la luz» | zona | Facciones: afinador neutral |
+| N4 | Vance ofrece ascensores expresos si Juan prioriza las torres (siembra la Balanza) | zona | Refuerza la decisión |
 | N5 | La Junta despliega reflectores; Vance «protege la belleza» | zona | La vigilancia se vuelve explícita |
 | N6 | Clara: «el Teatro era del pueblo; ahora afina a su dueño» | zona | Peso simbólico |
-| N7 | Varga confronta a Kael: «¿Acaso no oyes la disonancia, Afinador?» | evento: entrar al laboratorio | Motivación del villano |
+| N7 | Varga confronta a Juan: «¿Acaso no oyes la disonancia, Afinador?» | evento: entrar al laboratorio | Motivación del villano |
 | N8 | Vance hace su último ofrecimiento antes de la arena; Clara da el visto bueno del Gremio | zona, ascenso ceremonial | Cierre de arcos |
 | N8 | Secuencia de final según la Balanza (SPEC 05 §4.3) | evento: Armonía Cero | 3 escenas + rótulo |
 
@@ -68,7 +68,7 @@ Los interludios de mejora de ranura (fin de N2 y N5) llevan una línea de Clara 
 
 ## 4. Los 3 finales (contenido de escena)
 
-1. **Mediador (4/4):** el Reloj recalibra; los puentes entre estratos se abren *(implementado, #134 A: la cara del Obelisco en escena muestra RELOJ RECALIBRADO · HORA 0 / 9)*; la luz de las torres ilumina el subsuelo sin sobrecargar las calderas; Kael entrega el Diapasón al consejo mixto; amanecer sobre el estuario desde el Obelisco.
+1. **Mediador (4/4):** el Reloj recalibra; los puentes entre estratos se abren *(implementado, #134 A: la cara del Obelisco en escena muestra RELOJ RECALIBRADO · HORA 0 / 9)*; la luz de las torres ilumina el subsuelo sin sobrecargar las calderas; Juan entrega el Diapasón al consejo mixto; amanecer sobre el estuario desde el Obelisco.
 2. **Torre de Cristal (≥5 Cristal):** las torres brillan y se elevan; los ascensores se cortan; utopía flotante silenciosa; el subsuelo queda en penumbra de vapor frío.
 3. **Subsuelo de Hierro (≥5 Hierro):** la energía va a fábricas y puerto; las torres se apagan una a una; la élite desciende; las chimeneas del Riachuelo rugen bajo un cielo de humo.
 

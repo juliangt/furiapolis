@@ -189,7 +189,7 @@ const ID_CLASS = {
     ].map((n) => [norm(`kit.${n}`), 'kit']),
   ),
   // Characters (5)
-  charkael: 'char',
+  charjuan: 'char',
   tooldiapason: 'prop',
   charvarga: 'char',
   propvoicetube: 'prop',
@@ -475,9 +475,9 @@ const NONE_COLLIDER_EXEMPTIONS = {
   'kit.dome-copper': 'background skyline, out of reach',
   'kit.mansard-roof': 'rooftop dressing, out of reach',
   // Entities mounting their own bodies over the mesh (RF-131):
-  'char.kael': 'player capsule is the body (character controller)',
+  'char.juan': 'player capsule is the body (character controller)',
   'char.varga': 'non-combat NPC, mesh never collides',
-  'tool.diapason': 'attached prop on Kael fork mount',
+  'tool.diapason': 'attached prop on Juan fork mount',
   'enemy.watcher': 'kinematic body owned by the Watcher entity',
   'enemy.railhound': 'kinematic body owned by the RailHound entity',
   'enemy.searchlight-turret': 'fixed body + housing collider owned by the entity',

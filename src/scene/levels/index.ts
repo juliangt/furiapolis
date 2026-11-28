@@ -124,7 +124,7 @@ export const LEVEL_COMPONENTS: Readonly<Record<string, LazyExoticComponent<Compo
  * Assets the PLAYER mounts in every level (the playable body + tool): they
  * are part of every level's set regardless of what the level data places.
  */
-const PLAYER_ASSET_IDS = ['char.kael', 'tool.diapason'] as const satisfies readonly ModelAssetId[];
+const PLAYER_ASSET_IDS = ['char.juan', 'tool.diapason'] as const satisfies readonly ModelAssetId[];
 
 /** Minimal shape of a kit placement for set computation (see LevelKit). */
 interface AssetBearer {

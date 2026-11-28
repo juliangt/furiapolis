@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | 2.1–2.5 | Material esquemático, contornos, transición, capas reveladas, patrones | implementado | E04 |
 | 2.6 | Mallas montadas con la Visión ya activa | hecho (E07b) — re-escaneo cada 0,25 s de delta de juego | E07b |
-| 3 | Tratamiento de Kael (contorno blanco, relleno negro) | hecho (E07d) — silueta de tinta vía etiqueta `visionTreatment` | E07d |
+| 3 | Tratamiento de Juan (contorno blanco, relleno negro) | hecho (E07d) — silueta de tinta vía etiqueta `visionTreatment` | E07d |
 | 4 | Niebla como trama y disipación por Pulso | pendiente | E08 |
 | 5 | Capa `light-volume` (volúmenes de luz para el sigilo) | hecha (E13/#14 parte 2) | E09/E13 |
 | 5 | Presupuesto de +8 ms a 1080p | estimado en 2–4.5 ms; falta medir en hardware real | E08 |
@@ -38,14 +38,14 @@ Al activar el visor (`V`; issue #70 descartó `Tab` por ser hostil del navegador
 5. **Capas reveladas** (`RevealLayers`, `RevealCone`). Las mallas con `revealLayer` son invisibles en modo normal y, con la Visión activa, usan un material fantasma compartido por capa. Capas: `cables`, `pipes` y `vision-cone` (30 % de amarillo `#D8B84A`). `RevealCone` recibe parámetros puros `{origin, direction, angle, distance}` — el cono completo, no el semiángulo — listos para recibir los datos del FSM en E09. Los niveles solo marcan `userData`: la API de revelado no importa entidades ni niveles. **Capa `light-volume` — HECHA (E13/#14 parte 2):** `scene/vision/ReflectorVolumes` dibuja el volumen iluminado de cada reflector registrado en `core/systems/reflectorFocus.ts` (el MISMO objeto `LightFocusParams` que consume la condición 3 de detección — origen/dirección vivos mutados por el rotor; RF-065). Cono 30 % + borde sólido color `VISION_CONFIG.reflectorVolume`, solo con Visión activa, oculto si el foco está inactivo; costo cero con Visión apagada.
 6. **Patrones daltónicos.** `alphaMap` por banda generada en canvas (discontinua / punteada / doble línea) sobre los materiales de banda, conmutada por `settingsStore.colorblindMode`.
 7. **Coexistencia con la Estabilidad.** Con la Visión activa, la viñeta y la aberración cromática del feedback de Estabilidad se atenúan a 0; solo el pico de desincronización las sobreescribe.
-8. **Silueta de tinta del jugador** (`visionTreatment`, E07d parte 6). La raíz de Kael lleva `userData.visionTreatment = 'ink-silhouette'` (etiqueta heredada al subárbol en el mismo recorrido de selección que las exclusiones, así que cubre las mallas skineadas y el Diapasón montado en `ForkMount`). El intercambio les asigna un SEGUNDO material esquemático compartido — negro tinta, mismo parche `uVisionMix`/`uOriginalColor` — y genera por malla un **cascarón de contorno** (clon de la malla con material blanco `BackSide` desplazado `outlineWidthM` a lo largo de las normales, creciendo con `uVisionMix`): cascarón invertido clásico. Los clones skineados comparten el esqueleto original, así que el contorno se deforma con la animación; cada clon va etiquetado `excludeVision` para que el re-escaneo no lo toque, y se elimina tal cual al restaurar. El pase de contorno global (negro) sigue por encima del borde interior, dando el perfil blanco separador contra el fondo profundo.
+8. **Silueta de tinta del jugador** (`visionTreatment`, E07d parte 6). La raíz de Juan lleva `userData.visionTreatment = 'ink-silhouette'` (etiqueta heredada al subárbol en el mismo recorrido de selección que las exclusiones, así que cubre las mallas skineadas y el Diapasón montado en `ForkMount`). El intercambio les asigna un SEGUNDO material esquemático compartido — negro tinta, mismo parche `uVisionMix`/`uOriginalColor` — y genera por malla un **cascarón de contorno** (clon de la malla con material blanco `BackSide` desplazado `outlineWidthM` a lo largo de las normales, creciendo con `uVisionMix`): cascarón invertido clásico. Los clones skineados comparten el esqueleto original, así que el contorno se deforma con la animación; cada clon va etiquetado `excludeVision` para que el re-escaneo no lo toque, y se elimina tal cual al restaurar. El pase de contorno global (negro) sigue por encima del borde interior, dando el perfil blanco separador contra el fondo profundo.
 
 Costo cero apagada: con la Visión inactiva el efecto de contorno está desmontado, el `NormalPass` no se crea y el `useFrame` solo compara un booleano. Togglear recrea el compositor: un coste único por conmutación.
 
 ### Limitaciones conocidas
 
 - El intercambio de material es un recorrido **único por activación**: una malla montada después (un enemigo que aparece, un prop perezoso) conserva su material hasta el siguiente toggle. Antes de E09 hay que re-escanear al montar o activar. (El re-escaneo periódico de E07b ya cubre el caso en la práctica.)
-- El relleno de tinta de Kael (§3) es un lambert casi negro iluminado por el rig del nivel: bajo luces cálidas (N1) el relleno y el contorno se tiñen ligeramente de ese tono. Aceptado — la silueta sigue siendo legible; un material no iluminado la aplanaría del todo.
+- El relleno de tinta de Juan (§3) es un lambert casi negro iluminado por el rig del nivel: bajo luces cálidas (N1) el relleno y el contorno se tiñen ligeramente de ese tono. Aceptado — la silueta sigue siendo legible; un material no iluminado la aplanaría del todo.
 
 ---
 
@@ -61,7 +61,7 @@ Costo cero apagada: con la Visión inactiva el efecto de contorno está desmonta
 | Banda Alta | Carmesí `#C84B5A` / Violeta `#8A4BC8` (gradiente según Hz dentro de la banda) |
 | Conos de Autómata | Volumen translúcido amarillo `#D8B84A` 30 % con borde sólido; naranja de alerta `#E4572E` cuando el Vigía adquirió al objetivo (`alert`/`chase`, E09) |
 | Cables/tuberías reveladas | Líneas negras sobre material fantasma translúcido |
-| Kael | Contorno blanco + relleno negro (silueta de tinta) |
+| Juan | Contorno blanco + relleno negro (silueta de tinta) |
 
 ---
 

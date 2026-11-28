@@ -27,7 +27,7 @@ Convertir el N1 graybox en la pieza de vitrina del proyecto y cerrar el bucle de
 
 ## Entregables
 
-- N1 pulido, con Kael animado y la primera decisión de campaña funcionando de punta a punta.
+- N1 pulido, con Juan animado y la primera decisión de campaña funcionando de punta a punta.
 
 ## DoD
 
@@ -375,7 +375,7 @@ same landmark, stashed/unstashed tree):**
 | tracks-room-west | player subtree meshes | 41 | 12 | **−29** |
 | balanza | total draw calls | 11,737 | 11,720 | −17 (player mostly out of frame) |
 
-Player subtree = 12 meshes (1 skinned `KaelMesh` + 11 Diapasón primitives),
+Player subtree = 12 meshes (1 skinned `JuanMesh` + 11 Diapasón primitives),
 tris unchanged (4,380 — pure draw-call merge, zero visual loss).
 
 **Scope notes.** Light budget re-audited: N1 manifest has exactly ONE
@@ -392,7 +392,7 @@ E20**; it remains the dominant cost.
 `assets:verify` (34 assets, 0 errors). Browser (localhost:5173, campaign
 boot): HUD medallions render top right — active slot 1 with brass ring,
 slots 2/3 dashed with "BLOQUEADA · REQUIERE N2/N5" captions, VACÍA status,
-mode strip below; Kael + Diapasón render unchanged in-scene (merged mesh);
+mode strip below; Juan + Diapasón render unchanged in-scene (merged mesh);
 console clean. Absolute 60 FPS @1080p confirmation (DoD 3) and the real-
 hardware Visión cost measurement (E04 debt) need the human playtest —
 DoD items 1 and 3 stay open for that reason.

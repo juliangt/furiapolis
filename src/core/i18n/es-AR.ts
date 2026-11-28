@@ -99,10 +99,10 @@ export const ES_AR_DICTIONARY = {
   'keymap.section.camera': 'Cámara',
   'keymap.action.camera': 'Orbitar',
   'keymap.action.camera.desc':
-    'Mirá alrededor sin mover a Kael: la cámara orbita alrededor de él.',
+    'Mirá alrededor sin mover a Juan: la cámara orbita alrededor de él.',
   'keymap.camera.kb': 'Clic + arrastrar',
   'keymap.camera.note':
-    'Con un clic bloqueás el cursor y mirás moviendo el ratón (salís con Esc o pausando); también vale arrastrar con el botón del medio. En Órbita jugador, mientras caminás la cámara se acomoda sola detrás de Kael salvo que la controles vos.',
+    'Con un clic bloqueás el cursor y mirás moviendo el ratón (salís con Esc o pausando); también vale arrastrar con el botón del medio. En Órbita jugador, mientras caminás la cámara se acomoda sola detrás de Juan salvo que la controles vos.',
 
   // --- Subtítulos (RF-093, SPEC 10 §6 / issue #41 parte 3): nombre del
   // --- canal por línea y pista de salto --------------------------------------
@@ -113,16 +113,16 @@ export const ES_AR_DICTIONARY = {
   // Dev-only fixture lines (DebugPanel narrative buttons, issue #41): same
   // convention as `balance.demo.*` — dev entries live in the catalog too.
   'story.dev.clara.1':
-    'Kael, ¿me escuchás por el tubo? Absorbé la frecuencia del emisor: el Diapasón la guarda en un ranura.',
+    'Juan, ¿me escuchás por el tubo? Absorbé la frecuencia del emisor: el Diapasón la guarda en un ranura.',
   'story.dev.clara.2':
     'Ahora inyectala en el receptor, despacio, para que la máquina no se desafine.',
   'story.dev.vance.1':
     'La ciudad agradece el orden, Afinador. La Torre registra cada una de sus intervenciones.',
 
   // --- Beats de N1 (RF-091, SPEC 10 §3 / issue #41 parte 6): Clara contacta
-  // --- a Kael por el tubo del andén; Vance confirma la subestación ---------
+  // --- a Juan por el tubo del andén; Vance confirma la subestación ---------
   'story.n1.clara.contacto.1':
-    '¿Kael? Soy Clara. La Voz de los Túneles. Acercate al tubo cuando el vapor apriete: yo siempre estoy del otro lado.',
+    '¿Juan? Soy Clara. La Voz de los Túneles. Acercate al tubo cuando el vapor apriete: yo siempre estoy del otro lado.',
   'story.n1.clara.contacto.2':
     'Ese Diapasón en tu antebrazo guarda frecuencias. Absorbé la del emisor: queda guardada en una ranura, lista.',
   'story.n1.clara.contacto.3':
@@ -136,7 +136,7 @@ export const ES_AR_DICTIONARY = {
   // --- la presión de las calderas ("la Usina respira mal") — urgencia del
   // --- timer de la Válvula Maestra ---------------------------------------
   'story.n2.clara.presion.1':
-    '¿Lo sentís, Kael? La Usina respira mal. Cuatro calderas desafiladas y el vapor buscando salida por donde sea.',
+    '¿Lo sentís, Juan? La Usina respira mal. Cuatro calderas desafiladas y el vapor buscando salida por donde sea.',
   'story.n2.clara.presion.2':
     'Equiláralas antes de tocar la Válvula Maestra: media frecuencia, calibrando fase a fase según el medidor.',
   'story.n2.clara.presion.3':
@@ -145,10 +145,10 @@ export const ES_AR_DICTIONARY = {
   // --- Beats de N3..N6 (issue #125, SPEC 10 §3): los beats obligatorios
   // --- que faltaban — facciones (GDD §4): Turnos del Vapor, Junta de
   // --- Cristal y Gremio de Afinadores entran en el texto del juego ---------
-  // N3 — Los Turnos del Vapor reconocen a Kael («uno de los que no corta
+  // N3 — Los Turnos del Vapor reconocen a Juan («uno de los que no corta
   // la luz»): canal tubo (Clara, conciencia obrera), tono cálido y corto.
   'story.n3.turnos.reconocimiento.1':
-    'Los Turnos del Vapor ya preguntan por vos, Kael. «El afinador que no corta la luz»: así dicen en los diques.',
+    'Los Turnos del Vapor ya preguntan por vos, Juan. «El afinador que no corta la luz»: así dicen en los diques.',
   'story.n3.turnos.reconocimiento.2':
     'Compuertas, trenes, calderas: todo lo que el subsuelo mantiene con las manos pasa por los turnos, y los turnos pasan por los tubos.',
   'story.n3.turnos.reconocimiento.3':
@@ -168,7 +168,7 @@ export const ES_AR_DICTIONARY = {
   // N6 — Clara: «el Teatro era del pueblo; ahora afina a su dueño»: canal
   // tubo. Peso simbólico (SPEC 10 §3).
   'story.n6.clara.teatro.1':
-    'El Teatro era del pueblo, Kael: los Turnos lo llenaban los domingos y el Gremio afinaba el timpano.',
+    'El Teatro era del pueblo, Juan: los Turnos lo llenaban los domingos y el Gremio afinaba el timpano.',
   'story.n6.clara.teatro.2':
     'Ahora la Junta de Cristal lo usa de cámara de resonancia: hoy afina a su dueño, no al público. Hacé sonar la cadena y devolvé el eco.',
 
@@ -182,9 +182,9 @@ export const ES_AR_DICTIONARY = {
   'interlude.card.kicker': 'INTERLUDIO — EL GREMIO INVITA',
   'interlude.card.slotGranted': 'Ranura {slot} desbloqueada',
   'story.interlude.confiteria.2':
-    'La Usina respira otra vez, Kael. El Molino te abre su segunda ala: una ranura más en el Diapasón. Que la presión no te la llene de óxido.',
+    'La Usina respira otra vez, Juan. El Molino te abre su segunda ala: una ranura más en el Diapasón. Que la presión no te la llene de óxido.',
   'story.interlude.confiteria.5':
-    'La Avenida te dejó pasar entre sus sombras, y eso el Gremio no lo olvida. Tercera ranura del Diapasón, Kael: ahora el Molino suena con vos.',
+    'La Avenida te dejó pasar entre sus sombras, y eso el Gremio no lo olvida. Tercera ranura del Diapasón, Juan: ahora el Molino suena con vos.',
 
   // --- E15 parte 4 (issue #16): Varga NPC — final copy (issue #126, SPEC 10
   // --- §3 fila N7 / §5 tono Varga: preguntas retóricas y metalurgia del
@@ -214,7 +214,7 @@ export const ES_AR_DICTIONARY = {
   'story.n8.vance.ofrecimiento.2':
     'Es mi última oferta. El orden tiene premio; la disonancia, factura. Registre la cifra y decida.',
   'story.n8.clara.vistobueno.1':
-    'El Gremio escucha cada golpe de esos anillos, Kael. Tenés el visto bueno: ninguno de los nuestros va a cortarte la luz.',
+    'El Gremio escucha cada golpe de esos anillos, Juan. Tenés el visto bueno: ninguno de los nuestros va a cortarte la luz.',
   'story.n8.clara.vistobueno.2':
     'Tres fases y el Corazón queda afuera. Los tubos van a resonar con vos hasta el final.',
   'story.n8.clara.nodo.1':

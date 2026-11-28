@@ -54,7 +54,7 @@ import { BaseActor } from './BaseActor';
  *    (SPEC 07 §4 / RF-064 verification) — plus a zap on each discharge.
  *
  * RF-064 / RF-058: empty alta slots → the selector never returns a player
- * target, so the swarm ignores Kael entirely (discard the sample to shake
+ * target, so the swarm ignores Juan entirely (discard the sample to shake
  * it off).
  *
  * Frame rules: refs only, no React state in the loop (AGENTS.md rule 1).
@@ -370,7 +370,7 @@ export function SparkSwarm({ id, position }: SparkSwarmProps) {
       position={[position[0], position[1] + SPARK_SWARM_CONFIG.hoverHeightM, position[2]]}
       onTick={onTick}
     >
-      {/* Visual only — no collider: the swarm never pushes Kael (RF-131);
+      {/* Visual only — no collider: the swarm never pushes Juan (RF-131);
           contact is the damage registry, not physics. */}
       <BlenderAsset
         asset="enemy.spark-swarm"

@@ -4,12 +4,12 @@
 
 ## Objetivo
 
-Kael se mueve y la cámara orbital funciona sobre el scaffold (BaseActor + Rapier), con input normalizado teclado/gamepad.
+Juan se mueve y la cámara orbital funciona sobre el scaffold (BaseActor + Rapier), con input normalizado teclado/gamepad.
 
 ## Alcance
 
 **Incluye:** `core/input` (normalización de acciones), `Player` sobre BaseActor con cápsula, parámetros de SPEC 06, cámara orbital con colisión, estados grounded/airborne, kill volumes, step offset.
-**No incluye:** Diapasón, animaciones finales del modelo Kael (placeholder), gravedad alterada.
+**No incluye:** Diapasón, animaciones finales del modelo Juan (placeholder), gravedad alterada.
 
 ## Tareas
 
@@ -23,7 +23,7 @@ Kael se mueve y la cámara orbital funciona sobre el scaffold (BaseActor + Rapie
 ## Entregables
 
 - Nivel de prueba jugable con movimiento/salto/cámara a 60 FPS (`?scene=sandbox`).
-- Placeholder visual de Kael (cápsula).
+- Placeholder visual de Juan (cápsula).
 
 ## DoD
 
@@ -39,4 +39,4 @@ Kael se mueve y la cámara orbital funciona sobre el scaffold (BaseActor + Rapie
 - La cámara `orbit-player` resuelve su brazo con *raycast* y un suelo absoluto de 0.5 m para muros finos.
 - **Dos decisiones quedaron en deuda y el código las heredó** (SPEC 06 v1.1, decisiones D-04 y D-05): la cámara orbita arrastrando con un botón, y en gamepad `RT` dispara Correr e Inyectar a la vez. Las cierra E07b.
 - La colisión de la cámara solo ve colliders: con las piezas del kit sin colisión (E07) atraviesa muros en N1. Lo cierra E07c.
-- El modelo y las animaciones de Kael no se hicieron aquí (quedaron «placeholder» sin etapa asignada hasta v1.1): los produce E07d.
+- El modelo y las animaciones de Juan no se hicieron aquí (quedaron «placeholder» sin etapa asignada hasta v1.1): los produce E07d.

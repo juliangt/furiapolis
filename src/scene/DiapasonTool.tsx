@@ -28,7 +28,7 @@ const GLOW_INTENSITY = 1.6;
 const PULSE_GLOW_HEX = '#d8a94e';
 
 /**
- * Mounting helper for Kael's tool (asset `tool.diapason`, CHR-02).
+ * Mounting helper for Juan's tool (asset `tool.diapason`, CHR-02).
  *
  * Renders the .glb via `BlenderAsset` and rotates the `IndicatorSlot0..2`
  * windows toward the active slot from `toolStore` — everything in `useFrame`
@@ -42,7 +42,7 @@ const PULSE_GLOW_HEX = '#d8a94e';
  * - the tool VIBRATES (tiny high-frequency positional jitter) while tuning,
  *   the diacritic "tuning fork doing work" read.
  *
- * Placement: the asset is authored to mount on Kael's `ForkMount` anchor
+ * Placement: the asset is authored to mount on Juan's `ForkMount` anchor
  * (+Y toward the hand, origin at bracelet center) — the parent positions
  * this component there.
  */

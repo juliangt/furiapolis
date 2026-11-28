@@ -85,7 +85,7 @@ function BossPendulum({ id, angleDeg }: { id: string; angleDeg: number }) {
     const angle = swingAmplitudeRad * Math.sin((2 * Math.PI * swingTimeRef.current) / swingPeriodS);
     swing.rotation.z = angle;
     // Kinematic collider follows the swing (issue #84: the arm/bob must not
-    // sweep through Kael). setNextKinematicRotation takes the WORLD quat =
+    // sweep through Juan). setNextKinematicRotation takes the WORLD quat =
     // mount yaw ∘ swing (rapier bodies do not inherit the scene graph).
     qSwing.setFromAxisAngle(Z_AXIS, angle);
     qYaw.setFromAxisAngle(Y_AXIS, -((angleDeg * Math.PI) / 180));

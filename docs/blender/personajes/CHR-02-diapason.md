@@ -8,7 +8,7 @@
 
 Actúa como modelador 3D de assets estilizados para un videojuego en navegador. Crea en Blender, escena nueva, unidades métricas (1 = 1 m), la siguiente herramienta.
 
-**Herramienta:** el Diapasón Cronométrico: instrumento de precisión acoplado al antebrazo derecho de Kael. Es el "arma" del juego: debe leerse como instrumento de relojero monumental, no como tecnología sci-fi. Latón, acero finísimo, cristal ámbar. Mezcla relojería suiza monumental y Art Déco.
+**Herramienta:** el Diapasón Cronométrico: instrumento de precisión acoplado al antebrazo derecho de Juan. Es el "arma" del juego: debe leerse como instrumento de relojero monumental, no como tecnología sci-fi. Latón, acero finísimo, cristal ámbar. Mezcla relojería suiza monumental y Art Déco.
 
 **Diseño:** brazalete rígido de cuero y acero que abraza el antebrazo; sobre él, un cuerpo de latón rectangular con 3 indicadores de ranura (ventanitas con cristal de color), un timón de precisión (dos agujas), un diafragma de latón que vibra (parte frontal) y dos varas metálicas paralelas (el diapasón propiamente dicho) que sobresalen hacia la mano, con bobinas de cobre enrolladas en su base.
 
@@ -25,7 +25,7 @@ Actúa como modelador 3D de assets estilizados para un videojuego en navegador. 
 
 **Presupuesto:** ≤ 8.000 tris. UVs no solapadas. Sin texturas de imagen.
 
-**Orientación de montaje:** diseñada para colocarse sobre el antebrazo derecho (nodo `ForkMount` de Kael): el eje +Y del asset apunta hacia la mano, las varas (`TuningBars`) hacia adelante. Origen del objeto en el centro del brazalete.
+**Orientación de montaje:** diseñada para colocarse sobre el antebrazo derecho (nodo `ForkMount` de Juan): el eje +Y del asset apunta hacia la mano, las varas (`TuningBars`) hacia adelante. Origen del objeto en el centro del brazalete.
 
 **Convenciones obligatorias:** aplicar escala/rotación antes de exportar; raíz única `FUR_CHR_02_Diapason`; export glTF 2.0 (.glb), "Apply Modifiers", sin cámaras/luces.
 

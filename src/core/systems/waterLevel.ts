@@ -19,7 +19,7 @@
  * collision-tunneling guarantee rests on (rate-capped kinematic motion,
  * SPEC 13 §5 carry contract).
  *
- * Water rule (SPEC 09 §N4): water NEVER damages; Kael never swims — deep
+ * Water rule (SPEC 09 §N4): water NEVER damages; Juan never swims — deep
  * tanks are unreachable (geometry), sheets ≤ 0.5 m are wadeable at 60 %
  * speed. The constants below are the single source of truth for that rule;
  * the movement side reads them via `probeWadeDepth` + `wadeSpeedScale`
