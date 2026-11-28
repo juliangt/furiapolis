@@ -1,10 +1,10 @@
-"""CHR-01 — Kael, el Afinador (char.kael).
+"""CHR-01 — Juan, el Afinador (char.juan).
 
-Builds the rigged playable character per docs/blender/personajes/CHR-01-kael.md
-and exports public/models/chars/kael.glb (Draco level 7, 12 in-place clips).
+Builds the rigged playable character per docs/blender/personajes/CHR-01-juan.md
+and exports public/models/chars/juan.glb (Draco level 7, 12 in-place clips).
 
 Procedural production, same headless route as the E01/E06 kit scripts.
-Issue #61 re-author of the mesh section: Kael now reads as a human artisan
+Issue #61 re-author of the mesh section: Juan now reads as a human artisan
 (heavy clockmaker technician in a long leather coat), not a robot:
   - tapered limb segments (bicep/forearm bulge, wrist taper, thigh/calf/knee,
     ankle taper) built as multi-ring tubes instead of single cylinders;
@@ -26,8 +26,8 @@ Issue #61 re-author of the mesh section: Kael now reads as a human artisan
     calibrate/death), all in place (no root motion).
 
 Run:
-  Blender -b -P scripts/blender/chr01_kael.py                # build + export
-  Blender -b -P scripts/blender/chr01_kael.py -- --silhouette out.png
+  Blender -b -P scripts/blender/chr01_juan.py                # build + export
+  Blender -b -P scripts/blender/chr01_juan.py -- --silhouette out.png
                                                              # b/w silhouette
 """
 
@@ -47,7 +47,7 @@ import bpy
 from mathutils import Vector
 
 FPS = 24
-OUT_GLB = out_path('public/models/chars/kael.glb')
+OUT_GLB = out_path('public/models/chars/juan.glb')
 
 # 'left' side of the character sits at world -X (it faces -Y in Blender, so
 # the glTF exporter hands it over facing +Z as required by the prompt).
@@ -71,7 +71,7 @@ scene.render.fps = FPS
 # (amber-toned metallic reads as the amber lens under flat colors).
 # Issue #61 review: the materials must be APPENDED to each part's mesh data —
 # storing only the name in a custom prop leaves the exported .glb with zero
-# materials, so the engine renders Kael with three.js' default white material
+# materials, so the engine renders Juan with three.js' default white material
 # (the "pale cream coat" observed in-engine). Review-fix: real slots.
 def mat(name, hexcol, rough, metal):
     m = bpy.data.materials.new(name)
@@ -90,7 +90,7 @@ M_SKIN = mat('FUR_Mat_SkinTone', '#C9A182', 0.7, 0.0)
 
 # ---------------------------------------------------------------- mesh parts
 # Each entry is (object, rigid_bone_or_None, blend_bones_or_None). After the
-# armature exists, all parts are joined into `KaelMesh`:
+# armature exists, all parts are joined into `JuanMesh`:
 #   - rigid parts get 100 % of their verts in the bone's vertex group;
 #   - blend parts get proximity weights across the listed bones.
 PARTS = []
@@ -447,8 +447,8 @@ for tag, side in (('L', L), ('R', R)):
     ARMATURE_BONES[f'LowerLeg_{tag}'] = ((side * 0.115, 0, 0.53), (side * 0.115, 0, 0.10), f'UpperLeg_{tag}')
     ARMATURE_BONES[f'Foot_{tag}'] = ((side * 0.115, 0, 0.10), (side * 0.115, -0.16, 0.03), f'LowerLeg_{tag}')
 
-arm_data = bpy.data.armatures.new('KaelRig')
-arm_ob = bpy.data.objects.new('KaelRig', arm_data)
+arm_data = bpy.data.armatures.new('JuanRig')
+arm_ob = bpy.data.objects.new('JuanRig', arm_data)
 scene.collection.objects.link(arm_ob)
 bpy.context.view_layer.objects.active = arm_ob
 bpy.ops.object.mode_set(mode='EDIT')
@@ -465,7 +465,7 @@ bpy.ops.object.mode_set(mode='OBJECT')
 for pb in arm_ob.pose.bones:
     pb.rotation_mode = 'XYZ'
 
-# ------------------------------------------------------------------- KaelMesh
+# ------------------------------------------------------------------- JuanMesh
 # Vertex-group skinning, re-targeted to the new geometry (issue #61):
 #   - rigid parts (attachments, visor, extremities): 100 % to one bone;
 #   - blend parts (coat body/panels): proximity weights over COAT_BLEND with
@@ -505,7 +505,7 @@ for ob, _, _ in PARTS:
 bpy.context.view_layer.objects.active = PARTS[0][0]
 bpy.ops.object.join()
 mesh = bpy.context.active_object
-mesh.name = 'KaelMesh'
+mesh.name = 'JuanMesh'
 mesh.parent = arm_ob
 mod = mesh.modifiers.new('Armature', 'ARMATURE')
 mod.object = arm_ob
@@ -546,7 +546,7 @@ anchor('Head_Top', 'Head', (0, 0, 1.86))
 anchor('VisorMonocle', 'VisorBone', (L * 0.10, -0.12, 1.66))
 
 # --------------------------------------------------------------------- root
-root = bpy.data.objects.new('FUR_CHR_01_Kael', None)
+root = bpy.data.objects.new('FUR_CHR_01_Juan', None)
 root.empty_display_size = 0.1
 scene.collection.objects.link(root)
 arm_ob.parent = root
@@ -797,8 +797,8 @@ if SILHOUETTE_OUT:
     scene.camera = cam
     bpy.ops.render.render(write_still=True)
     print(f'silhouette rendered to {SILHOUETTE_OUT}')
-elif os.environ.get('FUR_KAEL_NO_EXPORT') != '1':
-    # chr01_kael_retarget.py (issue #58) execs this file to rebuild the Kael
+elif os.environ.get('FUR_JUAN_NO_EXPORT') != '1':
+    # chr01_juan_retarget.py (issue #58) execs this file to rebuild the Juan
     # scene in-process and swaps the locomotion actions before exporting
     # itself; the guard skips THIS script's export so only one .glb is written
     # per run. Default behaviour (no env var) is unchanged.
@@ -817,4 +817,4 @@ elif os.environ.get('FUR_KAEL_NO_EXPORT') != '1':
 
 # report tri count of the source mesh
 tris = sum(len(p.vertices) - 2 for p in mesh.data.polygons)
-print(f'KaelMesh tris (pre-export): {tris}')
+print(f'JuanMesh tris (pre-export): {tris}')

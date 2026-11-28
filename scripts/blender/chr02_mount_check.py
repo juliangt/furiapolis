@@ -1,6 +1,6 @@
-"""CHR-02 mount check — composite Kael + Diapasón on the ForkMount.
+"""CHR-02 mount check — composite Juan + Diapasón on the ForkMount.
 
-Imports both .glb files, parents FUR_CHR_02_Diapason to Kael's ForkMount
+Imports both .glb files, parents FUR_CHR_02_Diapason to Juan's ForkMount
 anchor keeping its world transform, applies the indicator rotation state for
 a given active slot (same rule as src/scene/DiapasonTool.tsx), and renders a
 verification image (acceptance: "the active slot is readable on the model").
@@ -34,10 +34,10 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
 # import character + tool
-bpy.ops.import_scene.gltf(filepath=f'{ROOT}/kael.glb')
+bpy.ops.import_scene.gltf(filepath=f'{ROOT}/juan.glb')
 bpy.ops.import_scene.gltf(filepath=f'{ROOT}/diapason.glb')
 
-kael_root = next(o for o in scene.objects if o.name.startswith('FUR_CHR_01'))
+juan_root = next(o for o in scene.objects if o.name.startswith('FUR_CHR_01'))
 tool_root = next(o for o in scene.objects if o.name.startswith('FUR_CHR_02'))
 fork_mount = next(o for o in scene.objects if o.name == 'ForkMount')
 
@@ -46,7 +46,7 @@ fork_mount = next(o for o in scene.objects if o.name == 'ForkMount')
 # runtime does not need — three.js attaches by world matrices).
 bpy.context.view_layer.update()
 print('ForkMount world pos:', tuple(round(v, 3) for v in fork_mount.matrix_world.translation))
-# ForkMount's local +Y points OUT of the forearm (chr01_kael.py); the tool's
+# ForkMount's local +Y points OUT of the forearm (chr01_juan.py); the tool's
 # +Y points toward the hand — correct with a -90 deg rotation about the
 # anchor's local X (documented for the E07d part 4 runtime mount).
 tool_root.matrix_world = fork_mount.matrix_world @ Matrix.Rotation(-math.pi / 2, 4, 'X')

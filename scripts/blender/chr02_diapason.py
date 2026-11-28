@@ -1,16 +1,16 @@
 """CHR-02 — Diapasón Cronométrico (tool.diapason).
 
-Builds Kael's forearm tool per docs/blender/personajes/CHR-02-diapason.md and
+Builds Juan's forearm tool per docs/blender/personajes/CHR-02-diapason.md and
 exports public/models/chars/diapason.glb (Draco level 7).
 
-Procedural production, same headless route as chr01_kael.py:
+Procedural production, same headless route as chr01_juan.py:
   - monumental-watchmaker instrument (brass body, leather+steel bracelet,
     amber slot crystals, copper coil) assembled from primitives;
   - exact node names from the prompt: Bracelet, Body, SlotIndicators
     (children IndicatorSlot0/1/2), ActiveSlotFlag, TuningBars, CoilWrap,
     VibrationDiaphragm, GlowNode; single root FUR_CHR_02_Diapason;
   - asset +Y points toward the hand (TuningBars forward), origin at the
-    bracelet center — mounts on Kael's ForkMount (internal radius 0.055 m)
+    bracelet center — mounts on Juan's ForkMount (internal radius 0.055 m)
     with no manual adjustment.
 
 Run:

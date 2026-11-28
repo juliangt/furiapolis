@@ -3,7 +3,7 @@
 Builds the rigged watcher enemy per docs/blender/enemigos/ENM-01-automata-vigia.md
 and exports public/models/enemies/watcher.glb (Draco level 7, 6 in-place clips).
 
-Procedural production, same headless route as scripts/blender/chr01_kael.py:
+Procedural production, same headless route as scripts/blender/chr01_juan.py:
   - stylized Maschinenmensch automaton (2.2 m) assembled from boxes/cylinders/
     spheres: polished steel plates with brass joints, ultra-thin articulated
     waist ball, spherical shoulders, lantern-head sphere with amber visor and
@@ -264,7 +264,7 @@ mod.object = arm_ob
 def anchor(name, bone, loc, rot=(0, 0, 0)):
     """Anchor empty at an ARMATURE-space `loc`, bone-parented to `bone`.
 
-    Same route as CHR-01 (see chr01_kael.py): ops-level bone parenting keeps
+    Same route as CHR-01 (see chr01_juan.py): ops-level bone parenting keeps
     the world placement and the parent inverse is solved so the empty lands
     exactly at `loc`/`rot` in armature space.
     """
@@ -338,7 +338,7 @@ def key_pose(action_name, tables, frames):
 
 def loop(name, poses, dur_s):
     """Poses spread EVENLY over the loop; the last frame duplicates the first
-    pose for a seamless wrap. NOTE: this fixes the chr01_kael.py helper,
+    pose for a seamless wrap. NOTE: this fixes the chr01_juan.py helper,
     which keyed the poses at frames 0..len(poses)-1 (micro-loops) — flagged
     for CHR-01 in the E09 plan notes."""
     n = max(2, round(dur_s * FPS))

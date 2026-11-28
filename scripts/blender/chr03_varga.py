@@ -2,7 +2,7 @@
 
 Builds the rigged NPC per docs/blender/personajes/CHR-03-varga.md and exports
 public/models/chars/varga.glb (Draco level 7, 5 in-place clips). Same
-procedural headless route as chr01_kael.py, simpler: present-but-not-fought
+procedural headless route as chr01_juan.py, simpler: present-but-not-fought
 NPC, so the rig is the minimal standard set from the prompt (no tool bones)
 and only the 5 prompt clips are authored.
 
@@ -565,7 +565,7 @@ mesh.parent = root
 mesh.matrix_parent_inverse = arm_ob.matrix_world.inverted()
 
 # --------------------------------------------------------------- animations
-# Same full-pose keyframe route as chr01_kael.py. In place: Hips only bobs.
+# Same full-pose keyframe route as chr01_juan.py. In place: Hips only bobs.
 A = arm_ob
 
 

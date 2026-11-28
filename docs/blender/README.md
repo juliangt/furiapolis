@@ -185,7 +185,7 @@ Las 20 piezas están producidas y registradas (E06, [PR #27](https://github.com/
 
 | # | Asset | Prompt | Hecho |
 | --- | --- | --- | --- |
-| CHR-01 | Kael riggeado | [personajes/CHR-01-kael.md](personajes/CHR-01-kael.md) | ☐ |
+| CHR-01 | Juan riggeado | [personajes/CHR-01-juan.md](personajes/CHR-01-juan.md) | ☐ |
 | CHR-02 | Diapasón Cronométrico | [personajes/CHR-02-diapason.md](personajes/CHR-02-diapason.md) | ☐ |
 | CHR-03 | Dr. Varga (NPC) | [personajes/CHR-03-varga.md](personajes/CHR-03-varga.md) | ☐ |
 | CHR-04 | Tubo acústico de Clara | [personajes/CHR-04-tubo-acustico.md](personajes/CHR-04-tubo-acustico.md) | ☐ |

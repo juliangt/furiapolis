@@ -1,18 +1,18 @@
-"""CHR-01 retarget — Mixamo mocap -> Kael armature (issue #58, part 2).
+"""CHR-01 retarget — Mixamo mocap -> Juan armature (issue #58, part 2).
 
-Rebuilds the Kael scene by exec()ing scripts/blender/chr01_kael.py in-process
-(with FUR_KAEL_NO_EXPORT=1 so the base script skips its own export), imports
+Rebuilds the Juan scene by exec()ing scripts/blender/chr01_juan.py in-process
+(with FUR_JUAN_NO_EXPORT=1 so the base script skips its own export), imports
 the 5 Mixamo locomotion FBX clips from assets-src/mixamo/, retargets their
-animation onto the existing KaelRig armature and replaces the 5 canonical
+animation onto the existing JuanRig armature and replaces the 5 canonical
 locomotion actions (idle, walk, run, jump, fall) before exporting the SAME
-public/models/chars/kael.glb with the SAME exporter settings (Draco 7,
+public/models/chars/juan.glb with the SAME exporter settings (Draco 7,
 ACTIONS mode).
 
 Why exec() instead of importing the exported .glb: the builder is the single
 source of truth for the rig (bone rest matrices, anchors, materials); reusing
 it guarantees the armature/mesh/anchors stay byte-compatible and avoids
 glTF import round-trip artifacts on the skin weights. The guard added to
-chr01_kael.py keeps its default behaviour unchanged. Animation data only:
+chr01_juan.py keeps its default behaviour unchanged. Animation data only:
 the armature, hierarchy, skinning, mesh, materials and anchor nodes are
 NEVER touched by this script.
 
@@ -31,22 +31,22 @@ Method (per-frame WORLD-SPACE MOTION DELTA transfer, issue #81 fix):
   world X) regardless of the roll conventions of either rig.
   (Issue #81: the previous transfer composed q_align @ q_s with
   q_align = q_rest_t * inverse(q_stance_s) — a full FRAME transform between
-  the two bones. Kael's leg bones carry an edit roll ~175 deg apart from the
+  the two bones. Juan's leg bones carry an edit roll ~175 deg apart from the
   Mixamo legs (both point down, rolled half a turn), so that q_align is a
   ~180 deg yaw: conjugating each frame's world delta through it inverted the
-  horizontal leg swing and Kael walked with the legs stepping BACKWARDS.
+  horizontal leg swing and Juan walked with the legs stepping BACKWARDS.
   Applying the delta without the frame transform keeps the swing direction.)
   Both rigs face -Y in Blender, so the world deltas transfer unmirrored.
   The stance reference (not the FBX bind rest) is still what makes this
   work: the Mixamo bind rest is a T-pose while every clip poses the arms
   down, so a bind-rest reference would bake the "lower the arms from
   T-pose" delta into the target. Chest also absorbs the delta of
-  mixamorig:Spine2 (Kael has one fewer spine bone).
+  mixamorig:Spine2 (Juan has one fewer spine bone).
   Local rotations + the Hips translation are solved from the desired
   armature-space matrices (top-down, parents first) and keyed as XYZ euler,
-  matching the convention of the 12 procedural clips in chr01_kael.py.
+  matching the convention of the 12 procedural clips in chr01_juan.py.
 
-Bone map (documented; Mixamo source -> Kael target):
+Bone map (documented; Mixamo source -> Juan target):
   mixamorig:Hips        -> Hips
   mixamorig:Spine       -> Spine
   mixamorig:Spine1      -> Chest      (+ extra delta of mixamorig:Spine2)
@@ -54,14 +54,14 @@ Bone map (documented; Mixamo source -> Kael target):
   mixamorig:Head        -> Head
   mixamorig:LeftShoulder  -> Shoulder_R   }
   mixamorig:LeftArm       -> UpperArm_R   }
-  mixamorig:LeftForeArm   -> LowerArm_R   }  NOTE: Kael's L/R bone labels are
+  mixamorig:LeftForeArm   -> LowerArm_R   }  NOTE: Juan's L/R bone labels are
   mixamorig:LeftHand      -> Hand_R       }  mirrored with respect to the
-  mixamorig:RightShoulder -> Shoulder_L   }  anatomical sides (chr01_kael.py
+  mixamorig:RightShoulder -> Shoulder_L   }  anatomical sides (chr01_juan.py
   mixamorig:RightArm      -> UpperArm_L   }  authors L at world -X while the
   mixamorig:RightForeArm  -> LowerArm_L   }  character faces -Y, whose left
   mixamorig:RightHand     -> Hand_L       }  is world +X). The map is BY
                                              WORLD SIDE (Mixamo Left is at
-                                             world +X -> Kael *_R), so the
+                                             world +X -> Juan *_R), so the
                                              motion transfers unmirrored.
   mixamorig:LeftUpLeg   -> UpperLeg_R     } same side swap for the legs
   mixamorig:LeftLeg     -> LowerLeg_R     }
@@ -74,9 +74,9 @@ Mixamo-only bones (fingers, eyes, skirt, Toe/HeadTop ends, ...).
 
 In-place correction: the Hips armature-space position is forced to
 (x=0, y=0) every frame (no root motion — the controller moves the body);
-only the vertical bob survives, offset over the Kael Hips rest height
+only the vertical bob survives, offset over the Juan Hips rest height
 (z = 1.00 + delta_bob). Facing and scale are inherited from the FBX object
-matrix handling above (both characters face -Y in Blender; Kael's -Y facing
+matrix handling above (both characters face -Y in Blender; Juan's -Y facing
 is what the glTF exporter converts to the engine-facing +Z).
 
 Frame rate/duration: source clips are 30 fps; output frames are resampled at
@@ -90,7 +90,7 @@ convention as the
 procedural clips after issue #61).
 
 Run:
-  Blender -b -P scripts/blender/chr01_kael_retarget.py
+  Blender -b -P scripts/blender/chr01_juan_retarget.py
 Idempotent: every run wipes the scene via read_factory_settings, rebuilds
 from scratch and overwrites the same .glb.
 """
@@ -99,18 +99,18 @@ from statistics import median
 
 # Skip the base script's export BEFORE exec()ing it (it reads the env at its
 # export block, but setting it early is harmless and self-documenting).
-os.environ['FUR_KAEL_NO_EXPORT'] = '1'
+os.environ['FUR_JUAN_NO_EXPORT'] = '1'
 
 import bpy  # noqa: E402
 from mathutils import Matrix, Quaternion  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC_SCRIPT = os.path.join(HERE, 'chr01_kael.py')
+SRC_SCRIPT = os.path.join(HERE, 'chr01_juan.py')
 MIXAMO_DIR = os.path.join(HERE, '..', '..', 'assets-src', 'mixamo')
 
 SRC_FPS = 30
 
-# (mixamo bone, kael bone) rotation transfers. The *_L/*_R crossing is the
+# (mixamo bone, juan bone) rotation transfers. The *_L/*_R crossing is the
 # documented world-side mapping (see module docstring).
 BONE_MAP = [
     ('mixamorig:Hips', 'Hips'),
@@ -136,7 +136,7 @@ BONE_MAP = [
 
 # Clip name -> (fbx stem, close loop by re-keying frame 0 on the last frame,
 # max duration cap in seconds, start-trim mode). idle's Mixamo source is
-# ~10 s; the canonical idle cadence (chr01_kael.py / SPEC 06 §1.3) is 4 s, so
+# ~10 s; the canonical idle cadence (chr01_juan.py / SPEC 06 §1.3) is 4 s, so
 # it is trimmed and loop-closed. Feet that sink below the floor are corrected
 # per clip by a vertical hips offset (see GROUND_CONTACT_Z). The jump's start
 # trim ('launch') cuts the crouch anticipation: the Mixamo jump spends 0.4 s
@@ -174,8 +174,8 @@ GROUND_PROXIMITY_M = 0.2
 with open(SRC_SCRIPT, encoding='utf-8') as f:
     exec(compile(f.read(), SRC_SCRIPT, 'exec'))
 
-kael = bpy.data.objects['KaelRig']
-hips_rest_z = kael.data.bones['Hips'].head_local.z  # 1.00
+juan = bpy.data.objects['JuanRig']
+hips_rest_z = juan.data.bones['Hips'].head_local.z  # 1.00
 
 # ------------------------------------------------------- retarget machinery
 def rot_quat(m):
@@ -190,7 +190,7 @@ CANONICAL_CLIPS = set(CLIPS) | {
 def clear_mixamo_data():
     """Remove imported Mixamo objects/actions so nothing leaks into the glb."""
     for ob in list(bpy.data.objects):
-        if ob.type != 'EMPTY' and ob.name not in ('KaelRig', 'KaelMesh'):
+        if ob.type != 'EMPTY' and ob.name not in ('JuanRig', 'JuanMesh'):
             bpy.data.objects.remove(ob, do_unlink=True)
     for act in list(bpy.data.actions):
         if act.name not in CANONICAL_CLIPS:
@@ -204,7 +204,7 @@ def capture_stance(fbx_name):
     The Mixamo bind rest is a T-pose (LeftArm bone Y along world +X), while
     every clip poses the arms down (bone Y along world -Z at frame 1 of the
     idle). Aligning the retarget to the BIND rest would compose the "lower
-    the arms from T-pose" world delta onto Kael's arms-down rest and swing
+    the arms from T-pose" world delta onto Juan's arms-down rest and swing
     the arms backwards/outwards (review defect of issue #58). The idle clip's
     mid frame is a natural standing pose shared by all Mixamo clips, so it is
     the correct neutral: at the stance the target reproduces its rest.
@@ -226,7 +226,7 @@ def capture_stance(fbx_name):
 
 
 def retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q):
-    """Import one Mixamo FBX, bake a retargeted Kael action, clean up."""
+    """Import one Mixamo FBX, bake a retargeted Juan action, clean up."""
     before = set(bpy.data.objects)
     bpy.ops.import_scene.fbx(filepath=os.path.join(MIXAMO_DIR, fbx_name + '.fbx'))
     src_ob = next(o for o in set(bpy.data.objects) - before if o.type == 'ARMATURE')
@@ -237,7 +237,7 @@ def retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q):
     if missing:
         raise RuntimeError(f'{fbx_name}.fbx: missing Mixamo bones {missing}')
 
-    # Per-target rest world rotation (armature space == world: the Kael
+    # Per-target rest world rotation (armature space == world: the Juan
     # armature object has an identity matrix). The transfer applies the
     # source's world-space motion delta straight onto this rest orientation
     # (issue #81: do NOT route the delta through a frame transform — the
@@ -245,11 +245,11 @@ def retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q):
     # horizontal swing).
     q_rest_t = {}
     for _, t_name in BONE_MAP:
-        q_rest_t[t_name] = rot_quat(kael.data.bones[t_name].matrix_local)
+        q_rest_t[t_name] = rot_quat(juan.data.bones[t_name].matrix_local)
 
-    # Chest additionally absorbs the own-delta of mixamorig:Spine2 (Kael has
+    # Chest additionally absorbs the own-delta of mixamorig:Spine2 (Juan has
     # one fewer spine segment), measured FROM THE STANCE so the neutral pose
-    # maps to Kael's rest with zero extra twist.
+    # maps to Juan's rest with zero extra twist.
     q_s2_stance_w = stance_q['mixamorig:Spine2']
     s2_pb = src_ob.pose.bones['mixamorig:Spine2']
 
@@ -257,7 +257,7 @@ def retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q):
     # so bone lengths stay exactly at rest.
     rest_head_local = {}
     for _, t_name in BONE_MAP:
-        bone = kael.data.bones[t_name]
+        bone = juan.data.bones[t_name]
         if bone.parent:
             m = bone.parent.matrix_local.inverted() @ bone.matrix_local
         else:
@@ -319,8 +319,8 @@ def retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q):
         """Bake the retargeted action with the given vertical hips offset."""
         act = bpy.data.actions.new(clip_name)
         act.use_fake_user = True
-        kael.animation_data_create()
-        kael.animation_data.action = act
+        juan.animation_data_create()
+        juan.animation_data.action = act
 
         for i in range(n + (1 if close_loop else 0)):
             # Close-loop clips re-sample frame 0 on the last key so the cycle
@@ -339,21 +339,21 @@ def retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q):
                                  ).decompose()[1]
             q_s2 = (src_ob.matrix_world @ s2_pb.matrix).decompose()[1]
 
-            # Top-down bake on the Kael rig.
+            # Top-down bake on the Juan rig.
             new_m = {}
             for s_name, t_name in BONE_MAP:
-                pb = kael.pose.bones[t_name]
+                pb = juan.pose.bones[t_name]
                 # World-space motion delta from the stance, applied to the
                 # target's rest world rotation (keeps the delta's world axis).
                 q = (q_src[t_name] @ stance_q[s_name].inverted()) @ q_rest_t[t_name]
                 if t_name == 'Chest':
                     # extra own-delta of mixamorig:Spine2 (world space),
                     # relative to its stance rotation so the neutral maps to
-                    # Kael's rest.
+                    # Juan's rest.
                     q = q @ (q_s2_stance_w.inverted() @ q_s2)
                 if t_name == 'Hips':
                     # In place: cancel horizontal motion; vertical bob only,
-                    # offset over the Kael rest height. Source bob is already
+                    # offset over the Juan rest height. Source bob is already
                     # in meters (world) — amplitude used 1:1 (proportions
                     # match).
                     bob = (src_ob.matrix_world @ src_ob.pose.bones[s_name].matrix
@@ -368,7 +368,7 @@ def retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q):
                     # applied to the bone's rest head offset, then the desired
                     # world rotation (parent-new-rotation solved out of the
                     # local rot).
-                    parent_bone = kael.data.bones[t_name].parent
+                    parent_bone = juan.data.bones[t_name].parent
                     parent_m = new_m[parent_bone.name] if parent_bone \
                         else Matrix.Identity(4)
                     parent_q = rot_quat(parent_m)
@@ -390,14 +390,14 @@ def retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q):
 
             # VisorBone: identity rotations every frame (complete fcurves,
             # same convention as the procedural clips).
-            vpb = kael.pose.bones['VisorBone']
+            vpb = juan.pose.bones['VisorBone']
             vpb.rotation_euler = (0.0, 0.0, 0.0)
             vpb.keyframe_insert('rotation_euler', frame=i)
         return act
 
     act = bake(0.0)
 
-    # Ground-contact correction, measured ON THE KAEL RIG (its leg
+    # Ground-contact correction, measured ON THE JUAN RIG (its leg
     # proportions differ from the Mixamo character, so poses can sink the
     # ankles below the floor). Metric: per-frame lower ankle, MEDIAN over the
     # clip (= the stance/neutral height; a min-based metric would lift the
@@ -407,12 +407,12 @@ def retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q):
     for i in range(n + 1):
         scene.frame_set(i)
         bpy.context.view_layer.update()
-        stance.append(min((kael.matrix_world
-                           @ kael.pose.bones[f].matrix).translation.z
+        stance.append(min((juan.matrix_world
+                           @ juan.pose.bones[f].matrix).translation.z
                           for f in ('Foot_L', 'Foot_R')))
     ground_offset = min(0.2, max(0.0, GROUND_CONTACT_Z - median(stance)))
     if ground_offset > 0.0:
-        kael.animation_data.action = None
+        juan.animation_data.action = None
         bpy.data.actions.remove(act)
         act = bake(ground_offset)
 
@@ -426,7 +426,7 @@ def retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q):
 
 
 # Replace the 5 locomotion actions; keep the other 7 procedural ones as-is.
-kael.animation_data_clear()
+juan.animation_data_clear()
 for name in ('idle', 'walk', 'run', 'jump', 'fall'):
     old = bpy.data.actions.get(name)
     if old:
@@ -437,21 +437,21 @@ stance_q = capture_stance(CLIPS['idle'][0])
 for clip_name, (fbx_name, close_loop, dur_cap, _start_mode) in CLIPS.items():
     retarget_clip(clip_name, fbx_name, close_loop, dur_cap, stance_q)
 
-kael.animation_data.action = None
+juan.animation_data.action = None
 
 # Measurement gate: feet world height oscillation + hips in-place check for
 # every new clip (the retarget is only correct if the feet stay near z=0 and
 # the hips never travel horizontally).
 print('--- FK measurement (armature space, meters) ---')
 for clip_name in CLIPS:
-    kael.animation_data.action = bpy.data.actions[clip_name]
+    juan.animation_data.action = bpy.data.actions[clip_name]
     fr = bpy.data.actions[clip_name].frame_range
     zs, xz = [], []
     for f in range(int(fr[0]), int(fr[1]) + 1):
         scene.frame_set(f)
         bpy.context.view_layer.update()
-        zs.append(kael.matrix_world @ kael.pose.bones['Foot_L'].matrix)
-        xz.append((kael.matrix_world @ kael.pose.bones['Hips'].matrix).translation)
+        zs.append(juan.matrix_world @ juan.pose.bones['Foot_L'].matrix)
+        xz.append((juan.matrix_world @ juan.pose.bones['Hips'].matrix).translation)
     foot_min = min(m.translation.z for m in zs)
     foot_max = max(m.translation.z for m in zs)
     hx = [v.x for v in xz]
@@ -462,14 +462,14 @@ for clip_name in CLIPS:
           f'hips x [{min(hx):.4f},{max(hx):.4f}] '
           f'y [{min(hy):.4f},{max(hy):.4f}] '
           f'z [{min(hz):.3f},{max(hz):.3f}]')
-kael.animation_data.action = None
+juan.animation_data.action = None
 
 # Reset to the rest pose before export: the anchor empties are bone-parented,
 # so their exported node transforms are baked from the evaluated pose —
 # exporting with a sampled pose would shift them by float epsilon (and
 # semantically detach them from the previous export). Animation data only:
 # this resets pose channels, never the rest armature.
-for pb in kael.pose.bones:
+for pb in juan.pose.bones:
     pb.rotation_euler = (0.0, 0.0, 0.0)
     pb.location = (0.0, 0.0, 0.0)
 bpy.context.view_layer.update()
@@ -493,7 +493,7 @@ def walk(o):
         yield from walk(c)
 
 
-root = bpy.data.objects['FUR_CHR_01_Kael']
+root = bpy.data.objects['FUR_CHR_01_Juan']
 for o in walk(root):
     o.select_set(True)
 

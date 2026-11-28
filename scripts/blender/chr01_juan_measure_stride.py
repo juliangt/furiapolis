@@ -1,7 +1,7 @@
-"""Stride-speed measurement for Kael's locomotion clips (issue #58, part 3).
+"""Stride-speed measurement for Juan's locomotion clips (issue #58, part 3).
 
 Headless-Blender FK measurement of the retargeted Mixamo clips inside the
-exported `kael.glb`. Same method as E07d part 5: play each loop clip, sample
+exported `juan.glb`. Same method as E07d part 5: play each loop clip, sample
 both feet's world positions per frame, and measure the horizontal (XY)
 displacement of each foot RELATIVE to the armature root (Hips) over one full
 loop. The mean of the two feet's path-length-per-loop over the loop duration
@@ -12,8 +12,8 @@ The clips are baked in place (no root motion), so the Hips never travel
 horizontally and the relative foot motion is exactly the would-be stride.
 
 Usage:
-  blender --background --python scripts/blender/chr01_kael_measure_stride.py -- \
-      <path/to/kael.glb> [clip ...]
+  blender --background --python scripts/blender/chr01_juan_measure_stride.py -- \
+      <path/to/juan.glb> [clip ...]
 
 With no clip names, measures the two loop gaits (`walk`, `run`). Prints one
 JSON line per clip: {"clip", "durationS", "cycleS", "footPathM", "nativeMps"}.
@@ -87,7 +87,7 @@ def measure_clip(armature, clip_name):
 def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     if not argv:
-        print('usage: blender --background --python chr01_kael_measure_stride.py -- <kael.glb> [clips...]')
+        print('usage: blender --background --python chr01_juan_measure_stride.py -- <juan.glb> [clips...]')
         sys.exit(2)
     glb_path, clips = argv[0], (argv[1:] or ['walk', 'run'])
 

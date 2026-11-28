@@ -135,7 +135,7 @@ export interface AnimationDecision {
  *
  * NOTE (issue #58 part 3 stride math, supersedes the E07d part 5 note): the
  * procedural clips are gone — the locomotion set is retargeted Mixamo mocap.
- * FK measurement (`scripts/blender/chr01_kael_measure_stride.py`) gives walk
+ * FK measurement (`scripts/blender/chr01_juan_measure_stride.py`) gives walk
  * 1.727 m foot path per 1.042 s loop (native 1.66 m/s) and run 2.077 m per
  * 0.708 s loop (native 2.93 m/s). The stride references are therefore the
  * measured native speeds (`ANIMATION_CONFIG.walkStrideReferenceMps` /

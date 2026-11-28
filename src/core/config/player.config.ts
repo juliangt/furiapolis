@@ -290,7 +290,7 @@ export const ANIMATION_CONFIG = {
   /**
    * Stride sync: walk/run playback speed = real speed / NATIVE stride speed.
    * FK measurement of the retargeted Mixamo clips (issue #58 part 3,
-   * `scripts/blender/chr01_kael_measure_stride.py`, re-measured after the
+   * `scripts/blender/chr01_juan_measure_stride.py`, re-measured after the
    * review's export-fps fix — the first export compressed every clip to
    * 24/30 = 0.8x because the FBX import silently set the scene rate to
    * 30 fps): walk 1.727 m foot path per 1.042 s loop → 1.66 m/s native;
