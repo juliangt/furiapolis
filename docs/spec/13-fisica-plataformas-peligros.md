@@ -1,6 +1,6 @@
 # SPEC 13 — Física, plataformas, mecanismos y peligros
 
-> Estado: v1.0 (nuevo en la spec v1.1) · **Implementación a E07:** ver §0 · Fuente: [GDD §5, §6, §10](../gdd_furiapolis.md) · Cubre RF-130…RF-139 y da base física a RF-001…RF-005, RF-052, RF-055 y RF-087.
+> Estado: v1.1 (nuevo en la spec v1.1; estado regenerado en #145) · **Implementación en `main`:** ver §0 · Fuente: [GDD §5, §6, §10](../gdd_furiapolis.md) · Cubre RF-130…RF-139 y da base física a RF-001…RF-005, RF-052, RF-055 y RF-087.
 >
 > Este documento nace del contraste entre el código entregado en E02–E07 y las specs v1.0. Recoge **lo que ya es norma por estar en producción** (marcado «implementado») y fija **lo que falta antes de construir N2–N8** (marcado «pendiente»). Rutas y valores corresponden a `main` tras el PR #28.
 
@@ -8,20 +8,20 @@
 
 ## 0. Estado de implementación
 
-| § | Tema | Estado a E07 | Etapa que lo cierra |
+| § | Tema | Estado en `main` | Etapa |
 | --- | --- | --- | --- |
 | 1 | Mundo físico (Rapier, timestep, gravedad) | implementado | E02 |
 | 2 | Colisión de la geometría del kit | hecho (presets RF-131 en el registry; `LevelKit` monta el cuerpo fijo) | E07c |
-| 3 | Controlador de personaje | implementado | E02 |
-| 4 | Volúmenes disparadores (muerte / daño) | implementado (solo AABB estáticas) | E02, E05 → E07c |
-| 5 | Transporte del jugador en plataformas | hecho (E07c: sistema genérico lineal/vertical/orbital con arrastre angular — delta + velocidad tangente ω×r + yaw; herencia de velocidad y resolución de solapamiento; N1 migrado al sistema — PUZ-01-B/D son `KinematicCarrier`) | E07 → E07c |
-| 6 | Regla de no-empuje | aplicada por convención en N1 | E07 |
-| 7 | Contrato de ciclo de vida del receptor | aplicado por convención en N1 | E03, E07 |
+| 3 | Controlador de personaje | implementado (salto variable #189, corrección de hundimiento #180) | E02 |
+| 4 | Volúmenes disparadores (muerte / daño) | hecho (AABB + formas caja orientada/esfera/haz desde E07c) | E02, E05, E07c |
+| 5 | Transporte del jugador en plataformas | hecho (E07c: sistema genérico lineal/vertical/orbital con arrastre angular; gobierno directo por receptor desde E11; N1–N8 usan el sistema) | E07c, E11 |
+| 6 | Regla de no-empuje | aplicada (convención + invariantes verificadas en N1–N8) | E07 |
+| 7 | Contrato de ciclo de vida del receptor | aplicado (convención + RF-136 hecho) | E03, E07 |
 | 8 | Persistencia de puzles por *latches* | implementado | E07 |
-| 9 | Peligros ambientales | parcial — sin ciclos ni formas orientadas | E05 → E07c |
+| 9 | Peligros ambientales | hecho (ciclos on/off y formas orientadas desde E07c; `heat-wave` y `boss-laser` en E16) | E05, E07c, E16 |
 | 10 | Restricciones de diseño de niveles | derivadas de E02 (nuevo en esta versión) | — |
-| 11 | Reloj de juego y pausa | hecho (E07b) | E07b |
-| 12 | Validador de datos de nivel | hecho (E07c: validador puro en `core` + tests Vitest sobre N1 y las salas de pruebas) | E07c |
+| 11 | Reloj de juego y pausa | hecho (E07b; la pausa congela también al jefe y a la órbita de cámara desde #187) | E07b |
+| 12 | Validador de datos de nivel | hecho (validador puro en `core` + tests Vitest sobre N1–N8 desde #116 y las salas de pruebas) | E07c, #116 |
 
 ---
 
@@ -90,8 +90,8 @@ Modelo común a `KillVolume` y `DamageVolume`:
 - **Muerte** (`KillVolume`): emite `player:fell` una sola vez por entrada (rearmado al salir). Todo foso lleva el suyo, más un *catcher* global bajo el nivel completo.
 - **Daño** (`DamageVolume`): cada volumen escribe su resultado en un registro; un único `DamageVolumeCoordinator` por escena lee el registro y aplica `harmonyStore.tickHarmony` **una vez por frame**. Debe montarse **después** de los volúmenes (el orden de suscripción sigue al de montaje).
 - Las fuentes de daño se **deduplican**: dos chorros de vapor simultáneos no suman su tasa. Regla de diseño: el daño máximo simultáneo es el de la fuente más grave presente.
-- Kinds implementados: `steam-jet`, `desync-zone`, `electric-coil`, `turret-beam` (este último solo como marcador).
-- Limitaciones (RF-132 y RF-133): solo AABB estáticas. N2 necesita ciclos on/off; N3, N5 y N8 necesitan formas orientadas (haz, anillo); N7, esferas.
+- Kinds implementados: `steam-jet`, `desync-zone`, `electric-coil`, `turret-beam`, `watcher-cone`, `heat-wave` y `boss-laser` (los dos últimos del jefe, E16).
+- Formas (RF-133, desde E07c): AABB **y** formas orientadas — caja por yaw, esfera y haz (segmento cápsula) en `core/systems/volumeShapes.ts`, con ciclo on/off puro en `core/systems/hazardCycle.ts`.
 
 ---
 
@@ -115,7 +115,7 @@ Implementado como sistema (RF-134, E07c) y EN USO en N1: PUZ-01-B (plataformas d
 3. Un solo transportador responsable por jugador: si dos lo solapan, gana el de cubierta más alta bajo la cápsula.
 4. Módulo puro en `core/systems` para la cinemática del ciclo (testable); la escena solo compone.
 
-**Implementación a E07c (parcial, primera mitad de RF-134):** la cinemática del ciclo vive en `core/systems/carrier.ts` (ping-pong escalar con aceleración-limitada: crucero, frenada `v = √(2·a·d)`, espera en extremos; testeado en Vitest: lineal, vertical, dwell, easing, banda de arrastre, resolución de solapamiento y herencia de velocidad). La entidad `KinematicCarrier` (`src/entities/KinematicCarrier.tsx`, sobre `BaseActor`) mapea ese ciclo a un eje (`x`/`y`/`z`: lineal A↔B o vertical) y ofrece el viaje por frame (`offerCarrierRide`: delta + velocidad instantánea) cuando la cápsula está en la banda de arrastre (§5). El controlador consume UN viaje resuelto por frame — el de cubierta más alta (`resolveCarrierRide`) — y al saltar hereda la velocidad del transportador con tope `JUMP_CONFIG.carrierVelocityInheritMps` = 2.5 m/s (`inheritCarrierVelocity`). Sala de pruebas: `?scene=sandbox` (lanzadera horizontal y pistón vertical). **Orbital y arrastre angular (E07c, parte II):** el ciclo orbital es puro en `core/systems/carrier.ts` (`createCarrierOrbit`/`tickCarrierOrbit`: ángulo constante con envolvente `[0, 2π)`, sin dwell — un giro no tiene extremos; `carrierOrbitPoint`/`carrierOrbitTangentVelocity` dan posición y velocidad tangente ω×r) y `spinCarrierRider` calcula el arrastre rígido de un pasajero sobre un disco que gira: rota el punto de apoyo EXACTAMENTE por ω·dt (no `v·dt` aproximado) a su propio radio, y entrega delta + velocidad tangente + `yawDelta` = ω·dt. `KinematicCarrier` añade el modo `axis="orbit"` (disco plano, cilindro cinemático que gira sobre su centro con `orbitAngularSpeed`/`orbitStartAngle`); la oferta de viaje gana `yawDelta` opcional y el controlador lo aplica al yaw del jugador de pie (el yaw-por-movimiento conserva la autoridad de giro). Verificado en navegador con el disco de `?scene=sandbox` (Ø3,2 m, ω = 1,1 rad/s): el jugador recorre el círculo sin deslizarse, su yaw gira con el disco y la velocidad al saltar hereda la tangente ω×r con el tope de 2,5 m/s. **Migración de N1 (E07c, parte 5):** PUZ-01-B y PUZ-01-D usan el sistema (puerta `active` + `onArrive`/`onCycleTick` como extensión genérica para la capa de puzle); verificado en `?scene=level1` (puzles resolubles, arrastre sin deslizamiento, herencia, reinicio por muerte y persistencia). **Pendiente:** gobernar el ciclo directamente por el receptor de frecuencia (hoy lo hace la capa de puzle a través de `active`).
+**Implementación a E07c (parcial, primera mitad de RF-134):** la cinemática del ciclo vive en `core/systems/carrier.ts` (ping-pong escalar con aceleración-limitada: crucero, frenada `v = √(2·a·d)`, espera en extremos; testeado en Vitest: lineal, vertical, dwell, easing, banda de arrastre, resolución de solapamiento y herencia de velocidad). La entidad `KinematicCarrier` (`src/entities/KinematicCarrier.tsx`, sobre `BaseActor`) mapea ese ciclo a un eje (`x`/`y`/`z`: lineal A↔B o vertical) y ofrece el viaje por frame (`offerCarrierRide`: delta + velocidad instantánea) cuando la cápsula está en la banda de arrastre (§5). El controlador consume UN viaje resuelto por frame — el de cubierta más alta (`resolveCarrierRide`) — y al saltar hereda la velocidad del transportador con tope `JUMP_CONFIG.carrierVelocityInheritMps` = 2.5 m/s (`inheritCarrierVelocity`). Sala de pruebas: `?scene=sandbox` (lanzadera horizontal y pistón vertical). **Orbital y arrastre angular (E07c, parte II):** el ciclo orbital es puro en `core/systems/carrier.ts` (`createCarrierOrbit`/`tickCarrierOrbit`: ángulo constante con envolvente `[0, 2π)`, sin dwell — un giro no tiene extremos; `carrierOrbitPoint`/`carrierOrbitTangentVelocity` dan posición y velocidad tangente ω×r) y `spinCarrierRider` calcula el arrastre rígido de un pasajero sobre un disco que gira: rota el punto de apoyo EXACTAMENTE por ω·dt (no `v·dt` aproximado) a su propio radio, y entrega delta + velocidad tangente + `yawDelta` = ω·dt. `KinematicCarrier` añade el modo `axis="orbit"` (disco plano, cilindro cinemático que gira sobre su centro con `orbitAngularSpeed`/`orbitStartAngle`); la oferta de viaje gana `yawDelta` opcional y el controlador lo aplica al yaw del jugador de pie (el yaw-por-movimiento conserva la autoridad de giro). Verificado en navegador con el disco de `?scene=sandbox` (Ø3,2 m, ω = 1,1 rad/s): el jugador recorre el círculo sin deslizarse, su yaw gira con el disco y la velocidad al saltar hereda la tangente ω×r con el tope de 2,5 m/s. **Migración de N1 (E07c, parte 5):** PUZ-01-B y PUZ-01-D usan el sistema (puerta `active` + `onArrive`/`onCycleTick` como extensión genérica para la capa de puzle); verificado en `?scene=level1` (puzles resolubles, arrastre sin deslizamiento, herencia, reinicio por muerte y persistencia). **Gobierno directo por receptor (hecho, E11/#12 parte 1):** el ciclo se gobierna DIRECTAMENTE desde el efecto del receptor (`speedScale` vía `governanceRef` en `tickCarrierCycle`/`tickCarrierOrbit`), sin capa de puzle intermediaria; verificado a 25 % en `?scene=platforms`.
 
 ---
 
@@ -148,7 +148,7 @@ Un receptor pasa por `idle → (cast de 0.3 s) → busy + currentEffect → idle
 - Registro único: `saveStore.puzzlesSolved` (también en el guardado). Contiene los ids de los puzles resueltos (`PUZ-01-A`) **y** sub-flags con espacio de nombres para pasos intermedios que deben sobrevivir a la muerte (`PUZ-01-C.rx.n1.sub-1`, `PUZ-01-D.powered`). Se persisten en el acto (`markPuzzleSolved`, `markPuzzleFlag`).
 - **Regla de muerte: lo ya enganchado (*latch*) nunca retrocede.** Solo se reinicia el estado transitorio de un puzle no resuelto (las plataformas del foso vuelven a reposo si PUZ-01-B no está resuelto). Esto sustituye la redacción «puzles del segmento en su estado del checkpoint» de la SPEC 05 v1.0.
 - Al montar, cada mecanismo restaura su estado desde el registro. Morir no desmonta la escena.
-- `level:completed` no se re-emite al recargar un nivel ya completado (comportamiento provisional hasta el flujo de campaña, E07e).
+- `level:completed` no se re-emite al recargar un nivel ya completado (regla del flujo de campaña, E07e).
 
 ---
 
@@ -216,7 +216,7 @@ Comprobaciones puras sobre los datos de nivel y el registry, ejecutadas en Vites
 6. Huecos, escalones y anchos declarados dentro de los límites de §10.
 7. Ningún texto de jugador escrito directamente en los datos: solo claves del catálogo ([SPEC 11](11-ui-hud.md)).
 
-**Implementación a E07c (RF-139, as-built):** el validador vive en `core/levels/levelDataValidator.ts` como función pura sobre datos simples (`validateLevelData` para niveles completos, `validateTestRoomData` para salas de pruebas como el *sandbox*); el contexto (ids del registry, presets de colisión sólidos, tabla de bandas de SPEC 03 §1.1, manifiesto del nivel) lo pasa el llamador, así `core` no importa hacia arriba. La puerta (`levelDataValidator.test.ts`) valida los datos REALES de N1–N8 (`level-01.data.ts`…`level-08.data.ts` — desde #116; N1 con los transportadores derivados de PUZ-01-B/PUZ-01-D; N8 refleja la plataforma central cilíndrica como un AABB derivado de `LEVEL_08_CENTRAL`, contrato documentado en el test) y del sandbox (`sandbox.data.ts`), y reproduce cada regla con un fixture roto a propósito (copias de los datos con una única mutación; cada una debe fallar con el código de error esperado, y cada nivel recién cubierto aporta su propio fixture roto). Chequeos extra as-built: sin NaN/Infinity en ningún campo numérico, tamaños positivos, ciclos de peligro válidos (`periodS > 0`, `0 < onDurationS ≤ periodS`), configs de transportador sanas (origen ≠ destino en el eje de viaje, crucero/aceleración > 0, dwell ≥ 0 — 0 es válido en viajes de un solo sentido como el funicular —, ω orbital ≠ 0), spawn y estaciones sobre *slab*, y *catcher* global definido como un kill volume cuyo AABB XZ contiene la huella de todos los suelos. Interino de la regla 7 (i18n pendiente): los carteles se validan como texto no vacío; el chequeo de claves de catálogo llega con la migración i18n (AGENTS.md).
+**Implementación a E07c (RF-139, as-built):** el validador vive en `core/levels/levelDataValidator.ts` como función pura sobre datos simples (`validateLevelData` para niveles completos, `validateTestRoomData` para salas de pruebas como el *sandbox*); el contexto (ids del registry, presets de colisión sólidos, tabla de bandas de SPEC 03 §1.1, manifiesto del nivel) lo pasa el llamador, así `core` no importa hacia arriba. La puerta (`levelDataValidator.test.ts`) valida los datos REALES de N1–N8 (`level-01.data.ts`…`level-08.data.ts` — desde #116; N1 con los transportadores derivados de PUZ-01-B/PUZ-01-D; N8 refleja la plataforma central cilíndrica como un AABB derivado de `LEVEL_08_CENTRAL`, contrato documentado en el test) y del sandbox (`sandbox.data.ts`), y reproduce cada regla con un fixture roto a propósito (copias de los datos con una única mutación; cada una debe fallar con el código de error esperado, y cada nivel recién cubierto aporta su propio fixture roto). Chequeos extra as-built: sin NaN/Infinity en ningún campo numérico, tamaños positivos, ciclos de peligro válidos (`periodS > 0`, `0 < onDurationS ≤ periodS`), configs de transportador sanas (origen ≠ destino en el eje de viaje, crucero/aceleración > 0, dwell ≥ 0 — 0 es válido en viajes de un solo sentido como el funicular —, ω orbital ≠ 0), spawn y estaciones sobre *slab*, y *catcher* global definido como un kill volume cuyo AABB XZ contiene la huella de todos los suelos. Regla 7 de señalización: los carteles se validan como clave de catálogo EXISTENTE (`invalid-sign-key`) desde la migración i18n de E07e — ya no basta con texto no vacío.
 
 ---
 
@@ -256,9 +256,9 @@ Objetivos iniciales, a medir con `DebugPanel` en E07c y E08:
 | RF-131 | Toda pieza sólida del kit declara proxy de colisión | Jugador y cámara no atraviesan ninguna pared, columna o barandilla de N1 | P0 | hecho (E07c) |
 | RF-132 | Disparadores por contención del centro de la cápsula, disparo por flanco y fuentes de daño deduplicadas | Dos volúmenes del mismo tipo no suman daño; un volumen emite una vez por entrada | P0 | hecho (E02, E05) |
 | RF-133 | Peligros con ciclo on/off y formas caja orientada, esfera y haz | El vapor intermitente alterna daño con el periodo configurado ±5 % | P0 | hecho (E07c): ciclo y formas puros en `core/systems` (`hazardCycle.ts` / `volumeShapes.ts`) con tests; vapor cíclico verificado en navegador dentro del ±5 % (en la práctica exacto) |
-| RF-134 | Transportador cinemático genérico: lineal, vertical y orbital; herencia de velocidad al saltar | Los tres trayectos transportan sin deslizarse ni atravesar; el salto hereda la velocidad | P0 | casi completo (E07c): los tres trayectos verificados en sala de pruebas (el orbital con arrastre angular y yaw); falta gobernar el ciclo por el receptor de frecuencia y migrar N1 |
-| RF-135 | Ningún mecanismo empuja ni atrapa; altura libre ≥ 2.0 m bajo plataformas | No existe ninguna secuencia de juego en la que un mecanismo desplace a la cápsula | P0 | parcial (E07, E07c) |
+| RF-134 | Transportador cinemático genérico: lineal, vertical y orbital; herencia de velocidad al saltar | Los tres trayectos transportan sin deslizarse ni atravesar; el salto hereda la velocidad | P0 | hecho (E07c trayectos + E11 gobierno directo por receptor; N1–N8 sobre el sistema) |
+| RF-135 | Ningún mecanismo empuja ni atrapa; altura libre ≥ 2.0 m bajo plataformas | No existe ninguna secuencia de juego en la que un mecanismo desplace a la cápsula | P0 | parcial (E07) — invariante negativa sin caso conocido tras los pases de calibración física (#90, #180); no automatizable, se vigila en revisión |
 | RF-136 | El mecanismo devuelve siempre el receptor a `idle` tras consumir el efecto | Tras cualquier inyección aceptada, el receptor acepta otra inyección cuando el mecanismo termina | P0 | hecho (E07) |
-| RF-137 | Reloj de juego único; la pausa congela toda la simulación | En pausa, ningún temporizador de juego avanza; `Esc` pausa y reanuda | P0 | pendiente (E07b) |
+| RF-137 | Reloj de juego único; la pausa congela toda la simulación | En pausa, ningún temporizador de juego avanza; `Esc` pausa y reanuda | P0 | hecho (E07b; #187 extiende la congelación al jefe y a la órbita de cámara) |
 | RF-138 | Los *latches* de puzle nunca retroceden al morir | Morir con 2 de 3 pasos de PUZ-01-C enganchados conserva los 2 | P0 | hecho (E07) |
 | RF-139 | Validador de datos de nivel en los tests | Los tests fallan si un nivel incumple alguna regla de §12 | P1 | hecho (E07c): `core/levels/levelDataValidator.ts` + Vitest sobre N1–N8 (#116) y `?scene=sandbox`; fixtures rotos por comprobación |
