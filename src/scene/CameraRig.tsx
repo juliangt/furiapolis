@@ -20,7 +20,8 @@ import {
   readOrbitInput,
   setMouseGateSource,
 } from '@/core/input';
-import { useGameStore, useSettingsStore } from '@/core/store';
+import { useGameStore, usePhotoModeStore, useSettingsStore } from '@/core/store';
+import { PhotoModeCamera } from './PhotoModeCamera';
 import { gameEvents } from '@/core/events';
 import { getGameDelta } from '@/core/time';
 import { playerRuntime } from '@/entities/playerRuntime';
@@ -355,7 +356,14 @@ export function CameraRig() {
   // player's saved camera mode is untouched and restored on entry.
   const menuActive = useGameStore((state) => state.phase) === 'menu';
   const settingsModeId = useSettingsStore((state) => state.cameraModeId);
-  const modeId: CameraModeId = menuActive ? 'menu' : settingsModeId;
+  // Dev-only photo mode (issue #222): overrides every gameplay/scripted rig
+  // (menu included) with the free tripod camera. Never enabled in production.
+  const photoEnabled = usePhotoModeStore((state) => state.enabled);
+  const modeId: CameraModeId = photoEnabled
+    ? 'orbit-player'
+    : menuActive
+      ? 'menu'
+      : settingsModeId;
   const mode: CameraModeDefinition = CAMERA_CONFIG.modes[modeId];
   const camera = useThree((state) => state.camera) as PerspectiveCamera;
 
@@ -402,9 +410,15 @@ export function CameraRig() {
     // Accessibility (issue #184): "reduce flicker" mutes the whole impact
     // layer (shake + FOV kick) at zero scale, read per-frame via getState().
     const impactScale = useSettingsStore.getState().reduceFlicker ? 0 : 1;
-    const fov =
+    // Photo mode (issue #222): the free tripod owns FOV and position — the
+    // mode/vision blend and the impact layer must not fight it.
+    const photoFov = photoEnabled
+      ? usePhotoModeStore.getState().pose.fovDeg
+      : null;
+    const blendedFov =
       blendFov(mode.fov, VISION_CONFIG.camera.fovDegrees, visionMixState.mix) +
       cameraImpactFovKickDeg(impactState.current) * impactScale;
+    const fov = photoFov ?? blendedFov;
     if (fov !== lastFovRef.current) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
@@ -413,7 +427,7 @@ export function CameraRig() {
     // Positional shake rides on top of the finished orbit pose (this frame
     // callback runs after the child rig's) and only in gameplay mode — the
     // scripted rigs damp toward their own pose and would feed the offset back.
-    if (modeId === 'orbit-player' && impactScale > 0) {
+    if (modeId === 'orbit-player' && !photoEnabled && impactScale > 0) {
       const shake = cameraImpactShakeOffsetM(impactState.current, impact);
       camera.position.x += shake.x;
       camera.position.y += shake.y;
@@ -421,6 +435,10 @@ export function CameraRig() {
     }
   });
   /* eslint-enable react-hooks/immutability */
+
+  if (photoEnabled) {
+    return <PhotoModeCamera key="photo-mode" />;
+  }
 
   if (modeId === 'orbit-player') {
     return <OrbitPlayerCamera key={modeId} />;

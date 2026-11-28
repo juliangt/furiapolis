@@ -18,3 +18,4 @@ export * from './endingStore';
 export * from './endingFlowStore';
 export * from './menuStore';
 export * from './pauseMenuStore';
+export * from './photoModeStore';
