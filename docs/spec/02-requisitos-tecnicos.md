@@ -1,6 +1,6 @@
 # SPEC 02 — Requisitos técnicos e integración
 
-> Estado: v1.1 · Fecha: 2026-11-23 · Base: [README del repo](../../README.md) y código en `main` tras E07 · Este doc define **cómo** se construye, no **qué** se juega.
+> Estado: v1.2 · Fecha: 2026-11-27 · Base: [README del repo](../../README.md) y código en `main` (actualizado en el issue #145, tras el cierre de E01–E20) · Este doc define **cómo** se construye, no **qué** se juega.
 >
 > §2 describe los módulos, stores, eventos y entidades **tal como existen**. Lo previsto y aún no construido se marca «pendiente» con su etapa.
 
@@ -14,16 +14,16 @@
 | RNF-002 | Draw calls | < 1500 por frame en nivel completo; decoración masiva instanciada (< 50 draw calls de decoración) | P0 | en regla (E20 parte 1, issue #21): los 8 niveles + arena medidos bajo presupuesto (peor vista 1160 en fase 2 del jefe; decoración ≤ 5 por vista); tabla completa en issue #21 |
 | RNF-003 | Memoria | < 1.5 GB de pestaña; sin fugas al morir/reintentar (cada respawn reutiliza escena) | P0 | verificado sin fugas (E20 parte 3, issue #21): 10 muertes + 5 transiciones con heap/recursos planos y listeners estables; 2 fugas de texturas por montaje corregidas (`LevelSign`, `FogDissipator`). Evidencia en issue #21 |
 | RNF-004 | Carga | Primer paint < 3 s; carga de nivel < 8 s en conexión 20 Mbps con caché vacía | P1 | parcial (E20 parte 2, issue #21): el build ya NO es un único chunk — cada nivel es un chunk dinámico con precarga del nivel siguiente en la penúltima estación (RF-084); payload medido: `public/models` total 8.3 MB (≈3% del presupuesto, E20 parte 4). Falta medir en hardware real |
-| RNF-005 | Peso de assets | Total `public/models` < 250 MB; por nivel < 40 MB; compresión Draco en > 200 KB | P0 | en regla: 836 KB de kit + 12 KB de fixtures |
+| RNF-005 | Peso de assets | Total `public/models` < 250 MB; por nivel < 40 MB; compresión Draco en > 200 KB | P0 | en regla: 9.8 MB en total (kit + personajes + enemigos + hitos + props), muy bajo presupuesto |
 | RNF-006 | Compatibilidad | Últimas 2 versiones de Chrome, Firefox, Edge y Safari (WebGL2, Web Audio, localStorage) | P0 | pendiente (E20); solo se ha probado en Chromium |
-| RNF-007 | Guardado | localStorage ≤ 64 KB, versionado con campo `schemaVersion`; corrupto → reset limpio con aviso | P0 | hecho (E05). El aviso en pantalla llega en E19 |
+| RNF-007 | Guardado | localStorage ≤ 64 KB, versionado con campo `schemaVersion`; corrupto → reset limpio con aviso | P0 | hecho (E05 + E19: aviso en pantalla incluido) |
 | RNF-008 | Robustez de assets | Un .glb faltante/corrupto no tira la app: pantalla de error del nivel + log claro | P0 | hecho (E19 parte 6, issue #20): `SceneErrorBoundary` a nivel de App rodea el Canvas + `ui/LevelErrorScreen.tsx` (placa Déco, es-AR vía catálogo) con Reintentar (remezcla el árbol de escena y reingresa por `loading`) y Volver al menú; el error se registra completo por consola |
 | RNF-009 | Calidad de código | `npm run typecheck`, `npm run lint` y `npm run build` sin errores en cada etapa cerrada | P0 | hecho; es el *gate* de cada PR |
 | RNF-010 | Configurabilidad | Todo número de gameplay/access en `core/config/*.ts`; cero constantes mágicas en entidades | P0 | parcial. Sistemas y tunables en config; los puzles de N1 tienen alguna constante en el componente (E07c) |
-| RNF-011 | Accesibilidad | Subtítulos, modo daltónico (patrones por banda), tamaño de subtítulos, reducción de aberración en pantalla | P1 | parcial (E04, E05). Patrones, reducir aberración y flag de subtítulos existen en el store; sin interfaz (E19) |
+| RNF-011 | Accesibilidad | Subtítulos, modo daltónico (patrones por banda), tamaño de subtítulos, reducción de aberración en pantalla | P1 | hecho (E04, E05 + E19: pantalla de Ajustes completa; #124 añade toggles por capa de revelado y «reducir parpadeo»; #163 ratón opcional) |
 | RNF-012 | Diagnóstico | `DebugPanel` extendido: FPS, draw calls, entidades, estado del Diapasón, Estabilidad, fase de enemigos | P1 | hecho (E19 parte 6, issue #20): 5 secciones en vivo — FPS/draw calls (con presupuesto por nivel), estado del Diapasón (`toolStore`: modo, ranuras, captura, bloqueo), Estabilidad (`harmonyStore`: valor, nivel de feedback, desincronización) y FSM de enemigos (espejo read-only en `debugStore` alimentado por el borde de bus `enemy:fsm-changed` que emiten las entidades al transicionar; dev-only) |
-| RNF-013 | Tests | Unit tests de `core/` (frecuencias, estabilidad, balanza, guardado) con Vitest; objetivo: reglas puras cubiertas | P2 | hecho: 324 tests en 26 archivos (entorno `node`) cubren reglas puras y las matemáticas puras de escena; sin tests de componentes |
-| RNF-014 | Datos de nivel válidos | Los tests fallan si un nivel incumple [SPEC 13 §12](13-fisica-plataformas-peligros.md) | P1 | pendiente (E07c) |
+| RNF-013 | Tests | Unit tests de `core/` (frecuencias, estabilidad, balanza, guardado) con Vitest; objetivo: reglas puras cubiertas | P2 | hecho: 2307 tests en 181 archivos (entorno `node`/`jsdom`) cubren reglas puras, matemáticas de escena, datos de nivel e i18n |
+| RNF-014 | Datos de nivel válidos | Los tests fallan si un nivel incumple [SPEC 13 §12](13-fisica-plataformas-peligros.md) | P1 | hecho (E07c; N1–N8 desde #116 — el validador corre sobre los 8 niveles) |
 | RNF-015 | Sincronía de documentación | Ningún PR cierra una etapa sin actualizar el estado de sus requisitos ([SPEC 01](01-requisitos-funcionales.md)), su archivo de etapa y el checklist de assets afectado | P0 | nuevo en v1.1 |
 
 ## 2. Mapa de integración real
@@ -46,21 +46,20 @@ Regla de comunicación: lo transversal viaja **solo** por eventos o stores; nunc
 | `core/config/frequency.config.ts` | Bandas (color y patrón), absorción, inyección, pulso, bloqueo, ranuras, etiquetas del HUD | hecho |
 | `core/config/harmony.config.ts` | Fuentes de daño, umbrales de feedback, calibración | hecho |
 | `core/config/balance.config.ts` | Matriz de efectos, umbrales de finales | hecho |
-| `core/config/levels.config.ts` | Manifiesto de niveles (solo `level-01`), ambiente por estrato | hecho; un nivel |
-| `core/config/audio.config.ts` | Buses, volúmenes, síntesis por banda, latido, stings | hecho |
+| `core/config/levels.config.ts` | Manifiesto de los 8 niveles + arena, ambiente por estrato, reloj diegético por nivel (`clockHour`, #134) | hecho |
+| `core/config/audio.config.ts` | Buses, volúmenes, síntesis por banda, latido, stings, música | hecho |
 | `core/config/vision.config.ts` | Paleta esquemática, contorno, exclusiones, capas reveladas | hecho |
-| `core/config/environment.config.ts` · `quality.config.ts` · `assets.config.ts` | Iluminación global, presets de calidad, ruta del decodificador Draco | hecho (scaffold) |
-| `core/events/` | `TypedEventBus` + `GameEventMap` | hecho |
+| `core/config/environment.config.ts` · `quality.config.ts` · `assets.config.ts` | Iluminación global, presets de calidad, ruta del decodificador Draco | hecho |
+| resto de configs de gameplay | `enemies.config.ts` (FSM de los 4 enemigos, E09–E15), `story.config.ts` (beats), `boss.config.ts` (fases/anillos/ataques), `gravity.config.ts` (zonas + inversión real), `postfx.config.ts` (presets por estrato incl. `civico`/`celeste`), `endings.config.ts`, `credits.config.ts`, `fog.config.ts`, `backdrops.config.ts`, `decoration.config.ts`, `water.config.ts`, `interaction.config.ts`, `perf.config.ts` | hecho (28 archivos de config) |
+| `core/events/` | `TypedEventBus` + `GameEventMap` (78 canales, §2.4) | hecho |
 | `core/input/` | `input.ts` (snapshot semántico por frame, último dispositivo usado), `glyphs.ts` (glifos por acción/dispositivo), `cameraOrbit.ts` (delta de órbita) | hecho |
-| `core/store/` | 9 stores (§2.2) | hecho |
-| `core/systems/` | `frequency`, `absorb`, `inject`, `pulse`, `targeting`, `calibration`, `harmony`, `balance`, `save`: reglas puras | hecho |
-| `core/audio/` | `engine` (grafo Web Audio), `tones`, `heartbeat`, `hooks` (suscripción al bus) | hecho (v0) |
-| `core/config/enemies.config.ts` | Parámetros FSM de los 4 enemigos | pendiente (E09) |
-| reloj de juego | Delta único de simulación ([SPEC 13 §11](13-fisica-plataformas-peligros.md)) | hecho (E07b) |
+| `core/store/` | 21 stores (§2.2) | hecho |
+| `core/systems/` | 55 módulos de reglas puras: `frequency`, `absorb`, `inject`, `pulse`, `targeting`, `calibration`, `harmony`, `balance`, `save`, `watcherFsm`, `turretFsm`, `hazardCycle`, `levelDataValidator`, `drawbridge`, `bossReflectors`, `reflectorFocus`, `story`, `detection`, `gravityZones`, `balanceEffects`, etc. | hecho |
+| `core/audio/` | `engine` (grafo Web Audio), `tones`, `heartbeat`, `ambience`, `murmur`, `music`, `spatial`, `voiceBudget`, `hooks` | hecho completo (E18) |
+| `core/levels/` | `levelDataValidator.ts` + tests por nivel | hecho (E07c; N1–N8 desde #116) |
+| `core/time/` | Reloj de juego único | hecho (E07b) |
 | catálogo de textos | Claves → español ([SPEC 11 §6](11-ui-hud.md)) | hecho (E07e parte 1): `core/i18n` con `t(key, params)` + guardería |
 | glifos de acción | Token `{action:<nombre>}` → tecla/botón del último dispositivo ([SPEC 11 §6](11-ui-hud.md)) | hecho (E07e parte 2): `core/input/glyphs.ts` + suscripción `subscribeLastInputDevice` |
-| `core/config/story.config.ts` | Beats narrativos | pendiente (E09b) |
-| `core/config/boss.config.ts` + `bossStore` | Fases del jefe | pendiente (E16) |
 
 Nota sobre la v1.0: el `progressStore` previsto no existe. Sus responsabilidades quedaron repartidas: nivel, checkpoint y puzles en `saveStore`; snapshot de sesión en `checkpointStore`; Balanza en `balanceStore`; ajustes en `settingsStore`.
 
@@ -74,9 +73,17 @@ Nota sobre la v1.0: el `progressStore` previsto no existe. Sus responsabilidades
 | `balanceStore` | Decisiones confirmadas (máx. 8) | no |
 | `saveStore` | Último checkpoint persistido, registro `puzzlesSolved`, aviso de descarte; única puerta a `localStorage` | no |
 | `checkpointStore` | Snapshot **de sesión** para el respawn: posición, yaw, ranuras, puzles | no |
-| `settingsStore` | Calidad, modo de cámara, volúmenes por bus, modo daltónico, reducir aberración, subtítulos | no |
+| `settingsStore` | Calidad, modo de cámara, volúmenes por bus (incl. música), modo daltónico, reducir aberración, subtítulos y tamaño, toggles por capa de revelado, reducir parpadeo, ratón on/off (#124, #163, #181) | no |
 | `visionStore` | Visión Esquemática activa | no |
 | `debugStore` | Panel, wireframe de física, grid, estadísticas muestreadas | sí, a ~2 Hz |
+| `campaignStore` / `devBootLevel` | Flujo de campaña (nivel actual, fin de demo) y boot de desarrollo (E07e) | no |
+| `bossStore` | Fase del jefe, reguladores, Vigías, reflectores, láseres (E16) | sí, solo con cambios |
+| `balanceUiStore` | Overlay de la Válvula de Balanza; ÚNICO grabador de decisiones (E08) | no |
+| `storyStore` | Runtime narrativo: cola de beats, registro disparado (RF-094, E09b) | no |
+| `interludeStore` / `fadeStore` | Interludios de la Confitería y fundidos de escena (E09b, E13) | no |
+| `menuStore` / `pauseMenuStore` | Menú principal y pausa con navegación por foco (E19) | no |
+| `keymapStore` | Overlay de controles rebindable (issue #70) | no |
+| `endingStore` / `endingFlowStore` | Cómputo del final (4/4, ≥5) y dirección de la escena de final (E17) | no |
 
 ### 2.3 Runtimes (estado mutable por frame, fuera de stores)
 
@@ -84,10 +91,7 @@ Lo que cambia cada frame vive en objetos de módulo de lectura directa, nunca en
 
 ### 2.4 Eventos (`core/events/GameEventMap`)
 
-Implementados:
-
-| Grupo | Canales |
-| --- | --- |
+El mapa completo tiene **78 canales**. Los grupos fundacionales (v1.0):
 | App y ajustes | `game:phase-changed` · `settings:quality-changed` · `settings:volume-changed` · `settings:colorblind-changed` · `settings:reduce-aberration-changed` · `settings:subtitles-changed` · `camera:mode-changed` · `debug:panel-toggled` |
 | Entidades | `entity:spawned` · `entity:removed` · `interaction:hover-start` · `interaction:hover-end` · `interaction:activated` · `asset:loaded` |
 | Jugador | `player:fell {sourceId}` · `player:died {sourceId}` (desincronización) |
@@ -100,7 +104,7 @@ Implementados:
 
 Cambios de nombre respecto a la v1.0 (el código manda): `harmony:depleted` y `harmony:restored` pasan a ser `harmony:desynced` y `calibration:completed`; `balance:chosen` es `balance:decision-confirmed` (más `balance:effects-applied`); `checkpoint:saved` es `checkpoint:requested`; `player:died {cause}` se divide en `player:fell` y `player:died`; `pulse:released` lleva `origin` en lugar de `position`.
 
-Previstos, aún sin emitir: `enemy:alerted {enemyId, position}`, `enemy:stunned {enemyId, durationMs}`, `boss:phase-changed {phase}`, `boss:defeated {outcome}` y los eventos de beat narrativo ([SPEC 10 §6](10-narrativa-finales.md)).
+Añadidos después de la v1.0 (todos EMITIDOS; 78 canales en total): enemigos (`watcher:*`, `turret:*`, `enemy:fsm-changed`), jefe (`boss:*`, 6 canales: fases, reflectores, derrota), narrativa (`story:*`, `interlude:*`), finales (`ending:*`), puzzles y mecanismos (`puzzle:*`, `gate:*`, `chain:*`, `resonator:*`, `trigger:*`), jugador (salto, aterrizaje, interacción con válido), ajustes adicionales y nivel. La fuente canónica es `core/events/game-events.ts`.
 
 ### 2.5 Entidades (`entities/`)
 
@@ -108,16 +112,16 @@ Previstos, aún sin emitir: `enemy:alerted {enemyId, position}`, `enemy:stunned 
 | --- | --- | --- |
 | `BaseActor` | Cuerpo Rapier opcional + visual *placeholder* + `onTick(body, delta)` | hecho |
 | `InteractiveNode` | Hover y activación por el bus; registro en `gameStore` | hecho |
-| `Player` | Compone `BaseActor` (`kinematicPosition`) + `KinematicCharacterController` | hecho; sin modelo ni animaciones (E07d) |
+| `Player` | Compone `BaseActor` (`kinematicPosition`) + `KinematicCharacterController` | hecho (modelo `char.juan` + mocap Mixamo desde E07d/#58; salto variable #189) |
 | `KillVolume` | Compone `InteractiveNode`; AABB que emite `player:fell` | hecho |
 | `DamageVolume` + `DamageVolumeCoordinator` | Compone `InteractiveNode`; AABB de daño y único dueño del tick | hecho |
-| `FrequencyNode` | Emisor o receptor declarativo; registro en `frequencyNodeRegistry` | hecho; visual de disco *placeholder* |
-| `CalibrationStation` | Canal de 2 s + restauración + checkpoint | hecho; visual *placeholder* |
-| `KinematicCarrier`, `TriggerVolume` | Transportador genérico y disparador de eventos ([SPEC 13 §5](13-fisica-plataformas-peligros.md)) | pendiente (E07c) |
-| `BalanceValve` | Válvula de la Balanza | pendiente (E08) |
-| `WatcherAutomaton`, `RailHound`, `SearchlightTurret`, `SparkSwarm` | Enemigos con FSM en `onTick` | pendiente (E09, E11, E13, E15) |
-| `MovingPlatform` (pistón, ascensor, palco), `Floodgate`, `GravityZone`, `ShadowCaster` | Componentes de escena gobernados por frecuencia | parcial (E11/#12 parte 1): `scene/MovingPlatform.tsx` — envoltorio declarativo sobre `KinematicCarrier` (modos `linear`/`rotor`/`ring`, gobierno RF-016: el efecto del receptor escala el ciclo vía `governanceRef`, sin React state); resto pendiente (E10–E15) · **`ShadowCaster` hecho (E13/#14 parte 2):** `scene/ShadowCaster.tsx` — reflector genérico con foco real con sombras; rotor gobernado por receptor (la inyección gira, sin efecto queda estacionado), foco de detección VIVO registrado en `core/systems/reflectorFocus` y `castShadow` por proximidad de cámara (40 m, escritura de propiedad por frame, sin React state) |
-| `BossMoloch` | Orquestador de fases | pendiente (E16) |
+| `FrequencyNode` | Emisor o receptor declarativo; registro en `frequencyNodeRegistry` | hecho (assets Blender reales desde E08) |
+| `CalibrationStation` | Canal de 2 s + restauración + checkpoint | hecho (asset real desde E08) |
+| `KinematicCarrier`, `TriggerVolume` | Transportador genérico y disparador de eventos ([SPEC 13 §5](13-fisica-plataformas-peligros.md)) | hecho (E07c) |
+| `BalanceValve` | Válvula de la Balanza (8: N1–N7 de nivel + la de N8, #112) | hecho (E08) |
+| `WatcherAutomaton`, `RailHound`, `SearchlightTurret`, `SparkSwarm` | Enemigos con FSM en `onTick` | hecho (E09, E11, E13, E15) |
+| Componentes de escena gobernados por frecuencia | `MovingPlatform` (lineal/rotor/anillo), `Floodgate`, `GravityZone` (inversión real #174), `ShadowCaster`, `WaterChamber`, `DrawbridgePuzzle`, `ResonanceChainConductor`, `DualGateConductor` | hecho (E07c–E15) |
+| `BossMoloch` | Orquestador de fases + anillos + reflectores de la cúpula (#129) + torretas/enjambres de acceso (#130) | hecho (E16) |
 
 Convención: los actores con cuerpo físico **componen** `BaseActor`; las entidades interactivas componen `InteractiveNode` como hijo (`KillVolume`, `DamageVolume`) o replican su contrato de registro (`FrequencyNode`, `CalibrationStation`). Antes de duplicar ese contrato una tercera vez, añadir el punto de extensión a la base.
 
@@ -130,15 +134,19 @@ Un nivel son tres piezas (receta documentada en `levelFramework.tsx`):
 3. **Entrada** `LevelNN.tsx`: composición fina que mapea los datos sobre las piezas compartidas (`LevelAmbience`, `LevelKit`, `LevelFloors`, `LevelSpawn`, `LevelSign`, `LevelFrequencySystems`) más los mecanismos de puzle propios del nivel.
 
 - Los mecanismos de puzle son componentes de escena (presentación, cinemática y consumo del efecto del receptor). Las **reglas** viven en `core`: validaciones del Diapasón, latches (`saveStore`), Balanza y, más adelante, la cadena de resonancia.
-- Sin división de código por nivel. **Flujo de campaña v0 (E07e parte 3):** el build de producción arranca en el nivel del guardado (`resolveBootLevelId` sobre el `levelId` del E05) o en N1 en partida nueva — `campaignStore` + `CampaignScene`, con registro de niveles en `scene/levels/index.ts`. `level:completed` con nivel siguiente avanza (persiste el guardado en la entrada del siguiente, fase `loading`, la pantalla de carga cubre la transición); sin nivel siguiente muestra el panel de fin de demo. Las escenas `?scene=` quedan como overrides solo en desarrollo (`import.meta.env.DEV`).
+- Sin división de código por nivel para las reglas (viven en `core`). **Flujo de campaña completo:** el build de producción arranca en el nivel del guardado o en N1 en partida nueva — `campaignStore` + `CampaignScene`, registro de los 8 niveles + arena en `scene/levels/index.ts`. `level:completed` avanza con guardado en la entrada del siguiente; N8 desemboca en la secuencia de final (`EndingDirector`). Las escenas `?scene=` quedan como overrides solo en desarrollo (`import.meta.env.DEV`).
 
 | Escena de desarrollo | Contenido | Etapa |
 | --- | --- | --- |
 | `?scene=sandbox` | Terreno de prueba de control: rampas 15°/30°/45°, escalera de 0.3 m, huecos de salto, pasillo de muros finos, foso letal | E02 |
-| `?scene=frequency` | Sala de pruebas del Diapasón, la Estabilidad, la Calibración y el guardado: 3 emisores, 4 receptores, volúmenes de daño, `st-n1-01` | E03, E05 |
+| `?scene=frequency` | Sala de pruebas del Diapasón, la Estabilidad, la Calibración y el guardado | E03, E05 |
 | `?scene=kit` | Vitrina de las 20 piezas del kit | E06 |
 | `?scene=demo` | Demo del scaffold (fixtures de física + balizas); ya no es la escena por defecto | E07e |
-| `?scene=platforms` | Sala de verificación de `MovingPlatform` (E11): barquilla lineal sobre canal, rotor y contenedor en anillo, todos gobernados por una inyección MEDIA en `rx.n3.plataforma` (25 % de velocidad); puentes `__teleport`/`__player`/`__platforms`/`__slowdown` | E11 |
+| `?scene=platforms` | Sala de verificación de `MovingPlatform` (lineal, rotor, anillo) | E11 |
+| `?scene=stealth` | Sala de sigilo: 4 Vigías, cones de detección, alerta en cadena, compuertas frecuencia-accionadas | E09 |
+| `?scene=shadow` | Sala de reflectores: sombra real vs. foco de detección vivo | E13 |
+| `?scene=turret` | Sala de la Torreta Reflectora: barrido, congelado por motor, haz con oclusión | E13 |
+| `?scene=lab` · `?scene=gravity` · `?scene=puz07` · `?scene=swarm` · `?scene=barolo` · `?scene=teatro` · `?scene=water` · `?scene=balance` · `?scene=watcher-clip` | Salas de verificación de N7 (gravedad real), Enjambre, Barolo, Teatro, agua de N4, Balanza y clips del Vigía | E10–E15 |
 
 Cada escena de desarrollo expone puentes `window.__*` de verificación (teletransporte, llenado de ranuras, estado del Diapasón). Son código de desarrollo: no llegan al build de producción.
 
@@ -174,8 +182,14 @@ Verificación: `npm run assets:verify` carga cada `.glb` con el mismo `GLTFLoade
     "quality": "high", "subs": true, "colorblind": false,
     "reduceAberration": false,             // opcional (aditivo); ausente en guardados antiguos
     "sensitivity": 0.12,                   // opcional (aditivo); rad/px
+    "subtitleSize": "normal",              // opcional (aditivo, E19): 'small' | 'normal' | 'large'
+    "revealLayers": { "cables": true },    // opcional (aditivo, #124); entrada ausente = capa activada
+    "reduceFlicker": false,                // opcional (aditivo, #124)
+    "mouseEnabled": false,                 // opcional (aditivo, #163): entrada de gameplay por ratón
+    "musicVolume": 0,                      // opcional (aditivo, #181): por defecto 0 (música apagada)
     "volumes": { "master": 0.8, "ambient": 0.7, "mechanic": 0.9, "ui": 0.8 }
-  }
+  },
+  "storyBeatsFired": ["story.n1.clara-anden"]  // opcional (aditivo, E09b): beats ya disparados
 }
 ```
 
@@ -185,8 +199,8 @@ Reglas:
 - **Carga** al arrancar, antes de montar React. Si `schemaVersion` difiere o la validación estricta falla, el guardado se descarta y se arranca limpio con `save:discarded` (el aviso en pantalla llega en E19).
 - `puzzlesSolved` admite ids de puzle y sub-flags con espacio de nombres ([SPEC 13 §8](13-fisica-plataformas-peligros.md)). Solo el id simple cuenta como «resuelto».
 - `settings.colorblind` es un booleano (patrones por banda activados o no); el bus `mechanics` se serializa como `mechanic`. `sourceId` de una muestra no se persiste.
-- `settings.reduceAberration` y `settings.sensitivity` son opcionales (cambio aditivo, `schemaVersion` sigue en 1): los guardados que no los traen cargan con sus valores por defecto ([RF-106](01-requisitos-funcionales.md)).
-- El checkpoint de la Válvula de Balanza apunta a la **entrada del nivel siguiente** ([SPEC 05 §4.1](05-estabilidad-progreso.md)); mientras solo exista el nivel 1, cae a la entrada del nivel actual — nunca es `null`.
+- `settings.reduceAberration`, `settings.sensitivity`, `settings.subtitleSize`, `settings.revealLayers`, `settings.reduceFlicker`, `settings.mouseEnabled`, `settings.musicVolume` y `storyBeatsFired` son opcionales (cambios aditivos, `schemaVersion` sigue en 1): los guardados que no los traen cargan con sus valores por defecto ([RF-106](01-requisitos-funcionales.md), RF-094).
+- El checkpoint de la Válvula de Balanza apunta a la **entrada del nivel siguiente** ([SPEC 05 §4.1](05-estabilidad-progreso.md)); en N8 (sin nivel siguiente) cae a la entrada del nivel actual — nunca es `null`.
 - El **snapshot de sesión** (`checkpointStore`: posición, yaw, ranuras, puzles) nunca se persiste: sirve solo al respawn.
 - **Evolución del esquema:** un cambio aditivo (campo nuevo, opcional, con valor por defecto) mantiene `schemaVersion: 1`; un cambio incompatible sube la versión y descarta los guardados anteriores. Antes del release 0.9 se prefieren cambios aditivos.
 
@@ -201,7 +215,7 @@ Reglas:
 
 ## 6. Estándares transversales
 
-- **Idioma:** código, comentarios, commits e issues en inglés (AGENTS.md, regla 4). El texto de jugador es en español a través del catálogo de claves ([SPEC 11 §6](11-ui-hud.md)). La documentación de diseño (GDD, spec, plan) está escrita en español; AGENTS.md pide documentación en inglés: es una discrepancia abierta que debe resolver el proyecto. Mientras tanto, no se mezclan idiomas dentro de un mismo documento.
+- **Idioma:** código, comentarios, commits e issues en inglés (AGENTS.md, regla 4). El texto de jugador es en español a través del catálogo de claves ([SPEC 11 §6](11-ui-hud.md)). La documentación de diseño (GDD, spec, plan) está escrita en español y **está eximida** de la regla 4 por decisión del owner (#136, reflejada en AGENTS.md).
 - **Frame:** nada de estado React por frame (AGENTS.md, regla 1). Lo mutable por frame va en runtimes (§2.3). El snapshot `readInput()` se consume exactamente una vez por frame, en el tick del jugador; los demás sistemas consultan `isActionHeld`.
 - **Orden de montaje:** el coordinador de daño se monta después de sus volúmenes; los transportadores, antes que `<Player>`; los mecanismos que leen el registro de nodos, después de sus `FrequencyNode`.
 - **Escena compone, `core` decide:** la escena no inventa reglas. Puede implementar la cinemática y la presentación de un mecanismo; las validaciones, los latches y los cómputos van en `core`.
