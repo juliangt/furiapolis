@@ -1,8 +1,8 @@
 # SPEC 12 — Audio procedural (Web Audio API)
 
-> Estado: v1.1 · Fecha: 2026-11-23 · **Implementación:** motor v0 (E03) + latido y stings de calibración (E05); el resto llega en E18 · Fuente: [GDD §10](../gdd_furiapolis.md) · Cubre RF-110…RF-116. Cero bancos de audio grandes: síntesis en tiempo real que responde al valor exacto en Hz.
+> Estado: v1.2 · Fecha: 2026-11-27 · **Implementación:** motor completo (E18: espacial, ambiente, stings, presupuesto de voces, pausa) + capa de música procedural (#172, apagada por defecto con volumen propio #181) · Fuente: [GDD §10](../gdd_furiapolis.md) · Cubre RF-110…RF-116. Cero bancos de audio grandes: síntesis en tiempo real que responde al valor exacto en Hz.
 >
-> v1.1 registra lo que el motor v0 ya hace, unifica los nombres de los estratos (D-16) y añade el audio espacial de los emisores como requisito propio (RF-116).
+> v1.1 registra el motor v0, unifica los nombres de los estratos (D-16) y añade el audio espacial como requisito propio (RF-116). v1.2 refleja el cierre de E18 (#145).
 
 ---
 
@@ -96,7 +96,7 @@ Ids canónicos de estrato: `abisal`, `portuario`, `civico`, `celeste` (E18/#19 r
 
 - Límite de 24 voces simultáneas; los emisores lejanos se degradan a silencio con pulso visual. **Hecho (E18):** presupuesto de voces (`VoiceBudget`, `core/audio/voiceBudget.ts`; cap `VOICE_BUDGET_CONFIG.maxVoices = 24` en `audio.config.ts`). Una "voz" = una entrada de `voices` de un `ToneSpec`/`SustainedVoiceSpec`. Política de expulsión: prioridad latido > stings > murmullo > ambiente > espacial; se roba primero la prioridad más baja y, dentro del mismo nivel, el más antiguo (FIFO); nunca se roba la misma prioridad o una superior — si aun expulsando todo lo estrictamente inferior no cabe, la petición se descarta. Los one-shots expulsados se cortan al instante; las voces sostenidas se liberan con su cola de fade.
 - El audio respeta el reloj de juego (hecho, E18): en pausa el latido, el ambiente, el murmullo y los emisores espaciales se detienen/liberan vía `game:phase-changed`; ninguna suscripción de store re-arma temporizadores en pausa, y los cambios de estrato en pausa no crean voces (el `resume()` re-fadea).
-- Volúmenes por bus y maestro leídos de `settingsStore` y aplicados en vivo con `setTargetAtTime` (constante `AUDIO_VOLUME_SMOOTHING_S`): cambios de ajustes sin clics (RF-113; la pantalla de ajustes es E19, el cableado motor es E18).
+- Volúmenes por bus y maestro leídos de `settingsStore` y aplicados en vivo con `setTargetAtTime` (constante `AUDIO_VOLUME_SMOOTHING_S`): cambios de ajustes sin clics (RF-113; la pantalla de Ajustes está hecha desde E19).
 - Todo parámetro (ganancias, filtros, alcances) en `audio.config.ts`.
 - Sin muestras en v1; si un sting requiere una textura irreproducible, se admite una muestra ≤ 200 KB (presupuesto global de audio < 2 MB, RF-115).
 
