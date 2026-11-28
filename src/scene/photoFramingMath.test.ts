@@ -3,6 +3,7 @@ import {
   boundsCenter,
   boundsRadius,
   framingOrbitPose,
+  orbitCenterPose,
   orbitPlayerPose,
   type SceneBounds,
 } from './photoFramingMath';
@@ -107,5 +108,39 @@ describe('orbitPlayerPose', () => {
     const pose = orbitPlayerPose(px, py, pz, 0, 0.2, -5);
     expect(pose.position[2]).toBeCloseTo(pz + 1.5, 5);
     expect(pose.position[1]).toBeCloseTo(py + 0.4, 5);
+  });
+});
+
+describe('orbitCenterPose', () => {
+  it('orbits the center at the requested distance (yaw 0 → +Z)', () => {
+    const pose = orbitCenterPose(10, 2, -4, 0, 10, 30);
+    expect(pose.target).toEqual([10, 2, -4]);
+    const offset = Math.hypot(
+      pose.position[0] - 10,
+      pose.position[1] - 2,
+      pose.position[2] + 4,
+    );
+    expect(offset).toBeCloseTo(30, 5);
+    expect(pose.position[2]).toBeGreaterThan(-4);
+  });
+
+  it('yaw rotates around the center', () => {
+    const pose = orbitCenterPose(0, 0, 0, 90, 0, 20);
+    expect(pose.position[0]).toBeCloseTo(20, 5);
+    expect(pose.position[2]).toBeCloseTo(0, 5);
+  });
+
+  it('pitch lifts the camera and clamps extremes', () => {
+    const flat = orbitCenterPose(0, 0, 0, 0, 0, 20);
+    const high = orbitCenterPose(0, 0, 0, 0, 60, 20);
+    expect(high.position[1]).toBeGreaterThan(flat.position[1]);
+    expect(
+      orbitCenterPose(0, 0, 0, 0, 200, 20).position[1],
+    ).toBeCloseTo(orbitCenterPose(0, 0, 0, 0, 85, 20).position[1], 5);
+  });
+
+  it('clamps tiny distances to 2 m', () => {
+    const pose = orbitCenterPose(0, 0, 0, 0, 0, 0.1);
+    expect(pose.position[2]).toBeCloseTo(2, 5);
   });
 });

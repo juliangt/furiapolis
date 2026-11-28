@@ -68,6 +68,32 @@ export function framingOrbitPose(
 }
 
 /**
+ * Tripod orbit around an explicit center at a fixed distance — the bridge's
+ * player-anchored establishing shot (level playfield scale is hand-tuned,
+ * so the radius is a plain parameter, not derived from scene bounds).
+ */
+export function orbitCenterPose(
+  centerX: number,
+  centerY: number,
+  centerZ: number,
+  yawDeg: number,
+  pitchDeg: number,
+  distanceM: number,
+): FramingPose {
+  const yaw = (yawDeg * Math.PI) / 180;
+  const pitch = (Math.max(-85, Math.min(85, pitchDeg)) * Math.PI) / 180;
+  const distance = Math.max(2, distanceM);
+  return {
+    position: [
+      centerX + Math.sin(yaw) * Math.cos(pitch) * distance,
+      centerY + Math.sin(pitch) * distance,
+      centerZ + Math.cos(yaw) * Math.cos(pitch) * distance,
+    ],
+    target: [centerX, centerY, centerZ],
+  };
+}
+
+/**
  * Third-person-ish pose around the player for character shots: camera at
  * `distance` behind the yaw heading and `height` above the capsule center,
  * looking slightly below eye level so the character stays framed with the
