@@ -22,10 +22,10 @@ La ciudad se divide en **cuatro estratos verticales** claramente diferenciados p
 1. **El Estrato Abisal (Cota -60m a -20m — El Subte y las Calderas del Estuario):**
    * *Atmósfera:* Vapor espeso, iluminación naranja volcánico y sombras duras en negro tinta.
    * *Arquitectura:* Túneles abovedados inspirados en las líneas antiguas del subte porteño, muros de ladrillo visto reforzados con vigas de acero remachado, cisternas de agua de río, turbinas hidráulicas gigantes y hornos de fundición.
-2. **El Estrato Portuario e Industrial (Cota -20m a +15m — Los Diques y Silos):**
+2. **El Estrato Portuario e Industrial (Cota -20m a +30m — Los Diques y Silos; incluye el Palacio de las Aguas, N4, a +25m):**
    * *Atmósfera:* Niebla húmeda gris-azulada, luces de sodio amarillas, reflectores de búsqueda y lluvia fina.
    * *Arquitectura:* Inspirada en Puerto Madero, Dock Sud y Barracas: silos de grano convertidos en condensadores de energía, grúas pórtico colosales, puentes transbordadores de hierro (estilo Puente Nicolás Avellaneda) y galpones ferroviarios.
-3. **El Estrato Cívico y Residencial (Cota +15m a +120m — Las Avenidas y Pasajes):**
+3. **El Estrato Cívico y Residencial (Cota +30m a +120m — Las Avenidas y Pasajes):**
    * *Atmósfera:* Contraste marcado entre calles sombrías y fachadas iluminadas por farolas monumentales.
    * *Arquitectura:* Avenidas anchas de escala sobrehumana (inspiradas en Av. de Mayo y Diagonal Norte), edificios con mansardas, cúpulas metálicas verdes, galerías comerciales cubiertas con vitrales geométricos y estaciones de tranvía aéreo.
 4. **El Estrato Celeste (Cota +120m a +350m — Las Torres de Cristal y los Jardines Eternos):**
@@ -75,13 +75,14 @@ Cada distrito cuenta con monumentos híbridos que funcionan como niveles o centr
 
 ### 5.1. El Diapasón Cronométrico (Herramienta Principal)
 El Diapasón cuenta con **3 ranuras de frecuencia** (desbloqueables progresivamente) y 4 modos de operación:
-1. **Absorber (`LMB` / Gatillo Izquierdo):** Apunta a un nodo mecánico activo (turbina, péndulo, bobina) y captura su frecuencia exacta en Hertz (`Hz`) y su fase de onda.
-2. **Inyectar (`RMB` / Gatillo Derecho):** Transfiere la frecuencia almacenada a un receptor (compuerta, puente, plataforma, reflector) para alterar su velocidad o estado.
-3. **Invertir Fase (`Q` / Botón Superior):** Invierte la polaridad de la frecuencia almacenada (por ejemplo, convierte un movimiento de elevación en descenso, o una atracción magnética en repulsión).
-4. **Pulso de Resonancia (`R` / Mantener ambos gatillos):** Libera una onda expansiva que paraliza temporalmente a los autómatas cercanos y disipa niebla densa, consumiendo un 25% de la **Estabilidad Armónica**.
+El juego arranca con el ratón desactivado por defecto (opt-in en Ajustes); las teclas canónicas son:
+1. **Absorber (`Z` / `LT` mantenido):** Apunta a un nodo mecánico activo (turbina, péndulo, bobina) y captura su frecuencia exacta en Hertz (`Hz`) y su fase de onda.
+2. **Inyectar (`C` / `RT` mantenido):** Transfiere la frecuencia almacenada a un receptor (compuerta, puente, plataforma, reflector) para alterar su velocidad o estado.
+3. **Invertir Fase (`Q` / `LB`):** Invierte la polaridad de la frecuencia almacenada (por ejemplo, convierte un movimiento de elevación en descenso, o una atracción magnética en repulsión).
+4. **Pulso de Resonancia (`R` / `RB` mantenido):** Libera una onda expansiva que paraliza temporalmente a los autómatas cercanos (Vigía, Torreta y Enjambre) y disipa niebla densa, consumiendo un 25% de la **Estabilidad Armónica**.
 
 ### 5.2. Visión Esquemática (Modo Expresionista)
-Al activar el visor óptico (`Tab` / `V`), el renderizado en Three.js cambia mediante un shader personalizado:
+Al activar el visor óptico (`V` / clic en `L3`), el renderizado en Three.js cambia mediante un shader personalizado:
 * La geometría sólida pasa a un estilo de plano arquitectónico en blanco, negro y líneas de contorno.
 * Se revelan cables ocultos bajo el suelo, tuberías de presión dentro de los muros y los **conos de visión** de los Autómatas Vigía.
 * Cada frecuencia tiene un código visual y sonoro único:
@@ -92,7 +93,7 @@ Al activar el visor óptico (`Tab` / `V`), el renderizado en Three.js cambia med
 ### 5.3. Estabilidad Armónica (Salud y Tensión)
 No existe barra de vida numérica. La integridad de Juan se mide por su **Estabilidad Armónica**:
 * **Fuentes de daño:** Exposición prolongada a zonas desincronizadas, chorros de vapor a alta presión, descargas eléctricas y haces de detección de los Autómatas.
-* **Feedback visual y sonoro (Three.js Post-Processing):** A medida que baja la estabilidad, aumenta la aberración cromática en los bordes de pantalla, las sombras del entorno se alargan de forma antinatural (guiño al cine expresionista) y el latido mecánico del audio se acelera.
+* **Feedback visual y sonoro (Three.js Post-Processing):** A medida que baja la estabilidad, aumenta la aberración cromática en los bordes de pantalla, las sombras del entorno se alargan de forma antinatural (guiño al cine expresionista — **aplazado**: decisión pendiente en el issue #133) y el latido mecánico del audio se acelera.
 * **Recuperación:** Interactuar con **Estaciones de Calibración** (altares de bronce con diapasones maestros) restaura la estabilidad al 100% y guarda el progreso.
 
 ### 5.4. La Balanza de Furiápolis (Decisiones y Consecuencias)
@@ -133,15 +134,15 @@ La campaña cubre un ciclo completo del Reloj de Diez Horas, ascendiendo desde l
 
 ### Nivel 6: El Teatro Colón Mecánico *(Cota +95m)*
 * **Ambientación:** Un auditorio colosal donde los palcos son plataformas móviles y el foso de la orquesta es un mecanismo de engranajes acústicos.
-* **Objetivo:** Afinar los cuatro resonadores del escenario para abrir el paso hacia el puente aéreo del Coloso Kavanagh-Moloch.
+* **Objetivo:** Afinar los tres resonadores del escenario para abrir el paso hacia el puente aéreo del Coloso Kavanagh-Moloch.
 * **Mecánica clave:** **Puzles Acústicos y Resonancia en Cadena**. Encadenar frecuencias en un orden específico antes de que el eco se disipe.
 
 ### Nivel 7: La Torre Barolo-Rotwang *(Cota +140m a +240m)*
 * **Ambientación:** Ascenso vertiginoso por una estructura de escaleras helicoidales, pasarelas de cristal sobre el vacío y bobinas eléctricas gigantes.
 * **Objetivo:** Alcanzar el laboratorio de Varga en la cúpula y desconectar el emisor de pulsos que somete a los turnos obreros.
-* **Mecánica clave:** **Gravedad Alterada y Alta Frecuencia**. Navegar campos electromagnéticos que invierten o reducen la gravedad al cambiar la frecuencia de las bobinas.
+* **Mecánica clave:** **Gravedad Alterada y Alta Frecuencia**. Navegar campos electromagnéticos que invierten (caminar por el techo) o reducen la gravedad al cambiar la frecuencia de las bobinas.
 
-### Nivel 8: La Cúpula de Babel y el Obelisco Cronométrico *(Cota +350m)*
+### Nivel 8: La Arena del Corazón — Cúpula de Babel *(Cota +350m)*
 * **Ambientación:** La cúspide absoluta de Furiápolis. Una plataforma circular suspendida sobre el mar de nubes y rascacielos iluminados, bajo una tormenta eléctrica.
 * **Objetivo:** Enfrentar y estabilizar a **MOLOCH-DEL-PLATA (El Corazón de Furiápolis)**.
 
