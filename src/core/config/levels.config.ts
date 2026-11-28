@@ -166,18 +166,24 @@ const LEVEL_01: LevelDefinition = {
   // heavily filtered — a bandoneón leaking from a subnet café two levels up.
   music: 'subte',
   ambience: {
-    fog: { color: '#c2571e', density: 0.022 },
+    // Issue #221: fog thinned (0.022 → 0.018) and desaturated a step — the
+    // old values replaced 30–60% of every surface color with saturated orange
+    // inside the 0–40 m gameplay band.
+    fog: { color: '#a54b20', density: 0.018 },
     accents: [
-      { color: '#ff8a3d', intensity: 24, distance: 26, decay: 2, position: [-30, 4, 0] },
+      { color: '#ff8a3d', intensity: 24, distance: 26, decay: 2, position: [-34, 4, 0] },
       { color: '#ffb15e', intensity: 24, distance: 26, decay: 2, position: [8, 4, 0] },
       { color: '#e8a94f', intensity: 18, distance: 26, decay: 2, position: [50, 5, 0] },
     ],
     // E08 part 1 (issue #9): per-stratum light rig moved from the global
     // scaffold into the manifest. Abisal (SPEC 09 N1): dense orange fog,
     // HARD shadows (one shadowed key), warm sodium key vs. cold rim.
+    // Issue #221: ambient/fill lifted off near-black so unlit PBR surfaces
+    // (metalness 0.55–0.85, diffuse ∝ (1−metalness)) don't crush to black;
+    // first accent moved over the spawn platform (was x=−30, spawn x=−34).
     lighting: {
-      ambient: { color: '#3a2318', intensity: 0.5 },
-      hemisphere: { sky: '#9a5c38', ground: '#180d08', intensity: 0.4 },
+      ambient: { color: '#4a3020', intensity: 0.8 },
+      hemisphere: { sky: '#9a5c38', ground: '#180d08', intensity: 0.5 },
       key: {
         color: '#ffcf9a',
         intensity: 2.4,
@@ -185,15 +191,17 @@ const LEVEL_01: LevelDefinition = {
         shadow: { bias: -0.0004, normalBias: 0.02, cameraExtent: 62 },
       },
       rim: { color: '#4a6a96', intensity: 1.3, position: [-32, 16, -28] },
-      fill: { color: '#5c3624', intensity: 0.5, position: [-20, 10, 26] },
-      // Cheap volumetric pools (shadow-free spots read through the fog).
+      fill: { color: '#5c3624', intensity: 0.8, position: [-20, 10, 26] },
+      // Cheap volumetric pools (shadow-free spots read through the fog). The
+      // first pool lights the spawn platform itself (issue #221).
       spots: [
+        { color: '#ffb877', intensity: 180, position: [-34, 8.2, 0], target: [-34, 0, 0], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
         { color: '#ffb877', intensity: 180, position: [7.5, 8.2, 0], target: [7.5, 0, 0], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
         { color: '#ffb877', intensity: 160, position: [30, 7.5, 0], target: [30, 0, 0], angle: 0.45, penumbra: 0.7, distance: 18, decay: 1.6 },
         { color: '#ffc98f', intensity: 180, position: [52, 8.5, 0], target: [52, 0, 0], angle: 0.5, penumbra: 0.6, distance: 20, decay: 1.6 },
       ],
     },
-    ibl: { intensity: 0.5 },
+    ibl: { intensity: 0.6 },
     postPreset: 'abisal',
   },
   spawn: { position: [-34, 0], yaw: 0 },
@@ -218,7 +226,8 @@ const LEVEL_02: LevelDefinition = {
   ambience: {
     // Same Abisal fog family as N1, a touch thinner and darker (higher
     // stratum, bigger hall — the vertical volume must read through it).
-    fog: { color: '#b04a18', density: 0.02 },
+    // Issue #221: thinned/desaturated in step with N1.
+    fog: { color: '#9c451c', density: 0.017 },
     accents: [
       { color: '#ff8a3d', intensity: 26, distance: 30, decay: 2, position: [203, 6, 0] },
       { color: '#ffb15e', intensity: 26, distance: 30, decay: 2, position: [218, 8, 0] },
@@ -227,9 +236,10 @@ const LEVEL_02: LevelDefinition = {
     ],
     // Abisal light rig (one shadowed key + cold rim + warm spots), aimed at
     // the boiler hall: spots pool over the climb, the pit and the center top.
+    // Issue #221: ambient/fill lifted off near-black (same rationale as N1).
     lighting: {
-      ambient: { color: '#38210f', intensity: 0.5 },
-      hemisphere: { sky: '#94542e', ground: '#150b06', intensity: 0.4 },
+      ambient: { color: '#452a15', intensity: 0.8 },
+      hemisphere: { sky: '#94542e', ground: '#150b06', intensity: 0.5 },
       key: {
         color: '#ffcf9a',
         intensity: 2.4,
@@ -237,7 +247,7 @@ const LEVEL_02: LevelDefinition = {
         shadow: { bias: -0.0004, normalBias: 0.02, cameraExtent: 40 },
       },
       rim: { color: '#4a6a96', intensity: 1.4, position: [176, 20, -30] },
-      fill: { color: '#5c3624', intensity: 0.5, position: [252, 14, 30] },
+      fill: { color: '#5c3624', intensity: 0.8, position: [252, 14, 30] },
       spots: [
         { color: '#ffb877', intensity: 190, position: [206, 9, 9], target: [206, 0, 9], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
         { color: '#ffb877', intensity: 190, position: [227, 9, 7.5], target: [227, 1.6, 7.5], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
@@ -245,7 +255,7 @@ const LEVEL_02: LevelDefinition = {
         { color: '#ff9a4d', intensity: 170, position: [218, 9, -9], target: [218, -6.9, -9], angle: 0.5, penumbra: 0.7, distance: 24, decay: 1.6 },
       ],
     },
-    ibl: { intensity: 0.5 },
+    ibl: { intensity: 0.6 },
     postPreset: 'abisal',
   },
   // Spawn on the ground ring, west side, facing east along the south lane.
@@ -288,9 +298,10 @@ const LEVEL_03: LevelDefinition = {
     ],
     // Portuario light rig: cold overcast key (the only shadow light), warm
     // sodium rim/fill accents, sodium spot pools on the docks.
+    // Issue #221: ambient/fill lifted for the shared readability baseline.
     lighting: {
-      ambient: { color: '#24303e', intensity: 0.55 },
-      hemisphere: { sky: '#54657a', ground: '#141a22', intensity: 0.45 },
+      ambient: { color: '#2c3a4a', intensity: 0.8 },
+      hemisphere: { sky: '#54657a', ground: '#141a22', intensity: 0.55 },
       key: {
         color: '#cdd6e2',
         intensity: 1.9,
@@ -298,8 +309,9 @@ const LEVEL_03: LevelDefinition = {
         shadow: { bias: -0.0004, normalBias: 0.02, cameraExtent: 60 },
       },
       rim: { color: '#b87a3a', intensity: 1.1, position: [-46, 18, -30] },
-      fill: { color: '#2e3c4c', intensity: 0.5, position: [40, 14, 40] },
+      fill: { color: '#2e3c4c', intensity: 0.75, position: [40, 14, 40] },
       spots: [
+        { color: '#ffb877', intensity: 180, position: [-28, 8, 32], target: [-28, 0, 32], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
         { color: '#ffb877', intensity: 180, position: [-8, 8, 30], target: [-8, 0, 30], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
         { color: '#ffb877', intensity: 180, position: [0, 8, 22], target: [0, 0, 22], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
         { color: '#ffb877', intensity: 160, position: [5, 8, 5], target: [5, 0, 5], angle: 0.45, penumbra: 0.7, distance: 18, decay: 1.6 },
@@ -341,7 +353,8 @@ const LEVEL_04: LevelDefinition = {
     // Portuario INTERIOR (SPEC 09 N4): the same blue-grey family as N3 but
     // thicker (sealed iron halls, no open sky) and dimmer — sodium accents +
     // wet teal glints carry the "agua" read through the fog.
-    fog: { color: '#3c4854', density: 0.02 },
+    // Issue #221: lightened/thinned so the iron halls don't crush to black.
+    fog: { color: '#485665', density: 0.017 },
     accents: [
       { color: '#ffb15e', intensity: 22, distance: 26, decay: 2, position: [4, 6, 8] },
       { color: '#ffb15e', intensity: 22, distance: 26, decay: 2, position: [22, 6, -8] },
@@ -350,10 +363,10 @@ const LEVEL_04: LevelDefinition = {
     ],
     // Interior light rig: one cold shadowed key high in the atrium vault,
     // warm sodium rim/fill, sodium spot pools per room (atrium, galleries,
-    // tank hall).
+    // tank hall). Issue #221: ambient/fill lifted.
     lighting: {
-      ambient: { color: '#1e2830', intensity: 0.5 },
-      hemisphere: { sky: '#48586a', ground: '#10151b', intensity: 0.4 },
+      ambient: { color: '#2a3642', intensity: 0.75 },
+      hemisphere: { sky: '#48586a', ground: '#10151b', intensity: 0.5 },
       key: {
         color: '#cdd6e2',
         intensity: 1.7,
@@ -361,7 +374,7 @@ const LEVEL_04: LevelDefinition = {
         shadow: { bias: -0.0004, normalBias: 0.02, cameraExtent: 40 },
       },
       rim: { color: '#b87a3a', intensity: 1.0, position: [-20, 14, -24] },
-      fill: { color: '#2e3c4c', intensity: 0.45, position: [56, 12, 24] },
+      fill: { color: '#2e3c4c', intensity: 0.7, position: [56, 12, 24] },
       spots: [
         { color: '#ffb877', intensity: 170, position: [6, 8, 8], target: [6, 0, 8], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
         { color: '#ffb877', intensity: 170, position: [21, 8, 0], target: [21, 0, 0], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
@@ -418,10 +431,12 @@ export const LEVEL_05: LevelDefinition = {
     ],
     // Colosal light rig: one cold MOON key (the only shadow light — it gives
     // the avenue its ambient shadow structure), sodium rim/fill, warm spot
-    // pools per zone plaza.
+    // pools per zone plaza. Issue #221: ambient/fill lifted MODERATELY — the
+    // reflector mechanic needs "lit vs shadow" contrast, so this stratum
+    // keeps the darkest baseline of the campaign.
     lighting: {
-      ambient: { color: '#1c2430', intensity: 0.45 },
-      hemisphere: { sky: '#3e4e64', ground: '#10141b', intensity: 0.4 },
+      ambient: { color: '#26303e', intensity: 0.65 },
+      hemisphere: { sky: '#3e4e64', ground: '#10141b', intensity: 0.5 },
       key: {
         color: '#b8c4d6',
         intensity: 1.6,
@@ -429,7 +444,7 @@ export const LEVEL_05: LevelDefinition = {
         shadow: { bias: -0.0004, normalBias: 0.02, cameraExtent: 70 },
       },
       rim: { color: '#b87a3a', intensity: 1.0, position: [-40, 20, -36] },
-      fill: { color: '#2a3546', intensity: 0.45, position: [150, 18, 36] },
+      fill: { color: '#2a3546', intensity: 0.65, position: [150, 18, 36] },
       spots: [
         { color: '#ffb877', intensity: 170, position: [25, 10, 8], target: [25, 0, 4], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
         { color: '#ffb877', intensity: 170, position: [60, 10, -8], target: [60, 0, -4], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
@@ -474,7 +489,8 @@ export const LEVEL_06: LevelDefinition = {
     // Cívico INTERIOR (the auditorium): a touch thicker than the N5 avenue
     // fog (sealed hall), warm brass/gold accent base — the acoustic machinery
     // reads through the fog as glowing rims on the resonators and conduits.
-    fog: { color: '#2a2438', density: 0.018 },
+    // Issue #221: lightened one step (same family as N5).
+    fog: { color: '#332d44', density: 0.016 },
     accents: [
       { color: '#e8a94f', intensity: 22, distance: 30, decay: 2, position: [-12, 8, -10] },
       { color: '#e8a94f', intensity: 22, distance: 30, decay: 2, position: [0, 9, 10] },
@@ -483,9 +499,10 @@ export const LEVEL_06: LevelDefinition = {
     ],
     // Interior light rig: one warm shadowed key over the auditorium core,
     // cold rim from the west exit alcove, warm spot pools per puzzle area.
+    // Issue #221: ambient/fill lifted.
     lighting: {
-      ambient: { color: '#241f30', intensity: 0.5 },
-      hemisphere: { sky: '#4c4460', ground: '#12101a', intensity: 0.4 },
+      ambient: { color: '#322c40', intensity: 0.75 },
+      hemisphere: { sky: '#4c4460', ground: '#12101a', intensity: 0.5 },
       key: {
         color: '#ffd9a0',
         intensity: 1.9,
@@ -493,7 +510,7 @@ export const LEVEL_06: LevelDefinition = {
         shadow: { bias: -0.0004, normalBias: 0.02, cameraExtent: 55 },
       },
       rim: { color: '#4a6a96', intensity: 1.2, position: [-40, 16, -20] },
-      fill: { color: '#3a3050', intensity: 0.45, position: [44, 14, 24] },
+      fill: { color: '#3a3050', intensity: 0.7, position: [44, 14, 24] },
       spots: [
         { color: '#ffc98f', intensity: 190, position: [-2, 10, -10], target: [-2, 1.6, -10], angle: 0.5, penumbra: 0.7, distance: 22, decay: 1.6 },
         { color: '#ffc98f', intensity: 200, position: [0, 11, 8], target: [0, 0.6, 8], angle: 0.55, penumbra: 0.6, distance: 24, decay: 1.6 },
@@ -546,10 +563,10 @@ export const LEVEL_07: LevelDefinition = {
     ],
     // One blinding warm-white shadowed key over the whole tower span
     // (course x −94..67), cold storm rim from the horizon below, warm spot
-    // pools per puzzle area.
+    // pools per puzzle area. Issue #221: ambient/fill lifted.
     lighting: {
-      ambient: { color: '#3a3226', intensity: 0.55 },
-      hemisphere: { sky: '#9a8a68', ground: '#181420', intensity: 0.5 },
+      ambient: { color: '#463d2e', intensity: 0.75 },
+      hemisphere: { sky: '#9a8a68', ground: '#181420', intensity: 0.6 },
       key: {
         color: '#ffe9c0',
         intensity: 2.6,
@@ -557,7 +574,7 @@ export const LEVEL_07: LevelDefinition = {
         shadow: { bias: -0.0004, normalBias: 0.02, cameraExtent: 120 },
       },
       rim: { color: '#4a5a80', intensity: 1.2, position: [40, -10, -30] },
-      fill: { color: '#4a4034', intensity: 0.45, position: [-60, 30, 30] },
+      fill: { color: '#4a4034', intensity: 0.7, position: [-60, 30, 30] },
       spots: [
         { color: '#ffe1a8', intensity: 180, position: [-63, 9, 0], target: [-63, 1, 0], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
         { color: '#ffe1a8', intensity: 180, position: [24.5, 20, 0], target: [24.5, 15.9, 0], angle: 0.5, penumbra: 0.7, distance: 20, decay: 1.6 },
@@ -608,8 +625,9 @@ export const LEVEL_08: LevelDefinition = {
       { color: '#4a5a80', intensity: 18, distance: 50, decay: 2, position: [24, 6, 24] },
     ],
     lighting: {
-      ambient: { color: '#3e3830', intensity: 0.55 },
-      hemisphere: { sky: '#8f8468', ground: '#1a1e28', intensity: 0.5 },
+      // Issue #221: ambient/fill lifted (shared readability baseline).
+      ambient: { color: '#4a443a', intensity: 0.75 },
+      hemisphere: { sky: '#8f8468', ground: '#1a1e28', intensity: 0.6 },
       key: {
         color: '#fff2d4',
         intensity: 2.8,
@@ -617,7 +635,7 @@ export const LEVEL_08: LevelDefinition = {
         shadow: { bias: -0.0004, normalBias: 0.02, cameraExtent: 90 },
       },
       rim: { color: '#5a6a92', intensity: 1.3, position: [-40, 20, -40] },
-      fill: { color: '#4a4436', intensity: 0.45, position: [40, 12, 40] },
+      fill: { color: '#4a4436', intensity: 0.7, position: [40, 12, 40] },
       spots: [
         { color: '#ffc98f', intensity: 200, position: [0, 16, 0], target: [0, 4, 0], angle: 0.5, penumbra: 0.6, distance: 40, decay: 1.6 },
         { color: '#ffb877', intensity: 160, position: [0, 10, 28], target: [0, 0.6, 28], angle: 0.5, penumbra: 0.7, distance: 24, decay: 1.6 },

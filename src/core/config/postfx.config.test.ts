@@ -90,13 +90,23 @@ describe('POST_PRESETS (E08 part 2 — per-stratum post-processing)', () => {
     expect(POST_PRESETS.celeste.vignette.darkness).toBeLessThan(POST_PRESETS.civico.vignette.darkness);
   });
 
-  it('keeps the abisal grading the harshest and the celeste one the brightest (issue #196)', () => {
+  it('keeps the abisal grading the punchiest and the celeste one the brightest (issue #196)', () => {
     // Volcanic-orange chiaroscuro: strongest contrast + saturation push.
     expect(POST_PRESETS.abisal.grading.contrast).toBeGreaterThan(POST_PRESETS.neutral.grading.contrast);
     expect(POST_PRESETS.abisal.grading.saturation).toBeGreaterThan(POST_PRESETS.neutral.grading.saturation);
-    expect(POST_PRESETS.abisal.grading.brightness).toBeLessThan(POST_PRESETS.neutral.grading.brightness);
-    // Storm-lit heights lift the image instead of crushing it.
+    // Storm-lit heights lift the image the most.
     expect(POST_PRESETS.celeste.grading.brightness).toBeGreaterThan(POST_PRESETS.neutral.grading.brightness);
+  });
+
+  // Issue #221 regression: the previous grading stacked with near-black
+  // scene lighting and crushed every stratum to unreadable black. No preset
+  // may darken the image or oversaturate it anymore.
+  it('never crushes brightness or oversaturates the frame (issue #221)', () => {
+    for (const [id, preset] of Object.entries(POST_PRESETS)) {
+      expect(preset.grading.brightness, `${id} brightness`).toBeGreaterThanOrEqual(0);
+      expect(preset.grading.contrast, `${id} contrast`).toBeLessThanOrEqual(0.1);
+      expect(preset.grading.saturation, `${id} saturation`).toBeLessThanOrEqual(0.05);
+    }
   });
 
   it('keeps the abisal grain the heaviest and celeste the lightest (issue #196)', () => {
