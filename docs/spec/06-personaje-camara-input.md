@@ -10,9 +10,9 @@
 
 | § | Tema | Estado a E07 | Etapa que lo cierra |
 | --- | --- | --- | --- |
-| 1 | Controlador de Kael | implementado (cápsula sin modelo) | E02 |
+| 1 | Controlador de Juan | implementado (cápsula sin modelo) | E02 |
 | 1.1 | Parámetros de motor y tope de caída | hecho (E07b) — velocidad terminal de 30 m/s | E07b |
-| 1.3 | Kael riggeado, Diapasón y animación | **hecho** (E07d) — assets `char.kael` y `tool.diapason` hechos y montados; resolver puro (`core/systems/animation.ts`, con tests); integración del `AnimationMixer` en el jugador (`entities/KaelModel.tsx`, fundidos 0.15–0.25 s, detección de aterrizaje, `hurt` como capa de 0.5 s sin tocar la locomoción, Diapasón en `ForkMount` con corrección de −90° en X, stridesync de `walk`/`run` — desde la issue #58 sobre mocap Mixamo retargeteado, cadencia nativa 1.66 / 2.93 m/s, acotado 0.6–2.2); Visión Esquemática con silueta de tinta; revisión en sala de pruebas (E07d parte 7): los 12 estados del controlador reproducen su clip en sandbox y N1; coste del jugador: +85 draw calls / +8,8 k tris sobre N1; asset re-exportado en issue #10 con canales de rotación reales tras el defecto del helper `key_pose` (clips verificados en el .glb y en el motor — ver notas de ejecución de E07d) | E07d |
+| 1.3 | Juan riggeado, Diapasón y animación | **hecho** (E07d) — assets `char.juan` y `tool.diapason` hechos y montados; resolver puro (`core/systems/animation.ts`, con tests); integración del `AnimationMixer` en el jugador (`entities/JuanModel.tsx`, fundidos 0.15–0.25 s, detección de aterrizaje, `hurt` como capa de 0.5 s sin tocar la locomoción, Diapasón en `ForkMount` con corrección de −90° en X, stridesync de `walk`/`run` — desde la issue #58 sobre mocap Mixamo retargeteado, cadencia nativa 1.66 / 2.93 m/s, acotado 0.6–2.2); Visión Esquemática con silueta de tinta; revisión en sala de pruebas (E07d parte 7): los 12 estados del controlador reproducen su clip en sandbox y N1; coste del jugador: +85 draw calls / +8,8 k tris sobre N1; asset re-exportado en issue #10 con canales de rotación reales tras el defecto del helper `key_pose` (clips verificados en el .glb y en el motor — ver notas de ejecución de E07d) | E07d |
 | 2 | Cámara orbital: seguimiento y colisión | implementado | E02 |
 | 2.1 | Esquema de entrada de cámara | hecho (E07b) (D-04: *pointer lock* + respaldo de arrastre central) | E07b |
 | 3 | Mapa de input | hecho (E07b) — conflicto Correr/Inyectar corregido (D-05); *rebinding* en E19 | E02 → E07b |
@@ -20,10 +20,10 @@
 
 ---
 
-## 1. Kael (controlador)
+## 1. Juan (controlador)
 
 - **Física:** cápsula Rapier (r 0.35 m, 1.8 m de alto) sobre un cuerpo `kinematicPosition`, movida por el `KinematicCharacterController`. La velocidad se integra en funciones puras (`entities/playerMovement.ts`) y se aplica como traslación corregida por el controlador: sin impulsos, sin fricción, sin cuerpos dinámicos ([SPEC 13 §1 y §3](13-fisica-plataformas-peligros.md)).
-- Escala visual 1.8 m. Hoy el visual es una cápsula azul; el modelo `char.kael` llega en E07d (§1.3).
+- Escala visual 1.8 m. Hoy el visual es una cápsula azul; el modelo `char.juan` llega en E07d (§1.3).
 
 ### 1.1 Parámetros de movimiento (tunables en `player.config.ts`)
 
@@ -55,12 +55,12 @@
 `grounded` · `airborne` · `channeling` (absorción: 40 % de velocidad, sin salto) · `interacting` (movimiento bloqueado: calibración) · `dead`.
 
 - `grounded`/`airborne` los decide el controlador cada frame. Los otros tres son un **pin externo** que un sistema fija y libera (`playerRuntime`); el pin gana siempre.
-- Mientras se mueve, Kael gira hacia su dirección de movimiento (no hacia la cámara).
+- Mientras se mueve, Juan gira hacia su dirección de movimiento (no hacia la cámara).
 - El daño no interrumpe el movimiento: no hay retroceso ni aturdimiento (RF-066). `hurt` es solo animación.
 
-### 1.3 Kael riggeado, Diapasón y animación (RF-009, E07d)
+### 1.3 Juan riggeado, Diapasón y animación (RF-009, E07d)
 
-**Assets** (prompts en [docs/blender/personajes](../blender/README.md)): `char.kael` (CHR-01: ≤ 40.000 tris, armature con huesos estándar, nodos `ForkMount`, `HandL_Grip`, `HandR_Grip`, `Head_Top`, `VisorMonocle`) y `tool.diapason` (CHR-02), montado en `ForkMount`. Animaciones **in place** (sin *root motion*): el cuerpo lo mueve el controlador. `valve` (SPEC v1.0) pasa a opcional P2: la Válvula de Balanza se opera desde la superposición de interfaz.
+**Assets** (prompts en [docs/blender/personajes](../blender/README.md)): `char.juan` (CHR-01: ≤ 40.000 tris, armature con huesos estándar, nodos `ForkMount`, `HandL_Grip`, `HandR_Grip`, `Head_Top`, `VisorMonocle`) y `tool.diapason` (CHR-02), montado en `ForkMount`. Animaciones **in place** (sin *root motion*): el cuerpo lo mueve el controlador. `valve` (SPEC v1.0) pasa a opcional P2: la Válvula de Balanza se opera desde la superposición de interfaz.
 
 **Clips obligatorios (12):** `idle`, `walk`, `run`, `jump`, `fall`, `land`, `absorb`, `inject`, `pulse`, `hurt`, `calibrate`, `death`.
 
@@ -83,9 +83,9 @@
 
 - `hurt` se reproduce con `harmony:damaged` sin alterar la prioridad del desplazamiento (capa aditiva si el clip se exporta así; si no, 0.5 s por encima de las prioridades 8–12).
 - Transiciones con fundido de 0.15–0.25 s.
-- **Sin patinado:** la velocidad de reproducción de `walk` y `run` es `velocidad real / velocidad de referencia del clip`, acotada a 0.6–2.2. Actualización issue #58: los 5 clips de locomoción son mocap Mixamo retargeteado sobre el armature de Kael; FK medida (`chr01_kael_measure_stride.py`) da cadencias nativas de **1.66 m/s** (`walk`, 1.727 m de zancada por ciclo de 1.042 s) y **2.93 m/s** (`run`, 2.077 m por ciclo de 0.708 s), así que las referencias son ahora las velocidades nativas (`ANIMATION_CONFIG.walkStrideReferenceMps` / `runStrideReferenceMps`): en crucero (3.2 / 6.0 m/s) la reproducción queda en 1.93× / 2.05×, dentro del acotado — las zancadas del mocap son reales y los cruceros del juego son deliberadamente heroicos, de modo que reproducir a 1.0 en crucero patinaría. El máximo del acotado pasa del 1.4 de emergencia (necesario solo con los clips procedurales viejos, que exigían 7.1× / 4.1×) a 2.2; el suelo en 0.6 mantiene el avance de canalización (0.77×) dentro de la guarda. El one-shot `jump` se reproduce escalado en tiempo (`jumpPlaybackSpeed` ≈ 1.44) para que el ápice del clip —recortado al despegue: el script de retarget arranca el clip en el fondo de la sentadilla, sin la anticipación— (0.50 s del mocap) coincida con el del controlador (0.35 s: √(2h/g) con h = 1.2 m y g = 20 m/s²). Corrección de revisión: la primera exportación comprimió todos los clips a 0.8× (la importación del FBX de Mixamo cambiaba el fps de la escena de 24 a 30 y el exportador convertía frames con esa tasa); los tiempos del .glb actual son los autorales. Supersede la nota E07d parte 5 (clips procedurales, referencias = crucero, acotado 0.6–1.4). La canalización en movimiento (40 % de velocidad, §1.2) sigue reproduciendo la locomoción sincronizada en lugar de `absorb` (pose plantada que deslizaría); desviación documentada de la tabla §1.3.
+- **Sin patinado:** la velocidad de reproducción de `walk` y `run` es `velocidad real / velocidad de referencia del clip`, acotada a 0.6–2.2. Actualización issue #58: los 5 clips de locomoción son mocap Mixamo retargeteado sobre el armature de Juan; FK medida (`chr01_juan_measure_stride.py`) da cadencias nativas de **1.66 m/s** (`walk`, 1.727 m de zancada por ciclo de 1.042 s) y **2.93 m/s** (`run`, 2.077 m por ciclo de 0.708 s), así que las referencias son ahora las velocidades nativas (`ANIMATION_CONFIG.walkStrideReferenceMps` / `runStrideReferenceMps`): en crucero (3.2 / 6.0 m/s) la reproducción queda en 1.93× / 2.05×, dentro del acotado — las zancadas del mocap son reales y los cruceros del juego son deliberadamente heroicos, de modo que reproducir a 1.0 en crucero patinaría. El máximo del acotado pasa del 1.4 de emergencia (necesario solo con los clips procedurales viejos, que exigían 7.1× / 4.1×) a 2.2; el suelo en 0.6 mantiene el avance de canalización (0.77×) dentro de la guarda. El one-shot `jump` se reproduce escalado en tiempo (`jumpPlaybackSpeed` ≈ 1.44) para que el ápice del clip —recortado al despegue: el script de retarget arranca el clip en el fondo de la sentadilla, sin la anticipación— (0.50 s del mocap) coincida con el del controlador (0.35 s: √(2h/g) con h = 1.2 m y g = 20 m/s²). Corrección de revisión: la primera exportación comprimió todos los clips a 0.8× (la importación del FBX de Mixamo cambiaba el fps de la escena de 24 a 30 y el exportador convertía frames con esa tasa); los tiempos del .glb actual son los autorales. Supersede la nota E07d parte 5 (clips procedurales, referencias = crucero, acotado 0.6–1.4). La canalización en movimiento (40 % de velocidad, §1.2) sigue reproduciendo la locomoción sincronizada en lugar de `absorb` (pose plantada que deslizaría); desviación documentada de la tabla §1.3.
 - Diapasón: sus nodos `IndicatorSlot0..2` giran hacia la ranura activa. Opcional: `VisorMonocle` abatido al activar la Visión Esquemática.
-- En Visión Esquemática, Kael recibe contorno blanco y relleno negro (SPEC 04 §3).
+- En Visión Esquemática, Juan recibe contorno blanco y relleno negro (SPEC 04 §3).
 - LOD1 (≤ 20.000 tris) queda para E20.
 
 ---
@@ -107,7 +107,7 @@
 | Suavizado | exponencial, α = 12/s, independiente del framerate | hecho |
 | Colisión | *raycast* de Rapier del pivote hacia la cámara, excluyendo al jugador; solo acerca, nunca aleja; retroceso suavizado | hecho |
 
-- La cámara no rota sola: Kael gira hacia su dirección de movimiento y el movimiento es relativo a la cámara. El pivote sigue al jugador con suavizado, también en el respawn (un barrido rápido en lugar de un corte).
+- La cámara no rota sola: Juan gira hacia su dirección de movimiento y el movimiento es relativo a la cámara. El pivote sigue al jugador con suavizado, también en el respawn (un barrido rápido en lugar de un corte).
 - La alineación de cámara al apuntar que preveía la v1.0 queda descartada: el jugador es dueño de la cámara.
 - Los modos `cinematic`, `surveillance` y `orbit` del scaffold siguen disponibles; la transición entre modos es un remonte sin fundido (pendiente para cinemáticas, E17).
 

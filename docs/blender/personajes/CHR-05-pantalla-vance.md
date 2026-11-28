@@ -8,7 +8,7 @@
 
 Actúa como modelador 3D de assets estilizados para un videojuego en navegador. Crea en Blender, escena nueva, unidades métricas (1 = 1 m), el siguiente prop arquitectónico.
 
-**Prop:** pantalla de proyección monumental de fachada: donde Aurelio Vance aparece ante la ciudad. Marco de bronce Art Déco con escalones en zigzag, retícula de tubos de vacío visibles por detrás (estructura), pantalla curva de vidrio esmerilado y 3 focos de proyección inferiores. La pantalla es un PANEL PLANO/curvo simple: la cara de Vance se muestra como material/textura emisiva gestionada por el motor (aquí solo estructura + nodo de superficie).
+**Prop:** pantalla de proyección monumental de fachada: donde Oliverio Vance aparece ante la ciudad. Marco de bronce Art Déco con escalones en zigzag, retícula de tubos de vacío visibles por detrás (estructura), pantalla curva de vidrio esmerilado y 3 focos de proyección inferiores. La pantalla es un PANEL PLANO/curvo simple: la cara de Vance se muestra como material/textura emisiva gestionada por el motor (aquí solo estructura + nodo de superficie).
 
 **Dimensiones:** pantalla 4.0 m (X) × 3.0 m (Z de alto) con marco; profundidad total 0.5 m. Pensada para colgar en fachadas (módulo de fachada KIT-19 es de 4 m: encaja exacto). Origen en el centro de la cara trasera del panel (z = 0 contra el muro, la pantalla mira +Y).
 

@@ -9,7 +9,7 @@ Las Bóvedas del Subte Profundo jugables de principio a fin en graybox: tutorial
 ## Alcance
 
 **Incluye:** módulo `scene/levels/level-01/` con layout según SPEC 09, puzles PUZ-01-A..D con kit graybox, emisores/receptores con datos, kill volumes, rótulo de nivel, transición de entrada, sin enemigos.
-**No incluye:** art pass (E08), modelo final de Kael, narrativa con canales (placeholder de texto).
+**No incluye:** art pass (E08), modelo final de Juan, narrativa con canales (placeholder de texto).
 
 ## Tareas
 
@@ -52,7 +52,7 @@ La issue se cerró con el playtest externo pendiente: la parte 8 se hizo como re
 | Playtest con 1–2 personas externas | E08 (aceptación de M1) |
 | Paredes y barandillas del kit sin colisión | E07c |
 | Cámara por arrastre, pausa parcial, puntería sin oclusión | E07b |
-| Kael es una cápsula | E07d |
+| Juan es una cápsula | E07d |
 | Carteles con texto escrito en los datos, incluida la tecla `[Q]` | E07e |
 | Beats de Clara y Vance de N1 | E09b |
 | Art pass y Válvula de Balanza #1 | E08 |

@@ -24,7 +24,7 @@
 | E07 | Nivel 1 graybox jugable | L | E02–E06 | — | ✅ cerrada (23-11), con saldo: playtest externo | [#8](https://github.com/juliangt/furiapolis/issues/8) · [PR #28](https://github.com/juliangt/furiapolis/pull/28) |
 | **E07b** | **Jugabilidad y física v1** (cámara, input, puntería, reloj de juego) | M | E07 | M1 | ✅ completada (23-11), PR: (por abrir) | [#37](https://github.com/juliangt/furiapolis/issues/37) |
 | **E07c** | **Física de niveles** (colisión del kit, transportadores, peligros) | L | E07, E07b | M1 | ⬜ por empezar | [#38](https://github.com/juliangt/furiapolis/issues/38) |
-| **E07d** | **Personaje jugable** (Kael riggeado, Diapasón, animación) | M | E02, E03, E06 | M1 | ⬜ por empezar | [#39](https://github.com/juliangt/furiapolis/issues/39) |
+| **E07d** | **Personaje jugable** (Juan riggeado, Diapasón, animación) | M | E02, E03, E06 | M1 | ⬜ por empezar | [#39](https://github.com/juliangt/furiapolis/issues/39) |
 | **E07e** | **Arranque de campaña y capa de textos** | S | E07 | M1 | ◐ en curso (tareas 1–4 hechas; falta playtest manual de N1) | [#40](https://github.com/juliangt/furiapolis/issues/40) |
 | E08 | Nivel 1 art pass + Balanza v1 | M | E07b, E07c, E07d, E07e | **M1: slice jugable** | ⬜ por empezar | [#9](https://github.com/juliangt/furiapolis/issues/9) |
 | E09 | Autómata Vigía y sigilo v1 | L | E08 | — | ⬜ por empezar | [#10](https://github.com/juliangt/furiapolis/issues/10) |
@@ -71,7 +71,7 @@ E03 ─► E18 Audio        E08 ─► E19 Interfaz        E17 + E18 + E19 ─�
 
 ## 4. Hitos
 
-- **M1 — Slice jugable:** N1 completo con Kael animado, mundo sólido, control cerrado y primera Balanza (E07b, E07c, E07d, E07e y E08). Criterio: un jugador externo, en un build de producción, termina N1 sin ayuda y explica qué hace el Diapasón.
+- **M1 — Slice jugable:** N1 completo con Juan animado, mundo sólido, control cerrado y primera Balanza (E07b, E07c, E07d, E07e y E08). Criterio: un jugador externo, en un build de producción, termina N1 sin ayuda y explica qué hace el Diapasón.
 - **M2 — Sigilo completo:** las mecánicas de detección integradas (modelo de E09, torretas y reflectores de E13) y el ritmo de infiltración probado en N5.
 - **M3 — Campaña:** los 8 niveles, el jefe y los 3 finales jugables de principio a fin (graybox + art razonable).
 - **M4 — Release:** presupuesto de rendimiento cumplido en hardware real, accesibilidad mínima, QA sin bloqueantes.
@@ -87,7 +87,7 @@ E03 ─► E18 Audio        E08 ─► E19 Interfaz        E17 + E18 + E19 ─�
 | Scope creep narrativo | Canales diegéticos; texto solo por nivel con estructura fija ([SPEC 10](../spec/10-narrativa-finales.md)) |
 | Mecánicas de niveles tardíos que dependen de física aún sin construir (anillos del jefe, escenario giratorio, pistones) | El transportador genérico y los peligros con forma se construyen en E07c, antes de cualquier nivel nuevo |
 | Modelo de detección del sigilo ambiguo (la luz no entraba en la fórmula) | Decisión D-17, validada con prototipo al inicio de E09, antes de N4 y N5 |
-| Personajes riggeados sin pipeline probado (Kael, Varga, enemigos) | E07d estrena el pipeline con Kael antes de que ninguna etapa dependa de un rig |
+| Personajes riggeados sin pipeline probado (Juan, Varga, enemigos) | E07d estrena el pipeline con Juan antes de que ninguna etapa dependa de un rig |
 | Juego inaccesible para jugadores externos (N1 solo existía en desarrollo) | Flujo de campaña en E07e; el playtest externo es criterio de cierre de M1 |
 
 ## 6. Mantener este plan al día
@@ -110,7 +110,7 @@ Cada etapa vive en `etapa-NN-nombre.md` con: estado, objetivo, dependencias, alc
 - [Etapa 07 — Nivel 1 graybox jugable](etapa-07-nivel1-graybox.md)
 - [Etapa 07b — Jugabilidad y física v1](etapa-07b-jugabilidad-fisica-v1.md) · nueva en v1.1
 - [Etapa 07c — Física de niveles](etapa-07c-fisica-niveles.md) · nueva en v1.1
-- [Etapa 07d — Personaje jugable](etapa-07d-personaje-kael.md) · nueva en v1.1
+- [Etapa 07d — Personaje jugable](etapa-07d-personaje-juan.md) · nueva en v1.1
 - [Etapa 07e — Arranque de campaña y capa de textos](etapa-07e-arranque-campana-textos.md) · nueva en v1.1
 - [Etapa 08 — Nivel 1 art pass + Balanza](etapa-08-nivel1-art-balanza.md)
 - [Etapa 09 — Autómata Vigía y sigilo v1](etapa-09-automata-sigilo.md)

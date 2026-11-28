@@ -21,7 +21,7 @@ Traducir el GDD a requisitos verificables y decisiones técnicas concretas, de m
 | [03-sistema-frecuencias-diapason.md](03-sistema-frecuencias-diapason.md) | Diapasón Cronométrico: datos, operaciones, puntería, reglas especiales | hecho (salvo 0 Hz y descarte) |
 | [04-vision-esquematica.md](04-vision-esquematica.md) | Visión Esquemática: pipeline de render, capas reveladas, colores por banda | hecho (salvo niebla y capas opcionales) |
 | [05-estabilidad-progreso.md](05-estabilidad-progreso.md) | Estabilidad Armónica, Estaciones, guardado, reglas de muerte, La Balanza | hecho (salvo Válvula y pantalla) |
-| [06-personaje-camara-input.md](06-personaje-camara-input.md) | Controlador de Kael, animación, cámara orbital, mapa de input | controlador y cámara hechos; Kael riggeado pendiente |
+| [06-personaje-camara-input.md](06-personaje-camara-input.md) | Controlador de Juan, animación, cámara orbital, mapa de input | controlador y cámara hechos; Juan riggeado pendiente |
 | [07-enemigos.md](07-enemigos.md) | Bestiario mecánico: FSM, detección, parámetros y colocación por nivel | pendiente (E09+) |
 | [08-jefe-final.md](08-jefe-final.md) | MOLOCH-DEL-PLATA: arena, 3 fases, Armonía Cero | pendiente (E16) |
 | [09-niveles.md](09-niveles.md) | Ficha de los 8 niveles: puzles (IDs `PUZ-xx`), enemigos, checkpoints, válvulas y reglas de construcción | N1 en graybox |
@@ -40,7 +40,7 @@ Traducir el GDD a requisitos verificables y decisiones técnicas concretas, de m
 - Kit modular de 20 piezas Blender + assets por nivel (ver [docs/blender/README.md](../blender/README.md)).
 - Audio procedural con Web Audio API (sin muestras de audio grandes).
 - HUD, menús, pausa, ajustes y accesibilidad básica.
-- **Personajes jugables:** Kael riggeado con su set de animaciones y el Diapasón montado en el antebrazo ([SPEC 06 §1.3](06-personaje-camara-input.md)).
+- **Personajes jugables:** Juan riggeado con su set de animaciones y el Diapasón montado en el antebrazo ([SPEC 06 §1.3](06-personaje-camara-input.md)).
 
 **Fuera de alcance (excluido explícitamente):**
 - Combate armado, multijugador, modding.
@@ -92,9 +92,9 @@ Cada entrada es vinculante hasta que una etapa la revise; el motivo está en el 
 
 | # | Decisión | Requisito |
 | --- | --- | --- |
-| D-01 | La caída de Kael la integra el controlador con 20 m/s²; la gravedad del mundo (−9.81) no interviene en el juego. Sin cuerpos dinámicos en v1 | RF-130 |
+| D-01 | La caída de Juan la integra el controlador con 20 m/s²; la gravedad del mundo (−9.81) no interviene en el juego. Sin cuerpos dinámicos en v1 | RF-130 |
 | D-02 | Los `.glb` no aportan colisión. Cada pieza de kit declara un proxy simple como metadato del registry | RF-131 |
-| D-03 | La puntería exige línea de visión y el alcance (12 m) se mide desde Kael, no desde la cámara | RF-057 |
+| D-03 | La puntería exige línea de visión y el alcance (12 m) se mide desde Juan, no desde la cámara | RF-057 |
 | D-04 | Cámara: **ratón libre con *pointer lock*** (propuesta a validar en E07b). `Esc` libera el puntero y pausa | RF-005, RF-105 |
 | D-05 | Gamepad: Correr pasa a `B` (mantener). `RT` queda solo para Inyectar | RF-006 |
 | D-06 | El Diapasón no tiene selección de modo: cada operación tiene su botón. El «modo» es una etiqueta informativa | SPEC 03 §3 |
@@ -108,4 +108,4 @@ Cada entrada es vinculante hasta que una etapa la revise; el motivo está en el 
 | D-14 | Los mecanismos de puzle viven en la escena como composición; las reglas (validaciones, latches, cadena, balanza) viven en `core` | SPEC 02 §6 |
 | D-15 | El plan conserva E01–E20 y añade etapas intermedias con sufijo (E07b, E07c…); no se renumera | plan |
 | D-16 | Ids canónicos de estrato: `abisal`, `portuario`, `civico`, `celeste` | SPEC 12 §3 |
-| D-17 | **Propuesta, a validar en E09.** El Vigía detecta con cono + línea de visión + Kael iluminado por algún foco de la zona. El cono del Vigía es su campo de visión, no una luz | RF-060 |
+| D-17 | **Propuesta, a validar en E09.** El Vigía detecta con cono + línea de visión + Juan iluminado por algún foco de la zona. El cono del Vigía es su campo de visión, no una luz | RF-060 |

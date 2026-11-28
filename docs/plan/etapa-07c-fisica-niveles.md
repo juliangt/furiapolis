@@ -29,7 +29,7 @@ Convertir en sistema lo que E07 resolvió puzle a puzle, y hacer que el mundo se
 ## DoD
 
 1. [x] RF-131, RF-133, RF-134, RF-135 y RF-139 verificados.
-2. [ ] No hay ninguna secuencia en N1 en la que Kael o la cámara atraviesen una pared, columna o barandilla. — Verificado por raycast/teleport en las tareas 1 y 5; queda el playtest humano completo de la etapa (E08/E07d) como confirmación final.
+2. [ ] No hay ninguna secuencia en N1 en la que Juan o la cámara atraviesen una pared, columna o barandilla. — Verificado por raycast/teleport en las tareas 1 y 5; queda el playtest humano completo de la etapa (E08/E07d) como confirmación final.
 3. [x] Pistón vertical, lanzadera lineal y disco giratorio transportan al jugador sin deslizarse, y el salto hereda la velocidad. — Verificado en navegador en la sala de pruebas (tareas 2–3) y el arrastre sin deriva en N1 (tarea 5); la herencia al saltar se verificó en la sala (el salto sintético en N1 no es automatizable por entrada de teclado no confiable).
 4. [ ] Los casos borde de SPEC 13 §14 tienen test o comprobación manual registrada. — Los casos 1, 2, 4, 5, 6 y 8 están implementados y con test/verificación registrada; el caso 3 (altura libre bajo plataforma descendente) y el caso 7 (RF-136) corresponden a etapas posteriores.
 5. [x] `npm run typecheck && npm run lint && npm run test && npm run build` en verde; documentación actualizada.

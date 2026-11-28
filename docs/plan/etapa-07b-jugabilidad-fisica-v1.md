@@ -9,7 +9,7 @@ Cerrar las brechas de control que E02–E07 dejaron abiertas antes de que nadie 
 
 ## Alcance
 
-**Incluye:** esquema de cámara y puntería (D-04); corrección del mapeo de gamepad (D-05); reloj de juego único y pausa real (RF-137); puntería con línea de visión y alcance desde Kael (RF-057); etiqueta de Hz y *prompt* de interacción (RF-007, RF-102); velocidad terminal de caída; fin del bloqueo del Diapasón; mallas montadas tarde en Visión Esquemática.
+**Incluye:** esquema de cámara y puntería (D-04); corrección del mapeo de gamepad (D-05); reloj de juego único y pausa real (RF-137); puntería con línea de visión y alcance desde Juan (RF-057); etiqueta de Hz y *prompt* de interacción (RF-007, RF-102); velocidad terminal de caída; fin del bloqueo del Diapasón; mallas montadas tarde en Visión Esquemática.
 **No incluye:** colisión del kit ni transportadores (E07c), el personaje riggeado (E07d), menús y ajustes (E19).
 
 ## Tareas (una por parte, en orden)
@@ -20,8 +20,8 @@ Cerrar las brechas de control que E02–E07 dejaron abiertas antes de que nadie 
   - *Nota de ejecución:* D-04 implementado como esquema definitivo: *pointer lock* con clic en el lienzo, respaldo de arrastre con botón central, reanudar con clic y enfriamiento de ~1,3 s para Safari tras `Esc`. La sesión de juego grabada queda diferida al usuario (no automatizable); el esquema está verificado con pruebas unitarias y sesión interna no registrada.
 - [x] **Gamepad.** Correr pasa a `B`; `RT` queda solo para Inyectar. Verificar con mando real.
   - *Nota de ejecución:* mapeo D-05 corregido y cubierto con pruebas unitarias; la verificación con mando real queda pendiente al usuario.
-- [x] **Puntería.** *Raycast* de línea de visión de Kael al nodo; alcance medido desde Kael; etiqueta con los Hz del emisor en la retícula.
-  - *Nota de ejecución:* línea de visión vía *raycast* de Rapier inyectado en `core` (sin dependencia inversa); alcance medido desde Kael; etiqueta de Hz del emisor sobre la retícula.
+- [x] **Puntería.** *Raycast* de línea de visión de Juan al nodo; alcance medido desde Juan; etiqueta con los Hz del emisor en la retícula.
+  - *Nota de ejecución:* línea de visión vía *raycast* de Rapier inyectado en `core` (sin dependencia inversa); alcance medido desde Juan; etiqueta de Hz del emisor sobre la retícula.
 - [x] **Interacción.** Sistema de *prompts*: candidatos por radio y cono frontal, histéresis de 0.2 s, un único dueño del flanco de `E` por frame.
   - *Nota de ejecución:* runtime de interacción propio con un único dueño del flanco de `E`; la Estación de Calibración migrada al nuevo sistema; *prompts* como glifos conscientes del dispositivo.
 - [x] **Controlador.** Velocidad terminal de 30 m/s; parámetro de control aéreo en config.

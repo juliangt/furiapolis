@@ -121,13 +121,13 @@ Implementado como sistema (RF-134, E07c) y EN USO en N1: PUZ-01-B (plataformas d
 
 ## 6. Regla de no-empuje y anti-aplastamiento (RF-135)
 
-- **Ningún mecanismo empuja ni atrapa a Kael.** Cuando el volumen de un mecanismo se desplaza cerca del recorrido del jugador, su collider se retira en el primer frame de movimiento (vagón de PUZ-01-A, compuerta de PUZ-01-C, puerta del funicular) y el tránsito es solo visual.
+- **Ningún mecanismo empuja ni atrapa a Juan.** Cuando el volumen de un mecanismo se desplaza cerca del recorrido del jugador, su collider se retira en el primer frame de movimiento (vagón de PUZ-01-A, compuerta de PUZ-01-C, puerta del funicular) y el tránsito es solo visual.
 - Las compuertas se abren alejándose del jugador y nunca vuelven a cerrarse sobre él en v1.
 - Excepción intencional: una plataforma que **eleva** al jugador no empuja, transporta (§5).
 
 ### 5.2 Flotación en cámaras de agua (E12 N4, issue #13 parte 1)
 
-Las plataformas flotantes de N4 (`FloatingPlatform` en `scene/WaterChamber.tsx`) son boyas cinemáticas rígidas del MISMO contrato §5 (no un modo nuevo de `KinematicCarrier`: su altura objetivo es EXTERNA — el nivel de agua de la cámara, animado por el receptor de bombeo — y no un ciclo ping-pong entre extremos fijos). El nivel vive en matemática pura (`core/systems/waterLevel.ts`: límite de tasa + clamp, testeado; defaults `WATER_CONFIG`), el plano de agua es un mesh translúcido SIN simulación, y la seguridad anti-tunelado es estructural: el nivel es rate-limitado (delta de deck por frame ≤ rate·dt; 2 cm a 1.2 m/s y 60 Hz) y el delta ofrecido al pasajero IGUALA exactamente al del deck. El agua NUNCA daña (SPEC 09 §N4) — la familia no monta volúmenes de daño; Kael no nada (los tanques profundos se mantienen fuera de alcance por geometría de nivel). Sala de verificación: `?scene=water` (puentes dev `__pump(1|-1|0)` / `__waterChambers()`).
+Las plataformas flotantes de N4 (`FloatingPlatform` en `scene/WaterChamber.tsx`) son boyas cinemáticas rígidas del MISMO contrato §5 (no un modo nuevo de `KinematicCarrier`: su altura objetivo es EXTERNA — el nivel de agua de la cámara, animado por el receptor de bombeo — y no un ciclo ping-pong entre extremos fijos). El nivel vive en matemática pura (`core/systems/waterLevel.ts`: límite de tasa + clamp, testeado; defaults `WATER_CONFIG`), el plano de agua es un mesh translúcido SIN simulación, y la seguridad anti-tunelado es estructural: el nivel es rate-limitado (delta de deck por frame ≤ rate·dt; 2 cm a 1.2 m/s y 60 Hz) y el delta ofrecido al pasajero IGUALA exactamente al del deck. El agua NUNCA daña (SPEC 09 §N4) — la familia no monta volúmenes de daño; Juan no nada (los tanques profundos se mantienen fuera de alcance por geometría de nivel). Sala de verificación: `?scene=water` (puentes dev `__pump(1|-1|0)` / `__waterChambers()`).
 - Regla de altura libre: ninguna plataforma o pistón desciende dejando menos de 2.0 m sobre una superficie transitable.
 
 ---
@@ -252,7 +252,7 @@ Objetivos iniciales, a medir con `DebugPanel` en E07c y E08:
 
 | ID | Requisito | Criterio de aceptación | Prio | Estado |
 | --- | --- | --- | --- | --- |
-| RF-130 | Un solo origen de gravedad para el jugador; sin cuerpos dinámicos en el juego | La caída de Kael depende solo de `JUMP_CONFIG.gravity`; ningún cuerpo de juego es `dynamic` | P0 | hecho (E02) |
+| RF-130 | Un solo origen de gravedad para el jugador; sin cuerpos dinámicos en el juego | La caída de Juan depende solo de `JUMP_CONFIG.gravity`; ningún cuerpo de juego es `dynamic` | P0 | hecho (E02) |
 | RF-131 | Toda pieza sólida del kit declara proxy de colisión | Jugador y cámara no atraviesan ninguna pared, columna o barandilla de N1 | P0 | hecho (E07c) |
 | RF-132 | Disparadores por contención del centro de la cápsula, disparo por flanco y fuentes de daño deduplicadas | Dos volúmenes del mismo tipo no suman daño; un volumen emite una vez por entrada | P0 | hecho (E02, E05) |
 | RF-133 | Peligros con ciclo on/off y formas caja orientada, esfera y haz | El vapor intermitente alterna daño con el periodo configurado ±5 % | P0 | hecho (E07c): ciclo y formas puros en `core/systems` (`hazardCycle.ts` / `volumeShapes.ts`) con tests; vapor cíclico verificado en navegador dentro del ±5 % (en la práctica exacto) |
