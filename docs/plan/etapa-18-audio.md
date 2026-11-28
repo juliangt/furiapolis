@@ -1,6 +1,6 @@
 # ETAPA 18 — Audio procedural completo
 
-**Estado:** parcial: el motor v0 existe (E03) y el latido y la calibración (E05) · **Issue:** [#19](https://github.com/juliangt/furiapolis/issues/19) · **Tamaño:** M · **Depende de:** E03 (puede ejecutarse en paralelo con E10–E17) · **Spec:** [12](../spec/12-audio-procedural.md)
+**Estado:** ✅ cerrada — motor completo (E18) — [#19](https://github.com/juliangt/furiapolis/issues/19) resuelta por el [PR #78](https://github.com/juliangt/furiapolis/pull/78) (estado verificado en el issue #145) · **Issue:** [#19](https://github.com/juliangt/furiapolis/issues/19) · **Tamaño:** M · **Depende de:** E03 (puede ejecutarse en paralelo con E10–E17) · **Spec:** [12](../spec/12-audio-procedural.md)
 
 ## Objetivo
 

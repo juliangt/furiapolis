@@ -1,6 +1,6 @@
 # ETAPA 07e — Arranque de campaña y capa de textos de jugador
 
-**Estado:** en curso (tareas 1–4 hechas; producción verificada sin jugada completa) · **Issue:** [#40](https://github.com/juliangt/furiapolis/issues/40) · **Tamaño:** S · **Depende de:** E07 · **Hito:** M1 · **Spec:** [11 §6](../spec/11-ui-hud.md), [02 §2.6](../spec/02-requisitos-tecnicos.md)
+**Estado:** ✅ cerrada — [#40](https://github.com/juliangt/furiapolis/issues/40) resuelta por el [PR #49](https://github.com/juliangt/furiapolis/pull/49) (estado verificado en el issue #145) · **Issue:** [#40](https://github.com/juliangt/furiapolis/issues/40) · **Tamaño:** S · **Depende de:** E07 · **Hito:** M1 · **Spec:** [11 §6](../spec/11-ui-hud.md), [02 §2.6](../spec/02-requisitos-tecnicos.md)
 
 ## Objetivo
 
